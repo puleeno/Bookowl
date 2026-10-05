@@ -1,7 +1,9 @@
 # Bookowl — Data Models
 
-> Khai báo theo quy ước PrestoWorld: post type đi qua `register_post_type()`, taxonomy qua `register_taxonomy()`, dữ liệu độc lập nằm ở bảng `bow_*`.
+> Khai báo theo quy tắc PrestoWorld: post type đi qua `register_post_type()`, taxonomy qua `register_taxonomy()`, dữ liệu động lập nằm ở bảng `bow_*`.
 > Chi tiết về giới hạn của `PostRepository` và lý do Bookowl viết repository riêng: xem `architecture.md` §6 và §7.7.
+
+> **Ai sở hữu bảng nào:** toàn bộ bảng `bow_*` và mọi `pw_post_bw_*` thuộc **domain package `packages/bookowl`**. PrestoCMS common (`framework/`) không sở hữu và không được đọc trực tiếp bảng `bow_*` — nó chỉ biết bảng `pw_*` lõi. Repo `BookowlDashboard` không có bảng nào; nó đọc dữ liệu qua `api/bookowl/seller/*`.
 
 ---
 
@@ -254,6 +256,26 @@ Cột: `book_id integer` · `seller_id integer` · `listing_type string` (`new` 
 ---
 
 ## 5. Bảng độc lập `bow_*`
+
+### 5.0 Sở hữu theo module
+
+Mỗi module trong `packages/bookowl/modules/` **sở hữu** bảng của mình và là nơi duy nhất được ghi/chạy migration liên quan. Module khác không được truy vấn trực tiếp bảng không sở hữu — đi qua repository hoặc contract.
+
+| Prefix / bảng | Module sở hữu | Path trong package |
+|---|---|---|
+| `pw_post_book`, `pw_tax_book_*` | `bookowl` | `packages/bookowl/modules/Bookowl/` |
+| `bow_users`, `bow_role_caps`, `bow_auth_*` | `bookowl` | `packages/bookowl/modules/Bookowl/` |
+| `bow_inventory_items`, `bow_inventory_lots`, `bow_inventory_logs` | `bookowl` (đọc) / `bookowl-trade` (ghi) | `packages/bookowl/modules/BookowlTrade/` |
+| `bow_sellers`, `bow_stores` | `bookowl` (profile) / `bookowl-press` (store config) | `packages/bookowl/modules/Bookowl/` |
+| `bow_social_*` (feed, comment, club, reaction, notification, count) | `bookowl-social` | `packages/bookowl/modules/BookowlSocial/` |
+| `bow_auctions`, `bow_bids` | `bookowl-auction` | `packages/bookowl/modules/BookowlAuction/` |
+| `bow_orders`, `bow_order_items`, `bow_order_events`, `bow_order_merges`, `bow_conversations`, `bow_messages`, `bow_channel_*` | `bookowl-trade` | `packages/bookowl/modules/BookowlTrade/` |
+| `bow_press_*` | `bookowl-press` | `packages/bookowl/modules/BookowlPress/` |
+| `bow_ai_*` | `bookowl-ai` | `packages/bookowl/modules/BookowlAi/` |
+| `bow_stream_events` | `bookowl-auction` (đăng) — đọc bởi `bookowl-trade` qua contract | — |
+| `pw_posts`, `pw_postmeta`, `pw_terms` | **PrestoCMS** | `framework/presto/modules/Schema/` |
+
+Ghi chè `bow_inventory_*`: định nghĩa cột nằm ở module `bookowl`, nhưng mọi thay đổi số lượng phải qua `InventoryService` của `bookowl-trade` để giữ invariant `stock_reserved <= stock_total` (§7.3). Module `bookowl` không tự trừ kho.
 
 ### 5.1 Tài khoản
 

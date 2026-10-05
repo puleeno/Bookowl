@@ -168,10 +168,12 @@ Seller xem lại (field có confidence thấp bị đánh dấu) → Xác nhận
 |---|---|
 | Ngôn ngữ chính | PHP `^8.1` |
 | Framework lõi | Witals Framework (`framework/witals`, submodule) |
-| Nền tảng nghiệp vụ | PrestoWorld (`framework/presto`) |
+| Nền tảng dùng chung | PrestoCMS (`framework/presto`) — Schema, Gutenberg, Search, Admin, ClassicTheme |
+| Domain nghiệp vụ | Bookowl (`packages/bookowl`) — 6 module, namespace `Bookowl\` |
 | Cơ sở dữ liệu | Cycle Database — PostgreSQL (chính), MySQL/SQLite (fallback) |
 | Render server-side | Gutenberg block renderer (`BlockParser` → `BlockRenderer`) |
-| Theme | Block theme `content/themes/<theme>` (`theme.json`, `templates/*.html`, `parts/*`) |
+| Theme | Block theme Witals (`theme.json`, `templates/*.html`, `parts/*`) |
+| Dashboard | **Repo riêng** `BookowlDashboard` — block theme, UI-only, gọi JSON API |
 | Client islands | TypeScript thuần + Custom Elements, build bằng Vite |
 | Realtime | Cursor-based long-poll (`bow_stream_events`) — không cần WebSocket |
 | Search | Search module — `TNTSearchAdapter` / Typesense / Meilisearch |
@@ -182,48 +184,80 @@ Seller xem lại (field có confidence thấp bị đánh dấu) → Xác nhận
 
 ---
 
-## 7. Cấu trúc dự án
+## 7. Ba lớp triển khai
+
+Bookowl không phải một khối code lớn. Nó là **ba lớp** với ranh giới phụ thuộc một chiều:
+
+| Lớp / Repo | Nội dung | Quy tắc |
+|---|---|---|
+| **PrestoCMS** — `framework/witals`, `framework/presto/modules` | Container, HTTP, module manager, Schema, Gutenberg, Search, Admin | Sạch tuyệt đối: không có khái niệm sách/đơn/seller. Không `use Bookowl\` |
+| **Bookowl domain** — `packages/bookowl` | 6 module nghiệp vụ, mọi bảng `bow_*`, engine AI, đơn hàng, chat, đấu giá, BookPress | Chỉ phụ thuộc xuống lớp common. Không code trình bày |
+| **BookowlDashboard** — repo riêng | Toàn bộ Seller Center dạng block theme + islands TypeScript | UI-only. Truy vấn qua `api/bookowl/*`, không có SQL, không `require` domain |
+
+Ba repo lớn: `Bookowl` (lõi + domain), `BookowlDashboard` (theme dashboard). Theme mặt đọc (`content/themes/bookowl`) nằm trong repo lõi vì nó phụ thuộc trực tiếp khối Gutenberg tùy biến.
+
+Chi tiết sơ đồ và quy tắc cấm: `specs/architecture.md` §1.1.
+
+---
+
+## 8. Cấu trúc dự án
 
 ```
-prestoworld.org/
-├── framework/presto/modules/
-│   ├── Bookowl/                 # bookowl — catalog sách, taxonomy, khối render, hybrid runtime
-│   ├── BookowlSocial/           # bookowl-social — feed, stories, bình luận, CLB, thông báo
-│   ├── BookowlTrade/            # bookowl-trade — đơn hàng, checkout, kho, chat đa kênh, seller center
-│   ├── BookowlAuction/          # bookowl-auction — phiên đấu giá, đặt giá, realtime
-│   ├── BookowlAi/               # bookowl-ai — engine rule/template, assistant, soạn review, đơn nháp
-│   └── BookowlPress/            # bookowl-press — subsite BookPress, multi-tenant domain
+Bookowl/                            # repo lõi + domain
+├── framework/witals/               # framework lõi (submodule) — sạch nghiệp vụ
+├── framework/presto/modules/       # PrestoCMS common: Admin, ClassicTheme,
+│                                   #   Gutenberg, Schema, Search — KHÔNG có code sách
 │
-├── resources/bookowl/           # nguồn client islands (Vite)
+├── packages/bookowl/modules/       # ← TOÀN BỘ nghiệp vụ sách (namespace Bookowl\)
+│   ├── Bookowl/                    # bookowl — catalog sách, taxonomy, khối render, hybrid runtime
+│   ├── BookowlSocial/              # bookowl-social — feed, stories, bình luận, CLB, thông báo
+│   ├── BookowlTrade/               # bookowl-trade — đơn hàng, checkout, kho, chat đa kênh,
+│   │                               #   SellerCenterApi (JSON, không có UI)
+│   ├── BookowlAuction/             # bookowl-auction — phiên đấu giá, đặt giá, realtime
+│   ├── BookowlAi/                  # bookowl-ai — engine rule/template, assistant, soạn review, đơn nháp
+│   └── BookowlPress/               # bookowl-press — subsite BookPress, multi-tenant domain
+│
+├── resources/bookowl/              # nguồn client islands dùng chung (Vite)
 │   └── islands/src/
-│       ├── main.ts              # entry, đăng ký custom elements
-│       ├── partials.ts          # fetch + swap HTML fragment
-│       ├── state.ts             # đọc state từ <script type="application/json">
-│       └── islands/             # bow-feed, bow-checkout, bow-chat, bow-assistant, ...
+│       ├── main.ts                 # entry, đăng ký custom elements
+│       ├── partials.ts             # fetch + swap HTML fragment
+│       ├── state.ts                # đọc state từ <script type="application/json">
+│       └── islands/                # bow-feed, bow-checkout, bow-chat, bow-assistant, ...
 │
-├── content/themes/<theme>/      # block theme mang khối Bookowl
+├── content/themes/bookowl/         # block theme mặt đọc (nằm trong repo lõi)
 │   ├── theme.json
 │   ├── templates/bookowl-*.html
 │   └── parts/bookowl-*.html
 │
-├── public/assets/bookowl/       # output Vite (được gitignore)
-├── app/                         # code dự án (bootstrap, controller dùng chung)
-├── config/                      # bookowl.php, bookowl-ai.php
-├── database/migrations/         # migration của Bookowl (SchemaMigrationManager quét thư mục này)
-└── specs/                       # tài liệu này
+├── public/assets/bookowl/          # output Vite (được gitignore)
+├── app/                            # bootstrap, controller dùng chung
+├── config/                         # bookowl.php, bookowl-ai.php
+├── database/migrations/            # migration của Bookowl (SchemaMigrationManager quét thư mục này)
+└── specs/                          # tài liệu này
+
+BookowlDashboard/                   # ← REPO RIÊNG: toàn bộ Seller Center
+├── theme.json                      # theme Witals, khai báo template dashboard
+├── templates/                      # bow-dashboard, bow-orders, bow-inbox, bow-inventory, ...
+├── parts/                          # khối layout dùng chung
+├── src/islands/                    # TypeScript: charts-less dashboard, order table, chat
+└── package.json                    # build độc lập, không phụ thuộc repo lõi
 ```
 
-Quy tắc đặt code (theo `ARCHITECTURE.md`):
+Quy tắc đặt code:
 
 | Loại code | Vị trí | Namespace |
 |---|---|---|
-| Tính năng nghiệp vụ Bookowl | `framework/presto/modules/<Module>/` | `PrestoWorld\Modules\<Module>\` |
+| Tính năng nghiệp vụ Bookowl | `packages/bookowl/modules/<Module>/` | `Bookowl\<Module>\` |
 | Tiện ích framework dùng chung | `framework/witals/src/` | `Witals\Framework\` |
+| PrestoCMS common module | `framework/presto/modules/<Module>/` | `PrestoWorld\Modules\<Module>\` |
 | Controller dùng chung / bootstrap | `app/` | `App\` |
+| Seller Center UI | `../BookowlDashboard/` | `Dashboard\` (TS) — không có PHP |
+
+> Vị trí module đã đổi khỏi `framework/presto/modules/Bookowl*` sang `packages/bookowl/modules/` để giữ PrestoCMS common sạch. Cơ chế nạp path mới cần xác minh với `ModuleManager` — xem `specs/architecture.md` §7.11.
 
 ---
 
-## 8. Môi trường & Triển khai
+## 9. Môi trường & Triển khai
 
 | Lệnh | Tác dụng |
 |---|---|

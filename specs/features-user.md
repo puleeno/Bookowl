@@ -320,6 +320,8 @@ Truy vấn `bow_reactions` với `kind='save'` ⇒ tập `object_id`, render l�
 ### 12.4 Vào Seller Center
 Nút "Quản lý Gian Hàng" hiển thị khi `bow_role_caps` của vai trò hiện tại có `seller.access` → điều hướng `/seller`.
 
+> `/seller` trỏ sang **theme `bookowl-dashboard`** (repo `BookowlDashboard`). Theme mặt đọc không chứa template Seller Center, nên nút này là link thuần (`ssr`), không island. Nếu theme dashboard chưa được cài, server trả `404` kèm hướng dẫn cài — không fallback về template rỗng.
+
 ---
 
 ## 13. Ma trận render — người dùng
@@ -341,3 +343,5 @@ Nút "Quản lý Gian Hàng" hiển thị khi `bow_role_caps` của vai trò hi�
 | Thông báo | dropdown | `live` | `bow-notifications` | — |
 | Tin nhắn | `/tin-nhan` | `island` | `bow-chat` | — |
 | Hồ sơ | `/tai-khoan` | `enhance` | — | `bookowl/profile` |
+
+> Bảng trên là **mặt đọc**, render bằng theme `content/themes/bookowl` trong repo lõi. Toàn bộ màn hình `/seller/*` nằm ở bảng riêng trong `features-seller.md` §1 và render bằng theme của repo `BookowlDashboard`. Hai bảng này không trộn island.

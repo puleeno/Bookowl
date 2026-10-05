@@ -1,44 +1,97 @@
 # Bookowl — Tính Năng Người Bán (Seller Center)
 
-> Seller Center là khu vực quản lý bán hàng, route cơ sở `/seller`, khung render server-side (`bookowl/seller-nav`) + island theo từng mục.
+> Seller Center là khu vực quản lý bán hàng, base route `/seller`, khung render server-side (`bookowl/seller-nav`) + island theo từng mục.
 > Điều kiện truy cập: vai trò hiện tại có capability `seller.access` trong `bow_role_caps`.
+
+> **Ranh giới repo:** toàn bộ Seller Center nằm ở repo riêng **`BookowlDashboard`** (block theme Witals + islands TypeScript). Module `bookowl-trade` trong `packages/bookowl` chỉ cung cấp **contract + JSON API** (`api/bookowl/seller/*`), tuyệt đối không chứa view hay template. Xem `specs/architecture.md` §1.1.
+
+> **Tham chiếu parity:** mã nguồn tham chiếu `SellerCenterPage.tsx` có **10 tab**, **không có thư viện chart**, **không có chart widget**, **không có bộ chọn khoảng thời gian**, và **không có skeleton/loading**. Ba tab `promotions`, `events`, `stats` trong tham chiếu chỉ là placeholder "sắp ra mắt". Spec này bám theo đúng thực tế đó — không tự thêm biểu đồ.
 
 ---
 
 ## 1. Tổng quan Seller Center
 
-| Mục | Route | Mức | Island | Nội dung |
-|---|---|---|---|---|
-| Dashboard | `/seller` | `island` | `bow-dashboard` | Doanh thu, đơn, hiệu suất |
-| Đơn hàng | `/seller/orders` | `island` | `bow-orders` | Quản lý vòng đời đơn |
-| Kho hàng | `/seller/inventory` | `island` | `bow-inventory` | Tồn kho, nhập/xuất, lô cân |
-| Hộp thư | `/seller/inbox` | `live` | `bow-inbox` | Chat đa kênh + đơn nháp |
-| Đăng sách | `/seller/dang-sach` | `island` | `bow-book-form` | Tạo/sửa listing |
-| Đấu giá | `/seller/dau-gia` | `island` | `bow-auction-form` | Tạo & quản lý phiên |
-| BookPress | `/seller/bookpress` | `island` | `bow-press` | Cấu hình subsite |
+| # | Tab id | Nhãn (tiếng Việt) | Route | Icon | Mức | Island | Nội dung |
+|---|---|---|---|---|---|---|---|
+| 1 | `overview` | Tổng Quan | `/seller` | `LayoutDashboard` | `island` | `bow-dashboard` | Metric cards + ô hành động |
+| 2 | `orders` | Quản Lý Đơn Hàng | `/seller/orders` | `ShoppingBag` | `island` | `bow-orders` | Vòng đời đơn, giữ, gộp |
+| 3 | `inventory` | Quản Lý Kho | `/seller/inventory` | `Boxes` | `island` | `bow-inventory` | Tồn kho bán lẻ |
+| 4 | `bulk_inventory` | Nhập Kho Theo Tấn | `/seller/inventory/tons` | `Scale` | `island` | `bow-inventory` | Lô hàng cân (kg/tấn) |
+| 5 | `add_book` | Đăng Sách Mới | `/seller/dang-sach` | `UploadCloud` | `island` | `bow-book-form` | Tạo listing + bài viết |
+| 6 | `messages` | Tin Nhắn Đa Kênh SNS | `/seller/inbox` | `MessageSquare` | `live` | `bow-inbox` | Chat đa kênh + đơn nháp |
+| 7 | `bookpress` | BookPress Domain | `/seller/bookpress` | `Globe` | `island` | `bow-press` | Cấu hình subsite, tên miền |
+| 8 | `promotions` | Combo & Voucher | `/seller/promotions` | `Gift` | `ssr` | — | Placeholder (không có chức năng) |
+| 9 | `events` | Sự Kiện & Hội Sách | `/seller/events` | `Calendar` | `ssr` | — | Placeholder (không có chức năng) |
+| 10 | `stats` | Thống Kê Doanh Thu | `/seller/stats` | `BarChart2` | `ssr` | — | Placeholder (không có chức năng) |
+
+Layout: header có ô tìm kiếm toàn cục (`placeholder="Tìm kiếm kho sách, ISBN, SKU, tác giả..."`, điều hướng `/seller?q=` → `bow-orders`/`bow-inventory`), sidebar trái gồm 10 mục trên. Mỗi mục có `id="seller-sidebar-{tab}"` để test và deep-link.
+
+Badge sidebar (thứ tự ưu tiên khi có nhiều):
+
+| Mục | Badge |
+|---|---|
+| `orders` | `{n_on_hold} giữ` nếu có đơn `on_hold` · `{n_draft} nháp` nếu có đơn `draft` · không badge nếu rỗng |
+| `inventory` | `count = ` tổng số đầu sách trong kho |
+| `bulk_inventory` | Tổng khối lượng nhập chưa xử lý, định dạng `12.8 Tấn` |
+| `messages` | `{n_unread} mới` nếu có tin chưa đọc, ngược lại `SNS` |
+| `bookpress` | `Sub-site` |
+| `stats` / `promotions` / `events` | Không badge |
+
+Ngoài badge, sidebar hiển thị `count` nhỏ ở góc phải cho `orders` (tổng đơn) và `inventory` (tổng đầu sách).
 
 Điều hướng giữa các mục là SSR thuần (đổi URL), giữ đúng nguyên tắc: mọi mục đều xem được khi JavaScript chưa tải xong.
 
 ---
 
-## 2. Dashboard — `⬛` `bow-dashboard`
+## 2. Dashboard (tab `overview`) — `⬛` `bow-dashboard`
 
-### 2.1 Số liệu
-| Nhóm | Chỉ số |
-|---|---|
-| Doanh thu | Hôm nay · 7 ngày · 30 ngày (chỉ tính `delivered`) |
-| Đơn hàng | Mới (`pending`) · đang xử lý · đã giao · hủy |
-| Tin nhắn | Tổng chưa đọc theo từng kênh |
-| Kho | Sắp hết (`available <= 2`) · hết hàng |
-| Đấu giá | Phiên đang mở · lượt đặt giá hôm nay |
+### 2.1 Khối tiêu đề
+- Tiêu đề: `Tổng Quan Hoạt Động Bán Hàng Sub-site`
+- Phụ đề: `Số liệu kinh doanh thời gian thực tại Nhà Sách Phương Nam & BookPress Sub-site`
+- Ba nút hành động (điều hướng sang tab tương ứng):
+  - `Quản Lý Đơn Hàng ({orders.length})` → tab `orders`
+  - `Đăng Sách Mới` → tab `add_book`
+  - `Hộp Thư SNS ({unreadMessagesCount})` → tab `messages`
 
-### 2.2 Biểu đồ
-- Doanh thu theo ngày (sparkline 30 điểm)
-- Cơ cấu doanh thu theo kênh — `Channel` enum, `GROUP BY source`
-- Top sách bán chạy — `TOP 10` theo `SUM(quantity)` trong `bow_order_items`
+### 2.2 Bốn thẻ số liệu
 
-### 2.3 Render
-Shell (tiêu đề, khoảng thời gian chọn) render server-side; số liệu nạp qua `GET /fragment/bookowl/seller/dashboard?range=7d` trả HTML (biểu đồ vẽ bằng CSS/SVG inline — không thêm thư viện chart).
+Grid `2 cột / 4 cột` responsive. Mỗi thẻ: nhãn · icon bo góc · giá trị lớn (`tabular-nums`) · phụ chú thích.
+
+| Nhãn | Icon / màu | Giá trị | Nguồn dữ liệu | Phụ chú thích |
+|---|---|---|---|---|
+| Doanh Thu Tháng | `TrendingUp` / emerald | `18.450.000đ` | Tổng `delivered` trong tháng hiện tại | `↑ 12.5% so với tháng trước` — tính từ `bow_order_items` tháng trước |
+| Sách Đã Bán | `ShoppingBag` / blue | `{n} cuốn` | `SUM(quantity)` của đơn `delivered` | `{n} đơn hoàn tất` |
+| Kho Sản Phẩm | `Boxes` / indigo | `{n} đầu sách` | Số dòng `bow_inventory` còn hiệu lực | Vị trí kệ lấy từ cấu hình seller, không hardcode |
+| Tin Nhắn Đa Kênh | `MessageSquare` / amber | `{n} hội thoại` | `COUNT` từ `bow_conversations` của seller | `{n} tin chưa đọc` |
+
+> Trong mã nguồn tham chiếu, `18.450.000đ`, `248 cuốn`, `32 đơn hoàn tất` và chuỗi `Kệ A1 - D3` đang là **số liệu hardcode**. Bookowl thay bằng truy vấn thật; vị trí kệ đọc từ dữ liệu cấu hình, không để chuỗi tĩnh trong template.
+
+### 2.3 Bốn thẻ hành động
+
+| Thẻ | Nhãn tag | Nội dung | Điều hướng |
+|---|---|---|---|
+| Gradient amber→orange | `Bookowl Drafts` | `Quản Lý Đơn Hàng` — `{n_draft} đơn nháp chờ confirm`, nếu không có thì `{n} đơn từ Sàn Bookowl, BookPress & SNS` | `orders` |
+| Gradient blue→indigo | `Omnichannel SNS` | `Tin Nhắn Đa Kênh SNS` — `Đồng bộ chat Facebook, Instagram, TikTok, Zalo, Shopee...` | `messages` |
+| Nền trắng, viền emerald | `Active SSL` | `BookPress Custom Domain` — tên miền riêng đang dùng | `bookpress` |
+| Nền trắng, viền blue | `{n} mặt hàng` | `Kiểm Kê Kho Hàng` — `In tem mã vạch, xuất Excel và đồng bộ kho các sàn TMĐT` | `inventory` |
+
+### 2.4 Render
+Shell (header, sidebar, khối tiêu đề, bốn thẻ số liệu) render **server-side**. Số liệu và badge nạp qua `GET /api/bookowl/seller/dashboard` trả JSON, island `bow-dashboard` đổ các node `data-bow-metric="revenue|sold|stock|conversations"` và các badge sidebar. Không vẽ biểu đồ, không có thư viện chart, không có bộ chọn khoảng thời thời gian — khớp với tham chiếu.
+
+### 2.5 Ba tab placeholder (`promotions`, `events`, `stats`)
+Giữ nguyên trạng thái của tham chiếu: một card trung tâm nền trắng, icon lớn bo góc, tiêu đề, mô tả, và một nút hành động.
+
+| Tab | Icon | Tiêu đề |
+|---|---|---|
+| `promotions` | `Gift` | `Chương Trình Khuyến Mãi & Voucher Đa Kênh` |
+| `events` | `Calendar` | `Quản Lý Sự Kiện & Hội Sách Định Kỳ` |
+| `stats` | `BarChart2` | `Báo Cáo Doanh Thu Bán Hàng & Chuyển Đổi` |
+
+Mô tả chung: `Công cụ hỗ trợ tăng trưởng doanh số đa nền tảng dành riêng cho đối tác Nhà Sách Phương Nam trên Bookowl Seller Center.` — **thay tên đối tác bằng tên seller hiện tại lấy từ session**, không để chuỗi tĩnh.
+
+Nút hành động: `Xem Kho Sách` → tab `inventory`.
+
+> Nâng cấp `stats` thành báo cáo thật là phạm vi **sau MVP**, cần người dùng duyệt. Không tự thêm vào bản port đầu tiên vì sẽ lệch "giống code tham chiếu".
 
 ---
 
@@ -78,14 +131,16 @@ draft → pending → confirmed → shipping → delivered
 Chuyển trạng thái hợp lệ được kiểm tra ở server (`OrderWorkflow::assertTransition()`); chuyểm sai trả `422` kèm trạng thái hiện tại.
 
 ### 3.3 Danh sách đơn
-Fragment `GET /fragment/bookowl/seller/orders?status=&channel=&q=&page=` trả HTML bảng.
+`GET /api/bookowl/seller/orders?status=&channel=&q=&page=` trả JSON; island `bow-orders` dựng bảng.
 Bộ lọc: trạng thái (chip) · kênh (dropdown) · tìm mã đơn / tên khách · khoảng ngày.
 
 Cột: mã đơn · kênh (badge màu) · khách · số sản phẩm · tổng tiền · trạng thái (chip) · thời gian · thao tác.
 
-Bấm một dòng → island mở **drawer chi tiết** nạp fragment `GET /fragment/bookowl/seller/orders/{id}`. Drawer chứa: thông tin khách, dòng hàng (có snapshot giá), timeline `bow_order_events`, lịch sử hội thoại liên quan, nút hành động theo trạng thái.
+Bấm một dòng → island mở **drawer chi tiết** nạp `GET /api/bookowl/seller/orders/{id}`. Drawer chứa: thông tin khách, dòng hàng (có snapshot giá), timeline `bow_order_events`, lịch sử hội thoại liên quan, nút hành động theo trạng thái.
 
-### 3.4 Giữ đơn — `POST /api/bookowl/orders/{id}/hold`
+> Server luôn lọc theo seller trong session và kiểm `seller.access`; không nhận `seller_id` từ client. Yêu cầu sai seller trả `403`, không trả `404` để tránh dò id.
+
+### 3.4 Giữ đơn — `POST /api/bookowl/seller/orders/{id}/hold`
 ```
 Nhập: hold_until (ngày giữ đến) · hold_reason · hold_notes
       └─ hold_reason ∈ {chờ_gom_đơn, chờ_lương, hẹn_ngày_lấy, chờ_sách_mới_về, khác}
@@ -99,7 +154,7 @@ Hiệu ứng — thực hiện trong **cùng transaction** với đổi trạng 
 
 Khi hết hạn giữ (`bow:orders:expire-hold` cron): tự nhả khoá + chuyển về `pending`, ghi log.
 
-### 3.5 Gộp đơn — `POST /api/bookowl/orders/merge`
+### 3.5 Gộp đơn — `POST /api/bookowl/seller/orders/merge`
 Chỉ gộp đơn cùng `customer_phone` + cùng `seller_id` + trạng thái trong `{draft, pending, on_hold}`.
 ```
 1. Chọn đơn cha
@@ -116,14 +171,14 @@ Không gộp đơn đã `shipping`/`delivered` — server từ chối `409`.
 Nhập `shipping_carrier` (Giao Hỏa Tống, Giao Nhanh, Viettel Post, GHN, đơn vị khác) + `shipping_code` khi chuyển `confirmed → shipping`. Hiển thị nút tra cướng — chỉ là liên kết tra ngoài, không nhúng SDK.
 
 ### 3.7 Xuất hóa đơn
-`GET /fragment/bookowl/seller/orders/{id}/invoice` → HTML hoá đơn tự do, in qua CSS `@media print`. Không tích hợp tổ chức thuế ở MVP; các trường doanh nghiệp lưu ở `bow_stores.contact`.
+`GET /api/bookowl/seller/orders/{id}/invoice` → HTML hoá đơn tự do, in qua CSS `@media print`. Không tích hợp tổ chức thuế ở MVP; các trường doanh nghiệp lưu ở `bow_stores.contact`. Endpoint này trả HTML (không phải JSON) vì được mở trực tiếp bằng `window.print()` / tab mới.
 
 ---
 
 ## 4. Chat đơn hàng đa kênh — mức `live`, island `bow-inbox`
 
 ### 4.1 Danh sách hội thoại
-Fragment `GET /fragment/bookowl/inbox?channel=&q=&unread=` → HTML danh sách. Mỗi dòng:
+`GET /api/bookowl/seller/inbox?channel=&q=&unread=` trả JSON; island `bow-inbox` dựng danh sách. Mỗi dòng:
 - Badge kênh màu (bảng màu ở `data-models.md` §2)
 - Avatar + tên khách + social handle
 - Tin nhắn cuối + thời gian
@@ -134,8 +189,8 @@ Fragment `GET /fragment/bookowl/inbox?channel=&q=&unread=` → HTML danh sách. 
 Island `bow-inbox` giữ 3 phần: danh sách · khung chat · panel thông tin khách.
 
 - Lịch sử tin nhắn: phân biệt `customer` / `seller` / `system`
-- **OrderCard nhúng trong chat** — tin nhắn `message_type='order_card'` render card đơn tương tác (Xác nhận / Giao hàng / Giữ đơn)
-- Gửi tin nhắn: `POST /api/bookowl/conversations/{id}/messages` → chèn tin mới
+- **OrderCard nhúng trong chat** — tin nhắn `message_type='order_card'` render card đơn tương tác (Xác nhận / Giao hàng / Giữ đơn). Card này do **server render** (`fragment/bookowl/orders/{id}/card`) rồi đưa vào khung chat, không phải JSON thuần — vì nó dùng chung component với feed.
+- Gửi tin nhắn: `POST /api/bookowl/seller/conversations/{id}/messages` → chèn tin mới
 - Panel khách: tên, trạng thái online, SĐT, email, địa chỉ, social handle, lịch sử đơn
 
 ### 4.3 Realtime
@@ -230,15 +285,17 @@ Sau khi trích xuất, `TemplateComposer` sinh câu hợp lý để gửi khách
 ## 6. Quản lý kho — `⬛` `bow-inventory`
 
 ### 6.1 Danh sách tồn kho
-Fragment `GET /fragment/bookowl/seller/inventory?q=&low=1` → HTML bảng.
+`GET /api/bookowl/seller/inventory?q=&low=1` trả JSON; island `bow-inventory` dựng bảng.
 Cột: ảnh · tên sách · SKU · tình trạng · tồn (`bow_inventory_items.quantity`) · đã khoá (`reserved_quantity`) · khả dụng · giá · cập nhật.
+
+Tham chiếu có hai sub-tab trong nhóm kho: **bán lẻ** (`inventory`) và **nhập theo tấn** (`bulk_inventory`) — route `/seller/inventory` và `/seller/inventory/tons` (§1). Cùng một island `bow-inventory`, khác `data-bow-mode="retail|tons"`.
 
 ### 6.2 Nhập / xuất hàng
 | Thao tác | Endpoint | Hiệu ứng |
 |---|---|---|
-| Nhập một mã | `POST /api/bookowl/inventory/adjust` | `quantity += delta`, ghi log |
-| Nhập loạt (paste) | `POST /api/bookowl/inventory/bulk` | Parse từng dòng `SKU<TAB>số lượng<TAB>giá`; trả báo cáo dòng lỗi để seller sửa |
-| Sửa giá | `PATCH /api/bookowl/inventory/{id}` | Đồng bộ `pw_post_book.price` |
+| Nhập một mã | `POST /api/bookowl/seller/inventory/adjust` | `quantity += delta`, ghi log |
+| Nhập loạt (paste) | `POST /api/bookowl/seller/inventory/bulk` | Parse từng dòng `SKU<TAB>số lượng<TAB>giá`; trả báo cáo dòng lỗi để seller sửa |
+| Sửa giá | `PATCH /api/bookowl/seller/inventory/{id}` | Đồng bộ `pw_post_book.price` |
 | Xuất sau giao | Tự động | Khi đơn → `delivered`: `stock_total -= locked`, `stock_reserved -= locked` |
 
 Nhập/xuất chỉ đi qua `InventoryService` để giữ invariant: **không bao giờ** để `stock_reserved > stock_total`.
@@ -271,12 +328,15 @@ Danh sách lô render server-side; nhập lô mới qua modal trong island `bow-
 | Cam kết giao | | `post_book.delivery_time` |
 | Mô tả | | `pw_posts.compact_meta.content` |
 
-Submit → `POST /api/bookowl/books` → tạo `pw_posts` + `pw_post_book` + terms + `bow_inventory_items` trong một transaction, phát event `bookowl.book.created`, đưa vào hàng đợi reindex.
+Submit → `POST /api/bookowl/seller/books` → tạo `pw_posts` + `pw_post_book` + terms + `bow_inventory_items` (+ `pw_post_bw_auction` nếu tích §7.3) trong một transaction, phát event `bookowl.book.created`, đưa vào hàng đợi reindex.
 
 ### 7.2 Đăng kèm bài viết
 Tùy chọn: tạo luôn `bw_post` với `action_type='buy_direct'` và BookCard trỏ tới sách vừa tạo → hiện ngay trên feed.
 
-### 7.3 Đăng từ feed
+### 7.3 Đăng kèm phiên đấu giá
+Tùy chọn (checkbox `Tạo thêm phiên đấu giá sách này`, mặc định tắt — khớp tham chiếu). Khi tích, hiện bộ trường §9.1 ngay dưới form, giá khởi điểm mặc định bằng giá bán. Cùng transaction tạo `pw_post_bw_auction`. Không tích ⇒ không tạo phiên.
+
+### 7.4 Đăng từ feed
 Từ island soạn bài (`bookowl/post-composer`), seller gắn sách đã có sẵn qua ô tìm kiếm → post có BookCard + CTA "Đặt Ngay".
 
 ---
@@ -328,29 +388,32 @@ Seller khai báo tên miền → hệ thống tạo bản ghi `bow_store_domains
 
 ---
 
-## 9. Tạo & quản lý phiên đấu giá — `⬛` `bow-auction-form`
+## 9. Phiên đấu giá — tạo từ form Đăng Sách, quản lý ngoài Seller Center
 
-### 9.1 Tạo phiên
-| Trường | Ghi vào |
-|---|---|
-| Sách (chọn từ catalog) | `post_bw_auction.book_id` |
-| Ảnh (nhiều) | attachment |
-| Tình trạng | `condition_tag` |
-| ISBN / NXB | `isbn` / `compact_meta` |
-| Giá khởi điểm | `starting_price` |
-| Bước giá tối thiểu | `min_bid_step` |
-| Giá sàn (tuỳ chọn) | `reserve_price` |
-| Thời gian bắt đầu | `starts_at` |
-| Thời gian kết thúc | `ends_at` |
-| Ghi chú | `seller_note` |
+> **Khác biệt với tham chiếu:** mã nguồn tham chiếu **không có tab đấu giá trong Seller Center**. Đấu giá được tạo từ checkbox `Tạo thêm phiên đấu giá sách này` trong tab `add_book`, và được quản lý ở màn hình `AuctionsView` phía người đọc. Bookowl giữ nguyên mô hình đó; §7.2 mô tả checkbox, `bow-auction` island không nằm trong dashboard.
+
+### 9.1 Tạo phiên (kèm khi đăng sách)
+| Trường | Ghi vào | Bắt buộc |
+|---|---|---|
+| Sách (vừa tạo trong `add_book`) | `post_bw_auction.book_id` | Có |
+| Ảnh (nhiều) | attachment | Không |
+| Tình trạng | `condition_tag` (mặc định lấy từ form đăng sách) | Có |
+| ISBN / NXB | `isbn` / `compact_meta` | Không |
+| Giá khởi điểm | `starting_price` | Có |
+| Bước giá tối thiểu | `min_bid_step` | Có |
+| Giá sàn (tuỳ chọn) | `reserve_price` | Không |
+| Thời gian bắt đầu | `starts_at` | Có |
+| Thời gian kết thúc | `ends_at` | Có |
+| Ghi chú | `seller_note` | Không |
 
 Kiểm tra: `starts_at < ends_at`; `min_bid_step > 0`; `ends_at - starts_at >= 1 giờ`; seller phải sở hữu sách trong catalog.
 Status khởi tạo `draft` → publish chuyển `upcoming` → khi tới `starts_at` chuyển `active`.
+Nếu không tích checkbox, không tạo `bw_auction`.
 
-### 9.2 Danh sách phiên của seller
-Fragment `GET /fragment/bookowl/seller/auctions?status=` → HTML bảng: sách, giá hiện tại / khởi điểm, số lượt đặt, thời gian còn lại, trạng thái, thao tác.
+### 9.2 Danh sách & theo dõi phiên của seller
+Không phải tab Seller Center. Tham chiếu dùng `AuctionsView` ở khu vực người đọc, dữ liệu từ `mockData`. Bookowl đặt ở `/auctions` với island `bow-auction-feed`, lọc `GET /api/bookowl/auctions?status=&mine=1`: sách, giá hiện tại / khởi điểm, số lượt đặt, thời gian còn lại, trạng thái. `mine=1` dùng cho seller xác nhận sách của mình.
 
-### 9.3 Kết thúc & thắng cuộc
+### 9.3 Kết thúc & thắng cuộy
 `php presto bow:auction:settle` (cron mỗi phút):
 1. Khoá phiên `active` có `ends_at <= NOW()` (`FOR UPDATE`)
 2. `current_price < reserve_price` ⇒ huỷ phiên (`status='cancelled'`, ghi chú "Không đạt giá sàn")
@@ -377,9 +440,11 @@ Fragment `GET /fragment/bookowl/seller/auctions?status=` → HTML bảng: sách,
 | Giữ đơn / gộp đơn | ❌ | ✅ | ❌ | ✅ |
 | Chat đơn hàng đa kênh | ❌ | ✅ | ❌ | ✅ |
 | Quản lý kho, lô cân | ❌ | ✅ | ❌ | ✅ |
-| Tạo phiên đấu giá | ❌ | ✅ | ❌ | ✅ |
-| Dashboard thống kê | ❌ | ✅ | ❌ | ✅ |
+| Tạo phiên đấu giá kèm khi đăng sách | ❌ | ✅ | ❌ | ✅ |
+| Xem thống kê doanh thu | ❌ | ❌ | ❌ | ❌ |
 | Cấu hình BookPress | ❌ | ✅ | ❌ | ✅ |
 | Chỉnh trọng số engine AI | ❌ | ❌ | ❌ | ✅ |
 
-Phân quyền thực thi ở hai lớp: middleware `bow.auth` (xác thực) và `bow.capability:<cap>` (kiểm tra capability từ `bow_role_caps`). Kiểm tra thêm "chỉ được sửa đơn của chính mình" (`seller_id` khớp).
+Ba tab `promotions`, `events`, `stats` **không có quyền truy cập chức năng** vì chưa có chức năng (§2.5) — route trả template placeholder cho mọi role, ai vào cũng thấy placeholder. Không gán capability giả.
+
+Phân quyền thực thi ở hai lớp: middleware `bow.auth` (xác thực) và `bow.capability:<cap>` (kiểm tra capability từ `bow_role_caps`). Kiểm tra thêm "chỉ được sửa đơn của chính mình" (`seller_id` khớp). Với endpoint `/api/bookowl/seller/*`, phải thêm middleware `bow.seller` kiểm tra `seller.access` trước khi tới controller — controller không tự tra `seller_id` từ request.
