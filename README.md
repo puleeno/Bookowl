@@ -20,6 +20,7 @@ See [docs/quick-start.md](docs/quick-start.md) for detailed setup.
 | [docs/quick-start.md](docs/quick-start.md) | Local dev setup, common commands |
 | [docs/module-guide.md](docs/module-guide.md) | Module conventions, manifest.json spec |
 | [framework/presto/README.md](framework/presto/README.md) | Business logic structure |
+| [framework/presto/modules/NhanhApiReplacement/README.md](framework/presto/modules/NhanhApiReplacement/README.md) | Nhanh API middleman — endpoint roadmap & status |
 
 ## Project Map
 

@@ -21,7 +21,15 @@
     "autoload": {
         "psr-4": {
             "App\\": "app/",
-            "PrestoWorld\\": "framework/presto/"
+            "PrestoWorld\\": "framework/presto/",
+            "PrestoWorld\\Modules\\": "framework/presto/modules/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/",
+            "PrestoWorld\\Modules\\Ecommerce\\Tests\\": "framework/presto/modules/Ecommerce/tests/",
+            "PrestoWorld\\Modules\\NhanhApiReplacement\\Tests\\": "framework/presto/modules/NhanhApiReplacement/tests/"
         }
     },
     "repositories": [

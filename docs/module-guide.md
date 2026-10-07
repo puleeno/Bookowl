@@ -16,11 +16,28 @@ modules/<module-name>/
 ├── manifest.json          # Module metadata (name, version, deps)
 ├── Module.php             # Entry point — extends Witals\Framework\Module\Module
 ├── src/                   # PHP source (optional, PSR-4 autoloaded)
+├── config/                # Module config (optional — cloned to <root>/config/)
 ├── views/                 # Stempler templates (optional)
 ├── routes/                # Route files (optional)
-├── migrations/            # Database migrations (optional)
+├── migrations/            # Database migrations (optional — cloned to <root>/database/migrations/)
 └── helpers.php            # Global helpers (optional, loaded manually)
 ```
+
+## Module Config & Migrations (Publish)
+
+Module là nơi duy nhất "sở hữu" file config/migrations; runtime vẫn đọc ở thư mục chính
+(`config/`, `database/migrations/`). Sau khi sửa file trong module, clone chúng về thư mục chính:
+
+```
+php witals module:publish            # clone config/ + migrations/ (bỏ qua file đã tồn tại)
+php witals module:publish --force    # ghi đè file đã tồn tại
+php witals module:publish --config   # chỉ config
+php witals module:publish --migrations  # chỉ migrations
+```
+
+File đã tồn tại ở thư mục chính sẽ bị **skip** (tránh đè config môi trường) — dùng `--force`
+khi muốn module thắng. API lập trình: `Witals\Framework\Module\ModulePublisher`
+(`publishConfigs()`, `publishMigrations()`, `publishAll()`).
 
 ## `manifest.json` Conventions
 

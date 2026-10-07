@@ -109,7 +109,43 @@ parameters:
 			path: app/Foundation/Application.php
 
 		-
+			message: '#^Class App\\Http\\Middleware\\AdminAuthMiddleware not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Foundation/Application.php
+
+		-
+			message: '#^Class App\\Http\\Middleware\\CorsMiddleware not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Foundation/Application.php
+
+		-
+			message: '#^Class App\\Http\\Middleware\\LocaleMiddleware not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Foundation/Application.php
+
+		-
+			message: '#^Class App\\Http\\Routing\\Contracts\\RouteRegistryInterface not found\.$#'
+			identifier: class.notFound
+			count: 2
+			path: app/Foundation/Application.php
+
+		-
+			message: '#^Class App\\Providers\\RouteServiceProvider not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Foundation/Application.php
+
+		-
 			message: '#^Class Witals\\Framework\\Contracts\\I18n\\TranslatorFactory not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Foundation/Application.php
+
+		-
+			message: '#^Instantiated class App\\Http\\Mappings\\ConfigMappingPolicy not found\.$#'
 			identifier: class.notFound
 			count: 1
 			path: app/Foundation/Application.php
@@ -129,6 +165,12 @@ parameters:
 		-
 			message: '#^Method App\\Foundation\\Application\:\:setConfigPaths\(\) has parameter \$paths with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
+			count: 1
+			path: app/Foundation/Application.php
+
+		-
+			message: '#^Parameter \#1 \$policy of class App\\Http\\TemplateResolver constructor expects App\\Contracts\\Http\\TemplateMappingPolicy, App\\Http\\Mappings\\ConfigMappingPolicy given\.$#'
+			identifier: argument.type
 			count: 1
 			path: app/Foundation/Application.php
 
@@ -241,12 +283,6 @@ parameters:
 			path: app/Http/Controllers/Admin/MediaController.php
 
 		-
-			message: '#^Cannot call method driverName\(\) on App\\Storage\\CloudStorageManager\|null\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: app/Http/Controllers/Admin/MediaController.php
-
-		-
 			message: '#^Cannot call method getFilename\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 4
@@ -343,9 +379,207 @@ parameters:
 			path: app/Http/Controllers/Admin/MediaController.php
 
 		-
+			message: '#^Cannot access offset ''active'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Cannot access offset ''current_version'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Cannot access offset ''plugin'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Cannot access offset ''slug'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Cannot access offset ''version'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 1
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Parameter \#1 \$json of function json_decode expects string, string\|false given\.$#'
+			identifier: argument.type
+			count: 3
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Parameter \#1 \$params of method Prestoworld\\MarketplaceSdk\\MarketplaceClient\:\:browse\(\) expects array\{type\?\: string, category\?\: string, page\?\: int, per_page\?\: int, search\?\: string\}, array\{type\: mixed, page\: int\<1, max\>, per_page\: 30, search\: mixed\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Parameter \#1 \$pluginName of method PrestoWorld\\Contracts\\Plugin\\PluginStoreInterface\:\:setEnabled\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Parameter \#1 \$slug of method Prestoworld\\MarketplaceSdk\\MarketplaceClient\:\:getDownloadUrl\(\) expects string, mixed given\.$#'
+			identifier: argument.type
+			count: 2
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Parameter \#2 \$version of method Prestoworld\\MarketplaceSdk\\MarketplaceClient\:\:getDownloadUrl\(\) expects string\|null, mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
+			message: '#^Part \$slug \(mixed\) of encapsed string cannot be cast to string\.$#'
+			identifier: encapsedStringPart.nonString
+			count: 1
+			path: app/Http/Controllers/Admin/PluginsController.php
+
+		-
 			message: '#^Call to an undefined method Cycle\\Database\\Query\\SelectQuery\:\:fetch\(\)\.$#'
 			identifier: method.notFound
 			count: 2
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Call to an undefined method Witals\\Framework\\Http\\Request\:\:getBody\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''ID'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''author_id'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''compact_meta'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''content'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''created_at'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''excerpt'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''featured_image'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''id'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''password'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''post_date'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''post_name'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''post_status'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''post_title'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''post_type'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 1
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''slug'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 3
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''status'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 4
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''title'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 3
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot access offset ''visibility'' on mixed\.$#'
+			identifier: offsetAccess.nonOffsetAccessible
+			count: 2
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 2
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\PostsController\:\:categoriesList\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
 			path: app/Http/Controllers/Admin/PostsController.php
 
 		-
@@ -357,6 +591,18 @@ parameters:
 		-
 			message: '#^Method App\\Http\\Controllers\\Admin\\PostsController\:\:getMediaTransformConfig\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Method App\\Http\\Controllers\\Admin\\PostsController\:\:tagsList\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: app/Http/Controllers/Admin/PostsController.php
+
+		-
+			message: '#^Parameter \#1 \$text of method App\\Http\\Controllers\\Admin\\PostsController\:\:slugify\(\) expects string, mixed given\.$#'
+			identifier: argument.type
 			count: 1
 			path: app/Http/Controllers/Admin/PostsController.php
 
@@ -485,6 +731,42 @@ parameters:
 			identifier: argument.type
 			count: 2
 			path: app/Http/Controllers/Admin/UsersController.php
+
+		-
+			message: '#^Call to method dispatch\(\) on an unknown class App\\Http\\Routing\\Contracts\\RouterInterface\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Http/Kernel.php
+
+		-
+			message: '#^Parameter \$router of method App\\Http\\Kernel\:\:__construct\(\) has invalid type App\\Http\\Routing\\Contracts\\RouterInterface\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Http/Kernel.php
+
+		-
+			message: '#^Property App\\Http\\Kernel\:\:\$router has unknown class App\\Http\\Routing\\Contracts\\RouterInterface as its type\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Http/Kernel.php
+
+		-
+			message: '#^Call to method match\(\) on an unknown class App\\Contracts\\Http\\TemplateMappingPolicy\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Http/TemplateResolver.php
+
+		-
+			message: '#^Parameter \$policy of method App\\Http\\TemplateResolver\:\:__construct\(\) has invalid type App\\Contracts\\Http\\TemplateMappingPolicy\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Http/TemplateResolver.php
+
+		-
+			message: '#^Property App\\Http\\TemplateResolver\:\:\$policy has unknown class App\\Contracts\\Http\\TemplateMappingPolicy as its type\.$#'
+			identifier: class.notFound
+			count: 1
+			path: app/Http/TemplateResolver.php
 
 		-
 			message: '#^Method App\\Services\\ContentRenderer\:\:render\(\) has parameter \$post with no value type specified in iterable type array\.$#'
@@ -743,84 +1025,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 3
 			path: app/Storage/S3StorageProvider.php
-
-		-
-			message: '#^Cannot call method get\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 3
-			path: framework/presto/Bridge/WordPress/BridgeServiceProvider.php
-
-		-
-			message: '#^Cannot call method getTablePrefix\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: framework/presto/Bridge/WordPress/BridgeServiceProvider.php
-
-		-
-			message: '#^Cannot call method has\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: framework/presto/Bridge/WordPress/BridgeServiceProvider.php
-
-		-
-			message: '#^Cannot call method hasDatabaseConfig\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
-			path: framework/presto/Bridge/WordPress/BridgeServiceProvider.php
-
-		-
-			message: '#^Cannot cast mixed to int\.$#'
-			identifier: cast.int
-			count: 1
-			path: framework/presto/Bridge/WordPress/WordPressConfig.php
-
-		-
-			message: '#^Method PrestoWorld\\Bridge\\WordPress\\WordPressConfig\:\:__construct\(\) has parameter \$config with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: framework/presto/Bridge/WordPress/WordPressConfig.php
-
-		-
-			message: '#^Method PrestoWorld\\Bridge\\WordPress\\WordPressConfig\:\:fromArray\(\) has parameter \$config with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: framework/presto/Bridge/WordPress/WordPressConfig.php
-
-		-
-			message: '#^Method PrestoWorld\\Bridge\\WordPress\\WordPressConfig\:\:getDatabaseHost\(\) should return string but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: framework/presto/Bridge/WordPress/WordPressConfig.php
-
-		-
-			message: '#^Method PrestoWorld\\Bridge\\WordPress\\WordPressConfig\:\:getDatabaseName\(\) should return string\|null but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: framework/presto/Bridge/WordPress/WordPressConfig.php
-
-		-
-			message: '#^Method PrestoWorld\\Bridge\\WordPress\\WordPressConfig\:\:getDatabasePassword\(\) should return string but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: framework/presto/Bridge/WordPress/WordPressConfig.php
-
-		-
-			message: '#^Method PrestoWorld\\Bridge\\WordPress\\WordPressConfig\:\:getDatabaseUser\(\) should return string but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: framework/presto/Bridge/WordPress/WordPressConfig.php
-
-		-
-			message: '#^Method PrestoWorld\\Bridge\\WordPress\\WordPressConfig\:\:getTablePrefix\(\) should return string but returns mixed\.$#'
-			identifier: return.type
-			count: 1
-			path: framework/presto/Bridge/WordPress/WordPressConfig.php
-
-		-
-			message: '#^Method PrestoWorld\\Bridge\\WordPress\\WordPressConfig\:\:toArray\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: framework/presto/Bridge/WordPress/WordPressConfig.php
 
 		-
 			message: '#^Method PrestoWorld\\Contracts\\Admin\\AdminBar\\AdminBarContext\:\:getItems\(\) return type has no value type specified in iterable type array\.$#'
@@ -1117,15 +1321,15 @@ parameters:
 			path: framework/presto/Contracts/Theme/ThemeEngineInterface.php
 
 		-
-			message: '#^Call to an undefined method Cycle\\Database\\Query\\SelectQuery\:\:fetch\(\)\.$#'
-			identifier: method.notFound
-			count: 2
-			path: framework/presto/Database/SchemaMigrationManager.php
-
-		-
 			message: '#^Call to an undefined method Cycle\\Database\\TableInterface\:\:getSchema\(\)\.$#'
 			identifier: method.notFound
 			count: 1
+			path: framework/presto/Database/SchemaMigrationManager.php
+
+		-
+			message: '#^Cannot cast mixed to int\.$#'
+			identifier: cast.int
+			count: 2
 			path: framework/presto/Database/SchemaMigrationManager.php
 
 		-
@@ -1279,12 +1483,6 @@ parameters:
 			path: framework/presto/Foundation/Providers/DatabaseServiceProvider.php
 
 		-
-			message: '#^Parameter \$password of class Cycle\\Database\\Config\\MySQL\\TcpConnectionConfig constructor expects non\-empty\-string\|null, string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: framework/presto/Foundation/Providers/DatabaseServiceProvider.php
-
-		-
 			message: '#^Parameter \$port of class Cycle\\Database\\Config\\MySQL\\TcpConnectionConfig constructor expects int\<1, max\>\|numeric\-string, int given\.$#'
 			identifier: argument.type
 			count: 1
@@ -1292,12 +1490,6 @@ parameters:
 
 		-
 			message: '#^Parameter \$port of class Cycle\\Database\\Config\\Postgres\\TcpConnectionConfig constructor expects int\<1, max\>\|numeric\-string, int given\.$#'
-			identifier: argument.type
-			count: 1
-			path: framework/presto/Foundation/Providers/DatabaseServiceProvider.php
-
-		-
-			message: '#^Parameter \$user of class Cycle\\Database\\Config\\MySQL\\TcpConnectionConfig constructor expects non\-empty\-string\|null, string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: framework/presto/Foundation/Providers/DatabaseServiceProvider.php
@@ -1462,6 +1654,12 @@ parameters:
 			message: '#^Cannot call method syncModule\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
+			path: framework/presto/Plugin/PluginManager.php
+
+		-
+			message: '#^Class App\\Foundation\\Database\\ModuleSchemaManager not found\.$#'
+			identifier: class.notFound
+			count: 2
 			path: framework/presto/Plugin/PluginManager.php
 
 		-
@@ -1663,9 +1861,9 @@ parameters:
 			path: framework/presto/Plugin/PluginManifest.php
 
 		-
-			message: '#^Cannot call method loadEnabledPlugins\(\) on mixed\.$#'
-			identifier: method.nonObject
-			count: 1
+			message: '#^Call to an undefined method PrestoWorld\\Plugin\\PluginServiceProvider\:\:singleton\(\)\.$#'
+			identifier: method.notFound
+			count: 9
 			path: framework/presto/Plugin/PluginServiceProvider.php
 
 		-
@@ -2299,12 +2497,6 @@ parameters:
 			path: framework/presto/modules/ClassicTheme/Console/GenerateStubsCommand.php
 
 		-
-			message: '#^Anonymous function has an unused use \$themePath\.$#'
-			identifier: closure.unusedUse
-			count: 1
-			path: framework/presto/modules/ClassicTheme/FunctionsLoader.php
-
-		-
 			message: '#^Property PrestoWorld\\Modules\\ClassicTheme\\FunctionsLoader\:\:\$loadedFiles type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -2483,12 +2675,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: framework/presto/modules/ClassicTheme/TemplateHierarchy.php
-
-		-
-			message: '#^Anonymous function has an unused use \$themePath\.$#'
-			identifier: closure.unusedUse
-			count: 1
-			path: framework/presto/modules/ClassicTheme/TemplateLoader.php
 
 		-
 			message: '#^Method PrestoWorld\\Modules\\ClassicTheme\\TemplateLoader\:\:findFirst\(\) has parameter \$candidates with no value type specified in iterable type array\.$#'
@@ -2909,6 +3095,1002 @@ parameters:
 			identifier: cast.string
 			count: 1
 			path: framework/presto/modules/ClassicTheme/Transformers/Functions/WpStripAllTagsTransformer.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:findProduct\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:findShareLink\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:orders\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:orders\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:orders\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:publishers\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:publishers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:saveOrder\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:saveProduct\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:savePublisher\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:saveShareLink\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:searchProducts\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:searchProducts\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AffiliateRepositoryInterface\:\:searchProducts\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AffiliateRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AuthRepositoryInterface\:\:findApplication\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AuthRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\AuthRepositoryInterface\:\:findToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/AuthRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\CustomerRepositoryInterface\:\:find\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/CustomerRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\CustomerRepositoryInterface\:\:save\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/CustomerRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\CustomerRepositoryInterface\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/CustomerRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\CustomerRepositoryInterface\:\:search\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/CustomerRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\CustomerRepositoryInterface\:\:search\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/CustomerRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\CustomerRepositoryInterface\:\:search\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/CustomerRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\OrderRepositoryInterface\:\:find\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/OrderRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\OrderRepositoryInterface\:\:save\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/OrderRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\OrderRepositoryInterface\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/OrderRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\OrderRepositoryInterface\:\:search\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/OrderRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\OrderRepositoryInterface\:\:search\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/OrderRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\OrderRepositoryInterface\:\:search\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/OrderRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\OrderRepositoryInterface\:\:sources\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/OrderRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ProductRepositoryInterface\:\:find\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ProductRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ProductRepositoryInterface\:\:save\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ProductRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ProductRepositoryInterface\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ProductRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ProductRepositoryInterface\:\:search\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ProductRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ProductRepositoryInterface\:\:search\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ProductRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ProductRepositoryInterface\:\:search\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ProductRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShipDirectoryRepositoryInterface\:\:carriers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShipDirectoryRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShipDirectoryRepositoryInterface\:\:locations\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShipDirectoryRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShipDirectoryRepositoryInterface\:\:saveCarriers\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShipDirectoryRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShipDirectoryRepositoryInterface\:\:saveLocations\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShipDirectoryRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShipmentRepositoryInterface\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShipmentRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShipmentRepositoryInterface\:\:create\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShipmentRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShipmentRepositoryInterface\:\:find\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShipmentRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShipmentRepositoryInterface\:\:update\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShipmentRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShippingDirectoryRepositoryInterface\:\:carriers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShippingDirectoryRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShippingDirectoryRepositoryInterface\:\:locations\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShippingDirectoryRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShippingDirectoryRepositoryInterface\:\:saveCarriers\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShippingDirectoryRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\ShippingDirectoryRepositoryInterface\:\:saveLocations\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/ShippingDirectoryRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\SyncCursorRepositoryInterface\:\:get\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/SyncCursorRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\SyncCursorRepositoryInterface\:\:set\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/SyncCursorRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\VpageRepositoryInterface\:\:conversations\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/VpageRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\VpageRepositoryInterface\:\:conversations\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/VpageRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\VpageRepositoryInterface\:\:conversations\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/VpageRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\VpageRepositoryInterface\:\:messages\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/VpageRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\VpageRepositoryInterface\:\:messages\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/VpageRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\VpageRepositoryInterface\:\:messages\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/VpageRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\VpageRepositoryInterface\:\:pages\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/VpageRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\VpageRepositoryInterface\:\:saveConversation\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/VpageRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\VpageRepositoryInterface\:\:saveMessage\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/VpageRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\VpageRepositoryInterface\:\:savePage\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/VpageRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\WebhookRepositoryInterface\:\:dueOutbox\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/WebhookRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\WebhookRepositoryInterface\:\:enqueue\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/WebhookRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\WebhookRepositoryInterface\:\:pendingEvents\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/WebhookRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Contracts\\WebhookRepositoryInterface\:\:storeEvent\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Contracts/WebhookRepositoryInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Module\:\:__construct\(\) has parameter \$metadata with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Module.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Services\\NhanhClient\:\:checkAccessToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Services/NhanhClient.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Services\\NhanhClient\:\:getAccessToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Services/NhanhClient.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Services\\NhanhClient\:\:post\(\) has parameter \$body with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Services/NhanhClient.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Services\\NhanhClient\:\:post\(\) has parameter \$headers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Services/NhanhClient.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Services\\NhanhClient\:\:post\(\) has parameter \$query with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Services/NhanhClient.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Services\\NhanhClient\:\:post\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Services/NhanhClient.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\AbstractDirectoryRepository\:\:carriers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/AbstractDirectoryRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\AbstractDirectoryRepository\:\:locations\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/AbstractDirectoryRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\AbstractDirectoryRepository\:\:saveCarriers\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/AbstractDirectoryRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\AbstractDirectoryRepository\:\:saveLocations\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/AbstractDirectoryRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\AbstractRepository\:\:camel\(\) has parameter \$row with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/AbstractRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\AbstractRepository\:\:camel\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/AbstractRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\AbstractRepository\:\:decode\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/AbstractRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\AbstractRepository\:\:decoded\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/AbstractRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\AbstractRepository\:\:rows\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/AbstractRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:applyOrderCursor\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:applyOrderCursor\(\) has parameter \$query with no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:applyOrderFilters\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:applyOrderFilters\(\) has parameter \$query with no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:applyProductFilters\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:applyProductFilters\(\) has parameter \$query with no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:applyProductFilters\(\) return type has no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:findProduct\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:findShareLink\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:orders\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:orders\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:orders\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:payloadOrCamel\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:productOrdering\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:productOrdering\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:publishers\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:publishers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:saveOrder\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:saveProduct\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:savePublisher\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:saveShareLink\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:searchProducts\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:searchProducts\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Affiliate\\AffiliateRepository\:\:searchProducts\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Affiliate/AffiliateRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Common\\AuthRepository\:\:findApplication\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Common/AuthRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Common\\AuthRepository\:\:findToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Common/AuthRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Common\\SyncCursorRepository\:\:get\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Common/SyncCursorRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Common\\SyncCursorRepository\:\:set\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Common/SyncCursorRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Common\\WebhookRepository\:\:dueOutbox\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Common/WebhookRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Common\\WebhookRepository\:\:enqueue\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Common/WebhookRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Common\\WebhookRepository\:\:pendingEvents\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Common/WebhookRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Common\\WebhookRepository\:\:storeEvent\(\) has parameter \$payload with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Common/WebhookRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:applyFilters\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:applyFilters\(\) has parameter \$query with no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:applyFilters\(\) return type has no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:find\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:ordering\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:ordering\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:save\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:search\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:search\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\CustomerRepository\:\:search\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/CustomerRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:applyFilters\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:applyFilters\(\) has parameter \$query with no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:applyFilters\(\) return type has no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:baseQuery\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:baseQuery\(\) return type has no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:find\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:ordering\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:ordering\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:save\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:search\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:search\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:search\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:sources\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\OrderRepository\:\:total\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/OrderRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:applyFilters\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:applyFilters\(\) has parameter \$query with no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:applyFilters\(\) return type has no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:find\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:ordering\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:ordering\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:save\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:search\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:search\(\) has parameter \$sort with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Pos\\ProductRepository\:\:search\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Pos/ProductRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Ship\\ShipmentRepository\:\:create\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Ship/ShipmentRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Ship\\ShipmentRepository\:\:create\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Ship/ShipmentRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Ship\\ShipmentRepository\:\:find\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Ship/ShipmentRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Ship\\ShipmentRepository\:\:update\(\) has parameter \$fields with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Ship/ShipmentRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:applyConversationFilters\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:applyConversationFilters\(\) has parameter \$query with no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:applyCursor\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:applyCursor\(\) has parameter \$query with no value type specified in iterable type Cycle\\Database\\Query\\SelectQuery\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:conversations\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:conversations\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:conversations\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:messages\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:messages\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:messages\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:pages\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:saveConversation\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:saveMessage\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\Ecommerce\\Storage\\Vpage\\VpageRepository\:\:savePage\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/Ecommerce/Storage/Vpage/VpageRepository.php
 
 		-
 			message: '#^Cannot call method compile\(\) on mixed\.$#'
@@ -3511,6 +4693,816 @@ parameters:
 			path: framework/presto/modules/Gutenberg/Theme/ThemeJson.php
 
 		-
+			message: '#^Access to constant PRIORITY_MODULE on an unknown class App\\Http\\Routing\\Contracts\\RouteRegistryInterface\.$#'
+			identifier: class.notFound
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Module.php
+
+		-
+			message: '#^Cannot call method addRoute\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Module.php
+
+		-
+			message: '#^Class App\\Http\\Routing\\Contracts\\RouteRegistryInterface not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Module.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Module\:\:__construct\(\) has parameter \$metadata with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Module.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Auth\\Authenticator\:\:authenticate\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Auth/Authenticator.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Auth\\Authenticator\:\:checkToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Auth/Authenticator.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Auth\\Authenticator\:\:issueToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Auth/Authenticator.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Auth\\RateLimiter\:\:check\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Auth/RateLimiter.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Auth\\RateLimiter\:\:limited\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Auth/RateLimiter.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Dispatcher\:\:respond\(\) has parameter \$envelope with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Dispatcher.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Dispatcher\:\:respond\(\) has parameter \$headers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Dispatcher.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Endpoint\:\:__construct\(\) has parameter \$extra with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Endpoint.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\EndpointCatalog\:\:affiliate\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/EndpointCatalog.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\EndpointCatalog\:\:all\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/EndpointCatalog.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\EndpointCatalog\:\:hosts\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/EndpointCatalog.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\EndpointCatalog\:\:pos\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/EndpointCatalog.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\EndpointCatalog\:\:ship\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/EndpointCatalog.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\EndpointCatalog\:\:vpage\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/EndpointCatalog.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Envelope\:\:error\(\) has parameter \$messages with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Envelope.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Envelope\:\:error\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Envelope.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Envelope\:\:list\(\) has parameter \$extra with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Envelope.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Envelope\:\:list\(\) has parameter \$items with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Envelope.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Envelope\:\:list\(\) has parameter \$paginator with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Envelope.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Envelope\:\:list\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Envelope.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Envelope\:\:success\(\) has parameter \$messages with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Envelope.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Envelope\:\:success\(\) has parameter \$paginator with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Envelope.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Envelope\:\:success\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Envelope.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Guard\\GuardViolation\:\:__construct\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Guard/GuardViolation.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Guard\\GuardViolation\:\:__construct\(\) has parameter \$headers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Guard/GuardViolation.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Guard\\GuardViolation\:\:__construct\(\) has parameter \$messages with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Guard/GuardViolation.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Guard\\GuardViolation\:\:envelope\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Guard/GuardViolation.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:items\(\) has parameter \$rows with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:items\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:listEnvelope\(\) has parameter \$extra with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:listEnvelope\(\) has parameter \$items with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:listEnvelope\(\) has parameter \$paginator with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:listEnvelope\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:options\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:page\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:page\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:unwrap\(\) has parameter \$item with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AbstractHandler\:\:unwrap\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AbstractHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Affiliate\\OrderHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Affiliate/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Affiliate\\OrderHandler\:\:last\(\) has parameter \$row with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Affiliate/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Affiliate\\OrderHandler\:\:last\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Affiliate/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Affiliate\\OrderHandler\:\:normalizeFilters\(\) has parameter \$filters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Affiliate/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Affiliate\\OrderHandler\:\:normalizeFilters\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Affiliate/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Affiliate\\ProductHandler\:\:getId\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Affiliate/ProductHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Affiliate\\ProductHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Affiliate/ProductHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Affiliate\\ProductHandler\:\:search\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Affiliate/ProductHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Affiliate\\PublisherHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Affiliate/PublisherHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Affiliate\\ShareLinkHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Affiliate/ShareLinkHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AppHandler\:\:checkAccessToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AppHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AppHandler\:\:getAccessToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AppHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\AppHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/AppHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\HandlerInterface\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/HandlerInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\NotImplementedHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/NotImplementedHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\CustomerHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/CustomerHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\CustomerHandler\:\:list\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/CustomerHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\CustomerHandler\:\:normalize\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/CustomerHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\CustomerHandler\:\:normalize\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/CustomerHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\CustomerHandler\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/CustomerHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\OrderHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\OrderHandler\:\:list\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\OrderHandler\:\:normalize\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\OrderHandler\:\:normalize\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\OrderHandler\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\OrderHandler\:\:source\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\OrderHandler\:\:unwrappedOrder\(\) has parameter \$order with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\OrderHandler\:\:unwrappedOrder\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/OrderHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\ProductHandler\:\:detail\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/ProductHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\ProductHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/ProductHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\ProductHandler\:\:list\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/ProductHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\ProductHandler\:\:save\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/ProductHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\ShippingHandler\:\:carrier\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/ShippingHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\ShippingHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/ShippingHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Pos\\ShippingHandler\:\:location\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Pos/ShippingHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\CarrierHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/CarrierHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\LocationHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/LocationHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\RateHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/RateHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\RateHandler\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/RateHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\RateHandler\:\:query\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/RateHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\RateHandler\:\:relay\(\) has parameter \$envelope with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/RateHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\RateHandler\:\:relay\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/RateHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\ShipmentHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/ShipmentHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\ShipmentHandler\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/ShipmentHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\ShipmentHandler\:\:query\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/ShipmentHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Ship\\ShipmentHandler\:\:store\(\) has parameter \$envelope with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Ship/ShipmentHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Vpage\\ConversationHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Vpage/ConversationHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Vpage\\ConversationHandler\:\:last\(\) has parameter \$row with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Vpage/ConversationHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Vpage\\ConversationHandler\:\:last\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Vpage/ConversationHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Vpage\\ConversationHandler\:\:list\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Vpage/ConversationHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Vpage\\ConversationHandler\:\:messages\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Vpage/ConversationHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Vpage\\CustomerHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Vpage/CustomerHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Handler\\Vpage\\PageHandler\:\:handle\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Handler/Vpage/PageHandler.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\NhanhRequest\:\:__construct\(\) has parameter \$body with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/NhanhRequest.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\NhanhRequest\:\:__construct\(\) has parameter \$extra with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/NhanhRequest.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\NhanhRequest\:\:__construct\(\) has parameter \$headers with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/NhanhRequest.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\NhanhRequest\:\:__construct\(\) has parameter \$query with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/NhanhRequest.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\NhanhRequest\:\:filters\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/NhanhRequest.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\AbstractKeysetPaginationStrategy\:\:decodeToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/AbstractKeysetPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\AbstractKeysetPaginationStrategy\:\:encodeToken\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/AbstractKeysetPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\AbstractKeysetPaginationStrategy\:\:next\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/AbstractKeysetPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\AbstractPaginationStrategy\:\:options\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/AbstractPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\ArrayCursorPaginationStrategy\:\:cursor\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/ArrayCursorPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\ArrayCursorPaginationStrategy\:\:decodeToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/ArrayCursorPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\ArrayCursorPaginationStrategy\:\:encodeToken\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/ArrayCursorPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\OffsetPaginationStrategy\:\:cursor\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/OffsetPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\OffsetPaginationStrategy\:\:next\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/OffsetPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\PaginationStrategyInterface\:\:cursor\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/PaginationStrategyInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\PaginationStrategyInterface\:\:next\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/PaginationStrategyInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\PaginationStrategyInterface\:\:options\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/PaginationStrategyInterface.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\StringCursorPaginationStrategy\:\:cursor\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/StringCursorPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\StringCursorPaginationStrategy\:\:decodeToken\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/StringCursorPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\Pagination\\StringCursorPaginationStrategy\:\:encodeToken\(\) has parameter \$cursor with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/Pagination/StringCursorPaginationStrategy.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\RequestParser\:\:__construct\(\) has parameter \$hostPrefixes with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/RequestParser.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\RequestParser\:\:decodeBody\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/RequestParser.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhApiReplacement\\Server\\RequestParser\:\:headers\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhApiReplacement/Server/RequestParser.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Console\\NhanhSyncCommand\:\:handle\(\) has parameter \$args with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Console/NhanhSyncCommand.php
+
+		-
+			message: '#^Property PrestoWorld\\Modules\\NhanhSync\\Console\\NhanhSyncCommand\:\:\$options type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Console/NhanhSyncCommand.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Console\\WebhookDispatchCommand\:\:handle\(\) has parameter \$args with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Console/WebhookDispatchCommand.php
+
+		-
+			message: '#^Property PrestoWorld\\Modules\\NhanhSync\\Console\\WebhookDispatchCommand\:\:\$options type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Console/WebhookDispatchCommand.php
+
+		-
+			message: '#^Access to constant PRIORITY_MODULE on an unknown class App\\Http\\Routing\\Contracts\\RouteRegistryInterface\.$#'
+			identifier: class.notFound
+			count: 1
+			path: framework/presto/modules/NhanhSync/Module.php
+
+		-
+			message: '#^Cannot call method addRoute\(\) on mixed\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: framework/presto/modules/NhanhSync/Module.php
+
+		-
+			message: '#^Class App\\Http\\Routing\\Contracts\\RouteRegistryInterface not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: framework/presto/modules/NhanhSync/Module.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Module\:\:__construct\(\) has parameter \$metadata with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Module.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Sync\\AbstractPuller\:\:credentials\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Sync/AbstractPuller.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Sync\\AbstractPuller\:\:filters\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Sync/AbstractPuller.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Sync\\AbstractPuller\:\:itemsFrom\(\) has parameter \$data with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Sync/AbstractPuller.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Sync\\AbstractPuller\:\:itemsFrom\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Sync/AbstractPuller.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Sync\\AbstractPuller\:\:save\(\) has parameter \$item with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Sync/AbstractPuller.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Sync\\OrderPuller\:\:filters\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Sync/OrderPuller.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Sync\\OrderPuller\:\:save\(\) has parameter \$item with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Sync/OrderPuller.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Sync\\ProductPuller\:\:filters\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Sync/ProductPuller.php
+
+		-
+			message: '#^Method PrestoWorld\\Modules\\NhanhSync\\Sync\\ProductPuller\:\:save\(\) has parameter \$item with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: framework/presto/modules/NhanhSync/Sync/ProductPuller.php
+
+		-
 			message: '#^Cannot call method register\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
@@ -3904,6 +5896,12 @@ parameters:
 			message: '#^Cannot call method report\(\) on mixed\.$#'
 			identifier: method.nonObject
 			count: 1
+			path: framework/witals/src/Application.php
+
+		-
+			message: '#^Class App\\Http\\Routing\\Contracts\\RouteRegistryInterface not found\.$#'
+			identifier: class.notFound
+			count: 2
 			path: framework/witals/src/Application.php
 
 		-
@@ -4587,6 +6585,18 @@ parameters:
 		-
 			message: '#^Cannot call method syncModule\(\) on mixed\.$#'
 			identifier: method.nonObject
+			count: 1
+			path: framework/witals/src/Console/SchemaSyncCommand.php
+
+		-
+			message: '#^Class App\\Foundation\\Database\\ModuleSchemaManager not found\.$#'
+			identifier: class.notFound
+			count: 1
+			path: framework/witals/src/Console/SchemaSyncCommand.php
+
+		-
+			message: '#^Class App\\Foundation\\Module\\ModuleManager not found\.$#'
+			identifier: class.notFound
 			count: 1
 			path: framework/witals/src/Console/SchemaSyncCommand.php
 
@@ -7285,6 +9295,12 @@ parameters:
 			path: framework/witals/src/Module/ModuleManager.php
 
 		-
+			message: '#^Parameter \$registry of method Witals\\Framework\\Module\\ModuleManager\:\:registerModuleRoutes\(\) has invalid type App\\Http\\Routing\\Contracts\\RouteRegistryInterface\.$#'
+			identifier: class.notFound
+			count: 1
+			path: framework/witals/src/Module/ModuleManager.php
+
+		-
 			message: '#^Method Witals\\Framework\\Module\\ModuleManifest\:\:autoload\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
@@ -7405,8 +9421,20 @@ parameters:
 			path: framework/witals/src/Module/ModuleManifest.php
 
 		-
+			message: '#^Access to constant PRIORITY_MODULE on an unknown class App\\Http\\Routing\\Contracts\\RouteRegistryInterface\.$#'
+			identifier: class.notFound
+			count: 1
+			path: framework/witals/src/Module/ModuleRouter.php
+
+		-
 			message: '#^Anonymous function has an unused use \$moduleName\.$#'
 			identifier: closure.unusedUse
+			count: 1
+			path: framework/witals/src/Module/ModuleRouter.php
+
+		-
+			message: '#^Call to method addRoute\(\) on an unknown class App\\Http\\Routing\\Contracts\\RouteRegistryInterface\.$#'
+			identifier: class.notFound
 			count: 1
 			path: framework/witals/src/Module/ModuleRouter.php
 
@@ -7461,6 +9489,12 @@ parameters:
 		-
 			message: '#^Parameter \#2 \$method of function method_exists expects string, mixed given\.$#'
 			identifier: argument.type
+			count: 1
+			path: framework/witals/src/Module/ModuleRouter.php
+
+		-
+			message: '#^Parameter \$registry of method Witals\\Framework\\Module\\ModuleRouter\:\:registerModuleRoutes\(\) has invalid type App\\Http\\Routing\\Contracts\\RouteRegistryInterface\.$#'
+			identifier: class.notFound
 			count: 1
 			path: framework/witals/src/Module/ModuleRouter.php
 

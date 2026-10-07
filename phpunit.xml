@@ -10,6 +10,12 @@
         <testsuite name="Feature">
             <directory suffix="Test.php">./tests/Feature</directory>
         </testsuite>
+        <testsuite name="NhanhApiReplacement">
+            <directory suffix="Test.php">./framework/presto/modules/NhanhApiReplacement/tests</directory>
+        </testsuite>
+        <testsuite name="Ecommerce">
+            <directory suffix="Test.php">./framework/presto/modules/Ecommerce/tests</directory>
+        </testsuite>
     </testsuites>
     <php>
         <env name="APP_ENV" value="testing"/>

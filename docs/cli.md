@@ -189,6 +189,14 @@ Discover và cache module routes để tối ưu hiệu năng.
 php presto module:discover
 ```
 
+### `module:publish`
+Clone `config/` và `migrations/` của các module về thư mục chính (`config/`, `database/migrations/`).
+File đã tồn tại sẽ bị bỏ qua unless `--force`.
+
+```
+php witals module:publish [--force] [--config] [--migrations]
+```
+
 ### `make:module`
 Tạo module mới với cấu trúc manifest.json.
 

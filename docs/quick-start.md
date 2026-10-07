@@ -43,6 +43,7 @@ docs/             → Developer documentation
 | `php witals serve`               | Start dev server               |
 | `php witals cache:clear`         | Clear framework caches         |
 | `php witals make:module <name>`  | Scaffold a new module          |
+| `php witals module:publish`      | Clone module config/migrations |
 | `php witals components:scan`     | Scan WP components             |
 | `./vendor/bin/phpunit`           | Run tests                      |
 

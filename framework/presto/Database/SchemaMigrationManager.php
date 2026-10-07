@@ -104,11 +104,7 @@ class SchemaMigrationManager
     {
         $this->ensureMigrationsTable();
 
-        $lastBatch = $this->db->select('MAX(batch) as batch')
-            ->from(self::MIGRATIONS_TABLE)
-            ->fetch();
-
-        $batch = (int) ($lastBatch['batch'] ?? 0);
+        $batch = ((int) $this->db->select('batch')->from(self::MIGRATIONS_TABLE)->max('batch')) + 0;
         if ($batch === 0) {
             return [];
         }
@@ -139,10 +135,6 @@ class SchemaMigrationManager
 
     private function getNextBatch(): int
     {
-        $lastBatch = $this->db->select('MAX(batch) as batch')
-            ->from(self::MIGRATIONS_TABLE)
-            ->fetch();
-
-        return ((int) ($lastBatch['batch'] ?? 0)) + 1;
+        return ((int) $this->db->select('batch')->from(self::MIGRATIONS_TABLE)->max('batch')) + 1;
     }
 }
