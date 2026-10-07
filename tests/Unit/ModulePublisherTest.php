@@ -55,7 +55,6 @@ class ModulePublisherTest extends TestCase
             [
                 $this->app->basePath('modules'),
                 $this->app->basePath('framework/witals/modules'),
-                $this->app->basePath('framework/presto/modules'),
             ],
             $defaulted->modulePaths(),
         );

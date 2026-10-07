@@ -208,7 +208,7 @@ php presto make:module <name> [--presto]
 - `name` — Tên module (ví dụ: `Blog`)
 
 **Options:**
-- `--presto` — Tạo trong `framework/presto/modules/`
+- `--presto` — Tạo trong `modules/`
 - (thiếu `--presto` sẽ tạo trong `framework/witals/modules/`)
 
 ### `make:block`
@@ -243,7 +243,7 @@ Tạo `wp-stubs.php` từ transformer definitions.
 php presto presto:generate-stubs
 ```
 
-File được tạo tại `framework/presto/modules/ClassicTheme/wp-stubs.php`.
+File được tạo tại `modules/ClassicTheme/wp-stubs.php`.
 
 ---
 

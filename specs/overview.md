@@ -190,7 +190,7 @@ Bookowl không phải một khối code lớn. Nó là **ba lớp** với ranh g
 
 | Lớp / Repo | Nội dung | Quy tắc |
 |---|---|---|
-| **PrestoCMS** — `framework/witals`, `framework/presto/modules` | Container, HTTP, module manager, Schema, Gutenberg, Search, Admin | Sạch tuyệt đối: không có khái niệm sách/đơn/seller. Không `use Bookowl\` |
+| **PrestoCMS** — `framework/witals`, `modules` | Container, HTTP, module manager, Schema, Gutenberg, Search, Admin | Sạch tuyệt đối: không có khái niệm sách/đơn/seller. Không `use Bookowl\` |
 | **Bookowl domain** — `packages/bookowl` | 6 module nghiệp vụ, mọi bảng `bow_*`, engine AI, đơn hàng, chat, đấu giá, BookPress | Chỉ phụ thuộc xuống lớp common. Không code trình bày |
 | **BookowlDashboard** — repo riêng | Toàn bộ Seller Center dạng block theme + islands TypeScript | UI-only. Truy vấn qua `api/bookowl/*`, không có SQL, không `require` domain |
 
@@ -205,7 +205,7 @@ Chi tiết sơ đồ và quy tắc cấm: `specs/architecture.md` §1.1.
 ```
 Bookowl/                            # repo lõi + domain
 ├── framework/witals/               # framework lõi (submodule) — sạch nghiệp vụ
-├── framework/presto/modules/       # PrestoCMS common: Admin, ClassicTheme,
+├── modules/       # PrestoCMS common: Admin, ClassicTheme,
 │                                   #   Gutenberg, Schema, Search — KHÔNG có code sách
 │
 ├── packages/bookowl/modules/       # ← TOÀN BỘ nghiệp vụ sách (namespace Bookowl\)
@@ -249,11 +249,11 @@ Quy tắc đặt code:
 |---|---|---|
 | Tính năng nghiệp vụ Bookowl | `packages/bookowl/modules/<Module>/` | `Bookowl\<Module>\` |
 | Tiện ích framework dùng chung | `framework/witals/src/` | `Witals\Framework\` |
-| PrestoCMS common module | `framework/presto/modules/<Module>/` | `PrestoWorld\Modules\<Module>\` |
+| PrestoCMS common module | `modules/<Module>/` | `PrestoWorld\Modules\<Module>\` |
 | Controller dùng chung / bootstrap | `app/` | `App\` |
 | Seller Center UI | `../BookowlDashboard/` | `Dashboard\` (TS) — không có PHP |
 
-> Vị trí module đã đổi khỏi `framework/presto/modules/Bookowl*` sang `packages/bookowl/modules/` để giữ PrestoCMS common sạch. Cơ chế nạp path mới cần xác minh với `ModuleManager` — xem `specs/architecture.md` §7.11.
+> Vị trí module đã đổi khỏi `modules/Bookowl*` sang `packages/bookowl/modules/` để giữ PrestoCMS common sạch. Cơ chế nạp path mới cần xác minh với `ModuleManager` — xem `specs/architecture.md` §7.11.
 
 ---
 

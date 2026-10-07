@@ -57,7 +57,7 @@ Bookowl gồm **ba lớp triển khai riêng biệt**. Quy tắc số 1 của ki
 ┌─ Repo 1: Bookowl (repo này) ─────────────────────────────────┐
 │                                                                │
 │  framework/witals/        ← framework lõi (git submodule)    │
-│  framework/presto/modules/← PrestoCMS common:                 │
+│  modules/← PrestoCMS common:                 │
 │                             Admin · ClassicTheme · Gutenberg   │
 │                             Schema · Search                    │
 │                             ❌ không có code sách              │
@@ -82,7 +82,7 @@ Bookowl gồm **ba lớp triển khai riêng biệt**. Quy tắc số 1 của ki
 | Lớp | Sở hữu gì | Không được chứa |
 |---|---|---|
 | `framework/witals` | Container, HTTP, module manager, assets, console | Bất kỳ khái niệm `book`, `order`, `seller` |
-| `framework/presto/modules` | PostTypeSchema, block parser/renderer, search adapter, admin skin, classic theme | Nghiệp vụ sách; `theme.json` mặc định không khai báo khối sách |
+| `modules` | PostTypeSchema, block parser/renderer, search adapter, admin skin, classic theme | Nghiệp vụ sách; `theme.json` mặc định không khai báo khối sách |
 | `packages/bookowl` | Toàn bộ `bow_*` tables, workflow đơn hàng, engine AI, chat, đấu giá, BookPress | Không gọi code ngoài `framework/` và `app/` |
 | `content/themes/bookowl` | Layout mặt đọc, templates, khối trình bày | Truy vấn DB trực tiếp; workflow |
 | `BookowlDashboard` (repo riêng) | Seller Center UI, islands, các trang quản trị | Truy vấn DB; migration; service class |
@@ -101,7 +101,7 @@ Hệ quả bắt buộc:
 Sáu module, tuân thủ `docs/module-guide.md`. Tên trong `manifest.json` là kebab-case; namespace là PascalCase.
 
 > **Vị trí:** tất cả nằm trong `packages/bookowl/modules/<PascalCase>/`, namespace gốc `Bookowl\`.
-> Không module nào nằm trong `framework/presto/modules/` — thư mục đó là PrestoCMS common và phải sạch nghiệp vụ sách.
+> Không module nào nằm trong `modules/` — thư mục đó là PrestoCMS common và phải sạch nghiệp vụ sách.
 
 | Manifest name | Path | Namespace | Priority | Type | Phụ thuộc | `provides` |
 |---|---|---|---|---|---|---|
@@ -307,7 +307,7 @@ Request vào App\Http\Kernel::handle()
 Cơ chế thật của Gutenberg quy định tranh chấp kiến trúc ở đây:
 
 ```php
-// framework/presto/modules/Gutenberg/Renderer/Decorators/BlockDecoratorInterface.php
+// modules/Gutenberg/Renderer/Decorators/BlockDecoratorInterface.php
 interface BlockDecoratorInterface
 {
     public function decorate(array &$block): void;   // sửa MẢNG $block, không sửa HTML
@@ -774,7 +774,7 @@ Những phần Bookowl dựa vào **đang không tồn tại** trong checkout hi
 | 7.8 | Không có CSRF/session ở tầng first-party | tìm toàn repo không có | `BowCsrf` service + middleware `bow.csrf` tự viết, token trong `<meta name="bow-csrf">` |
 | 7.9 | `PostTypeSchemaManager` tự bật live DDL khi `APP_ENV !== 'production'` và mapper `registerMeta` bỏ sót kiểu | `PostTypeSchemaManager::mapColumnType` | Dùng `columns` trong `register_post_type()` (mapper đầy đủ) + `PW_FORCE_MIGRATE` chỉ khi dev |
 | 7.10 | `content/themes/jankx` và `framework/witals` là submodule **chưa init** | `.gitmodules` | Không thể build/test end-to-end cho tới khi `git submodule update --init` chạy được |
-| 7.11 | Chưa xác minh được `ModuleManager` có hỗ trợ nạp module từ path ngoài `framework/presto/modules/` hay không — submodule Witals rỗng nên không đọc được source | `framework/witals/` rỗng | **Xác minh sau khi init submodule.** Nếu `ModuleManager` chỉ quét path cố định, phải thêm path config cho domain package (đóng góp ngược về Witals), **không** copy 6 module vào `framework/presto/modules/` để lách |
+| 7.11 | Chưa xác minh được `ModuleManager` có hỗ trợ nạp module từ path ngoài `modules/` hay không — submodule Witals rỗng nên không đọc được source | `framework/witals/` rỗng | **Xác minh sau khi init submodule.** Nếu `ModuleManager` chỉ quét path cố định, phải thêm path config cho domain package (đóng góp ngược về Witals), **không** copy 6 module vào `modules/` để lách |
 | 7.12 | Không có cơ chế công bố API version cho theme repo riêng | — | Dùng content-negotiation trên header `X-Bookowl-Api: 1`; theme gửi kèm mọi request, server trả `406` nếu phiên bản không còn hỗ trợ. Không dùng đường dẫn URL versioned để giữ URL sạch |
 
 ---

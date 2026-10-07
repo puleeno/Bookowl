@@ -11,10 +11,10 @@
             <directory suffix="Test.php">./tests/Feature</directory>
         </testsuite>
         <testsuite name="NhanhApiReplacement">
-            <directory suffix="Test.php">./framework/presto/modules/NhanhApiReplacement/tests</directory>
+            <directory suffix="Test.php">./modules/NhanhApiReplacement/tests</directory>
         </testsuite>
         <testsuite name="Ecommerce">
-            <directory suffix="Test.php">./framework/presto/modules/Ecommerce/tests</directory>
+            <directory suffix="Test.php">./modules/Ecommerce/tests</directory>
         </testsuite>
     </testsuites>
     <php>

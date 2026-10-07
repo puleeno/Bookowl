@@ -9,11 +9,14 @@ framework/presto/
 ├── Foundation/         — Config, service providers riêng của PrestoWorld
 │   ├── Config/         —   Cấu hình mặc định
 │   └── Providers/      —   Service providers
-│
-└── modules/            — Feature modules (manually loaded by ModuleManager)
-    ├── Gutenberg/      —   Block renderer, theme.json, pattern registry
-    ├── Schema/         —   Post types, repositories, state manager
-    └── Search/         —   PW_Query, search engine integration
+├── Contracts/          — Shared interfaces (admin, plugin, theme, …)
+├── Plugin/             — Plugin manifest & hook system
+└── Theme/              — Theme engine adapters
+
+modules/                — Feature modules (PrestoWorld\Modules\), nạp bởi ModuleManager
+├── Gutenberg/          —   Block renderer, theme.json, pattern registry
+├── Schema/             —   Post types, repositories, state manager
+└── Search/             —   PW_Query, search engine integration
 ```
 
 ## Quy tắc
