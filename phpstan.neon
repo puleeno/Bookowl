@@ -7,10 +7,11 @@ parameters:
         - app
         - framework/presto
         - framework/witals/src
+        - modules
     excludePaths:
-        - framework/presto/Modules/Gutenberg/Pattern/wp-stubs.php
-        - framework/presto/modules/Ecommerce/tests/
-        - framework/presto/modules/NhanhApiReplacement/tests/
+        - modules/Gutenberg/Pattern/wp-stubs.php
+        - modules/Ecommerce/tests/
+        - modules/NhanhApiReplacement/tests/
         # Extends App\Support\ServiceProvider which comes back with app/Providers restore
         - framework/presto/Plugin/PluginServiceProvider.php
     tmpDir: storage/framework/cache/phpstan
