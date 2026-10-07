@@ -252,17 +252,23 @@ class RouteRegistry implements RouteRegistryInterface, ResettableInterface
     /**
      * Convert a path pattern with {param} / {param?} placeholders into a
      * named-capture regex.
+     *
+     * Required params  → (?P<name>[^/]+)
+     * Optional params  → the preceding "/" is folded into the optional group,
+     *                    e.g. "/page/{slug?}" → "#^/page(?:/(?P<slug>[^/]+))?$#u"
      */
     private function buildPattern(string $path): string
     {
+        // Handle optional params: fold the preceding slash into the optional group
         $pattern = preg_replace_callback(
-            '/\{([a-zA-Z_][a-zA-Z0-9_]*)\?}/',
+            '/\/\{([a-zA-Z_][a-zA-Z0-9_]*)\?\}/',
             fn(array $m) => '(?:/(?P<' . $m[1] . '>[^/]+))?',
             $path,
         );
 
+        // Handle required params
         $pattern = preg_replace(
-            '/\{([a-zA-Z_][a-zA-Z0-9_]*)}/',
+            '/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/',
             '(?P<$1>[^/]+)',
             $pattern,
         );
