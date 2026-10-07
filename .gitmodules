@@ -10,3 +10,12 @@
 [submodule "modules/Headless-CMS"]
 	path = modules/Headless-CMS
 	url = git@github.com:PrestoWorld/Headless-CMS-Module.git
+[submodule "modules/Ecommerce"]
+	path = modules/Ecommerce
+	url = git@github.com:PrestoWorld/Ecommerce-Module.git
+[submodule "modules/NhanhApiReplacement"]
+	path = modules/NhanhApiReplacement
+	url = git@github.com:BookowlNest/nhanh-api-replacement.git
+[submodule "modules/NhanhDataConnector"]
+	path = modules/NhanhDataConnector
+	url = git@github.com:BookowlNest/nhanh-data-connector.git
