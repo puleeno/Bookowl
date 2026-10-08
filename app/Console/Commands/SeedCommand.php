@@ -26,6 +26,30 @@ class SeedCommand extends Command
             return 1;
         }
 
+        $this->line('  Creating admin user...');
+        if (!$db->hasTable('users')) {
+            $this->error('  users table missing. Run db:init first.');
+        } else {
+            $adminEmail = getenv('ADMIN_EMAIL') ?: 'admin@example.com';
+            $existing = $db->select('id')
+                ->from('users')
+                ->where('email', $adminEmail)
+                ->run()
+                ->fetch();
+
+            if ($existing) {
+                $this->line("  - {$adminEmail}: already exists, skipping.");
+            } else {
+                $db->insert('users')->values([
+                    'email' => $adminEmail,
+                    'password' => password_hash(getenv('ADMIN_PASSWORD') ?: 'admin123', PASSWORD_BCRYPT),
+                    'role' => 'administrator',
+                    'name' => 'Administrator',
+                ])->run();
+                $this->line("  - {$adminEmail}: created.");
+            }
+        }
+
         $this->line('  Creating pages...');
 
         $pages = [

@@ -222,6 +222,19 @@ class DbInitCommand extends Command
                 'indexes' => [['autoload']],
                 'uniques' => [['option_name']],
             ],
+            [
+                'name' => 'users',
+                'columns' => [
+                    ['type' => 'primary', 'name' => 'id'],
+                    ['type' => 'string(191)', 'name' => 'email', 'nullable' => false],
+                    ['type' => 'string(255)', 'name' => 'password', 'nullable' => false],
+                    ['type' => 'string(32)', 'name' => 'role', 'nullable' => false, 'default' => 'user'],
+                    ['type' => 'string(191)', 'name' => 'name', 'nullable' => true],
+                    ['type' => 'datetime', 'name' => 'created_at', 'nullable' => false, 'default' => 'CURRENT_TIMESTAMP'],
+                    ['type' => 'datetime', 'name' => 'updated_at', 'nullable' => true],
+                ],
+                'uniques' => [['email']],
+            ],
         ];
 
         return $this->createTables($db, $tables, $force);
