@@ -33,7 +33,13 @@ class DbInitCommand extends Command
         $skipped = 0;
 
         foreach ($databases as $name) {
-            $db = $dm->database($name);
+            try {
+                $db = $dm->database($name);
+            } catch (\Throwable $e) {
+                $this->line("  [SKIP] {$name}: connection not configured ({$e->getMessage()}).");
+                continue;
+            }
+
             if (!$db instanceof Database) {
                 continue;
             }
