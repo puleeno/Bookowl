@@ -14,4 +14,9 @@ interface TemplateMappingPolicy
      * applies (the caller should fall back to its own default logic).
      */
     public function match(string $path): ?string;
+
+    /**
+     * Whether the path matched an explicit mapping rule (not the default template).
+     */
+    public function isExplicit(string $path): bool;
 }

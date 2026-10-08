@@ -27,6 +27,14 @@ class KernelIntegrationTest extends TestCase
 {
     private Kernel $kernel;
 
+    private function makeDb(): DatabaseInterface
+    {
+        $db = $this->createMock(DatabaseInterface::class);
+        $db->method('hasTable')->willReturn(true);
+
+        return $db;
+    }
+
     protected function setUp(): void
     {
         $logger = $this->createMock(LoggerInterface::class);
@@ -58,7 +66,7 @@ class KernelIntegrationTest extends TestCase
         ]));
         $pageRenderer = new PageRenderer($composer);
 
-        $pageService = new PageService($resolver, $contentRenderer, $pageRenderer, $this->createMock(PostRepository::class), $this->createMock(DatabaseInterface::class));
+        $pageService = new PageService($resolver, $contentRenderer, $pageRenderer, $this->createMock(PostRepository::class), $this->makeDb());
 
         $this->kernel = new Kernel($router, $pageService, $logger, $contextManager, $contextLoader);
     }
@@ -90,12 +98,12 @@ class KernelIntegrationTest extends TestCase
         $this->assertStringContainsString('<main>search</main>', $response->getContent());
     }
 
-    public function test_unknown_route_falls_back_to_index(): void
+    public function test_unknown_path_returns_404(): void
     {
         $response = $this->kernel->handle(new Request('GET', '/about'));
 
-        $this->assertSame(200, $response->getStatusCode());
-        $this->assertStringContainsString('<main>index</main>', $response->getContent());
+        $this->assertSame(404, $response->getStatusCode());
+        $this->assertStringContainsString('Page not found', $response->getContent());
     }
 
     public function test_response_has_security_headers(): void
