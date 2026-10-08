@@ -68,9 +68,9 @@ class DatabaseServiceProvider extends AbstractDatabaseServiceProvider
                             'password' => env('DB_PASSWORD', ''),
                         ],
                         'sqlite' => [
-                            'driver'  => 'sqlite',
-                            'options' => ['memory' => true],
-                        ],
+                                'driver'  => 'sqlite',
+                                'database' => env('DB_DATABASE', 'storage/database/presto.db'),
+                            ],
                     ],
                 ];
             }

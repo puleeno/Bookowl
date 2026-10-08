@@ -137,6 +137,12 @@ if (!function_exists('esc_html')) {
         return \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::call('esc_html', $args);
     }
 }
+if (!function_exists('esc_html__')) {
+    function esc_html__(mixed ...$args): mixed
+    {
+        return \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::call('esc_html__', $args);
+    }
+}
 if (!function_exists('esc_html_e')) {
     function esc_html_e(mixed ...$args): mixed
     {
@@ -671,33 +677,21 @@ if (!function_exists('wpautop')) {
         return \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::call('wpautop', $args);
     }
 }
-if (!class_exists('WP_Customize_Control')) {
-    (static function (): void {
-        \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::defineClasses();
-    })();
+if (!class_exists('WP_Customize_Control', false)) {
+    \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::define('WP_Customize_Control');
 }
-if (!class_exists('WP_Customize_Manager')) {
-    (static function (): void {
-        \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::defineClasses();
-    })();
+if (!class_exists('WP_Customize_Manager', false)) {
+    \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::define('WP_Customize_Manager');
 }
-if (!class_exists('Walker')) {
-    (static function (): void {
-        \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::defineClasses();
-    })();
+if (!class_exists('Walker', false)) {
+    \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::define('Walker');
 }
-if (!class_exists('Walker_Comment')) {
-    (static function (): void {
-        \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::defineClasses();
-    })();
+if (!class_exists('Walker_Comment', false)) {
+    \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::define('Walker_Comment');
 }
-if (!class_exists('Walker_Nav_Menu')) {
-    (static function (): void {
-        \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::defineClasses();
-    })();
+if (!class_exists('Walker_Nav_Menu', false)) {
+    \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::define('Walker_Nav_Menu');
 }
-if (!class_exists('Walker_Page')) {
-    (static function (): void {
-        \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::defineClasses();
-    })();
+if (!class_exists('Walker_Page', false)) {
+    \PrestoWorld\Modules\ClassicTheme\TransformerRegistry::define('Walker_Page');
 }

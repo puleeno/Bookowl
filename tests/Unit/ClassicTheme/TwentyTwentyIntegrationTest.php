@@ -19,11 +19,13 @@ class TwentyTwentyIntegrationTest extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        self::$themeDir = realpath(__DIR__ . '/../../../public/wp-content/themes/twentytwenty');
+        $themeDir = realpath(__DIR__ . '/../../../public/wp-content/themes/twentytwenty');
 
-        if (self::$themeDir === false) {
+        if ($themeDir === false) {
             self::markTestSkipped('Twenty Twenty theme not found');
         }
+
+        self::$themeDir = $themeDir;
 
         self::$app = new Application(dirname(__DIR__, 3));
         self::$app->setConfigPaths('config');
