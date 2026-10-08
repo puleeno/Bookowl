@@ -268,20 +268,27 @@ class DbInitCommand extends Command
             }
 
             $schema = $db->table($name)->getSchema();
+            $stringPrimaryKeys = [];
 
             foreach ($def['columns'] as $col) {
                 $isPrimary = $col['primary'] ?? ($col['type'] === 'primary');
                 $colName = $col['name'];
 
-                if ($isPrimary) {
+                if ($colName === '') {
+                    continue;
+                }
+
+                // String primary keys (e.g. auth_tokens.id) must be created as a
+                // string column, then declared via setPrimaryKeys() — the integer
+                // primary() shortcut would otherwise reject 64-char token IDs.
+                if ($isPrimary && str_starts_with($col['type'], 'string(')) {
+                    $stringPrimaryKeys[] = $colName;
+                } elseif ($isPrimary) {
                     $schema->primary($colName);
                     continue;
                 }
 
                 $type = $col['type'];
-                if ($colName === '') {
-                    continue;
-                }
                 $column = $schema->column($colName);
 
                 if (str_starts_with($type, 'string(')) {
@@ -314,6 +321,10 @@ class DbInitCommand extends Command
                 if (isset($col['default'])) {
                     $column->defaultValue($col['default']);
                 }
+            }
+
+            if ($stringPrimaryKeys !== []) {
+                $schema->setPrimaryKeys($stringPrimaryKeys);
             }
 
             foreach ($def['indexes'] ?? [] as $idxCols) {
