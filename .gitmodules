@@ -19,3 +19,6 @@
 [submodule "modules/NhanhDataConnector"]
 	path = modules/NhanhDataConnector
 	url = git@github.com:BookowlNest/nhanh-data-connector.git
+[submodule "modules/HeadlessCms"]
+	path = modules/HeadlessCms
+	url = git@github.com:PrestoWorld/Headless-CMS-Module.git
