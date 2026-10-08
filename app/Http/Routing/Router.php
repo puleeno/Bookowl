@@ -4,55 +4,146 @@ declare(strict_types=1);
 
 namespace App\Http\Routing;
 
-use App\Http\Routing\Contracts\RouteRegistryInterface;
-use App\Http\Routing\Contracts\RouterInterface;
+use Witals\Framework\Application;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
+use Psr\Log\LoggerInterface;
+use App\Http\Routing\Contracts\RouterInterface;
+use App\Http\Routing\Contracts\RouteRegistryInterface;
 
 /**
  * Thin façade over RouteRegistry exposed to route files (routes/web.php, routes/api.php).
  *
  * Route files receive a $router variable of this type and call the convenience
- * methods (get, post, …) to register routes at PRIORITY_NATIVE.
+ * methods (get, post, …) to register routes at PRIORITY_NATIVE. When the
+ * registry has no match, dispatch() falls back to hook-registered routes and
+ * finally to the WordPress rewrite rules.
  */
 class Router implements RouterInterface
 {
-    public function __construct(
-        private readonly RouteRegistryInterface $registry,
-    ) {}
+    protected RouteRegistryInterface $registry;
+    protected \Psr\Log\LoggerInterface $logger;
+    protected ?\Closure $wordPressFallback = null;
+    protected ?\Closure $hookFallback = null;
+    protected array $prefixStack = [];
 
-    public function get(string $path, mixed $action): void
+    public function __construct(Application $app, \Psr\Log\LoggerInterface $logger)
     {
-        $this->registry->addRoute('GET', $path, $action);
+        /** @var RouteRegistryInterface $registry */
+        $registry = $app->make(RouteRegistryInterface::class);
+        $this->registry = $registry;
+        $this->logger = $logger;
     }
 
-    public function post(string $path, mixed $action): void
+    public function get(string $path, $action): void
     {
-        $this->registry->addRoute('POST', $path, $action);
+        $this->addRoute('GET', $path, $action);
     }
 
-    public function put(string $path, mixed $action): void
+    public function post(string $path, $action): void
     {
-        $this->registry->addRoute('PUT', $path, $action);
+        $this->addRoute('POST', $path, $action);
     }
 
-    public function patch(string $path, mixed $action): void
+    public function put(string $path, $action): void
     {
-        $this->registry->addRoute('PATCH', $path, $action);
+        $this->addRoute('PUT', $path, $action);
     }
 
-    public function delete(string $path, mixed $action): void
+    public function patch(string $path, $action): void
     {
-        $this->registry->addRoute('DELETE', $path, $action);
+        $this->addRoute('PATCH', $path, $action);
     }
 
-    public function addRoute(string $method, string $path, mixed $action): void
+    public function delete(string $path, $action): void
     {
-        $this->registry->addRoute($method, $path, $action);
+        $this->addRoute('DELETE', $path, $action);
     }
 
-    public function dispatch(Request $request): ?Response
+    public function group(array $attributes, \Closure $callback): void
     {
-        return $this->registry->dispatch($request);
+        $prefix = $attributes['prefix'] ?? '';
+        $this->prefixStack[] = $prefix;
+        $callback($this);
+        array_pop($this->prefixStack);
+    }
+
+    public function addRoute(string $method, string $path, $action): void
+    {
+        $prefix = implode('', $this->prefixStack);
+        $fullPath = $prefix . '/' . ltrim($path, '/');
+        $this->registry->addRoute(
+            method: $method,
+            path: $fullPath,
+            action: $action,
+            priority: RouteRegistryInterface::PRIORITY_NATIVE,
+        );
+        $this->logger->debug("Router: Registered route {method} {path}", ['method' => $method, 'path' => $fullPath]);
+    }
+
+    public function setWordPressFallback(callable $fallback): void
+    {
+        $this->wordPressFallback = \Closure::fromCallable($fallback);
+    }
+
+    public function setHookFallback(callable $hook): void
+    {
+        $this->hookFallback = \Closure::fromCallable($hook);
+    }
+
+    public function loadRoutesFrom(string $path): void
+    {
+        if (file_exists($path)) {
+            $router = $this;
+            require $path;
+            
+            $this->logger->info("Router: Loaded external routes from '{path}'", [
+                'path' => $path
+            ]);
+        }
+    }
+
+    public function dispatch(Request $request): mixed
+    {
+        $path = '/' . ltrim($request->path(), '/');
+        $this->logger->debug("Router: dispatching {method} {path}", [
+            'method' => $_SERVER['REQUEST_METHOD'] ?? 'GET',
+            'path' => $path,
+        ]);
+
+        // 1. Try module routes (PRIORITY_MODULE = 0) + native routes (PRIORITY_NATIVE = 1)
+        $result = $this->registry->dispatch($request);
+        if ($result !== null) {
+            $this->logger->info("Router: Match found via registry for {method} {path}", [
+                'method' => $request->method(),
+                'path' => $path,
+            ]);
+            return $result;
+        }
+
+        // 2. Try hook-registered routes (PRIORITY_HOOK = 2)
+        if ($this->hookFallback !== null) {
+            $hookResult = ($this->hookFallback)($request);
+            if ($hookResult !== null) {
+                return $hookResult;
+            }
+        }
+
+        // 3. Try WordPress rewrite rules (PRIORITY_FALLBACK)
+        $this->logger->info("Router: No match for {method} {path}", [
+            'method' => $request->method(),
+            'path' => $path,
+        ]);
+
+        if ($this->wordPressFallback) {
+            return ($this->wordPressFallback)($request);
+        }
+
+        return Response::json(['error' => 'Not Found'], 404);
+    }
+
+    public function getRoutes(): array
+    {
+        return $this->registry->getAll();
     }
 }

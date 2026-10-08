@@ -10,9 +10,10 @@ use Witals\Framework\Http\Response;
 interface RouteRegistryInterface
 {
     /** Priorities — lower value = matched first */
-    public const PRIORITY_MODULE   = 10;
-    public const PRIORITY_NATIVE   = 20;
-    public const PRIORITY_FALLBACK = 100;
+    public const PRIORITY_MODULE   = 0;
+    public const PRIORITY_NATIVE   = 1;
+    public const PRIORITY_HOOK     = 2;
+    public const PRIORITY_FALLBACK = 3;
 
     /**
      * Register a single route.
@@ -23,13 +24,7 @@ interface RouteRegistryInterface
      * @param int             $priority Lower value wins; use PRIORITY_* constants
      * @param array           $options  Optional metadata: 'name', 'module', 'function', …
      */
-    public function addRoute(
-        string $method,
-        string $path,
-        mixed  $action,
-        int    $priority = self::PRIORITY_NATIVE,
-        array  $options  = [],
-    ): void;
+    public function addRoute(string $method, string $path, mixed $action, int $priority = self::PRIORITY_NATIVE, array $options = []): void;
 
     /**
      * Register multiple routes at once.
@@ -37,19 +32,7 @@ interface RouteRegistryInterface
      * Each item must be an array with keys: method, path, action and
      * optionally priority and options.
      */
-    public function addRoutes(array $routes): void;
-
-    /**
-     * Return all registered routes as plain arrays.
-     */
-    public function getAll(): array;
-
-    /**
-     * Find a named route URL, optionally substituting {param} placeholders.
-     *
-     * Returns null when the name is not found.
-     */
-    public function url(string $name, array $params = []): ?string;
+    public function addRoutes(array $routes, int $priority = self::PRIORITY_NATIVE): void;
 
     /**
      * Find the first route matching the request up to the given maximum priority.
@@ -57,7 +40,7 @@ interface RouteRegistryInterface
      * Returns null when nothing matches, or when all matching routes have a
      * priority value strictly greater than $maxPriority.
      */
-    public function match(Request $request, int $maxPriority = self::PRIORITY_FALLBACK): ?array;
+    public function match(Request $request, ?int $maxPriority = null, ?string $path = null): ?array;
 
     /**
      * Dispatch the request through the registry.
@@ -73,6 +56,18 @@ interface RouteRegistryInterface
     public function runAction(mixed $action, Request $request, array $params = []): Response;
 
     /**
+     * Return all registered routes as plain arrays.
+     */
+    public function getAll(): array;
+
+    /**
+     * Find a named route URL, optionally substituting {param} placeholders.
+     *
+     * Returns null when the name is not found.
+     */
+    public function url(string $name, array $params = []): ?string;
+
+    /**
      * Register global middleware that runs on every matched route.
      */
     public function addMiddleware(string $middleware): void;
@@ -80,14 +75,10 @@ interface RouteRegistryInterface
     /**
      * Register middleware that applies only to certain paths.
      *
-     * @param string|array $only   Path prefix(es) the middleware applies to; '*' = all
-     * @param array        $except Path prefix(es) to exclude
+     * @param string|array $only   Path prefix(es) the middleware applies to
+     * @param array|null   $except Path prefix(es) to exclude
      */
-    public function addMiddlewareFor(
-        string       $middleware,
-        string|array $only   = ['*'],
-        array        $except = [],
-    ): void;
+    public function addMiddlewareFor(string $middleware, string|array $only, ?array $except = null): void;
 
     /**
      * Replace the entire middleware stack.

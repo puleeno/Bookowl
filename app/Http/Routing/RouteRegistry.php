@@ -4,141 +4,170 @@ declare(strict_types=1);
 
 namespace App\Http\Routing;
 
-use App\Http\Routing\Contracts\RouteRegistryInterface;
 use Witals\Framework\Application;
 use Witals\Framework\Contracts\ResettableInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
+use App\Http\Routing\Contracts\RouteRegistryInterface;
 
-/**
- * Central route registry for the application.
- *
- * Routes are stored with a priority value; lower priority wins when multiple
- * routes match the same path (PRIORITY_MODULE < PRIORITY_NATIVE < PRIORITY_FALLBACK).
- */
 class RouteRegistry implements RouteRegistryInterface, ResettableInterface
 {
-    /** @var array<int, array{method:string, path:string, pattern:string, action:mixed, priority:int, options:array}> */
-    private array $routes = [];
+    protected array $routes = [];
+    protected array $compiled = [];
+    protected array $named = [];
+    protected bool $indexed = false;
 
-    /** @var array<string, string> name → path map */
-    private array $named = [];
+    protected array $staticIndex = [];
+    protected array $dynamicIndex = [];
 
-    /** @var array<int, array{middleware:string, only:array, except:array}> */
-    private array $middlewares = [];
+    protected array $middleware = [];
+
+    protected const PARAM_REGEX = '/\{(\w+)(\??)(?::((?:[^{}]|\{[^{}]*\})+))?\}/';
+
+    protected string $cachePath = '';
+    protected bool $cacheEnabled = false;
 
     public function __construct(
-        private readonly Application $app,
-    ) {}
-
-    // -------------------------------------------------------------------------
-    // Route registration
-    // -------------------------------------------------------------------------
-
-    public function addRoute(
-        string $method,
-        string $path,
-        mixed  $action,
-        int    $priority = self::PRIORITY_NATIVE,
-        array  $options  = [],
-    ): void {
-        $method  = strtoupper($method);
-        $path    = '/' . ltrim($path, '/');
-        $pattern = $this->buildPattern($path);
-
-        $entry = [
-            'method'   => $method,
-            'path'     => $path,
-            'pattern'  => $pattern,
-            'action'   => $action,
-            'priority' => $priority,
-            'options'  => $options,
-            'params'   => [],
-        ];
-
-        $this->routes[] = $entry;
-
-        if (isset($options['name']) && $options['name'] !== '') {
-            $this->named[$options['name']] = $path;
+        protected Application $app,
+    ) {
+        for ($i = 0; $i <= self::PRIORITY_FALLBACK; $i++) {
+            $this->routes[$i] = [];
         }
-
-        // Keep routes sorted by priority ascending so the first match wins
-        usort($this->routes, fn(array $a, array $b) => $a['priority'] <=> $b['priority']);
     }
 
-    public function addRoutes(array $routes): void
+    public function enableCache(string $path): void
+    {
+        $this->cachePath = $path;
+        $this->cacheEnabled = true;
+    }
+
+    public function addMiddleware(string $middleware): void
+    {
+        $this->middleware[] = ['middleware' => $middleware];
+    }
+
+    public function addMiddlewareFor(string $middleware, array|string $only, ?array $except = null): void
+    {
+        $entry = ['middleware' => $middleware];
+        if (is_string($only)) $only = [$only];
+        if ($only !== []) $entry['only'] = $only;
+        if ($except !== null) {
+            if (is_string($except)) $except = [$except];
+            $entry['except'] = $except;
+        }
+        $this->middleware[] = $entry;
+    }
+
+    public function setMiddleware(array $middleware): void
+    {
+        $normalized = [];
+        foreach ($middleware as $key => $entry) {
+            if (is_string($entry)) {
+                $normalized[] = ['middleware' => $entry];
+            } elseif (is_array($entry) && isset($entry['middleware'])) {
+                $normalized[] = $entry;
+            } elseif (is_array($entry) && isset($entry[0])) {
+                $normalized[] = ['middleware' => $entry[0]];
+            }
+        }
+        $this->middleware = $normalized;
+    }
+
+    public function getMiddleware(): array
+    {
+        return $this->middleware;
+    }
+
+    public function addRoute(string $method, string $path, mixed $action, int $priority = self::PRIORITY_NATIVE, array $options = []): void
+    {
+        $path = '/' . ltrim($path, '/');
+        $method = strtoupper($method);
+        $name = $options['name'] ?? null;
+
+        $entry = [
+            'method' => $method,
+            'path' => $path,
+            'action' => $action,
+            'options' => $options,
+            'name' => $name,
+            'pattern' => null,
+            'params' => $this->parseParams($path),
+            'static' => !str_contains($path, '{'),
+            'priority' => $priority,
+        ];
+
+        $this->routes[$priority][] = $entry;
+
+        if ($name !== null) {
+            $this->named[$name] = ['method' => $method, 'path' => $path, 'options' => $options];
+        }
+
+        $this->compiled = [];
+        $this->indexed = false;
+    }
+
+    public function addRoutes(array $routes, int $priority = self::PRIORITY_NATIVE): void
     {
         foreach ($routes as $route) {
             $this->addRoute(
-                method:   $route['method']   ?? 'GET',
-                path:     $route['path']     ?? '/',
-                action:   $route['action'],
-                priority: $route['priority'] ?? self::PRIORITY_NATIVE,
-                options:  $route['options']  ?? [],
+                method: $route['method'] ?? 'GET',
+                path: $route['path'] ?? '/',
+                action: $route['action'] ?? null,
+                priority: $route['priority'] ?? $priority,
+                options: $route['options'] ?? [],
             );
         }
     }
 
-    public function getAll(): array
-    {
-        return $this->routes;
-    }
-
-    // -------------------------------------------------------------------------
-    // Named route URLs
-    // -------------------------------------------------------------------------
-
-    public function url(string $name, array $params = []): ?string
-    {
-        if (!isset($this->named[$name])) {
-            return null;
-        }
-
-        $path = $this->named[$name];
-
-        foreach ($params as $key => $value) {
-            $path = preg_replace('/\{' . preg_quote((string) $key, '/') . '\??}/', (string) $value, $path);
-        }
-
-        // Strip any remaining optional placeholders that were not substituted
-        $path = preg_replace('/\/\{[^}]+\?\}/', '', $path);
-
-        return $path;
-    }
-
-    // -------------------------------------------------------------------------
-    // Matching
-    // -------------------------------------------------------------------------
-
-    public function match(Request $request, int $maxPriority = self::PRIORITY_FALLBACK): ?array
+    public function match(Request $request, ?int $maxPriority = null, ?string $path = null): ?array
     {
         $method = strtoupper($request->method());
-        $path   = '/' . ltrim($request->path(), '/');
+        $path = $path ?? '/' . ltrim($request->path(), '/');
+        $maxP = $maxPriority ?? self::PRIORITY_FALLBACK;
 
-        foreach ($this->routes as $route) {
-            if ($route['priority'] > $maxPriority) {
+        $this->ensureIndexed();
+
+        for ($p = 0; $p <= $maxP; $p++) {
+            if (isset($this->staticIndex[$p][$method][$path])) {
+                return $this->buildMatch($this->staticIndex[$p][$method][$path], []);
+            }
+
+            if (!isset($this->dynamicIndex[$p][$method])) {
                 continue;
             }
 
-            if ($route['method'] !== $method) {
-                continue;
+            foreach ($this->dynamicIndex[$p][$method] as $group) {
+                if (!str_starts_with($path, $group['prefix'])) {
+                    continue;
+                }
+                if (preg_match($group['regex'], $path, $matches)) {
+                    if (isset($group['route'])) {
+                        return $this->buildMatch(
+                            $group['route'],
+                            $this->extractParams($group['paramNames'], $matches)
+                        );
+                    }
+                    foreach ($group['branches'] as $branch) {
+                        $match = true;
+                        foreach ($branch['paramNames'] as $name) {
+                            if (!isset($matches[$name]) || $matches[$name] === '') {
+                                $match = false;
+                                break;
+                            }
+                        }
+                        if ($match) {
+                            return $this->buildMatch(
+                                $branch['route'],
+                                $this->extractParams($branch['paramNames'], $matches)
+                            );
+                        }
+                    }
+                }
             }
-
-            if (!preg_match($route['pattern'], $path, $matches)) {
-                continue;
-            }
-
-            $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
-
-            return array_merge($route, ['params' => $params]);
         }
 
         return null;
     }
-
-    // -------------------------------------------------------------------------
-    // Dispatching
-    // -------------------------------------------------------------------------
 
     public function dispatch(Request $request): ?Response
     {
@@ -148,96 +177,93 @@ class RouteRegistry implements RouteRegistryInterface, ResettableInterface
             return null;
         }
 
-        return $this->runAction($matched['action'], $request, $matched['params']);
+        if ($this->middleware === []) {
+            return $this->runAction($matched['action'], $request, $matched['params']);
+        }
+
+        $matchedPath = '/' . ltrim($request->path(), '/');
+
+        $destination = function (Request $request) use ($matched) {
+            return $this->runAction($matched['action'], $request, $matched['params']);
+        };
+
+        return $this->runMiddlewarePipeline($request, $matchedPath, $this->middleware, $destination);
     }
 
-    public function runAction(mixed $action, Request $request, array $params = []): Response
+    protected function runMiddlewarePipeline(Request $request, string $path, array $pipeline, callable $destination, int $index = 0): Response
     {
-        // Already a Response — return as-is
-        if ($action instanceof Response) {
-            return $action;
+        $middleware = $pipeline[$index] ?? null;
+
+        if ($middleware === null) {
+            return $destination($request);
         }
 
-        // Invokable class name (string)
-        if (is_string($action) && class_exists($action)) {
-            $instance = $this->app->make($action);
-            $result   = $this->app->call($instance, $params + ['request' => $request]);
-            return $this->toResponse($result);
+        if (is_string($middleware)) {
+            $middleware = ['middleware' => $middleware];
         }
 
-        // [ClassName, 'method'] array
-        if (is_array($action) && count($action) === 2) {
-            [$class, $method] = $action;
-            $instance = $this->app->make($class);
-            $result   = $this->app->call([$instance, $method], $params + ['request' => $request]);
-            return $this->toResponse($result);
-        }
-
-        // Closure / callable
-        if (is_callable($action)) {
-            $result = $this->app->call($action, $params + ['request' => $request]);
-            return $this->toResponse($result);
-        }
-
-        return new Response('Internal server error: invalid route action', 500);
-    }
-
-    // -------------------------------------------------------------------------
-    // Middleware
-    // -------------------------------------------------------------------------
-
-    public function addMiddleware(string $middleware): void
-    {
-        $this->middlewares[] = [
-            'middleware' => $middleware,
-            'only'       => ['*'],
-            'except'     => [],
-        ];
-    }
-
-    public function addMiddlewareFor(
-        string       $middleware,
-        string|array $only   = ['*'],
-        array        $except = [],
-    ): void {
-        $this->middlewares[] = [
-            'middleware' => $middleware,
-            'only'       => (array) $only,
-            'except'     => $except,
-        ];
-    }
-
-    public function setMiddleware(array $middlewares): void
-    {
-        $this->middlewares = [];
-
-        foreach ($middlewares as $item) {
-            if (is_string($item)) {
-                $this->addMiddleware($item);
-            } elseif (is_array($item) && isset($item['middleware'])) {
-                $this->middlewares[] = [
-                    'middleware' => $item['middleware'],
-                    'only'       => $item['only']   ?? ['*'],
-                    'except'     => $item['except']  ?? [],
-                ];
+        if (isset($middleware['only'])) {
+            $matches = false;
+            foreach ((array) $middleware['only'] as $pattern) {
+                if (str_starts_with($path, $pattern)) {
+                    $matches = true;
+                    break;
+                }
+            }
+            if (!$matches) {
+                return $this->runMiddlewarePipeline($request, $path, $pipeline, $destination, $index + 1);
             }
         }
+
+        if (isset($middleware['except'])) {
+            foreach ((array) $middleware['except'] as $pattern) {
+                if (str_starts_with($path, $pattern)) {
+                    return $this->runMiddlewarePipeline($request, $path, $pipeline, $destination, $index + 1);
+                }
+            }
+        }
+
+        $next = function (Request $nextRequest) use ($path, $pipeline, $destination, $index) {
+            return $this->runMiddlewarePipeline($nextRequest, $path, $pipeline, $destination, $index + 1);
+        };
+
+        if (isset($middleware['middleware'])) {
+            $instance = $this->app->make($middleware['middleware']);
+            if (method_exists($instance, 'handle')) {
+                return $instance->handle($request, $next);
+            }
+        }
+
+        if ($middleware instanceof \Closure) {
+            return $middleware($request, $next);
+        }
+
+        throw new \RuntimeException("Invalid middleware: " . json_encode($middleware));
     }
 
-    public function getMiddleware(): array
+    public function getAll(): array
     {
-        return $this->middlewares;
+        $all = [];
+        for ($p = 0; $p <= self::PRIORITY_FALLBACK; $p++) {
+            if (isset($this->routes[$p])) {
+                foreach ($this->routes[$p] as $route) {
+                    $all[] = $route;
+                }
+            }
+        }
+        return $all;
     }
-
-    // -------------------------------------------------------------------------
-    // Housekeeping
-    // -------------------------------------------------------------------------
 
     public function clear(): void
     {
-        $this->routes     = [];
-        $this->named      = [];
-        $this->middlewares = [];
+        for ($i = 0; $i <= self::PRIORITY_FALLBACK; $i++) {
+            $this->routes[$i] = [];
+        }
+        $this->compiled = [];
+        $this->named = [];
+        $this->staticIndex = [];
+        $this->dynamicIndex = [];
+        $this->indexed = false;
     }
 
     public function reset(): void
@@ -245,51 +271,265 @@ class RouteRegistry implements RouteRegistryInterface, ResettableInterface
         $this->clear();
     }
 
-    // -------------------------------------------------------------------------
-    // Helpers
-    // -------------------------------------------------------------------------
-
-    /**
-     * Convert a path pattern with {param} / {param?} placeholders into a
-     * named-capture regex.
-     *
-     * Required params  → (?P<name>[^/]+)
-     * Optional params  → the preceding "/" is folded into the optional group,
-     *                    e.g. "/page/{slug?}" → "#^/page(?:/(?P<slug>[^/]+))?$#u"
-     */
-    private function buildPattern(string $path): string
+    public function runAction(mixed $action, Request $request, array $params = []): Response
     {
-        // Handle optional params: fold the preceding slash into the optional group
-        $pattern = preg_replace_callback(
-            '/\/\{([a-zA-Z_][a-zA-Z0-9_]*)\?\}/',
-            fn(array $m) => '(?:/(?P<' . $m[1] . '>[^/]+))?',
-            $path,
-        );
+        if ($action instanceof \Closure) {
+            $result = $this->app->call($action, array_merge(['request' => $request], $params));
+            return $this->toResponse($result);
+        }
 
-        // Handle required params
-        $pattern = preg_replace(
-            '/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/',
-            '(?P<$1>[^/]+)',
-            $pattern,
-        );
+        if (is_array($action) && count($action) === 2) {
+            [$controller, $method] = $action;
+            if (is_string($controller)) {
+                $controller = $this->app->make($controller);
+            }
+            $result = $this->app->call([$controller, $method], array_merge(['request' => $request], $params));
+            return $this->toResponse($result);
+        }
 
-        return '#^' . $pattern . '$#u';
+        if (is_string($action) && class_exists($action)) {
+            $instance = $this->app->make($action);
+            if (method_exists($instance, '__invoke')) {
+                $result = $this->app->call([$instance, '__invoke'], array_merge(['request' => $request], $params));
+                return $this->toResponse($result);
+            }
+        }
+
+        if ($action instanceof Response) {
+            return $action;
+        }
+
+        return $this->toResponse($action);
     }
 
-    private function toResponse(mixed $result): Response
+    public function url(string $name, array $params = []): ?string
+    {
+        if (!isset($this->named[$name])) {
+            return null;
+        }
+
+        $path = $this->named[$name]['path'];
+
+        foreach ($params as $key => $value) {
+            $path = str_replace(
+                ['{' . $key . '}', '{' . $key . '?}', '{' . $key . '?::' . $this->extractConstraint($path, $key) . '}'],
+                (string) $value,
+                $path
+            );
+        }
+
+        $path = preg_replace('/\{(\w+)\??(?::(?:[^{}]|\{[^{}]*\})+)?\}/', '', $path);
+        $path = preg_replace('#/+#', '/', $path);
+        $path = rtrim($path, '/') ?: '/';
+
+        return $path;
+    }
+
+    protected function ensureIndexed(): void
+    {
+        if ($this->indexed) {
+            return;
+        }
+
+        if ($this->cacheEnabled && $this->loadCache()) {
+            $this->indexed = true;
+            return;
+        }
+
+        $this->staticIndex = [];
+        $this->dynamicIndex = [];
+
+        for ($p = 0; $p <= self::PRIORITY_FALLBACK; $p++) {
+            foreach ($this->routes[$p] ?? [] as $route) {
+                $m = $route['method'];
+
+                if ($route['static']) {
+                    $this->staticIndex[$p][$m][$route['path']] = $route;
+                } else {
+                    $this->dynamicIndex[$p][$m][] = [
+                        'prefix' => $this->extractPrefix($route['path']),
+                        'regex' => $this->compile($route['path']),
+                        'route' => $route,
+                        'paramNames' => $route['params'],
+                    ];
+                }
+            }
+
+            foreach ($this->dynamicIndex[$p] ?? [] as $m => &$groups) {
+                usort($groups, fn($a, $b) => strlen($b['prefix']) <=> strlen($a['prefix']));
+
+                $merged = [];
+                foreach ($groups as $g) {
+                    $key = $g['prefix'] . "\0" . $this->countCaptureGroups($g['regex']);
+                    $merged[$key][] = $g;
+                }
+                $groups = [];
+                foreach ($merged as $entries) {
+                    if (count($entries) === 1) {
+                        $groups[] = $entries[0];
+                    } else {
+                        $sharedPrefix = $entries[0]['prefix'];
+                        $branches = [];
+                        $branchList = [];
+                        foreach ($entries as $e) {
+                            $fullBody = substr($e['regex'], 2, -3);
+                            $branchBody = substr($fullBody, strlen($sharedPrefix));
+                            $branches[] = $branchBody;
+                            $branchList[] = [
+                                'route' => $e['route'],
+                                'paramNames' => $e['paramNames'],
+                            ];
+                        }
+                        $combined = '#^' . preg_quote($sharedPrefix, '#') . '(?|' . implode('|', $branches) . ')$#i';
+                        $groups[] = [
+                            'prefix' => $sharedPrefix,
+                            'regex' => $combined,
+                            'branches' => $branchList,
+                        ];
+                    }
+                }
+            }
+        }
+
+        $this->indexed = true;
+
+        if ($this->cacheEnabled) {
+            $this->saveCache();
+        }
+    }
+
+    protected function saveCache(): void
+    {
+        for ($p = 0; $p <= self::PRIORITY_FALLBACK; $p++) {
+            foreach ($this->routes[$p] ?? [] as $route) {
+                if ($route['action'] instanceof \Closure) {
+                    return;
+                }
+            }
+        }
+
+        $data = var_export([
+            'staticIndex' => $this->staticIndex,
+            'dynamicIndex' => $this->dynamicIndex,
+        ], true);
+
+        $dir = dirname($this->cachePath);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+
+        file_put_contents($this->cachePath, '<?php return ' . $data . ';' . PHP_EOL, LOCK_EX);
+    }
+
+    protected function loadCache(): bool
+    {
+        if (!file_exists($this->cachePath)) {
+            return false;
+        }
+
+        $data = include $this->cachePath;
+
+        if (!is_array($data) || !isset($data['staticIndex'], $data['dynamicIndex'])) {
+            return false;
+        }
+
+        $this->staticIndex = $data['staticIndex'];
+        $this->dynamicIndex = $data['dynamicIndex'];
+
+        return true;
+    }
+
+    protected function countCaptureGroups(string $regex): int
+    {
+        preg_match_all('/\((?!\?)/', $regex, $m);
+        return count($m[0]);
+    }
+
+    protected function extractPrefix(string $path): string
+    {
+        $first = strpos($path, '{');
+        if ($first === false) {
+            return $path;
+        }
+        $lastSlash = strrpos(substr($path, 0, $first), '/');
+        if ($lastSlash === false) {
+            return '';
+        }
+        return substr($path, 0, $lastSlash + 1);
+    }
+
+    protected function extractParams(array $paramNames, array $matches): array
+    {
+        $params = [];
+        foreach ($paramNames as $name) {
+            if (isset($matches[$name]) && $matches[$name] !== '') {
+                $params[$name] = $matches[$name];
+            }
+        }
+        return $params;
+    }
+
+    protected function extractConstraint(string $path, string $name): string
+    {
+        preg_match('/\{' . $name . '\??(?::((?:[^{}]|\{[^{}]*\})+))?\}/', $path, $m);
+        return $m[1] ?? '';
+    }
+
+    protected function compile(string $path): string
+    {
+        if (isset($this->compiled[$path])) {
+            return $this->compiled[$path];
+        }
+
+        $pattern = preg_replace_callback('/\/\{(\w+)\?(?::((?:[^{}]|\{[^{}]*\})+))?\}/', function ($m) {
+            $name = $m[1];
+            $regex = !empty($m[2]) ? $m[2] : '[^/]+';
+            return '(/(?P<' . $name . '>' . $regex . '))?';
+        }, $path);
+
+        $pattern = preg_replace_callback('/\{(\w+)(?::((?:[^{}]|\{[^{}]*\})+))?\}/', function ($m) {
+            $name = $m[1];
+            $regex = !empty($m[2]) ? $m[2] : '[^/]+';
+            return '(?P<' . $name . '>' . $regex . ')';
+        }, $pattern);
+
+        $pattern = '#^' . $pattern . '$#i';
+        $this->compiled[$path] = $pattern;
+
+        return $pattern;
+    }
+
+    protected function parseParams(string $path): array
+    {
+        preg_match_all(self::PARAM_REGEX, $path, $m);
+        return array_map(fn($n) => rtrim($n, '?'), $m[1]);
+    }
+
+    protected function buildMatch(array $route, array $params): array
+    {
+        return [
+            'action' => $route['action'],
+            'params' => $params,
+            'priority' => $route['priority'],
+            'options' => $route['options'],
+            'name' => $route['name'] ?? null,
+        ];
+    }
+
+    protected function toResponse(mixed $result): Response
     {
         if ($result instanceof Response) {
             return $result;
         }
 
-        if (is_array($result) || is_object($result)) {
-            return new Response(
-                json_encode($result),
-                200,
-                ['Content-Type' => 'application/json'],
-            );
+        if (is_string($result)) {
+            return Response::html($result);
         }
 
-        return new Response((string) $result, 200, ['Content-Type' => 'text/html; charset=utf-8']);
+        if (is_array($result) || is_object($result)) {
+            return Response::json($result);
+        }
+
+        return Response::html((string) $result);
     }
 }

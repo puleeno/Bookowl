@@ -7,66 +7,74 @@ namespace App\Http\Middleware;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
-/**
- * Handles Cross-Origin Resource Sharing (CORS) headers for API responses.
- *
- * Allowed origins are controlled by the APP_CORS_ORIGINS environment variable
- * (comma-separated list, or '*' to allow all). Falls back to '*' when the
- * variable is not set.
- *
- * Pre-flight OPTIONS requests are short-circuited and answered immediately
- * without passing through to the application.
- */
 class CorsMiddleware
 {
-    private const DEFAULT_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
-    private const DEFAULT_HEADERS = 'Content-Type, Authorization, X-Requested-With, Accept';
-    private const MAX_AGE         = '86400';
+    protected array $allowedOrigins;
 
-    public function __invoke(Request $request, callable $next): Response
+    protected array $allowedMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
+
+    protected array $allowedHeaders = [
+        'Content-Type',
+        'Authorization',
+        'X-Requested-With',
+        'Accept',
+        'Origin',
+    ];
+
+    protected int $maxAge = 86400;
+
+    public function __construct()
     {
-        // Short-circuit pre-flight requests
-        if (strtoupper($request->method()) === 'OPTIONS') {
-            return $this->preflight($request);
+        $origins = env('CORS_ALLOWED_ORIGINS', '');
+        if ($origins === '*') {
+            $this->allowedOrigins = ['*'];
+        } elseif ($origins !== '') {
+            $this->allowedOrigins = array_map('trim', explode(',', $origins));
+        } elseif (env('APP_ENV', 'production') !== 'production') {
+            $this->allowedOrigins = ['*'];
+        } else {
+            $this->allowedOrigins = [];
+        }
+    }
+
+    public function handle(Request $request, \Closure $next): Response
+    {
+        $origin = $request->header('Origin', '');
+
+        if ($request->method() === 'OPTIONS') {
+            return $this->createPreflightResponse($origin);
         }
 
-        /** @var Response $response */
         $response = $next($request);
 
-        return $this->addCorsHeaders($request, $response);
-    }
+        if ($origin === '' || $origin === null) {
+            return $response->withHeader('Access-Control-Allow-Origin', '*');
+        }
 
-    private function preflight(Request $request): Response
-    {
-        $response = new Response('', 204);
-        return $this->addCorsHeaders($request, $response);
-    }
-
-    private function addCorsHeaders(Request $request, Response $response): Response
-    {
-        $origin  = $request->header('Origin', '');
-        $allowed = $this->resolveAllowedOrigin($origin);
-
-        $response->setHeader('Access-Control-Allow-Origin',      $allowed);
-        $response->setHeader('Access-Control-Allow-Methods',     self::DEFAULT_METHODS);
-        $response->setHeader('Access-Control-Allow-Headers',     self::DEFAULT_HEADERS);
-        $response->setHeader('Access-Control-Max-Age',           self::MAX_AGE);
-        $response->setHeader('Access-Control-Allow-Credentials', 'true');
-        $response->setHeader('Vary',                             'Origin');
+        if (in_array('*', $this->allowedOrigins, true) || in_array($origin, $this->allowedOrigins, true)) {
+            $response = $response
+                ->withHeader('Access-Control-Allow-Origin', $origin)
+                ->withHeader('Access-Control-Allow-Credentials', 'true')
+                ->withHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+        }
 
         return $response;
     }
 
-    private function resolveAllowedOrigin(string $origin): string
+    protected function createPreflightResponse(string $origin): Response
     {
-        $envOrigins = getenv('APP_CORS_ORIGINS') ?: '*';
+        $response = new Response('', 204);
 
-        if ($envOrigins === '*') {
-            return '*';
+        $response = $response
+            ->withHeader('Access-Control-Allow-Origin', $origin ?: '*')
+            ->withHeader('Access-Control-Allow-Methods', implode(', ', $this->allowedMethods))
+            ->withHeader('Access-Control-Allow-Headers', implode(', ', $this->allowedHeaders))
+            ->withHeader('Access-Control-Max-Age', (string) $this->maxAge);
+
+        if ($origin !== '') {
+            $response = $response->withHeader('Access-Control-Allow-Credentials', 'true');
         }
 
-        $allowed = array_map('trim', explode(',', $envOrigins));
-
-        return in_array($origin, $allowed, true) ? $origin : $allowed[0];
+        return $response;
     }
 }

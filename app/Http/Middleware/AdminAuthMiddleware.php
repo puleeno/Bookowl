@@ -4,60 +4,191 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
+use App\Foundation\Application;
 
 /**
- * Protects admin routes by verifying the current session carries a valid
- * authenticated user with administrator privileges.
+ * Admin Authentication Middleware
+ * 
+ * Protects admin routes (/dashboard and /api/admin) by verifying:
+ * 1. User is authenticated (has valid token)
+ * 2. User has admin role
  *
- * Applied to /dashboard and /api/admin/* via RouteRegistry::addMiddlewareFor()
- * in Application::boot().
+ * If not authenticated, browser routes are redirected to the login page and
+ * API routes receive a 401 JSON payload.
+ * If authenticated but not admin, returns 403 Forbidden.
+ *
+ * Path scoping is handled by RouteRegistry::addMiddlewareFor() in
+ * Application::boot().
+ *
+ * Auth can be bypassed in development via config/admin.php auth.enabled=false.
  */
 class AdminAuthMiddleware
 {
-    /** Session key that stores the authenticated user payload. */
-    private const SESSION_KEY = 'auth_user';
+    protected ?AuthContextInterface $auth;
 
-    public function __invoke(Request $request, callable $next): Response
+    protected Application $app;
+
+    public function __construct(Application $app, ?AuthContextInterface $auth = null)
     {
-        if (!$this->isAuthenticated($request)) {
-            // API routes → 401 JSON; browser routes → redirect to login
-            if ($this->isApiRequest($request)) {
-                return new Response(
-                    json_encode(['error' => 'Unauthorized']),
-                    401,
-                    ['Content-Type' => 'application/json'],
-                );
-            }
+        $this->app = $app;
+        $this->auth = $auth;
+    }
 
-            return new Response('', 302, ['Location' => '/login']);
+    public function handle(Request $request, callable $next): Response
+    {
+        // Skip auth check when disabled in config (dev mode)
+        if (!$this->app->config('admin.auth.enabled', false)) {
+            return $next($request);
         }
 
+        if ($this->auth === null) {
+            return $this->unauthorized($request);
+        }
+
+        // Check if user is authenticated
+        $token = $this->auth->getToken();
+        if ($token === null) {
+            return $this->unauthorized($request);
+        }
+
+        // Check if user has admin role
+        $actor = $this->auth->getActor();
+
+        if (!$this->isAdmin($actor, $token)) {
+            return $this->forbidden();
+        }
+
+        // User is authenticated and is admin — proceed
         return $next($request);
     }
 
-    private function isAuthenticated(Request $request): bool
+    /**
+     * Check if the actor has admin privileges
+     */
+    protected function isAdmin(?object $actor, ?\Witals\Framework\Contracts\Auth\TokenInterface $token = null): bool
     {
-        // Check session for a stored auth user
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            $user = $_SESSION[self::SESSION_KEY] ?? null;
-            if (is_array($user) && !empty($user['id'])) {
-                return true;
+        // 1. Check actor if available
+        if ($actor !== null) {
+            if (method_exists($actor, 'isAdmin')) {
+                return $actor->isAdmin();
+            }
+            if (method_exists($actor, 'hasRole')) {
+                return $actor->hasRole('admin') || $actor->hasRole('super_admin') || $actor->hasRole('administrator');
+            }
+            if (property_exists($actor, 'role')) {
+                return in_array($actor->role, ['admin', 'super_admin', 'administrator', 'editor'], true);
+            }
+            if ($actor instanceof \ArrayAccess && isset($actor['role'])) {
+                return in_array($actor['role'], ['admin', 'super_admin', 'administrator', 'editor'], true);
             }
         }
 
-        // Accept Bearer token for API clients (validated elsewhere)
-        $authorization = $request->header('Authorization', '');
-        if (str_starts_with($authorization, 'Bearer ') && strlen($authorization) > 10) {
-            return true;
+        // 2. Check token payload (Fallback or Direct)
+        if ($token !== null) {
+            $payload = $token->getPayload();
+            $role = $payload['role'] ?? $payload['roles'] ?? null;
+            
+            if (is_string($role)) {
+                return in_array(strtolower($role), ['admin', 'super_admin', 'administrator', 'editor'], true);
+            }
+            if (is_array($role)) {
+                $check = array_map('strtolower', $role);
+                return !empty(array_intersect($check, ['admin', 'super_admin', 'administrator', 'editor']));
+            }
         }
 
         return false;
     }
 
-    private function isApiRequest(Request $request): bool
+    /**
+     * Unauthenticated response: 401 JSON for API routes, login redirect otherwise.
+     */
+    protected function unauthorized(Request $request): Response
     {
-        return str_starts_with($request->path(), '/api/');
+        if (str_starts_with($request->path(), '/api/')) {
+            return new Response(
+                json_encode(['error' => 'Unauthorized']),
+                401,
+                ['Content-Type' => 'application/json'],
+            );
+        }
+
+        return $this->redirectToLogin($request);
+    }
+
+    /**
+     * Redirect unauthenticated users to login page
+     */
+    protected function redirectToLogin(Request $request): Response
+    {
+        $currentUrl = $request->uri();
+        $loginUrl = '/login?redirect=' . urlencode($currentUrl);
+
+        return Response::html('', 302, ['Location' => $loginUrl]);
+    }
+
+    /**
+     * Return 403 Forbidden for non-admin users
+     */
+    protected function forbidden(): Response
+    {
+        $html = <<<'HTML'
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>403 — Access Denied</title>
+            <style>
+                * { margin: 0; padding: 0; box-sizing: border-box; }
+                body {
+                    font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+                    background: #06080c;
+                    color: #f1f5f9;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    min-height: 100vh;
+                }
+                .container {
+                    text-align: center;
+                    max-width: 480px;
+                    padding: 60px 40px;
+                    background: rgba(18, 22, 31, 0.85);
+                    border-radius: 32px;
+                    border: 1px solid rgba(255, 255, 255, 0.08);
+                    backdrop-filter: blur(25px);
+                }
+                .code { font-size: 80px; font-weight: 800; color: #ef4444; opacity: 0.8; }
+                h1 { font-size: 24px; font-weight: 800; margin: 16px 0 12px; }
+                p { color: #94a3b8; line-height: 1.6; margin-bottom: 32px; }
+                a {
+                    display: inline-block;
+                    padding: 14px 32px;
+                    background: linear-gradient(135deg, #6366f1, #4f46e5);
+                    color: #fff;
+                    text-decoration: none;
+                    border-radius: 18px;
+                    font-weight: 800;
+                    transition: 0.3s;
+                }
+                a:hover { transform: translateY(-3px); box-shadow: 0 10px 25px rgba(99, 102, 241, 0.35); }
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="code">403</div>
+                <h1>Truy cập bị từ chối</h1>
+                <p>Bạn không có quyền truy cập khu vực quản trị. Vui lòng liên hệ quản trị viên nếu bạn cho rằng đây là lỗi.</p>
+                <a href="/">← Về trang chủ</a>
+            </div>
+        </body>
+        </html>
+        HTML;
+
+        return Response::html($html, 403);
     }
 }
