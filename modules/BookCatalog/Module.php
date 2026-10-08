@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace PrestoWorld\Modules\BookCatalog\Storage;
+namespace PrestoWorld\Modules\BookCatalog;
 
 use Cycle\Database\DatabaseInterface;
-use Cycle\Database\Schema\AbstractTable;
-use PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface;
-use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantRepositoryInterface;
-use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantOptionRepositoryInterface;
 use PrestoWorld\Modules\BookCatalog\Contracts\ChannelProductRepositoryInterface;
-use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ProductMasterRepository;
-use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ProductVariantRepository;
-use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ProductVariantOptionRepository;
+use PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface;
+use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantOptionRepositoryInterface;
+use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantRepositoryInterface;
+use PrestoWorld\Modules\BookCatalog\Headless\BookCatalogProvider;
 use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ChannelProductRepository;
+use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ProductMasterRepository;
+use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ProductVariantOptionRepository;
+use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ProductVariantRepository;
 use Witals\Framework\Application;
 use Witals\Framework\Module\Module as WitalsModule;
 
@@ -33,7 +33,21 @@ class Module extends WitalsModule
         parent::__construct($app, $path, $metadata);
     }
 
-    public function register(): void { $this->bindRepositories(); }
+    public function register(): void
+    {
+        $this->bindRepositories();
+
+        $this->app->singleton(BookCatalogProvider::class, function (Application $app): BookCatalogProvider {
+            return new BookCatalogProvider(
+                $this->resolve($app, ProductMasterRepositoryInterface::class),
+                $this->resolve($app, ProductVariantRepositoryInterface::class),
+                $this->resolve($app, ProductVariantOptionRepositoryInterface::class),
+                $this->resolve($app, ChannelProductRepositoryInterface::class),
+                $this->headlessBusinessId($app),
+            );
+        });
+    }
+
     public function boot(): void {}
 
     public function getName(): string { return 'BookCatalog'; }
@@ -53,6 +67,20 @@ class Module extends WitalsModule
         foreach ($bindings as $abstract => $concrete) {
             $this->app->singleton($abstract, fn (Application $app) => new $concrete($db($app), $prefix($app)));
         }
+    }
+
+    private function headlessBusinessId(Application $app): string
+    {
+        return (string) ($app->config('book-catalog.headless.business_id', ''));
+    }
+
+    private function resolve(Application $app, string $abstract): object
+    {
+        $instance = $app->make($abstract);
+        if (!$instance instanceof $abstract) {
+            throw new \RuntimeException(sprintf('%s is not bound in the container.', $abstract));
+        }
+        return $instance;
     }
 
     private function resolveDatabase(Application $app): DatabaseInterface
