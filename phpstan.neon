@@ -12,7 +12,7 @@ parameters:
         - modules/Gutenberg/Pattern/wp-stubs.php
         - modules/Ecommerce/tests/
         - modules/NhanhApiReplacement/tests/
-        - modules/Headless-CMS/tests/
+        - modules/HeadlessCms/tests/
         # Extends App\Support\ServiceProvider which comes back with app/Providers restore
         - framework/presto/Plugin/PluginServiceProvider.php
     tmpDir: storage/framework/cache/phpstan

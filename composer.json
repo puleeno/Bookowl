@@ -23,7 +23,7 @@
             "App\\": "app/",
             "PrestoWorld\\": "framework/presto/",
             "PrestoWorld\\Modules\\": "modules/",
-            "PrestoWorld\\Modules\\HeadlessCMS\\": "modules/Headless-CMS/"
+            "PrestoWorld\\Modules\\HeadlessCMS\\": "modules/HeadlessCms/"
         }
     },
     "autoload-dev": {
@@ -31,7 +31,7 @@
             "Tests\\": "tests/",
             "PrestoWorld\\Modules\\Ecommerce\\Tests\\": "modules/Ecommerce/tests/",
             "PrestoWorld\\Modules\\NhanhApiReplacement\\Tests\\": "modules/NhanhApiReplacement/tests/",
-            "PrestoWorld\\Modules\\HeadlessCMS\\Tests\\": "modules/Headless-CMS/tests/"
+            "PrestoWorld\\Modules\\HeadlessCMS\\Tests\\": "modules/HeadlessCms/tests/"
         }
     },
     "repositories": [
