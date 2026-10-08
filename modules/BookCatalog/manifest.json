@@ -1,0 +1,11 @@
+{
+    "name": "book-catalog",
+    "version": "1.0.0",
+    "description": "Book Catalog - 4-level hierarchy: Master (ISBN/legal), Variant (edition), Option (physical), Channel (distribution)",
+    "author": "BookOwl Team",
+    "namespace": "PrestoWorld\\Modules\\BookCatalog",
+    "providers": ["PrestoWorld\\Modules\\BookCatalog\\Module"],
+    "config": ["config/book-catalog.php"],
+    "migrations": ["Migrations/001_book_catalog_tables.php"],
+    "dependencies": ["ecommerce"]
+}
