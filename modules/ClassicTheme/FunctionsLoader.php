@@ -46,14 +46,8 @@ class FunctionsLoader
 
     public function loadTransformers(): void
     {
-        $transformerDir = __DIR__ . '/Transformers';
-
-        if (!is_dir($transformerDir)) {
-            return;
-        }
-
-        TransformerRegistry::registerFromDirectory($transformerDir);
-        TransformerRegistry::defineClasses();
+        // Transformers are resolved lazily by TransformerRegistry on first use,
+        // so there is nothing to enumerate or register here.
     }
 
     public function loadStubs(): void

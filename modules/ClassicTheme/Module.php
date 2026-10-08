@@ -48,10 +48,8 @@ class Module extends WitalsModule
     {
         $this->registerConsoleCommand();
 
-        $transformerDir = __DIR__ . '/Transformers';
-        if (is_dir($transformerDir)) {
-            TransformerRegistry::registerFromDirectory($transformerDir);
-        }
+        // Transformers are resolved lazily on first use (see TransformerRegistry),
+        // so no directory scan or eager registration happens at boot.
     }
 
     private function registerConsoleCommand(): void
