@@ -1909,36 +1909,6 @@ parameters:
 			path: framework/presto/Plugin/VersionConstraint.php
 
 		-
-			message: '#^Expression on left side of \?\? is not nullable\.$#'
-			identifier: nullCoalesce.expr
-			count: 1
-			path: framework/presto/Theme/BlockThemeEngineAdapter.php
-
-		-
-			message: '#^Method PrestoWorld\\Theme\\BlockThemeEngineAdapter\:\:render\(\) has parameter \$post with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: framework/presto/Theme/BlockThemeEngineAdapter.php
-
-		-
-			message: '#^Parameter \#1 \$gutenberg of class PrestoWorld\\Theme\\BlockThemeEngineAdapter constructor expects PrestoWorld\\Modules\\Gutenberg\\Module, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: framework/presto/Theme/ThemeEngineFactory.php
-
-		-
-			message: '#^Parameter \#1 \$themePath of class PrestoWorld\\Modules\\ClassicTheme\\ClassicThemeEngine constructor expects string, string\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: framework/presto/Theme/ThemeEngineFactory.php
-
-		-
-			message: '#^Property PrestoWorld\\Theme\\ThemeEngineFactory\:\:\$themePath \(string\|null\) is never assigned null so it can be removed from the property type\.$#'
-			identifier: property.unusedType
-			count: 1
-			path: framework/presto/Theme/ThemeEngineFactory.php
-
-		-
 			message: '#^Method PrestoWorld\\Theme\\ThemeRepository\:\:getActiveTheme\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
