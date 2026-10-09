@@ -1,0 +1,31 @@
+{
+  "name": "bookpress",
+  "version": "1.0.0",
+  "description": "BookPress — Multi-tenant sub-site module for book stores. Sellers can create branded storefront sub-sites from their product catalog, served under /bookpress/<site_id> and reverse-proxied to custom domains.",
+  "type": "feature",
+  "priority": 20,
+  "enabled": true,
+  "namespace": "PrestoWorld\\Modules\\BookPress",
+  "entry": "Module.php",
+  "requires": {
+    "php": ">=8.1"
+  },
+  "dependencies": {
+    "book-catalog": "^1.0.0",
+    "ecommerce": "^1.0.0",
+    "context-builder": "^1.0.0"
+  },
+  "provides": ["bookpress.store", "bookpress.subsite", "bookpress.theme", "bookpress.route_resolver"],
+  "providers": ["PrestoWorld\\Modules\\BookPress\\Module"],
+  "route_prefix": "/bookpress",
+  "headless": {
+    "providers": {
+      "bookpress": "PrestoWorld\\Modules\\BookPress\\Headless\\BookPressProvider"
+    }
+  },
+  "autoload": {
+    "psr-4": {
+      "PrestoWorld\\Modules\\BookPress\\": "."
+    }
+  }
+}

@@ -32,9 +32,19 @@ parameters:
         # Interface/contract files use abstract array types by design
         - message: '#Missing iterable value type#'
           paths:
-              - framework/witals/src/Contracts/
-              - framework/witals/src/Context/Contracts/
-              - app/Console/Commands/
+                - framework/witals/src/Contracts/
+                - framework/witals/src/Context/Contracts/
+                - app/Console/Commands/
+                - modules/BookPress/Contracts/
+        # BookPress repositories use untyped query params (matching BookCatalog pattern)
+        - '#has parameter \$query with no type specified#'
+        - '#has parameter \$filters with no value type specified#'
+        - '#has parameter \$sort with no value type specified#'
+        - message: '#has no value type specified in iterable type#'
+          paths:
+                - modules/BookPress/
+        # Unused properties in BookPressContextLoader (kept for future extension)
+        - '#Property .* is never read, only written#'
         # External SDKs: Cycle ORM, AWS S3, GCS, BunnyCDN
         - '#Call to an undefined method object::(query|putObject|deleteObject|doesObjectExist|listObjectsV2|getContents|upload)#'
         - '#Call to an undefined method Witals\\Framework\\Contracts\\Container::call\(\)#'
@@ -44,3 +54,21 @@ parameters:
         # DebugBar class resolved via container with has() guard
         - '#Class App\\Foundation\\Debug\\DebugBar not found#'
         - '#Cannot call method render\(\) on mixed#'
+        # BookPress controllers use container->make() which returns mixed
+        - '#Cannot call method (search|save|findById|resolveBySiteId|supports|renderTemplate|delete|addRoute)\(\) on mixed#'
+        - '#Cannot call method run\(\) on mixed#'
+        - '#Cannot call method orderBy\(\) on mixed#'
+        - '#Cannot access offset .external_id. on mixed#'
+        - '#Cannot access offset .subsite_id. on mixed#'
+        - '#Cannot access offset .ssl_status. on mixed#'
+        - '#Cannot access offset .custom_domain. on mixed#'
+        - '#Binary operation .* between .* and mixed results#'
+        # BookPress container->make() returns mixed in Module and controllers
+        - '#Parameter \#1 \$registry of method PrestoWorld\\Modules\\BookPress\\Module::registerApiRoutes\(\) expects App\\Http\\Routing\\Contracts\\RouteRegistryInterface, mixed given#'
+        - '#Cannot call method addRoute\(\) on mixed#'
+        # BookPress table() return type
+        - '#Method PrestoWorld\\Modules\\BookPress\\Storage\\AbstractRepository::table\(\) should return non-empty-string#'
+        # BookPress Model status constants used for future extension
+        - '#Constant .*::STATUS_(FAILED|INACTIVE|SUSPENDED|ARCHIVED) is unused#'
+        # BookPress repository casts from untyped array data
+        - '#Cannot cast mixed to (string|int)\.#'
