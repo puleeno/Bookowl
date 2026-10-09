@@ -23,7 +23,8 @@
             "App\\": "app/",
             "PrestoWorld\\": "framework/presto/",
             "PrestoWorld\\Modules\\": "modules/",
-            "PrestoWorld\\Modules\\HeadlessCMS\\": "modules/HeadlessCms/"
+            "PrestoWorld\\Modules\\HeadlessCMS\\": "modules/HeadlessCms/",
+            "PrestoWorld\\Modules\\NhanhSync\\": "modules/NhanhDataConnector/"
         }
     },
     "autoload-dev": {
@@ -31,6 +32,7 @@
             "Tests\\": "tests/",
             "PrestoWorld\\Modules\\Ecommerce\\Tests\\": "modules/Ecommerce/tests/",
             "PrestoWorld\\Modules\\NhanhApiReplacement\\Tests\\": "modules/NhanhApiReplacement/tests/",
+            "PrestoWorld\\Modules\\NhanhSync\\Tests\\": "modules/NhanhDataConnector/tests/",
             "PrestoWorld\\Modules\\HeadlessCMS\\Tests\\": "modules/HeadlessCms/tests/",
             "PrestoWorld\\Core\\": "app/src/Core/",
             "PrestoWorld\\Modules\\": "modules/"
