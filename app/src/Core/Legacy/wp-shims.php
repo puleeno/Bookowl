@@ -387,14 +387,14 @@ if (!function_exists('wp_send_json')) {
 }
 
 if (!function_exists('wp_send_json_success')) {
-    function wp_send_json_success(mixed $data = null, int $statusCode = null): never
+    function wp_send_json_success(mixed $data = null, ?int $statusCode = null): never
     {
         JsonResponse::success($data, $statusCode);
     }
 }
 
 if (!function_exists('wp_send_json_error')) {
-    function wp_send_json_error(mixed $data = null, int $statusCode = null): never
+    function wp_send_json_error(mixed $data = null, ?int $statusCode = null): never
     {
         JsonResponse::error($data, $statusCode);
     }
