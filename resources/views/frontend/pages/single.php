@@ -1,0 +1,81 @@
+<?php
+/**
+ * Single post/page detail.
+ *
+ * @var \App\Services\Frontend\BookowlView $view
+ * @var array<string, mixed> $post
+ * @var array<string, mixed> $home
+ */
+$title = (string) ($post['post_title'] ?? ($post['title'] ?? ''));
+$content = (string) ($post['post_content'] ?? ($post['content'] ?? ''));
+$excerpt = (string) ($post['excerpt'] ?? '');
+?>
+<div class="w-full bg-slate-50/50 min-h-screen text-slate-800 relative">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 md:px-6 py-3 sm:py-6 pb-24 md:pb-6 space-y-4">
+        <button type="button" data-island="toast" data-toast="Quay lại trang chủ"
+                class="flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-blue-600 cursor-pointer transition-colors">
+            <span class="inline-flex"><?= $view->icon('ArrowLeft', 'w-4 h-4') ?></span>
+            <span>Quay lại</span>
+        </button>
+
+        <article class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-7 shadow-2xs space-y-5">
+            <header class="space-y-3">
+                <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight">
+                    <?= $view->e($title !== '' ? $title : 'Bài viết BookOwl') ?>
+                </h1>
+                <div class="flex items-center justify-between text-xs text-slate-400">
+                    <div class="flex items-center space-x-3">
+                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&amp;fit=crop&amp;q=80&amp;w=120"
+                             alt="BookOwl" class="w-8 h-8 rounded-full object-cover">
+                        <span class="font-semibold text-slate-600">Độc giả BookOwl</span>
+                    </div>
+                    <span>Cập nhật hôm nay</span>
+                </div>
+            </header>
+
+            <?php if ($excerpt !== ''): ?>
+                <p class="text-sm sm:text-base text-slate-600 leading-relaxed font-normal border-l-4 border-blue-500 pl-4 italic">
+                    <?= $view->e($excerpt) ?>
+                </p>
+            <?php endif; ?>
+
+            <div class="prose prose-slate max-w-none text-sm sm:text-base text-slate-800 leading-relaxed space-y-4">
+                <?php if (trim($content) !== ''): ?>
+                    <?= $content ?>
+                <?php else: ?>
+                    <p>Nội dung bài viết đang được cập nhật. Khám phá thêm các bài viết khác trong cộng đồng đọc sách BookOwl.</p>
+                    <p><a href="/" class="text-blue-600 font-semibold hover:underline">Về trang chủ</a> để xem thêm feed mới nhất.</p>
+                <?php endif; ?>
+            </div>
+
+            <!-- Interaction Bar -->
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-semibold">
+                <div class="flex items-center space-x-6">
+                    <button type="button" data-island="like" data-liked="false" data-count="0"
+                            class="flex items-center space-x-1.5 cursor-pointer transition-colors hover:text-rose-500"
+                            data-on="text-rose-600 font-bold" data-off="hover:text-rose-500" aria-label="Thích">
+                        <span class="inline-flex"><?= $view->icon('Heart', 'w-4 h-4') ?></span>
+                        <span data-like-count>0</span>
+                    </button>
+                    <button type="button" data-island="toast" data-toast="Bình luận — đang phát triển"
+                            class="flex items-center space-x-1.5 hover:text-blue-600 cursor-pointer transition-colors">
+                        <span class="inline-flex"><?= $view->icon('MessageCircle', 'w-4 h-4') ?></span>
+                        <span>0</span>
+                    </button>
+                    <button type="button" data-island="share" data-toast="Đã sao chép liên kết bài viết!"
+                            class="flex items-center space-x-1.5 hover:text-blue-600 cursor-pointer transition-colors">
+                        <span class="inline-flex"><?= $view->icon('Share2', 'w-4 h-4') ?></span>
+                        <span>0</span>
+                    </button>
+                </div>
+
+                <button type="button" data-island="save" data-saved="false" data-with-label="1"
+                        class="flex items-center space-x-1.5 cursor-pointer transition-colors hover:text-blue-600"
+                        data-on="text-blue-600 font-bold" data-off="hover:text-blue-600">
+                    <span class="inline-flex"><?= $view->icon('Bookmark', 'w-4 h-4') ?></span>
+                    <span data-save-label>Lưu</span>
+                </button>
+            </div>
+        </article>
+    </div>
+</div>

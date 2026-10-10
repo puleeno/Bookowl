@@ -1,0 +1,63 @@
+<?php
+/**
+ * Left sidebar ported from HomeView.tsx left column (nav, categories, trending).
+ *
+ * @var \App\Services\Frontend\BookowlView $view
+ * @var array<string, mixed> $home
+ */
+$categories = $home['categories'];
+$hashtags = $home['hashtags'];
+$navItems = [
+    ['id' => 'home', 'label' => 'Trang chủ', 'icon' => 'Home', 'active' => true],
+    ['id' => 'explore', 'label' => 'Khám phá', 'icon' => 'Compass', 'active' => false],
+    ['id' => 'bookshelf', 'label' => 'Tủ sách của tôi', 'icon' => 'Library', 'active' => false],
+    ['id' => 'orders', 'label' => 'Đơn hàng', 'icon' => 'ShoppingBag', 'active' => false],
+    ['id' => 'following', 'label' => 'Theo dõi', 'icon' => 'Users', 'active' => false],
+    ['id' => 'collections', 'label' => 'Bộ sưu tập', 'icon' => 'FolderHeart', 'active' => false],
+];
+?>
+<aside class="hidden lg:block lg:col-span-3 xl:col-span-3 space-y-4 pr-1 sticky top-20">
+    <!-- Main Navigation List -->
+    <nav class="space-y-1">
+        <?php foreach ($navItems as $item): ?>
+            <button type="button" data-island="group-toggle" data-group="sidebar-nav"
+                    data-state="<?= $item['active'] ? 'on' : 'off' ?>"
+                    data-on="bg-blue-600 text-white shadow-xs font-bold"
+                    data-off="text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium"
+                    class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl <?= $item['active'] ? 'font-bold' : 'font-medium' ?> text-sm transition-all cursor-pointer <?= $item['active'] ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' ?>">
+                <span class="flex-shrink-0 inline-flex"><?= $view->icon($item['icon'], 'w-5 h-5 flex-shrink-0') ?></span>
+                <span><?= $view->e($item['label']) ?></span>
+            </button>
+        <?php endforeach; ?>
+    </nav>
+
+    <!-- Section: Thể loại phổ biến -->
+    <div class="pt-2">
+        <h3 class="text-sm font-bold text-slate-900 mb-3 px-4">Thể loại phổ biến</h3>
+        <div class="space-y-1">
+            <?php foreach ($categories as $cat): ?>
+                <button type="button" data-island="group-toggle" data-group="sidebar-category"
+                        data-state="off"
+                        data-on="text-blue-600 font-bold bg-blue-50"
+                        data-off="text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                        class="w-full text-left px-4 py-2 rounded-xl text-sm transition-colors cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-50">
+                    <?= $view->e($cat) ?>
+                </button>
+            <?php endforeach; ?>
+        </div>
+    </div>
+
+    <!-- Section: Trending -->
+    <div class="pt-2">
+        <h3 class="text-sm font-bold text-slate-900 mb-3 px-4">Trending</h3>
+        <div class="space-y-2 px-4">
+            <?php foreach ($hashtags as $tag): ?>
+                <div data-island="toast" data-toast="Đang xem #<?= $view->e(ltrim($tag, '#')) ?>"
+                     class="text-sm font-medium text-slate-700 hover:text-blue-600 cursor-pointer transition-colors flex items-center space-x-1">
+                    <span class="text-blue-600 font-bold">#</span>
+                    <span><?= $view->e(ltrim($tag, '#')) ?></span>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</aside>

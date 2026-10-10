@@ -1,0 +1,34 @@
+<?php
+/**
+ * Post creation box from HomeView.tsx.
+ *
+ * @var \App\Services\Frontend\BookowlView $view
+ */
+$actions = [
+    ['icon' => 'Plus', 'label' => 'Thêm ảnh', 'iconClass' => 'text-blue-600'],
+    ['icon' => 'Quote', 'label' => 'Quote', 'iconClass' => 'text-amber-500'],
+    ['icon' => 'Star', 'label' => 'Review', 'iconClass' => 'text-amber-500'],
+    ['icon' => 'BookOpen', 'label' => 'Link sách', 'iconClass' => 'text-blue-600'],
+];
+?>
+<div class="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-2xs space-y-2.5 sm:space-y-3">
+    <div class="flex items-center space-x-2.5 sm:space-x-3">
+        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&amp;fit=crop&amp;q=80&amp;w=120"
+             alt="Minh Anh"
+             class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover flex-shrink-0">
+        <button type="button" data-island="toast" data-toast="Soạn bài viết mới — đang phát triển"
+                class="flex-1 text-left px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full bg-slate-100/80 hover:bg-slate-200/70 text-xs text-slate-400 font-medium transition-colors cursor-pointer truncate">
+            Bạn đang đọc gì hôm nay?
+        </button>
+    </div>
+
+    <div class="pt-2 border-t border-slate-100 grid grid-cols-4 gap-1 text-[11px] sm:text-xs text-slate-600 font-semibold text-center">
+        <?php foreach ($actions as $action): ?>
+            <button type="button" data-island="toast" data-toast="<?= $view->e($action['label']) ?> — đang phát triển"
+                    class="flex items-center justify-center gap-1 hover:text-blue-600 py-1.5 px-1 rounded-lg transition-colors cursor-pointer">
+                <span class="inline-flex flex-shrink-0"><?= $view->icon($action['icon'], 'w-3.5 h-3.5 sm:w-4 sm:h-4 ' . $action['iconClass']) ?></span>
+                <span class="truncate"><?= $view->e($action['label']) ?></span>
+            </button>
+        <?php endforeach; ?>
+    </div>
+</div>

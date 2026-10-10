@@ -1,0 +1,44 @@
+<?php
+/**
+ * Feed format: Sách Mới & Nổi Bật 3-card grid — HomeView.tsx FORMAT 3.
+ *
+ * @var \App\Services\Frontend\BookowlView $view
+ * @var array<string, mixed> $home
+ */
+$books = $home['featuredBooks'];
+$stars = [1, 2, 3, 4, 5];
+?>
+<div class="space-y-3 pt-1">
+    <h2 class="text-lg font-black text-slate-900 tracking-tight">Sách Mới &amp; Nổi Bật</h2>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-3.5">
+        <?php foreach ($books as $book): ?>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex sm:flex-col justify-between gap-3 group hover:border-blue-300 transition-colors">
+                <div class="w-20 h-28 sm:w-full sm:aspect-[4/5] rounded-xl overflow-hidden bg-slate-100 relative flex-shrink-0">
+                    <img src="<?= $view->e($book['image']) ?>" alt="<?= $view->e($book['title']) ?>" loading="lazy"
+                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                </div>
+
+                <div class="flex-1 flex flex-col justify-between min-w-0">
+                    <div class="space-y-1">
+                        <h4 class="font-bold text-sm text-slate-900 leading-tight truncate"><?= $view->e($book['title']) ?></h4>
+                        <p class="text-xs text-slate-500 font-medium"><?= $view->e($book['author']) ?></p>
+                        <div class="flex text-amber-400 text-xs">
+                            <?php foreach ($stars as $i): ?>
+                                <?= $view->icon('Star', 'w-3 h-3 fill-amber-400 text-amber-400') ?>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2">
+                        <span class="font-bold text-blue-600 text-sm tabular-nums"><?= number_format((int) $book['price'], 0, ',', '.') ?>đ</span>
+                        <button type="button" data-island="toast" data-toast="Mua ngay: <?= $view->e($book['title']) ?>"
+                                class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer">
+                            Mua Ngay
+                        </button>
+                    </div>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+</div>

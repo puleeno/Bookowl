@@ -57,6 +57,14 @@ class Application extends BaseApplication
         $this->singleton(
             \App\Contracts\Services\ContentRenderer::class,
             function ($app) {
+                // Custom BookOwl SSR frontend: the theme engine is bypassed entirely.
+                if (\App\Services\Frontend\FrontendMode::isCustom()) {
+                    return new \App\Services\Frontend\CustomContentRenderer(
+                        $app->make(\App\Services\Frontend\BookowlView::class),
+                        $app->make(\App\Services\Frontend\FeedDataProvider::class),
+                    );
+                }
+
                 if ($app->has(\PrestoWorld\Modules\ContextBuilder\ContextLoader::class)) {
                     return new \App\Services\ContentRenderer(
                         $app->make(\PrestoWorld\Modules\ContextBuilder\ContextLoader::class),
@@ -65,6 +73,30 @@ class Application extends BaseApplication
                     );
                 }
                 return new \App\Services\NullContentRenderer();
+            },
+        );
+
+        $this->singleton(
+            \App\Services\Frontend\BookowlView::class,
+            function ($app) {
+                return new \App\Services\Frontend\BookowlView(
+                    $app->basePath('resources/views/frontend'),
+                );
+            },
+        );
+
+        $this->singleton(
+            \App\Services\Frontend\FeedDataProvider::class,
+            function ($app) {
+                $posts = null;
+                try {
+                    $resolved = $app->make(\PrestoWorld\Modules\Schema\PostRepository::class);
+                    $posts = $resolved instanceof \PrestoWorld\Modules\Schema\PostRepository ? $resolved : null;
+                } catch (\Throwable) {
+                    $posts = null;
+                }
+
+                return new \App\Services\Frontend\FeedDataProvider($posts);
             },
         );
 
