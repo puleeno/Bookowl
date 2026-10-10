@@ -50,6 +50,16 @@ class BlockRenderer
         $this->registry[$name] = $callback;
     }
 
+    /**
+     * Register a theme/plugin block renderer at runtime.
+     *
+     * @param class-string<\PrestoWorld\Modules\Gutenberg\Renderer\Blocks\AbstractBlock> $class
+     */
+    public function registerBlock(string $name, string $class): void
+    {
+        BlockFactory::registerBlock($name, $class);
+    }
+
     public function render(array $blocks): string
     {
         $output = '';
@@ -86,6 +96,7 @@ class BlockRenderer
             // Build context — avoid per-block array_merge
             $context = [
                 'pattern_registry' => $this->patternRegistry,
+                'block_renderer' => $this,
                 'renderer_callback' => function(string $html) {
                     if (!isset($this->registry['__rerender'])) return $html;
                     return ($this->registry['__rerender'])($html);
