@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PrestoWorld\Modules\ClassicTheme;
+namespace Presto\Theme\Legacy;
 
 use PrestoWorld\Modules\ClassicTheme\Transformers\ClassTransformer;
 use PrestoWorld\Modules\ClassicTheme\Transformers\FunctionTransformer;
@@ -331,7 +331,7 @@ class TransformerRegistry
 if (!function_exists('{$name}')) {
     function {$name}(mixed ...\$args): mixed
     {
-        return \\PrestoWorld\\Modules\\ClassicTheme\\TransformerRegistry::call({$safeName}, \$args);
+        return \\Presto\\Theme\\Legacy\\TransformerRegistry::call({$safeName}, \$args);
     }
 }
 
@@ -344,7 +344,7 @@ PHP;
 
         return <<<PHP
 if (!class_exists('{$name}', false)) {
-    \\PrestoWorld\\Modules\\ClassicTheme\\TransformerRegistry::define({$safeName});
+    \\Presto\\Theme\\Legacy\\TransformerRegistry::define({$safeName});
 }
 
 PHP;

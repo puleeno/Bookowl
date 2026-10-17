@@ -65,9 +65,9 @@ class Application extends BaseApplication
                     );
                 }
 
-                if ($app->has(\PrestoWorld\Modules\ContextBuilder\ContextLoader::class)) {
+                if ($app->has(\Presto\Context\Loader::class)) {
                     return new \App\Services\ContentRenderer(
-                        $app->make(\PrestoWorld\Modules\ContextBuilder\ContextLoader::class),
+                        $app->make(\Presto\Context\Loader::class),
                         $app,
                         self::resolveThemePath($app),
                     );
@@ -216,7 +216,7 @@ class Application extends BaseApplication
         $this->singleton(\Witals\Framework\Context\Contracts\BlockManagerInterface::class, \Witals\Framework\Context\BlockManager::class);
         $this->singleton(\Witals\Framework\Context\Contracts\ContextManagerInterface::class, \Witals\Framework\Context\ContextManager::class);
         $this->singleton(\Witals\Framework\Context\Contracts\ContextLoaderInterface::class, function ($app) {
-            $themeDir = getenv('PW_THEME_DIR') ?: $app->basePath('content/themes/' . ($app->config('theme.active', 'jankx')));
+            $themeDir = getenv('PW_THEME_DIR') ?: $app->basePath('content/themes/' . ($app->config('theme.active', 'timeless')));
             return new \Witals\Framework\Context\ContextLoader(
                 $app->make(\Witals\Framework\Context\Contracts\BlockManagerInterface::class),
                 templateDir: $themeDir . '/templates',
@@ -337,9 +337,9 @@ class Application extends BaseApplication
             return $themePath;
         }
 
-        $active = $app->config('theme.active', 'jankx');
+        $active = $app->config('theme.active', 'timeless');
         if (!is_string($active) || $active === '') {
-            $active = 'jankx';
+            $active = 'timeless';
         }
 
         return $app->basePath('content/themes/' . $active);

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PrestoWorld\Modules\ClassicTheme;
+namespace Presto\Theme\Legacy;
 
 use Witals\Framework\Module\Module as WitalsModule;
 
@@ -59,7 +59,7 @@ class Module extends WitalsModule
         }
 
         $this->app->make(\Witals\Framework\Console\Kernel::class)
-            ->register(\PrestoWorld\Modules\ClassicTheme\Console\GenerateStubsCommand::class);
+            ->register(\Presto\Theme\Legacy\Console\GenerateStubsCommand::class);
     }
 
     private function resolveThemePath(): string
@@ -69,7 +69,7 @@ class Module extends WitalsModule
             return $envPath;
         }
 
-        $active = $this->app->config('theme.active', 'jankx');
+        $active = $this->app->config('theme.active', 'timeless');
         return $this->app->basePath() . '/public/wp-content/themes/' . $active;
     }
 }

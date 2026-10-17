@@ -16,7 +16,8 @@
         "witals/framework": "*",
         "prestoworld/marketplace-sdk": "*",
         "prestoworld/wp-bridge": "*",
-        "prestoworld/search-engine": "dev-master"
+        "prestoworld/search-engine": "dev-master",
+        "prestoworld/gutenberg-core": "dev-master"
     },
     "autoload": {
         "psr-4": {
@@ -46,6 +47,10 @@
             "options": {
                 "symlink": true
             }
+        },
+        {
+            "type": "path",
+            "url": "vendor/prestoworld/gutenberg-core"
         }
     ],
     "config": {

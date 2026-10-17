@@ -7,7 +7,7 @@ namespace PrestoWorld\Modules\ContextBuilder;
 use PrestoWorld\Modules\ContextBuilder\Parser\BlockParser;
 
 /**
- * ContextLoaderTest — test ContextLoader with jankx theme.
+ * ContextLoaderTest — test ContextLoader with timeless theme.
  *
  * Run: php modules/ContextBuilder/tests/ContextLoaderTest.php
  */
@@ -70,14 +70,14 @@ HTML;
         $blockRegistry->register(new Block\ParagraphBlock());
         $blockRegistry->register(new Block\ImageBlock());
         // Theme blocks are declared & handled by the theme itself.
-        $blockRegistry->register(new \PrestoWorld\Theme\Jankx\ContextBlocks\DynamicDataLayoutBlock());
-        $blockRegistry->register(new \PrestoWorld\Theme\Jankx\ContextBlocks\DynamicDataTemplateBlock());
-        $blockRegistry->register(new \PrestoWorld\Theme\Jankx\ContextBlocks\HumanReadablePostDateBlock());
+        $blockRegistry->register(new \PrestoWorld\Theme\Timeless\ContextBlocks\DynamicDataLayoutBlock());
+        $blockRegistry->register(new \PrestoWorld\Theme\Timeless\ContextBlocks\DynamicDataTemplateBlock());
+        $blockRegistry->register(new \PrestoWorld\Theme\Timeless\ContextBlocks\HumanReadablePostDateBlock());
 
         $contextLoader = new ContextLoader(
             $blockRegistry,
             '/tmp/prestoworld-test/storage/contexts',
-            '/tmp/prestoworld-test/themes/jankx',
+            '/tmp/prestoworld-test/themes/timeless',
         );
 
         // Test context type
@@ -114,9 +114,9 @@ if (php_sapi_name() === 'cli' && basename(__FILE__) === basename($_SERVER['PHP_S
     require_once __DIR__ . '/../Block/ParagraphBlock.php';
     require_once __DIR__ . '/../Block/ImageBlock.php';
     require_once __DIR__ . '/../Block/QueryLoopBlock.php';
-    require_once __DIR__ . '/../../../content/themes/jankx/presto/context-blocks/DynamicDataLayoutBlock.php';
-    require_once __DIR__ . '/../../../content/themes/jankx/presto/context-blocks/DynamicDataTemplateBlock.php';
-    require_once __DIR__ . '/../../../content/themes/jankx/presto/context-blocks/HumanReadablePostDateBlock.php';
+    require_once __DIR__ . '/../../../content/themes/timeless/presto/context-blocks/DynamicDataLayoutBlock.php';
+    require_once __DIR__ . '/../../../content/themes/timeless/presto/context-blocks/DynamicDataTemplateBlock.php';
+    require_once __DIR__ . '/../../../content/themes/timeless/presto/context-blocks/HumanReadablePostDateBlock.php';
     require_once __DIR__ . '/../../Gutenberg/Renderer/BlockRenderer.php';
     require_once __DIR__ . '/../../Gutenberg/Renderer/Blocks/BlockFactory.php';
     require_once __DIR__ . '/../../Gutenberg/Renderer/Blocks/AbstractBlock.php';

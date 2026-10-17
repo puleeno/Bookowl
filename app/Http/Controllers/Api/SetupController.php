@@ -295,30 +295,37 @@ class SetupController
         // Update .env file with database connection
         $this->updateEnvFile($input);
 
-        // Initialize application to get services
-        $this->app->boot();
-
-        /** @var DatabaseInterface $db */
-        $db = $this->app->make(DatabaseInterface::class);
+        // Build a new database connection using the updated .env values
+        // This avoids using the existing database provider which may have old config.
+        $databaseConfig = $this->buildDatabaseConfig($input);
+        $manager = new \Cycle\Database\DatabaseManager($databaseConfig);
+        $db = $manager->database();
 
         // Test database connection
         try {
-            // Ensure we can connect
-            $db->getSchemaManager()->listTables();
+            $db->getTables();
         } catch (\Throwable $e) {
             $this->logger->error('Database connection test failed', ['error' => $e->getMessage()]);
             return Response::json(['error' => 'Database connection failed: ' . $e->getMessage()], 500);
         }
 
         // Run migrations (core, modules, framework)
-        $manager = new SchemaMigrationManager($db, $this->app->basePath());
-        $migrationResult = $manager->runMigrations(false);
+        $migrationManager = new SchemaMigrationManager($db, $this->app->basePath());
+        $migrationResult = $migrationManager->runMigrations(false);
         $this->logger->info('Migrations run', $migrationResult);
 
+        // Determine table prefix (prefer input, fall back to env)
+        $tablePrefix = !empty($input['db_prefix']) ? $input['db_prefix'] : (getenv('PW_TABLE_PREFIX') ?: 'pw_');
+
         // Sync module schemas (create tables from module definitions)
+        // Use the fresh DB connection, not the stale container DBAL
         if ($this->app->has(\App\Foundation\Module\ModuleManager::class)) {
             $moduleManager = $this->app->make(\App\Foundation\Module\ModuleManager::class);
-            $schemaManager = $this->app->make(\App\Foundation\Database\ModuleSchemaManager::class);
+            $schemaManager = new \App\Foundation\Database\ModuleSchemaManager(
+                $this->app->make(\Cycle\Database\DatabaseProviderInterface::class),
+                $this->logger,
+                $db, // Pass fresh DB to avoid stale pre-boot config
+            );
 
             foreach ($moduleManager->allSorted() as $module) {
                 if ($module->isEnabled()) {
@@ -331,34 +338,84 @@ class SetupController
         }
 
         // Create admin user if not exists
-        $tablePrefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
         $usersTable = $tablePrefix . 'users';
         if ($db->hasTable($usersTable)) {
             // Check if admin user already exists (by email or username)
-            $stmt = $db->prepare("SELECT id FROM {$usersTable} WHERE email = ? OR username = ?");
-            $stmt->execute([$input['admin_email'], $input['admin_username']]);
-            if (!$stmt->fetch()) {
+            $existingUser = $db->select('id')
+                ->from($usersTable)
+                ->where('email', $input['admin_email'])
+                ->orWhere('username', $input['admin_username'])
+                ->run()
+                ->fetch();
+
+            if (!$existingUser) {
                 // Insert admin user
                 $hashedPassword = password_hash($input['admin_password'], PASSWORD_DEFAULT);
-                $stmt = $db->prepare("INSERT INTO {$usersTable} (email, username, password_hash, display_name, role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())");
-                $stmt->execute([$input['admin_email'], $input['admin_username'], $hashedPassword, $input['admin_username'] ?? 'Administrator', 'administrator']);
+                
+                $db->insert($usersTable)->values([
+                    'email' => $input['admin_email'],
+                    'username' => $input['admin_username'],
+                    'password_hash' => $hashedPassword,
+                    'display_name' => $input['admin_username'] ?? 'Administrator',
+                    'role' => 'administrator',
+                    'created_at' => new \DateTimeImmutable(),
+                    'updated_at' => new \DateTimeImmutable(),
+                ])->run();
+                
                 $this->logger->info('Admin user created', ['email' => $input['admin_email']]);
             }
         }
 
-        // Set installed flag
+        // Create options table if it doesn't exist (required for presto_installed flag)
         $optionsTable = $tablePrefix . 'options';
-        if ($db->hasTable($optionsTable)) {
-            $db->insert($optionsTable)->values([
-                'option_name' => 'presto_installed',
-                'option_value' => '1',
-                'autoload' => 'yes',
-            ])->onDuplicateKeyUpdate([
-                'option_value' => '1',
-            ])->run();
+        if (!$db->hasTable($optionsTable)) {
+            $schema = $db->table($optionsTable)->getSchema();
+            $schema->column('id')->primary();
+            $schema->column('option_name')->string(255)->notNull();
+            $schema->column('option_value')->text()->nullable();
+            $schema->column('autoload')->string(20)->notNull()->defaultValue('yes');
+            $schema->index(['option_name'])->unique();
+            $schema->save();
+            $this->logger->info('Created options table.', ['table' => $optionsTable]);
         }
 
+        // Set installed flag
+        $this->setOption($db, $optionsTable, 'presto_installed', '1');
+
+        // Also store site title and admin info as options
+        $this->setOption($db, $optionsTable, 'site_title', $input['site_title']);
+        $this->setOption($db, $optionsTable, 'admin_email', $input['admin_email']);
+
         return Response::json(['success' => true, 'message' => 'Installation completed']);
+    }
+
+    /**
+     * Set an option value (insert or update) in the options table.
+     */
+    private function setOption(DatabaseInterface $db, string $table, string $name, string $value): void
+    {
+        try {
+            $existing = $db->select('id')
+                ->from($table)
+                ->where('option_name', $name)
+                ->run()
+                ->fetch();
+
+            if (is_array($existing) && $existing !== []) {
+                $db->update($table, ['option_value' => $value], ['id' => $existing['id']])->run();
+            } else {
+                $db->insert($table)->values([
+                    'option_name' => $name,
+                    'option_value' => $value,
+                    'autoload' => 'yes',
+                ])->run();
+            }
+        } catch (\Throwable $e) {
+            $this->logger->warning('Failed to set option {name}: {message}', [
+                'name' => $name,
+                'message' => $e->getMessage(),
+            ]);
+        }
     }
 
     /**
@@ -376,9 +433,11 @@ class SetupController
                 return false;
             }
 
-            $stmt = $db->prepare("SELECT option_value FROM {$optionsTable} WHERE option_name = ?");
-            $stmt->execute(['presto_installed']);
-            $row = $stmt->fetch();
+            $row = $db->select('option_value')
+                ->from($optionsTable)
+                ->where('option_name', 'presto_installed')
+                ->run()
+                ->fetch();
 
             return $row && $row['option_value'] === '1';
         } catch (\Throwable $e) {
@@ -400,6 +459,31 @@ class SetupController
             $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
         }
 
+        // Canonical value for every database key. The PostgreSQL and MySQL
+        // aliases always share the same value, so they are emitted together.
+        $dbValues = [
+            'DB_CONNECTION' => $input['db_connection'],
+            'DB_PGSQL_HOST' => $input['db_host'],
+            'DB_MYSQL_HOST' => $input['db_host'],
+            'DB_PGSQL_PORT' => $input['db_port'],
+            'DB_MYSQL_PORT' => $input['db_port'],
+            'DB_PGSQL_DATABASE' => $input['db_name'],
+            'DB_MYSQL_DATABASE' => $input['db_name'],
+            'DB_PGSQL_USERNAME' => $input['db_username'],
+            'DB_MYSQL_USERNAME' => $input['db_username'],
+            'DB_PGSQL_PASSWORD' => $input['db_password'],
+            'DB_MYSQL_PASSWORD' => $input['db_password'],
+        ];
+
+        // Aliases share a single source line so the file never grows on re-runs.
+        $dbAliasGroups = [
+            'DB_PGSQL_HOST' => ['DB_PGSQL_HOST', 'DB_MYSQL_HOST'],
+            'DB_PGSQL_PORT' => ['DB_PGSQL_PORT', 'DB_MYSQL_PORT'],
+            'DB_PGSQL_DATABASE' => ['DB_PGSQL_DATABASE', 'DB_MYSQL_DATABASE'],
+            'DB_PGSQL_USERNAME' => ['DB_PGSQL_USERNAME', 'DB_MYSQL_USERNAME'],
+            'DB_PGSQL_PASSWORD' => ['DB_PGSQL_PASSWORD', 'DB_MYSQL_PASSWORD'],
+        ];
+
         $updated = [];
         $found = [];
 
@@ -411,51 +495,35 @@ class SetupController
 
             if (preg_match('/^([^=]+)=(.*)$/', $line, $matches)) {
                 $key = trim($matches[1]);
-                $value = trim($matches[2]);
 
-                switch ($key) {
-                    case 'DB_CONNECTION':
-                        $updated[] = 'DB_CONNECTION=' . $input['db_connection'];
-                        $found[] = $key;
-                        break;
-                    case 'DB_PGSQL_HOST':
-                    case 'DB_MYSQL_HOST':
-                        $updated[] = 'DB_PGSQL_HOST=' . $input['db_host'];
-                        $updated[] = 'DB_MYSQL_HOST=' . $input['db_host'];
-                        $found[] = 'DB_PGSQL_HOST';
-                        $found[] = 'DB_MYSQL_HOST';
-                        break;
-                    case 'DB_PGSQL_PORT':
-                    case 'DB_MYSQL_PORT':
-                        $updated[] = 'DB_PGSQL_PORT=' . $input['db_port'];
-                        $updated[] = 'DB_MYSQL_PORT=' . $input['db_port'];
-                        $found[] = 'DB_PGSQL_PORT';
-                        $found[] = 'DB_MYSQL_PORT';
-                        break;
-                    case 'DB_PGSQL_DATABASE':
-                    case 'DB_MYSQL_DATABASE':
-                        $updated[] = 'DB_PGSQL_DATABASE=' . $input['db_name'];
-                        $updated[] = 'DB_MYSQL_DATABASE=' . $input['db_name'];
-                        $found[] = 'DB_PGSQL_DATABASE';
-                        $found[] = 'DB_MYSQL_DATABASE';
-                        break;
-                    case 'DB_PGSQL_USERNAME':
-                    case 'DB_MYSQL_USERNAME':
-                        $updated[] = 'DB_PGSQL_USERNAME=' . $input['db_username'];
-                        $updated[] = 'DB_MYSQL_USERNAME=' . $input['db_username'];
-                        $found[] = 'DB_PGSQL_USERNAME';
-                        $found[] = 'DB_MYSQL_USERNAME';
-                        break;
-                    case 'DB_PGSQL_PASSWORD':
-                    case 'DB_MYSQL_PASSWORD':
-                        $updated[] = 'DB_PGSQL_PASSWORD=' . $input['db_password'];
-                        $updated[] = 'DB_MYSQL_PASSWORD=' . $input['db_password'];
-                        $found[] = 'DB_PGSQL_PASSWORD';
-                        $found[] = 'DB_MYSQL_PASSWORD';
-                        break;
-                    default:
-                        $updated[] = $line;
+                if ($key === 'DB_CONNECTION') {
+                    $updated[] = 'DB_CONNECTION=' . $input['db_connection'];
+                    $found[] = $key;
+                    continue;
                 }
+
+                // Collapse each alias group into a single pair of lines.
+                $group = null;
+                foreach ($dbAliasGroups as $canonical => $aliases) {
+                    if (in_array($key, $aliases, true)) {
+                        $group = $canonical;
+                        break;
+                    }
+                }
+
+                if ($group !== null) {
+                    // Skip if this alias group was already written (dedupe).
+                    if (in_array($group, $found, true)) {
+                        continue;
+                    }
+                    foreach ($dbAliasGroups[$group] as $alias) {
+                        $updated[] = $alias . '=' . $dbValues[$alias];
+                        $found[] = $alias;
+                    }
+                    continue;
+                }
+
+                $updated[] = $line;
             } else {
                 $updated[] = $line;
             }
@@ -479,6 +547,7 @@ class SetupController
         foreach ($defaults as $key => $value) {
             if (!in_array($key, $found, true)) {
                 $updated[] = $key . '=' . $value;
+                $found[] = $key;
             }
         }
 
@@ -499,6 +568,64 @@ class SetupController
         }
 
         file_put_contents($envPath, implode("\n", $updated) . "\n");
+    }
+
+    /**
+     * Build a fresh DatabaseConfig from user-provided input.
+     * This ensures the connection uses the latest credentials, not the pre-boot .env values.
+     */
+    protected function buildDatabaseConfig(array $input): \Cycle\Database\Config\DatabaseConfig
+    {
+        switch ($input['db_connection']) {
+            case 'pgsql':
+                $connection = new \Cycle\Database\Config\Postgres\TcpConnectionConfig(
+                    database: $input['db_name'],
+                    host: $input['db_host'],
+                    port: (int) $input['db_port'],
+                    user: $input['db_username'],
+                    password: $input['db_password'],
+                );
+                $driverConfig = new \Cycle\Database\Config\PostgresDriverConfig(
+                    connection: $connection,
+                );
+                break;
+
+            case 'mysql':
+                $connection = new \Cycle\Database\Config\MySQL\TcpConnectionConfig(
+                    database: $input['db_name'],
+                    host: $input['db_host'],
+                    port: (int) $input['db_port'],
+                    charset: 'utf8mb4',
+                    user: $input['db_username'],
+                    password: $input['db_password'],
+                );
+                $driverConfig = new \Cycle\Database\Config\MySQLDriverConfig(
+                    connection: $connection,
+                );
+                break;
+
+            case 'sqlite':
+                $connection = new \Cycle\Database\Config\SQLite\FileConnectionConfig(
+                    database: $input['db_name'],
+                );
+                $driverConfig = new \Cycle\Database\Config\SQLiteDriverConfig(
+                    connection: $connection,
+                );
+                break;
+
+            default:
+                throw new \RuntimeException("Unsupported database connection type: {$input['db_connection']}");
+        }
+
+        return new \Cycle\Database\Config\DatabaseConfig([
+            'default' => 'default',
+            'databases' => [
+                'default' => ['connection' => $input['db_connection']],
+            ],
+            'connections' => [
+                $input['db_connection'] => $driverConfig,
+            ],
+        ]);
     }
 
     /**

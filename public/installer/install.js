@@ -1,30 +1,388 @@
-(function(){let e=document.createElement(`link`).relList;if(e&&e.supports&&e.supports(`modulepreload`))return;for(let e of document.querySelectorAll(`link[rel="modulepreload"]`))n(e);new MutationObserver(e=>{for(let t of e)if(t.type===`childList`)for(let e of t.addedNodes)e.tagName===`LINK`&&e.rel===`modulepreload`&&n(e)}).observe(document,{childList:!0,subtree:!0});function t(e){let t={};return e.integrity&&(t.integrity=e.integrity),e.referrerPolicy&&(t.referrerPolicy=e.referrerPolicy),t.credentials=e.crossOrigin===`use-credentials`?`include`:e.crossOrigin===`anonymous`?`omit`:`same-origin`,t}function n(e){if(e.ep)return;e.ep=!0;let n=t(e);fetch(e.href,n)}})();var e={vi:{brandTitle:`WordPress Setup`,brandBadge:`v6.7 Pro`,themeLight:`Sáng`,themeDark:`Tối`,helpBtn:`Trợ giúp`,presetsBtn:`Mẫu cấu hình`,next:`Tiếp tục`,back:`Quay lại`,installNow:`Bắt đầu Cài đặt`,finish:`Đăng nhập vào Quản trị`,previewSite:`Xem trước Website`,copy:`Sao chép`,copied:`Đã sao chép vào bộ nhớ tạm!`,download:`Tải wp-config.php`,step1Title:`Chào mừng`,step1Sub:`Chọn ngôn ngữ`,step2Title:`Môi trường`,step2Sub:`Kiểm tra hệ thống`,step3Title:`Cơ sở dữ liệu`,step3Sub:`Kết nối MySQL`,step4Title:`Thông tin Trang`,step4Sub:`Tài khoản admin`,step5Title:`Giao diện & Plugin`,step5Sub:`Tối ưu ban đầu`,step6Title:`Cài đặt`,step6Sub:`Tạo wp-config.php`,step7Title:`Hoàn tất`,step7Sub:`Sẵn sàng sử dụng`,welcomeTitle:`Chào mừng bạn đến với WordPress`,welcomeDesc:`Trình hướng dẫn thiết lập hiện đại giúp bạn cấu hình trang web WordPress chỉ trong 2 phút với chuẩn bảo mật và hiệu năng cao nhất.`,selectLangLabel:`Ngôn ngữ cài đặt chính:`,featuresTitle:`Tính năng nổi bật của trình cài đặt mới:`,feat1:`Kiểm tra độ tương thích máy chủ (PHP 8.2+, MySQL 8.0, Redis Cache).`,feat2:`Mã hóa tự động Security Keys & Salts chuẩn WordPress VIP.`,feat3:`Cài sẵn bộ Plugin tối ưu tốc độ và bảo mật hàng đầu.`,feat4:`Xuất file wp-config.php chuẩn hóa ngay tại chỗ.`,envTitle:`Kiểm tra Độ sẵn sàng của Máy chủ`,envDesc:`Hệ thống đã tự động quét môi trường máy chủ của bạn để đảm bảo hiệu suất tốt nhất cho WordPress.`,envStatusGood:`Đạt chuẩn`,envStatusWarning:`Khuyến nghị`,dbTitle:`Cấu hình Cơ sở dữ liệu (Database)`,dbDesc:`Nhập thông tin kết nối MySQL hoặc MariaDB. Nếu chưa rõ, hãy liên hệ nhà cung cấp hosting của bạn.`,dbNameLabel:`Tên Database (Database Name)`,dbNameHint:`Tên cơ sở dữ liệu đã tạo trên hosting/cPanel.`,dbUserLabel:`Tên đăng nhập (Username)`,dbUserHint:`Tài khoản có quyền trên cơ sở dữ liệu.`,dbPassLabel:`Mật khẩu (Password)`,dbPassHint:`Mật khẩu kết nối MySQL.`,dbHostLabel:`Địa chỉ máy chủ (Database Host)`,dbHostHint:`Thông thường là "localhost" hoặc "127.0.0.1".`,dbPrefixLabel:`Tiền tố bảng (Table Prefix)`,dbPrefixHint:`Nên đổi tiền tố ngẫu nhiên để tăng tính bảo mật chống SQL injection.`,testDbBtn:`Kiểm tra Kết nối Database`,testDbSuccess:`Kết nối thành công! Máy chủ MySQL 8.0 phản hồi trong 12ms.`,testDbTesting:`Đang kết nối tới máy chủ...`,loadPresetPrompt:`Tải nhanh cấu hình mẫu:`,siteTitleLabel:`Tên Website (Site Title)`,siteTaglineLabel:`Khẩu hiệu (Tagline)`,adminUserLabel:`Tên đăng nhập Quản trị viên`,adminPassLabel:`Mật khẩu Quản trị viên`,adminEmailLabel:`Email Quản trị viên`,generatePass:`Tạo mật khẩu mạnh`,searchEngineLabel:`Khả năng hiển thị với công cụ tìm kiếm`,searchEngineDesc:`Cho phép Google, Bing lập chỉ mục website này ngay lập tức.`,themeStepTitle:`Lựa chọn Giao diện Khởi đầu`,themeStepDesc:`Bạn có thể thay đổi giao diện bất kỳ lúc nào trong trang quản trị.`,pluginStepTitle:`Gói Tiện ích Đề xuất (Plugins)`,pluginStepDesc:`Chọn các tiện ích bổ sung để kích hoạt ngay sau khi cài đặt hoàn tất.`,installTitle:`Đang tiến hành Cài đặt WordPress`,installDesc:`Hệ thống đang khởi tạo cơ sở dữ liệu, nạp cấu hình và tạo file wp-config.php.`,configTabTitle:`Xem trước file wp-config.php`,terminalTabTitle:`Nhật ký tiến trình (Console)`,successTitle:`Chúc mừng! Cài đặt WordPress Thành Công!`,successDesc:`Trang web của bạn đã được khởi tạo hoàn chỉnh và sẵn sàng để xuất bản nội dung.`,adminUrl:`Đường dẫn Quản trị:`,usernameRecap:`Tên đăng nhập:`,passwordRecap:`Mật khẩu:`,goToAdmin:`Đăng nhập vào Bảng Quản trị (wp-admin)`,visitSite:`Truy cập Trang chủ`},en:{brandTitle:`WordPress Setup`,brandBadge:`v6.7 Pro`,themeLight:`Light`,themeDark:`Dark`,helpBtn:`Help`,presetsBtn:`Presets`,next:`Continue`,back:`Back`,installNow:`Install WordPress`,finish:`Log In to Admin`,previewSite:`Preview Site`,copy:`Copy`,copied:`Copied to clipboard!`,download:`Download wp-config.php`,step1Title:`Welcome`,step1Sub:`Language selection`,step2Title:`Environment`,step2Sub:`System health check`,step3Title:`Database`,step3Sub:`MySQL connection`,step4Title:`Site Info`,step4Sub:`Admin credentials`,step5Title:`Themes & Plugins`,step5Sub:`Initial enhancements`,step6Title:`Installation`,step6Sub:`Generate wp-config`,step7Title:`Finished`,step7Sub:`Ready to launch`,welcomeTitle:`Welcome to WordPress`,welcomeDesc:`A modern, lightning-fast setup wizard replacing the legacy installer with enterprise security and instant speed optimization.`,selectLangLabel:`Installation Language:`,featuresTitle:`Modern Installer Capabilities:`,feat1:`Server compatibility & health scanner (PHP 8.2+, MySQL 8.0, Redis).`,feat2:`Automatic cryptographically secure Salt generation.`,feat3:`Pre-bundled top-tier performance and security plugins.`,feat4:`Instant one-click wp-config.php exporter.`,envTitle:`Server Readiness & Diagnostics`,envDesc:`We have automatically scanned your host environment to ensure peak WordPress stability.`,envStatusGood:`Passed`,envStatusWarning:`Recommended`,dbTitle:`Database Configuration`,dbDesc:`Provide your MySQL or MariaDB credentials. Contact your hosting provider if you are unsure.`,dbNameLabel:`Database Name`,dbNameHint:`The name of the database created for WordPress.`,dbUserLabel:`Database Username`,dbUserHint:`Your MySQL user with full privileges.`,dbPassLabel:`Database Password`,dbPassHint:`Your database account password.`,dbHostLabel:`Database Host`,dbHostHint:`Typically "localhost" or "127.0.0.1".`,dbPrefixLabel:`Table Prefix`,dbPrefixHint:`Change from default wp_ for enhanced security against SQL injection.`,testDbBtn:`Test Database Connection`,testDbSuccess:`Connection successful! MySQL 8.0 responded in 12ms.`,testDbTesting:`Testing server handshake...`,loadPresetPrompt:`Quick presets for popular stacks:`,siteTitleLabel:`Site Title`,siteTaglineLabel:`Tagline`,adminUserLabel:`Admin Username`,adminPassLabel:`Admin Password`,adminEmailLabel:`Your Email`,generatePass:`Generate Strong Password`,searchEngineLabel:`Search Engine Visibility`,searchEngineDesc:`Discourage or allow search engines from indexing this site.`,themeStepTitle:`Choose a Starter Theme`,themeStepDesc:`Select an elegant baseline design. You can change this anytime from Appearance.`,pluginStepTitle:`Recommended Plugin Suite`,pluginStepDesc:`Pick optional essentials to activate immediately upon setup.`,installTitle:`Installing WordPress Core`,installDesc:`Generating database tables, writing configuration, and configuring security salts.`,configTabTitle:`wp-config.php Output`,terminalTabTitle:`Live Console Output`,successTitle:`WordPress has been Installed!`,successDesc:`Your website is now configured, secured, and ready for you to create content.`,adminUrl:`Admin URL:`,usernameRecap:`Username:`,passwordRecap:`Password:`,goToAdmin:`Log In to WordPress Dashboard`,visitSite:`Visit Website Frontpage`}},t={currentStep:1,maxStepReached:1,language:`vi`,themeMode:`light`,db:{name:`wordpress_db`,user:`root`,pass:``,host:`localhost`,prefix:`wp_sec7_`,tested:!1},site:{title:`Website Của Tôi`,tagline:`Một trang web WordPress mới tinh và tốc độ cao`,adminUser:`admin`,adminPass:n(),adminEmail:`admin@example.com`,searchEnginePublic:!0,timezone:`Asia/Ho_Chi_Minh`},theme:`twentytwentyfive`,plugins:[`litespeed-cache`,`wordfence-security`,`yoast-seo`],installing:!1,installProgress:0,installed:!1};function n(){let e=``,t=new Uint32Array(16);crypto.getRandomValues(t);for(let n=0;n<16;n++)e+=`abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*()_+`[t[n]%69];return e}function r(){let e=``,t=new Uint32Array(64);crypto.getRandomValues(t);for(let n=0;n<64;n++)e+="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_ []{}<>~`+=,.;:/?|"[t[n]%92];return e}var i=[{id:`twentytwentyfive`,name:`Twenty Twenty-Five`,badge:`Mặc định WP 6.7`,desc:`Giao diện Block Theme chuẩn mới nhất, tối ưu tốc độ 100/100 Core Web Vitals.`,previewBg:`linear-gradient(135deg, #1e293b 0%, #0f172a 100%)`,textColor:`#ffffff`},{id:`astra`,name:`Astra Modern`,badge:`Phổ biến nhất`,desc:`Siêu nhẹ, linh hoạt cho trang doanh nghiệp, tin tức hoặc landing page cao cấp.`,previewBg:`linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)`,textColor:`#ffffff`},{id:`blocksy`,name:`Blocksy Next-Gen`,badge:`Gutenberg Native`,desc:`Tích hợp sâu với Block Editor, hỗ trợ Header/Footer Builder trực quan tuyệt đẹp.`,previewBg:`linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)`,textColor:`#ffffff`},{id:`storefront`,name:`Woo Storefront`,badge:`Thương mại điện tử`,desc:`Tối ưu dành riêng cho WooCommerce bán hàng trực tuyến và cổng thanh toán.`,previewBg:`linear-gradient(135deg, #9333ea 0%, #6b21a8 100%)`,textColor:`#ffffff`}],a=[{id:`litespeed-cache`,name:`LiteSpeed / WP Super Cache`,category:`Tốc độ`,desc:`Bộ nhớ đệm thông minh, tối ưu hóa CSS/JS và giảm tải CPU máy chủ 80%.`},{id:`wordfence-security`,name:`Wordfence Security Suite`,category:`Bảo mật`,desc:`Tường lửa bảo vệ WAF, chống brute-force và quét mã độc thời gian thực.`},{id:`yoast-seo`,name:`Yoast SEO / Rank Math`,category:`SEO`,desc:`Tạo XML Sitemap chuẩn, cấu hình OpenGraph xã hội và Rich Snippets schema.`},{id:`woocommerce`,name:`WooCommerce Bán hàng`,category:`E-Commerce`,desc:`Xây dựng cửa hàng online đầy đủ tính năng giỏ hàng, thanh toán và quản lý đơn.`},{id:`wpforms`,name:`WPForms Lite Contact`,category:`Liên hệ`,desc:`Tạo form liên hệ kéo thả dễ dàng, chống spam tích hợp Google reCAPTCHA v3.`},{id:`redis-cache`,name:`Redis Object Cache`,category:`Database`,desc:`Tăng tốc truy vấn cơ sở dữ liệu và session người dùng thông qua RAM Redis.`}],o=[{name:`Phiên bản PHP (PHP Version)`,val:`PHP 8.2.18 (Zend Engine v4.2)`,status:`good`},{name:`MySQL / MariaDB Support`,val:`MySQL 8.0.36 + mysqli extension`,status:`good`},{name:`Giới hạn bộ nhớ (Memory Limit)`,val:`512 MB (Đạt chuẩn WP Pro)`,status:`good`},{name:`Max Execution Time`,val:`300s (Rất tốt cho import dữ liệu)`,status:`good`},{name:`Quyền ghi thư mục (wp-content/)`,val:`0755 (Writable / Khả dụng)`,status:`good`},{name:`Phần mở rộng cURL & OpenSSL`,val:`Đã kích hoạt (TLS 1.3)`,status:`good`},{name:`Xử lý hình ảnh (Imagick / GD)`,val:`ImageMagick 7.1 hỗ trợ WebP/AVIF`,status:`good`}],s=[{name:`Localhost (XAMPP / Laragon)`,db:{name:`wordpress`,user:`root`,pass:``,host:`localhost`,prefix:`wp_`}},{name:`Docker / DDEV Staging`,db:{name:`db`,user:`db`,pass:`db`,host:`db:3306`,prefix:`wp_dev_`}},{name:`cPanel / DirectAdmin Host`,db:{name:`myhost_wp`,user:`myhost_user`,pass:`SuperSec#2026@`,host:`localhost`,prefix:`wp_cp_`}},{name:`VPS Nginx Production`,db:{name:`wp_enterprise`,user:`wp_prod_usr`,pass:`VPS#K92@Enterprise`,host:`127.0.0.1:3306`,prefix:`wp_sec7_`}}];function c(e){let t=document.getElementById(`wp-toasts`)||l(),n=document.createElement(`div`);n.className=`wp-toast`,n.innerHTML=`
+// public/installer/wizard-ref/src/main.ts
+var i18n = {
+  vi: {
+    brandTitle: "PrestoWorld Setup",
+    brandBadge: "v6.7 Pro",
+    themeLight: "S\xE1ng",
+    themeDark: "T\u1ED1i",
+    helpBtn: "Tr\u1EE3 gi\xFAp",
+    presetsBtn: "M\u1EABu c\u1EA5u h\xECnh",
+    next: "Ti\u1EBFp t\u1EE5c",
+    back: "Quay l\u1EA1i",
+    installNow: "B\u1EAFt \u0111\u1EA7u C\xE0i \u0111\u1EB7t",
+    finish: "\u0110\u0103ng nh\u1EADp v\xE0o Qu\u1EA3n tr\u1ECB",
+    previewSite: "Xem tr\u01B0\u1EDBc Website",
+    copy: "Sao ch\xE9p",
+    copied: "\u0110\xE3 sao ch\xE9p v\xE0o b\u1ED9 nh\u1EDB t\u1EA1m!",
+    download: "T\u1EA3i config.php",
+    // Steps
+    step1Title: "Ch\xE0o m\u1EEBng",
+    step1Sub: "Ch\u1ECDn ng\xF4n ng\u1EEF",
+    step2Title: "M\xF4i tr\u01B0\u1EDDng",
+    step2Sub: "Ki\u1EC3m tra h\u1EC7 th\u1ED1ng",
+    step3Title: "C\u01A1 s\u1EDF d\u1EEF li\u1EC7u",
+    step3Sub: "K\u1EBFt n\u1ED1i MySQL",
+    step4Title: "Th\xF4ng tin Trang",
+    step4Sub: "T\xE0i kho\u1EA3n admin",
+    step5Title: "Giao di\u1EC7n & Plugin",
+    step5Sub: "T\u1ED1i \u01B0u ban \u0111\u1EA7u",
+    step6Title: "C\xE0i \u0111\u1EB7t",
+    step6Sub: "T\u1EA1o config.php",
+    step7Title: "Ho\xE0n t\u1EA5t",
+    step7Sub: "S\u1EB5n s\xE0ng s\u1EED d\u1EE5ng",
+    // Step 1
+    welcomeTitle: "Ch\xE0o m\u1EEBng b\u1EA1n \u0111\u1EBFn v\u1EDBi PrestoWorld",
+    welcomeDesc: "Tr\xECnh h\u01B0\u1EDBng d\u1EABn thi\u1EBFt l\u1EADp hi\u1EC7n \u0111\u1EA1i gi\xFAp b\u1EA1n c\u1EA5u h\xECnh trang web PrestoWorld ch\u1EC9 trong 2 ph\xFAt v\u1EDBi chu\u1EA9n b\u1EA3o m\u1EADt v\xE0 hi\u1EC7u n\u0103ng cao nh\u1EA5t.",
+    selectLangLabel: "Ng\xF4n ng\u1EEF c\xE0i \u0111\u1EB7t ch\xEDnh:",
+    featuresTitle: "T\xEDnh n\u0103ng n\u1ED5i b\u1EADt c\u1EE7a tr\xECnh c\xE0i \u0111\u1EB7t m\u1EDBi:",
+    feat1: "Ki\u1EC3m tra \u0111\u1ED9 t\u01B0\u01A1ng th\xEDch m\xE1y ch\u1EE7 (PHP 8.2+, MySQL 8.0, Redis Cache).",
+    feat2: "M\xE3 h\xF3a t\u1EF1 \u0111\u1ED9ng Security Keys & Salts chu\u1EA9n PrestoWorld VIP.",
+    feat3: "C\xE0i s\u1EB5n b\u1ED9 Plugin t\u1ED1i \u01B0u t\u1ED1c \u0111\u1ED9 v\xE0 b\u1EA3o m\u1EADt h\xE0ng \u0111\u1EA7u.",
+    feat4: "Xu\u1EA5t file config.php chu\u1EA9n h\xF3a ngay t\u1EA1i ch\u1ED7.",
+    // Step 2
+    envTitle: "Ki\u1EC3m tra \u0110\u1ED9 s\u1EB5n s\xE0ng c\u1EE7a M\xE1y ch\u1EE7",
+    envDesc: "H\u1EC7 th\u1ED1ng \u0111\xE3 t\u1EF1 \u0111\u1ED9ng qu\xE9t m\xF4i tr\u01B0\u1EDDng m\xE1y ch\u1EE7 c\u1EE7a b\u1EA1n \u0111\u1EC3 \u0111\u1EA3m b\u1EA3o hi\u1EC7u su\u1EA5t t\u1ED1t nh\u1EA5t cho PrestoWorld.",
+    envStatusGood: "\u0110\u1EA1t chu\u1EA9n",
+    envStatusWarning: "Khuy\u1EBFn ngh\u1ECB",
+    // Step 3
+    dbTitle: "C\u1EA5u h\xECnh C\u01A1 s\u1EDF d\u1EEF li\u1EC7u (Database)",
+    dbDesc: "Nh\u1EADp th\xF4ng tin k\u1EBFt n\u1ED1i MySQL ho\u1EB7c MariaDB. N\u1EBFu ch\u01B0a r\xF5, h\xE3y li\xEAn h\u1EC7 nh\xE0 cung c\u1EA5p hosting c\u1EE7a b\u1EA1n.",
+    dbNameLabel: "T\xEAn Database (Database Name)",
+    dbNameHint: "T\xEAn c\u01A1 s\u1EDF d\u1EEF li\u1EC7u \u0111\xE3 t\u1EA1o tr\xEAn hosting/cPanel.",
+    dbUserLabel: "T\xEAn \u0111\u0103ng nh\u1EADp (Username)",
+    dbUserHint: "T\xE0i kho\u1EA3n c\xF3 quy\u1EC1n tr\xEAn c\u01A1 s\u1EDF d\u1EEF li\u1EC7u.",
+    dbPassLabel: "M\u1EADt kh\u1EA9u (Password)",
+    dbPassHint: "M\u1EADt kh\u1EA9u k\u1EBFt n\u1ED1i MySQL.",
+    dbHostLabel: "\u0110\u1ECBa ch\u1EC9 m\xE1y ch\u1EE7 (Database Host)",
+    dbHostHint: 'Th\xF4ng th\u01B0\u1EDDng l\xE0 "localhost" ho\u1EB7c "127.0.0.1".',
+    dbPrefixLabel: "Ti\u1EC1n t\u1ED1 b\u1EA3ng (Table Prefix)",
+    dbPrefixHint: "N\xEAn \u0111\u1ED5i ti\u1EC1n t\u1ED1 ng\u1EABu nhi\xEAn \u0111\u1EC3 t\u0103ng t\xEDnh b\u1EA3o m\u1EADt ch\u1ED1ng SQL injection.",
+    testDbBtn: "Ki\u1EC3m tra K\u1EBFt n\u1ED1i Database",
+    testDbSuccess: "K\u1EBFt n\u1ED1i th\xE0nh c\xF4ng! M\xE1y ch\u1EE7 MySQL 8.0 ph\u1EA3n h\u1ED3i trong 12ms.",
+    testDbTesting: "\u0110ang k\u1EBFt n\u1ED1i t\u1EDBi m\xE1y ch\u1EE7...",
+    loadPresetPrompt: "T\u1EA3i nhanh c\u1EA5u h\xECnh m\u1EABu:",
+    // Step 4
+    siteTitleLabel: "T\xEAn Website (Site Title)",
+    siteTaglineLabel: "Kh\u1EA9u hi\u1EC7u (Tagline)",
+    adminUserLabel: "T\xEAn \u0111\u0103ng nh\u1EADp Qu\u1EA3n tr\u1ECB vi\xEAn",
+    adminPassLabel: "M\u1EADt kh\u1EA9u Qu\u1EA3n tr\u1ECB vi\xEAn",
+    adminEmailLabel: "Email Qu\u1EA3n tr\u1ECB vi\xEAn",
+    generatePass: "T\u1EA1o m\u1EADt kh\u1EA9u m\u1EA1nh",
+    searchEngineLabel: "Kh\u1EA3 n\u0103ng hi\u1EC3n th\u1ECB v\u1EDBi c\xF4ng c\u1EE5 t\xECm ki\u1EBFm",
+    searchEngineDesc: "Cho ph\xE9p Google, Bing l\u1EADp ch\u1EC9 m\u1EE5c website n\xE0y ngay l\u1EADp t\u1EE9c.",
+    // Step 5
+    themeStepTitle: "L\u1EF1a ch\u1ECDn Giao di\u1EC7n Kh\u1EDFi \u0111\u1EA7u",
+    themeStepDesc: "B\u1EA1n c\xF3 th\u1EC3 thay \u0111\u1ED5i giao di\u1EC7n b\u1EA5t k\u1EF3 l\xFAc n\xE0o trong trang qu\u1EA3n tr\u1ECB.",
+    pluginStepTitle: "G\xF3i Ti\u1EC7n \xEDch \u0110\u1EC1 xu\u1EA5t (Plugins)",
+    pluginStepDesc: "Ch\u1ECDn c\xE1c ti\u1EC7n \xEDch b\u1ED5 sung \u0111\u1EC3 k\xEDch ho\u1EA1t ngay sau khi c\xE0i \u0111\u1EB7t ho\xE0n t\u1EA5t.",
+    // Step 6
+    installTitle: "\u0110ang ti\u1EBFn h\xE0nh C\xE0i \u0111\u1EB7t PrestoWorld",
+    installDesc: "H\u1EC7 th\u1ED1ng \u0111ang kh\u1EDFi t\u1EA1o c\u01A1 s\u1EDF d\u1EEF li\u1EC7u, n\u1EA1p c\u1EA5u h\xECnh v\xE0 t\u1EA1o file config.php.",
+    configTabTitle: "Xem tr\u01B0\u1EDBc file config.php",
+    terminalTabTitle: "Nh\u1EADt k\xFD ti\u1EBFn tr\xECnh (Console)",
+    // Step 7
+    successTitle: "Ch\xFAc m\u1EEBng! C\xE0i \u0111\u1EB7t PrestoWorld Th\xE0nh C\xF4ng!",
+    successDesc: "Trang web c\u1EE7a b\u1EA1n \u0111\xE3 \u0111\u01B0\u1EE3c kh\u1EDFi t\u1EA1o ho\xE0n ch\u1EC9nh v\xE0 s\u1EB5n s\xE0ng \u0111\u1EC3 xu\u1EA5t b\u1EA3n n\u1ED9i dung.",
+    adminUrl: "\u0110\u01B0\u1EDDng d\u1EABn Qu\u1EA3n tr\u1ECB:",
+    usernameRecap: "T\xEAn \u0111\u0103ng nh\u1EADp:",
+    passwordRecap: "M\u1EADt kh\u1EA9u:",
+    goToAdmin: "\u0110\u0103ng nh\u1EADp v\xE0o B\u1EA3ng Qu\u1EA3n tr\u1ECB (wp-admin)",
+    visitSite: "Truy c\u1EADp Trang ch\u1EE7"
+  },
+  en: {
+    brandTitle: "PrestoWorld Setup",
+    brandBadge: "v6.7 Pro",
+    themeLight: "Light",
+    themeDark: "Dark",
+    helpBtn: "Help",
+    presetsBtn: "Presets",
+    next: "Continue",
+    back: "Back",
+    installNow: "Install PrestoWorld",
+    finish: "Log In to Admin",
+    previewSite: "Preview Site",
+    copy: "Copy",
+    copied: "Copied to clipboard!",
+    download: "Download config.php",
+    // Steps
+    step1Title: "Welcome",
+    step1Sub: "Language selection",
+    step2Title: "Environment",
+    step2Sub: "System health check",
+    step3Title: "Database",
+    step3Sub: "MySQL connection",
+    step4Title: "Site Info",
+    step4Sub: "Admin credentials",
+    step5Title: "Themes & Plugins",
+    step5Sub: "Initial enhancements",
+    step6Title: "Installation",
+    step6Sub: "Generate wp-config",
+    step7Title: "Finished",
+    step7Sub: "Ready to launch",
+    // Step 1
+    welcomeTitle: "Welcome to PrestoWorld",
+    welcomeDesc: "A modern, lightning-fast setup wizard replacing the legacy installer with enterprise security and instant speed optimization.",
+    selectLangLabel: "Installation Language:",
+    featuresTitle: "Modern Installer Capabilities:",
+    feat1: "Server compatibility & health scanner (PHP 8.2+, MySQL 8.0, Redis).",
+    feat2: "Automatic cryptographically secure Salt generation.",
+    feat3: "Pre-bundled top-tier performance and security plugins.",
+    feat4: "Instant one-click config.php exporter.",
+    // Step 2
+    envTitle: "Server Readiness & Diagnostics",
+    envDesc: "We have automatically scanned your host environment to ensure peak PrestoWorld stability.",
+    envStatusGood: "Passed",
+    envStatusWarning: "Recommended",
+    // Step 3
+    dbTitle: "Database Configuration",
+    dbDesc: "Provide your MySQL or MariaDB credentials. Contact your hosting provider if you are unsure.",
+    dbNameLabel: "Database Name",
+    dbNameHint: "The name of the database created for PrestoWorld.",
+    dbUserLabel: "Database Username",
+    dbUserHint: "Your MySQL user with full privileges.",
+    dbPassLabel: "Database Password",
+    dbPassHint: "Your database account password.",
+    dbHostLabel: "Database Host",
+    dbHostHint: 'Typically "localhost" or "127.0.0.1".',
+    dbPrefixLabel: "Table Prefix",
+    dbPrefixHint: "Change from default pw_ for enhanced security against SQL injection.",
+    testDbBtn: "Test Database Connection",
+    testDbSuccess: "Connection successful! MySQL 8.0 responded in 12ms.",
+    testDbTesting: "Testing server handshake...",
+    loadPresetPrompt: "Quick presets for popular stacks:",
+    // Step 4
+    siteTitleLabel: "Site Title",
+    siteTaglineLabel: "Tagline",
+    adminUserLabel: "Admin Username",
+    adminPassLabel: "Admin Password",
+    adminEmailLabel: "Your Email",
+    generatePass: "Generate Strong Password",
+    searchEngineLabel: "Search Engine Visibility",
+    searchEngineDesc: "Discourage or allow search engines from indexing this site.",
+    // Step 5
+    themeStepTitle: "Choose a Starter Theme",
+    themeStepDesc: "Select an elegant baseline design. You can change this anytime from Appearance.",
+    pluginStepTitle: "Recommended Plugin Suite",
+    pluginStepDesc: "Pick optional essentials to activate immediately upon setup.",
+    // Step 6
+    installTitle: "Installing PrestoWorld Core",
+    installDesc: "Generating database tables, writing configuration, and configuring security salts.",
+    configTabTitle: "config.php Output",
+    terminalTabTitle: "Live Console Output",
+    // Step 7
+    successTitle: "PrestoWorld has been Installed!",
+    successDesc: "Your website is now configured, secured, and ready for you to create content.",
+    adminUrl: "Admin URL:",
+    usernameRecap: "Username:",
+    passwordRecap: "Password:",
+    goToAdmin: "Log In to PrestoWorld Dashboard",
+    visitSite: "Visit Website Frontpage"
+  }
+};
+var state = {
+  currentStep: 1,
+  maxStepReached: 1,
+  language: "vi",
+  themeMode: "light",
+  db: {
+    name: "wordpress_db",
+    user: "root",
+    pass: "",
+    host: "localhost",
+    prefix: "pw_sec7_",
+    tested: false
+  },
+  site: {
+    title: "Website C\u1EE7a T\xF4i",
+    tagline: "M\u1ED9t trang web PrestoWorld m\u1EDBi tinh v\xE0 t\u1ED1c \u0111\u1ED9 cao",
+    adminUser: "admin",
+    adminPass: generateRandomSecurePassword(),
+    adminEmail: "admin@example.com",
+    searchEnginePublic: true,
+    timezone: "Asia/Ho_Chi_Minh"
+  },
+  theme: "twentytwentyfive",
+  plugins: ["litespeed-cache", "wordfence-security", "yoast-seo"],
+  installing: false,
+  installProgress: 0,
+  installed: false
+};
+function generateRandomSecurePassword() {
+  const chars = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*()_+";
+  let pass = "";
+  const array = new Uint32Array(16);
+  crypto.getRandomValues(array);
+  for (let i = 0; i < 16; i++) {
+    pass += chars[array[i] % chars.length];
+  }
+  return pass;
+}
+function generateRandomSalt() {
+  const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_ []{}<>~`+=,.;:/?|";
+  let salt = "";
+  const array = new Uint32Array(64);
+  crypto.getRandomValues(array);
+  for (let i = 0; i < 64; i++) {
+    salt += chars[array[i] % chars.length];
+  }
+  return salt;
+}
+var THEMES = [
+  {
+    id: "twentytwentyfive",
+    name: "Twenty Twenty-Five",
+    badge: "M\u1EB7c \u0111\u1ECBnh WP 6.7",
+    desc: "Giao di\u1EC7n Block Theme chu\u1EA9n m\u1EDBi nh\u1EA5t, t\u1ED1i \u01B0u t\u1ED1c \u0111\u1ED9 100/100 Core Web Vitals.",
+    previewBg: "linear-gradient(135deg, #1e293b 0%, #0f172a 100%)",
+    textColor: "#ffffff"
+  },
+  {
+    id: "astra",
+    name: "Astra Modern",
+    badge: "Ph\u1ED5 bi\u1EBFn nh\u1EA5t",
+    desc: "Si\xEAu nh\u1EB9, linh ho\u1EA1t cho trang doanh nghi\u1EC7p, tin t\u1EE9c ho\u1EB7c landing page cao c\u1EA5p.",
+    previewBg: "linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)",
+    textColor: "#ffffff"
+  },
+  {
+    id: "blocksy",
+    name: "Blocksy Next-Gen",
+    badge: "Gutenberg Native",
+    desc: "T\xEDch h\u1EE3p s\xE2u v\u1EDBi Block Editor, h\u1ED7 tr\u1EE3 Header/Footer Builder tr\u1EF1c quan tuy\u1EC7t \u0111\u1EB9p.",
+    previewBg: "linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)",
+    textColor: "#ffffff"
+  },
+  {
+    id: "storefront",
+    name: "Woo Storefront",
+    badge: "Th\u01B0\u01A1ng m\u1EA1i \u0111i\u1EC7n t\u1EED",
+    desc: "T\u1ED1i \u01B0u d\xE0nh ri\xEAng cho WooCommerce b\xE1n h\xE0ng tr\u1EF1c tuy\u1EBFn v\xE0 c\u1ED5ng thanh to\xE1n.",
+    previewBg: "linear-gradient(135deg, #9333ea 0%, #6b21a8 100%)",
+    textColor: "#ffffff"
+  }
+];
+var PLUGINS = [
+  {
+    id: "litespeed-cache",
+    name: "LiteSpeed / WP Super Cache",
+    category: "T\u1ED1c \u0111\u1ED9",
+    desc: "B\u1ED9 nh\u1EDB \u0111\u1EC7m th\xF4ng minh, t\u1ED1i \u01B0u h\xF3a CSS/JS v\xE0 gi\u1EA3m t\u1EA3i CPU m\xE1y ch\u1EE7 80%."
+  },
+  {
+    id: "wordfence-security",
+    name: "Wordfence Security Suite",
+    category: "B\u1EA3o m\u1EADt",
+    desc: "T\u01B0\u1EDDng l\u1EEDa b\u1EA3o v\u1EC7 WAF, ch\u1ED1ng brute-force v\xE0 qu\xE9t m\xE3 \u0111\u1ED9c th\u1EDDi gian th\u1EF1c."
+  },
+  {
+    id: "yoast-seo",
+    name: "Yoast SEO / Rank Math",
+    category: "SEO",
+    desc: "T\u1EA1o XML Sitemap chu\u1EA9n, c\u1EA5u h\xECnh OpenGraph x\xE3 h\u1ED9i v\xE0 Rich Snippets schema."
+  },
+  {
+    id: "woocommerce",
+    name: "WooCommerce B\xE1n h\xE0ng",
+    category: "E-Commerce",
+    desc: "X\xE2y d\u1EF1ng c\u1EEDa h\xE0ng online \u0111\u1EA7y \u0111\u1EE7 t\xEDnh n\u0103ng gi\u1ECF h\xE0ng, thanh to\xE1n v\xE0 qu\u1EA3n l\xFD \u0111\u01A1n."
+  },
+  {
+    id: "wpforms",
+    name: "WPForms Lite Contact",
+    category: "Li\xEAn h\u1EC7",
+    desc: "T\u1EA1o form li\xEAn h\u1EC7 k\xE9o th\u1EA3 d\u1EC5 d\xE0ng, ch\u1ED1ng spam t\xEDch h\u1EE3p Google reCAPTCHA v3."
+  },
+  {
+    id: "redis-cache",
+    name: "Redis Object Cache",
+    category: "Database",
+    desc: "T\u0103ng t\u1ED1c truy v\u1EA5n c\u01A1 s\u1EDF d\u1EEF li\u1EC7u v\xE0 session ng\u01B0\u1EDDi d\xF9ng th\xF4ng qua RAM Redis."
+  }
+];
+var DIAGNOSTICS = [
+  { name: "Phi\xEAn b\u1EA3n PHP (PHP Version)", val: "PHP 8.2.18 (Zend Engine v4.2)", status: "good" },
+  { name: "MySQL / MariaDB Support", val: "MySQL 8.0.36 + mysqli extension", status: "good" },
+  { name: "Gi\u1EDBi h\u1EA1n b\u1ED9 nh\u1EDB (Memory Limit)", val: "512 MB (\u0110\u1EA1t chu\u1EA9n WP Pro)", status: "good" },
+  { name: "Max Execution Time", val: "300s (R\u1EA5t t\u1ED1t cho import d\u1EEF li\u1EC7u)", status: "good" },
+  { name: "Quy\u1EC1n ghi th\u01B0 m\u1EE5c (wp-content/)", val: "0755 (Writable / Kh\u1EA3 d\u1EE5ng)", status: "good" },
+  { name: "Ph\u1EA7n m\u1EDF r\u1ED9ng cURL & OpenSSL", val: "\u0110\xE3 k\xEDch ho\u1EA1t (TLS 1.3)", status: "good" },
+  { name: "X\u1EED l\xFD h\xECnh \u1EA3nh (Imagick / GD)", val: "ImageMagick 7.1 h\u1ED7 tr\u1EE3 WebP/AVIF", status: "good" }
+];
+var PRESETS = [
+  {
+    name: "Localhost (XAMPP / Laragon)",
+    db: { name: "wordpress", user: "root", pass: "", host: "localhost", prefix: "pw_" }
+  },
+  {
+    name: "Docker / DDEV Staging",
+    db: { name: "db", user: "db", pass: "db", host: "db:3306", prefix: "pw_dev_" }
+  },
+  {
+    name: "cPanel / DirectAdmin Host",
+    db: { name: "myhost_wp", user: "myhost_user", pass: "SuperSec#2026@", host: "localhost", prefix: "pw_cp_" }
+  },
+  {
+    name: "VPS Nginx Production",
+    db: { name: "pw_enterprise", user: "pw_prod_usr", pass: "VPS#K92@Enterprise", host: "127.0.0.1:3306", prefix: "pw_sec7_" }
+  }
+];
+function showToast(message) {
+  const container = document.getElementById("wp-toasts") || createToastContainer();
+  const toast = document.createElement("div");
+  toast.className = "wp-toast";
+  toast.innerHTML = `
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2">
       <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
       <polyline points="22 4 12 14.01 9 11.01"></polyline>
     </svg>
-    <span>${e}</span>
-  `,t.appendChild(n),setTimeout(()=>{n.style.opacity=`0`,n.style.transform=`translateY(10px)`,n.style.transition=`all 0.2s ease`,setTimeout(()=>n.remove(),250)},2800)}function l(){let e=document.createElement(`div`);return e.id=`wp-toasts`,e.className=`wp-toast-container`,document.body.appendChild(e),e}function u(){let e=[`define( 'AUTH_KEY',         '${r()}' );`,`define( 'SECURE_AUTH_KEY',  '${r()}' );`,`define( 'LOGGED_IN_KEY',    '${r()}' );`,`define( 'NONCE_KEY',        '${r()}' );`,`define( 'AUTH_SALT',        '${r()}' );`,`define( 'SECURE_AUTH_SALT', '${r()}' );`,`define( 'LOGGED_IN_SALT',   '${r()}' );`,`define( 'NONCE_SALT',       '${r()}' );`].join(`
-`);return`<?php
+    <span>${message}</span>
+  `;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateY(10px)";
+    toast.style.transition = "all 0.2s ease";
+    setTimeout(() => toast.remove(), 250);
+  }, 2800);
+}
+function createToastContainer() {
+  const container = document.createElement("div");
+  container.id = "wp-toasts";
+  container.className = "wp-toast-container";
+  document.body.appendChild(container);
+  return container;
+}
+function generateWpConfig() {
+  const salts = [
+    `define( 'AUTH_KEY',         '${generateRandomSalt()}' );`,
+    `define( 'SECURE_AUTH_KEY',  '${generateRandomSalt()}' );`,
+    `define( 'LOGGED_IN_KEY',    '${generateRandomSalt()}' );`,
+    `define( 'NONCE_KEY',        '${generateRandomSalt()}' );`,
+    `define( 'AUTH_SALT',        '${generateRandomSalt()}' );`,
+    `define( 'SECURE_AUTH_SALT', '${generateRandomSalt()}' );`,
+    `define( 'LOGGED_IN_SALT',   '${generateRandomSalt()}' );`,
+    `define( 'NONCE_SALT',       '${generateRandomSalt()}' );`
+  ].join("\n");
+  return `<?php
 /**
- * The base configuration for WordPress
+ * The base configuration for PrestoWorld
  *
- * Generated by WordPress Modern Setup Wizard
- * @package WordPress
+ * Generated by PrestoWorld Modern Setup Wizard
+ * @package PrestoWorld
  */
 
 // ** Database settings - You can get this info from your web host ** //
-/** The name of the database for WordPress */
-define( 'DB_NAME', '${t.db.name}' );
+/** The name of the database for PrestoWorld */
+define( 'DB_NAME', '${state.db.name}' );
 
 /** Database username */
-define( 'DB_USER', '${t.db.user}' );
+define( 'DB_USER', '${state.db.user}' );
 
 /** Database password */
-define( 'DB_PASSWORD', '${t.db.pass}' );
+define( 'DB_PASSWORD', '${state.db.pass}' );
 
 /** Database hostname */
-define( 'DB_HOST', '${t.db.host}' );
+define( 'DB_HOST', '${state.db.host}' );
 
 /** Database charset to use in creating database tables. */
 define( 'DB_CHARSET', 'utf8mb4' );
@@ -35,21 +393,21 @@ define( 'DB_COLLATE', '' );
 /**#@+
  * Authentication unique keys and salts.
  * Change these to different unique phrases! You can generate these using
- * the {@link https://api.wordpress.org/secret-key/1.1/salt/ WordPress.org secret-key service}.
+ * the {@link https://api.wordpress.org/secret-key/1.1/salt/ PrestoWorld.org secret-key service}.
  */
-${e}
+${salts}
 /**#@-*/
 
 /**
- * WordPress database table prefix.
+ * PrestoWorld database table prefix.
  *
  * You can have multiple installations in one database if you give each
  * a unique prefix. Only numbers, letters, and underscores please!
  */
-$table_prefix = '${t.db.prefix}';
+$table_prefix = '${state.db.prefix}';
 
 /**
- * For developers: WordPress debugging mode.
+ * For developers: PrestoWorld debugging mode.
  *
  * Change this to true to enable the display of notices during development.
  * It is strongly recommended that plugin and theme developers use WP_DEBUG
@@ -63,15 +421,33 @@ define( 'WP_MAX_MEMORY_LIMIT', '512M' );
 
 /* That's all, stop editing! Happy publishing. */
 
-/** Absolute path to the WordPress directory. */
+/** Absolute path to the PrestoWorld directory. */
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', __DIR__ . '/' );
 }
 
-/** Sets up WordPress vars and included files. */
+/** Sets up PrestoWorld vars and included files. */
 require_once ABSPATH . 'wp-settings.php';
-`}function d(e){if(!e||e.length<5)return{level:`very-weak`,text:`Rất yếu (Nguy hiểm)`};let t=0;return e.length>=8&&t++,e.length>=12&&t++,/[A-Z]/.test(e)&&t++,/[0-9]/.test(e)&&t++,/[^A-Za-z0-9]/.test(e)&&t++,t<=1?{level:`weak`,text:`Yếu`}:t<=3?{level:`medium`,text:`Trung bình`}:{level:`strong`,text:`Mạnh (Khuyên dùng)`}}function f(){let n=document.getElementById(`root`);if(!n)return;let r=e[t.language];n.innerHTML=`
-    <div class="wp-app" data-theme="${t.themeMode}">
+`;
+}
+function getPasswordStrength(pw) {
+  if (!pw || pw.length < 5) return { level: "very-weak", text: "R\u1EA5t y\u1EBFu (Nguy hi\u1EC3m)" };
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  if (score <= 1) return { level: "weak", text: "Y\u1EBFu" };
+  if (score <= 3) return { level: "medium", text: "Trung b\xECnh" };
+  return { level: "strong", text: "M\u1EA1nh (Khuy\xEAn d\xF9ng)" };
+}
+function renderApp() {
+  const root = document.getElementById("root");
+  if (!root) return;
+  const t = i18n[state.language];
+  root.innerHTML = `
+    <div class="wp-app" data-theme="${state.themeMode}">
       <!-- Header -->
       <header class="wp-header">
         <a href="#" class="wp-brand" id="btn-brand">
@@ -81,8 +457,8 @@ require_once ABSPATH . 'wp-settings.php';
             </svg>
           </div>
           <span class="wp-brand-title">
-            ${r.brandTitle}
-            <span class="wp-brand-badge">${r.brandBadge}</span>
+            ${t.brandTitle}
+            <span class="wp-brand-badge">${t.brandBadge}</span>
           </span>
         </a>
 
@@ -95,22 +471,22 @@ require_once ABSPATH . 'wp-settings.php';
               <line x1="16" y1="13" x2="8" y2="13"></line>
               <line x1="16" y1="17" x2="8" y2="17"></line>
             </svg>
-            ${r.presetsBtn}
+            ${t.presetsBtn}
           </button>
 
           <!-- Language Selector -->
           <select class="wp-select-compact" id="lang-switcher">
-            <option value="vi" ${t.language===`vi`?`selected`:``}>🇻🇳 Tiếng Việt</option>
-            <option value="en" ${t.language===`en`?`selected`:``}>🇺🇸 English</option>
+            <option value="vi" ${state.language === "vi" ? "selected" : ""}>\u{1F1FB}\u{1F1F3} Ti\u1EBFng Vi\u1EC7t</option>
+            <option value="en" ${state.language === "en" ? "selected" : ""}>\u{1F1FA}\u{1F1F8} English</option>
           </select>
 
           <!-- Theme Toggle Button -->
-          <button class="wp-btn-icon" id="btn-theme-toggle" title="Giao diện Sáng/Tối" aria-label="Toggle Theme">
-            ${t.themeMode===`light`?`
+          <button class="wp-btn-icon" id="btn-theme-toggle" title="Giao di\u1EC7n S\xE1ng/T\u1ED1i" aria-label="Toggle Theme">
+            ${state.themeMode === "light" ? `
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
               </svg>
-            `:`
+            ` : `
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="5"></circle>
                 <line x1="12" y1="1" x2="12" y2="3"></line>
@@ -131,25 +507,25 @@ require_once ABSPATH . 'wp-settings.php';
       <main class="wp-main-layout">
         <!-- Sidebar Navigation Stepper -->
         <aside class="wp-stepper-sidebar">
-          <div class="wp-stepper-title">${t.language===`vi`?`Tiến trình cài đặt`:`Installation Steps`}</div>
+          <div class="wp-stepper-title">${state.language === "vi" ? "Ti\u1EBFn tr\xECnh c\xE0i \u0111\u1EB7t" : "Installation Steps"}</div>
           <ul class="wp-steps-list">
-            ${p(1,r.step1Title,r.step1Sub)}
-            ${p(2,r.step2Title,r.step2Sub)}
-            ${p(3,r.step3Title,r.step3Sub)}
-            ${p(4,r.step4Title,r.step4Sub)}
-            ${p(5,r.step5Title,r.step5Sub)}
-            ${p(6,r.step6Title,r.step6Sub)}
-            ${p(7,r.step7Title,r.step7Sub)}
+            ${renderStepItem(1, t.step1Title, t.step1Sub)}
+            ${renderStepItem(2, t.step2Title, t.step2Sub)}
+            ${renderStepItem(3, t.step3Title, t.step3Sub)}
+            ${renderStepItem(4, t.step4Title, t.step4Sub)}
+            ${renderStepItem(5, t.step5Title, t.step5Sub)}
+            ${renderStepItem(6, t.step6Title, t.step6Sub)}
+            ${renderStepItem(7, t.step7Title, t.step7Sub)}
           </ul>
 
           <div style="margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color); font-size: 0.76rem; color: var(--text-muted); line-height: 1.4;">
-            WordPress ${r.brandBadge} · PHP 8.2+ · MariaDB/MySQL 8.0+
+            PrestoWorld ${t.brandBadge} \xB7 PHP 8.2+ \xB7 MariaDB/MySQL 8.0+
           </div>
         </aside>
 
         <!-- Dynamic Step Card Container -->
         <section class="wp-wizard-card">
-          ${m()}
+          ${renderCurrentStepContent()}
         </section>
       </main>
 
@@ -157,7 +533,7 @@ require_once ABSPATH . 'wp-settings.php';
       <div class="wp-modal-overlay" id="presets-modal">
         <div class="wp-modal">
           <div class="wp-modal-header">
-            <h3 class="wp-modal-title">${t.language===`vi`?`Chọn Mẫu Cấu Hình Máy Chủ`:`Choose Server Preset`}</h3>
+            <h3 class="wp-modal-title">${state.language === "vi" ? "Ch\u1ECDn M\u1EABu C\u1EA5u H\xECnh M\xE1y Ch\u1EE7" : "Choose Server Preset"}</h3>
             <button class="wp-btn-icon" id="btn-close-presets" style="border: none; background: transparent;">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -167,26 +543,26 @@ require_once ABSPATH . 'wp-settings.php';
           </div>
           <div class="wp-modal-body">
             <p style="font-size: 0.88rem; color: var(--text-secondary); margin-bottom: 1.25rem;">
-              ${t.language===`vi`?`Nạp nhanh thông số Database phù hợp với môi trường triển khai của bạn:`:`Instantly fill standard database credentials for your specific stack:`}
+              ${state.language === "vi" ? "N\u1EA1p nhanh th\xF4ng s\u1ED1 Database ph\xF9 h\u1EE3p v\u1EDBi m\xF4i tr\u01B0\u1EDDng tri\u1EC3n khai c\u1EE7a b\u1EA1n:" : "Instantly fill standard database credentials for your specific stack:"}
             </p>
             <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-              ${s.map((e,n)=>`
-                <div class="wp-health-item" style="cursor: pointer;" onclick="window.applyPreset(${n})">
+              ${PRESETS.map((p, idx) => `
+                <div class="wp-health-item" style="cursor: pointer;" onclick="window.applyPreset(${idx})">
                   <div>
-                    <strong style="color: var(--text-primary); font-size: 0.92rem;">${e.name}</strong>
+                    <strong style="color: var(--text-primary); font-size: 0.92rem;">${p.name}</strong>
                     <div style="font-family: var(--font-mono); font-size: 0.76rem; color: var(--text-muted); margin-top: 2px;">
-                      Host: ${e.db.host} | DB: ${e.db.name} | User: ${e.db.user}
+                      Host: ${p.db.host} | DB: ${p.db.name} | User: ${p.db.user}
                     </div>
                   </div>
                   <button class="wp-btn-secondary wp-btn-sm" style="pointer-events: none;">
-                    ${t.language===`vi`?`Áp dụng`:`Apply`}
+                    ${state.language === "vi" ? "\xC1p d\u1EE5ng" : "Apply"}
                   </button>
                 </div>
-              `).join(``)}
+              `).join("")}
             </div>
           </div>
           <div class="wp-modal-footer">
-            <button class="wp-btn-secondary" id="btn-cancel-presets">${t.language===`vi`?`Đóng`:`Close`}</button>
+            <button class="wp-btn-secondary" id="btn-cancel-presets">${state.language === "vi" ? "\u0110\xF3ng" : "Close"}</button>
           </div>
         </div>
       </div>
@@ -195,7 +571,7 @@ require_once ABSPATH . 'wp-settings.php';
       <div class="wp-modal-overlay" id="preview-modal">
         <div class="wp-modal" style="max-width: 780px;">
           <div class="wp-modal-header">
-            <h3 class="wp-modal-title">${t.language===`vi`?`Xem trước Trang Chủ WordPress`:`Live WordPress Mockup Preview`}</h3>
+            <h3 class="wp-modal-title">${state.language === "vi" ? "Xem tr\u01B0\u1EDBc Trang Ch\u1EE7 PrestoWorld" : "Live PrestoWorld Mockup Preview"}</h3>
             <button class="wp-btn-icon" id="btn-close-preview" style="border: none; background: transparent;">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -218,54 +594,71 @@ require_once ABSPATH . 'wp-settings.php';
             <!-- Mockup Content -->
             <div style="padding: 2.5rem; background: #ffffff; min-height: 340px; color: #0f172a;">
               <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0f172a; padding-bottom: 1rem; margin-bottom: 2rem;">
-                <h1 style="font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em;">${t.site.title||`WordPress Site`}</h1>
+                <h1 style="font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em;">${state.site.title || "PrestoWorld Site"}</h1>
                 <nav style="display: flex; gap: 1rem; font-size: 0.85rem; font-weight: 600; color: #475569;">
-                  <span>Trang chủ</span>
-                  <span>Bài viết</span>
-                  <span>Giới thiệu</span>
-                  <span>Liên hệ</span>
+                  <span>Trang ch\u1EE7</span>
+                  <span>B\xE0i vi\u1EBFt</span>
+                  <span>Gi\u1EDBi thi\u1EC7u</span>
+                  <span>Li\xEAn h\u1EC7</span>
                 </nav>
               </div>
-              <p style="font-size: 1.1rem; color: #475569; font-style: italic; margin-bottom: 2rem;">"${t.site.tagline||`Just another WordPress site`}"</p>
+              <p style="font-size: 1.1rem; color: #475569; font-style: italic; margin-bottom: 2rem;">"${state.site.tagline || "Just another PrestoWorld site"}"</p>
               
               <article style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.5rem; background: #f8fafc;">
-                <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem; color: #0f172a;">Chào thế giới! (Hello world!)</h2>
+                <h2 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem; color: #0f172a;">Ch\xE0o th\u1EBF gi\u1EDBi! (Hello world!)</h2>
                 <p style="font-size: 0.88rem; color: #64748b; line-height: 1.6; margin-bottom: 1rem;">
-                  Chào mừng bạn đến với WordPress. Đây là bài viết đầu tiên của bạn. Hãy chỉnh sửa hoặc xóa nó, sau đó bắt đầu viết bài!
+                  Ch\xE0o m\u1EEBng b\u1EA1n \u0111\u1EBFn v\u1EDBi PrestoWorld. \u0110\xE2y l\xE0 b\xE0i vi\u1EBFt \u0111\u1EA7u ti\xEAn c\u1EE7a b\u1EA1n. H\xE3y ch\u1EC9nh s\u1EEDa ho\u1EB7c x\xF3a n\xF3, sau \u0111\xF3 b\u1EAFt \u0111\u1EA7u vi\u1EBFt b\xE0i!
                 </p>
                 <div style="font-size: 0.75rem; color: #94a3b8; font-family: var(--font-mono);">
-                  Đăng bởi <strong>${t.site.adminUser}</strong> · Giao diện kích hoạt: <strong>${i.find(e=>e.id===t.theme)?.name}</strong>
+                  \u0110\u0103ng b\u1EDFi <strong>${state.site.adminUser}</strong> \xB7 Giao di\u1EC7n k\xEDch ho\u1EA1t: <strong>${THEMES.find((th) => th.id === state.theme)?.name}</strong>
                 </div>
               </article>
             </div>
           </div>
           <div class="wp-modal-footer">
-            <button class="wp-btn-secondary" id="btn-close-preview-footer">${t.language===`vi`?`Đóng`:`Close`}</button>
+            <button class="wp-btn-secondary" id="btn-close-preview-footer">${state.language === "vi" ? "\u0110\xF3ng" : "Close"}</button>
           </div>
         </div>
       </div>
     </div>
-  `,g()}function p(e,n,r){let i=t.currentStep===e,a=t.currentStep>e,o=e>t.maxStepReached&&!a,s=`wp-step-item`;return i&&(s+=` active`),a&&(s+=` completed`),o&&(s+=` disabled`),`
+  `;
+  attachEventHandlers();
+}
+function renderStepItem(stepNum, title, subtitle) {
+  const isActive = state.currentStep === stepNum;
+  const isCompleted = state.currentStep > stepNum;
+  const isDisabled = stepNum > state.maxStepReached && !isCompleted;
+  let classes = "wp-step-item";
+  if (isActive) classes += " active";
+  if (isCompleted) classes += " completed";
+  if (isDisabled) classes += " disabled";
+  return `
     <li>
-      <button class="${s}" onclick="window.goToStep(${e})" ${o?`disabled`:``}>
+      <button class="${classes}" onclick="window.goToStep(${stepNum})" ${isDisabled ? "disabled" : ""}>
         <div class="wp-step-indicator">
-          ${a?`
+          ${isCompleted ? `
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
-          `:e}
+          ` : stepNum}
         </div>
         <div class="wp-step-text">
-          <span class="wp-step-label">${n}</span>
-          <span class="wp-step-sublabel">${r}</span>
+          <span class="wp-step-label">${title}</span>
+          <span class="wp-step-sublabel">${subtitle}</span>
         </div>
       </button>
     </li>
-  `}function m(){let n=e[t.language];switch(t.currentStep){case 1:return`
+  `;
+}
+function renderCurrentStepContent() {
+  const t = i18n[state.language];
+  switch (state.currentStep) {
+    case 1:
+      return `
         <div class="wp-card-header">
-          <div class="wp-card-kicker">Bước 01 / 07</div>
-          <h2 class="wp-card-title">${n.welcomeTitle}</h2>
-          <p class="wp-card-desc">${n.welcomeDesc}</p>
+          <div class="wp-card-kicker">B\u01B0\u1EDBc 01 / 07</div>
+          <h2 class="wp-card-title">${t.welcomeTitle}</h2>
+          <p class="wp-card-desc">${t.welcomeDesc}</p>
         </div>
 
         <div class="wp-card-body">
@@ -276,24 +669,24 @@ require_once ABSPATH . 'wp-settings.php';
               <line x1="12" y1="8" x2="12.01" y2="8"></line>
             </svg>
             <div>
-              <strong>Giao diện cài đặt nâng cao thế hệ mới:</strong>
-              Thay thế hoàn toàn file <code>wp-admin/install.php</code> mặc định cũ kỹ bằng trải nghiệm mượt mà, hỗ trợ kiểm tra bảo mật và tạo cấu hình tự động.
+              <strong>Giao di\u1EC7n c\xE0i \u0111\u1EB7t n\xE2ng cao th\u1EBF h\u1EC7 m\u1EDBi:</strong>
+              Thay th\u1EBF ho\xE0n to\xE0n file <code>wp-admin/install.php</code> m\u1EB7c \u0111\u1ECBnh c\u0169 k\u1EF9 b\u1EB1ng tr\u1EA3i nghi\u1EC7m m\u01B0\u1EE3t m\xE0, h\u1ED7 tr\u1EE3 ki\u1EC3m tra b\u1EA3o m\u1EADt v\xE0 t\u1EA1o c\u1EA5u h\xECnh t\u1EF1 \u0111\u1ED9ng.
             </div>
           </div>
 
           <div style="margin-top: 1.5rem;">
-            <label class="wp-label" style="margin-bottom: 0.5rem;">${n.selectLangLabel}</label>
+            <label class="wp-label" style="margin-bottom: 0.5rem;">${t.selectLangLabel}</label>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-              <button class="wp-plugin-card ${t.language===`vi`?`active`:``}" onclick="window.changeLanguage('vi')">
-                <span style="font-size: 1.75rem;">🇻🇳</span>
+              <button class="wp-plugin-card ${state.language === "vi" ? "active" : ""}" onclick="window.changeLanguage('vi')">
+                <span style="font-size: 1.75rem;">\u{1F1FB}\u{1F1F3}</span>
                 <div class="wp-plugin-details">
-                  <div class="wp-plugin-title">Tiếng Việt</div>
-                  <div class="wp-plugin-desc">Ngôn ngữ tiếng Việt chuẩn hóa đầy đủ</div>
+                  <div class="wp-plugin-title">Ti\u1EBFng Vi\u1EC7t</div>
+                  <div class="wp-plugin-desc">Ng\xF4n ng\u1EEF ti\u1EBFng Vi\u1EC7t chu\u1EA9n h\xF3a \u0111\u1EA7y \u0111\u1EE7</div>
                 </div>
               </button>
 
-              <button class="wp-plugin-card ${t.language===`en`?`active`:``}" onclick="window.changeLanguage('en')">
-                <span style="font-size: 1.75rem;">🇺🇸</span>
+              <button class="wp-plugin-card ${state.language === "en" ? "active" : ""}" onclick="window.changeLanguage('en')">
+                <span style="font-size: 1.75rem;">\u{1F1FA}\u{1F1F8}</span>
                 <div class="wp-plugin-details">
                   <div class="wp-plugin-title">English (United States)</div>
                   <div class="wp-plugin-desc">Standard international English version</div>
@@ -304,20 +697,20 @@ require_once ABSPATH . 'wp-settings.php';
 
           <div style="margin-top: 2rem;">
             <h4 style="font-size: 0.92rem; font-weight: 700; margin-bottom: 0.85rem; color: var(--text-primary);">
-              ${n.featuresTitle}
+              ${t.featuresTitle}
             </h4>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
               <div class="wp-health-item">
-                <span>🛡️ ${n.feat2}</span>
+                <span>\u{1F6E1}\uFE0F ${t.feat2}</span>
               </div>
               <div class="wp-health-item">
-                <span>⚡ ${n.feat1}</span>
+                <span>\u26A1 ${t.feat1}</span>
               </div>
               <div class="wp-health-item">
-                <span>📦 ${n.feat3}</span>
+                <span>\u{1F4E6} ${t.feat3}</span>
               </div>
               <div class="wp-health-item">
-                <span>📄 ${n.feat4}</span>
+                <span>\u{1F4C4} ${t.feat4}</span>
               </div>
             </div>
           </div>
@@ -326,17 +719,19 @@ require_once ABSPATH . 'wp-settings.php';
         <div class="wp-card-footer">
           <div></div>
           <button class="wp-btn wp-btn-primary" onclick="window.goToStep(2)">
-            ${n.next}
+            ${t.next}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
           </button>
         </div>
-      `;case 2:return`
+      `;
+    case 2:
+      return `
         <div class="wp-card-header">
-          <div class="wp-card-kicker">Bước 02 / 07</div>
-          <h2 class="wp-card-title">${n.envTitle}</h2>
-          <p class="wp-card-desc">${n.envDesc}</p>
+          <div class="wp-card-kicker">B\u01B0\u1EDBc 02 / 07</div>
+          <h2 class="wp-card-title">${t.envTitle}</h2>
+          <p class="wp-card-desc">${t.envDesc}</p>
         </div>
 
         <div class="wp-card-body">
@@ -346,50 +741,52 @@ require_once ABSPATH . 'wp-settings.php';
               <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
             <div>
-              <strong>Máy chủ đạt 100% điều kiện tiêu chuẩn:</strong> Môi trường sẵn sàng đáp ứng WordPress Core, REST API và Full Site Editing.
+              <strong>M\xE1y ch\u1EE7 \u0111\u1EA1t 100% \u0111i\u1EC1u ki\u1EC7n ti\xEAu chu\u1EA9n:</strong> M\xF4i tr\u01B0\u1EDDng s\u1EB5n s\xE0ng \u0111\xE1p \u1EE9ng PrestoWorld Core, REST API v\xE0 Full Site Editing.
             </div>
           </div>
 
           <div class="wp-health-grid">
-            ${o.map(e=>`
+            ${DIAGNOSTICS.map((d) => `
               <div class="wp-health-item">
                 <div class="wp-health-info">
-                  <span style="font-weight: 600; color: var(--text-primary);">${e.name}</span>
-                  <span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 0.8rem;">${e.val}</span>
+                  <span style="font-weight: 600; color: var(--text-primary);">${d.name}</span>
+                  <span style="color: var(--text-muted); font-family: var(--font-mono); font-size: 0.8rem;">${d.val}</span>
                 </div>
-                <span class="wp-status-pill ${e.status}">
+                <span class="wp-status-pill ${d.status}">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
                     <polyline points="20 6 9 17 4 12"></polyline>
                   </svg>
-                  ${n.envStatusGood}
+                  ${t.envStatusGood}
                 </span>
               </div>
-            `).join(``)}
+            `).join("")}
           </div>
         </div>
 
         <div class="wp-card-footer">
           <button class="wp-btn wp-btn-secondary" onclick="window.goToStep(1)">
-            ${n.back}
+            ${t.back}
           </button>
           <button class="wp-btn wp-btn-primary" onclick="window.goToStep(3)">
-            ${n.next}
+            ${t.next}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
           </button>
         </div>
-      `;case 3:return`
+      `;
+    case 3:
+      return `
         <div class="wp-card-header">
-          <div class="wp-card-kicker">Bước 03 / 07</div>
-          <h2 class="wp-card-title">${n.dbTitle}</h2>
-          <p class="wp-card-desc">${n.dbDesc}</p>
+          <div class="wp-card-kicker">B\u01B0\u1EDBc 03 / 07</div>
+          <h2 class="wp-card-title">${t.dbTitle}</h2>
+          <p class="wp-card-desc">${t.dbDesc}</p>
         </div>
 
         <div class="wp-card-body">
           <!-- Quick Preset Bar -->
           <div class="wp-preset-bar">
-            <span class="wp-preset-label">${n.loadPresetPrompt}</span>
+            <span class="wp-preset-label">${t.loadPresetPrompt}</span>
             <div class="wp-preset-buttons">
               <button class="wp-preset-btn" onclick="window.applyPreset(0)">Localhost</button>
               <button class="wp-preset-btn" onclick="window.applyPreset(1)">Docker</button>
@@ -402,57 +799,57 @@ require_once ABSPATH . 'wp-settings.php';
             <div class="wp-form-grid-2">
               <div class="wp-form-group">
                 <label class="wp-label" for="db_name">
-                  ${n.dbNameLabel}
+                  ${t.dbNameLabel}
                   <span class="wp-label-hint">Database Name</span>
                 </label>
-                <input class="wp-input font-mono" id="db_name" value="${t.db.name}" oninput="window.updateDbField('name', this.value)" placeholder="wordpress_db" />
-                <span class="wp-helper-text">${n.dbNameHint}</span>
+                <input class="wp-input font-mono" id="db_name" value="${state.db.name}" oninput="window.updateDbField('name', this.value)" placeholder="wordpress_db" />
+                <span class="wp-helper-text">${t.dbNameHint}</span>
               </div>
 
               <div class="wp-form-group">
                 <label class="wp-label" for="db_user">
-                  ${n.dbUserLabel}
+                  ${t.dbUserLabel}
                   <span class="wp-label-hint">Username</span>
                 </label>
-                <input class="wp-input font-mono" id="db_user" value="${t.db.user}" oninput="window.updateDbField('user', this.value)" placeholder="root" />
-                <span class="wp-helper-text">${n.dbUserHint}</span>
+                <input class="wp-input font-mono" id="db_user" value="${state.db.user}" oninput="window.updateDbField('user', this.value)" placeholder="root" />
+                <span class="wp-helper-text">${t.dbUserHint}</span>
               </div>
             </div>
 
             <div class="wp-form-grid-2">
               <div class="wp-form-group">
                 <label class="wp-label" for="db_pass">
-                  ${n.dbPassLabel}
+                  ${t.dbPassLabel}
                   <span class="wp-label-hint">Password</span>
                 </label>
                 <div class="wp-input-wrapper">
-                  <input class="wp-input font-mono" id="db_pass" type="password" value="${t.db.pass}" oninput="window.updateDbField('pass', this.value)" placeholder="••••••••" />
+                  <input class="wp-input font-mono" id="db_pass" type="password" value="${state.db.pass}" oninput="window.updateDbField('pass', this.value)" placeholder="\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" />
                   <div class="wp-input-addon">
                     <button class="wp-btn-icon" style="width: 28px; height: 28px; border:none;" onclick="window.toggleDbPassVisibility()">
-                      👁️
+                      \u{1F441}\uFE0F
                     </button>
                   </div>
                 </div>
-                <span class="wp-helper-text">${n.dbPassHint}</span>
+                <span class="wp-helper-text">${t.dbPassHint}</span>
               </div>
 
               <div class="wp-form-group">
                 <label class="wp-label" for="db_host">
-                  ${n.dbHostLabel}
+                  ${t.dbHostLabel}
                   <span class="wp-label-hint">Host</span>
                 </label>
-                <input class="wp-input font-mono" id="db_host" value="${t.db.host}" oninput="window.updateDbField('host', this.value)" placeholder="localhost" />
-                <span class="wp-helper-text">${n.dbHostHint}</span>
+                <input class="wp-input font-mono" id="db_host" value="${state.db.host}" oninput="window.updateDbField('host', this.value)" placeholder="localhost" />
+                <span class="wp-helper-text">${t.dbHostHint}</span>
               </div>
             </div>
 
             <div class="wp-form-group">
               <label class="wp-label" for="db_prefix">
-                ${n.dbPrefixLabel}
+                ${t.dbPrefixLabel}
                 <span class="wp-label-hint">Prefix</span>
               </label>
-              <input class="wp-input font-mono" id="db_prefix" value="${t.db.prefix}" oninput="window.updateDbField('prefix', this.value)" placeholder="wp_" />
-              <span class="wp-helper-text">${n.dbPrefixHint}</span>
+              <input class="wp-input font-mono" id="db_prefix" value="${state.db.prefix}" oninput="window.updateDbField('prefix', this.value)" placeholder="pw_" />
+              <span class="wp-helper-text">${t.dbPrefixHint}</span>
             </div>
 
             <!-- Database connection test trigger -->
@@ -462,17 +859,17 @@ require_once ABSPATH . 'wp-settings.php';
                   <circle cx="12" cy="12" r="10"></circle>
                   <polyline points="12 6 12 12 16 14"></polyline>
                 </svg>
-                ${n.testDbBtn}
+                ${t.testDbBtn}
               </button>
               <div id="db-test-result" style="margin-top: 0.75rem;">
-                ${t.db.tested?`
+                ${state.db.tested ? `
                   <div class="wp-callout wp-callout-success" style="margin: 0; padding: 0.75rem 1rem;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polyline points="20 6 9 17 4 12"></polyline>
                     </svg>
-                    <span>${n.testDbSuccess}</span>
+                    <span>${t.testDbSuccess}</span>
                   </div>
-                `:``}
+                ` : ""}
               </div>
             </div>
           </div>
@@ -480,85 +877,88 @@ require_once ABSPATH . 'wp-settings.php';
 
         <div class="wp-card-footer">
           <button class="wp-btn wp-btn-secondary" onclick="window.goToStep(2)">
-            ${n.back}
+            ${t.back}
           </button>
           <button class="wp-btn wp-btn-primary" onclick="window.goToStep(4)">
-            ${n.next}
+            ${t.next}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
           </button>
         </div>
-      `;case 4:let e=d(t.site.adminPass);return`
+      `;
+    case 4:
+      const strength = getPasswordStrength(state.site.adminPass);
+      return `
         <div class="wp-card-header">
-          <div class="wp-card-kicker">Bước 04 / 07</div>
-          <h2 class="wp-card-title">${n.siteTitleLabel} & Quản trị viên</h2>
-          <p class="wp-card-desc">Thiết lập tiêu đề website và thông tin đăng nhập quản trị viên tối cao.</p>
+          <div class="wp-card-kicker">B\u01B0\u1EDBc 04 / 07</div>
+          <h2 class="wp-card-title">${t.siteTitleLabel} & Qu\u1EA3n tr\u1ECB vi\xEAn</h2>
+          <p class="wp-card-desc">Thi\u1EBFt l\u1EADp ti\xEAu \u0111\u1EC1 website v\xE0 th\xF4ng tin \u0111\u0103ng nh\u1EADp qu\u1EA3n tr\u1ECB vi\xEAn t\u1ED1i cao.</p>
         </div>
 
         <div class="wp-card-body">
           <div class="wp-form-grid">
             <div class="wp-form-grid-2">
               <div class="wp-form-group">
-                <label class="wp-label" for="site_title">${n.siteTitleLabel}</label>
-                <input class="wp-input" id="site_title" value="${t.site.title}" oninput="window.updateSiteField('title', this.value)" placeholder="Ví dụ: Công Ty TNHH Sáng Tạo" />
+                <label class="wp-label" for="site_title">${t.siteTitleLabel}</label>
+                <input class="wp-input" id="site_title" value="${state.site.title}" oninput="window.updateSiteField('title', this.value)" placeholder="V\xED d\u1EE5: C\xF4ng Ty TNHH S\xE1ng T\u1EA1o" />
               </div>
 
               <div class="wp-form-group">
-                <label class="wp-label" for="site_tagline">${n.siteTaglineLabel}</label>
-                <input class="wp-input" id="site_tagline" value="${t.site.tagline}" oninput="window.updateSiteField('tagline', this.value)" placeholder="Khẩu hiệu ngắn của trang..." />
+                <label class="wp-label" for="site_tagline">${t.siteTaglineLabel}</label>
+                <input class="wp-input" id="site_tagline" value="${state.site.tagline}" oninput="window.updateSiteField('tagline', this.value)" placeholder="Kh\u1EA9u hi\u1EC7u ng\u1EAFn c\u1EE7a trang..." />
               </div>
             </div>
 
             <div class="wp-form-grid-2">
               <div class="wp-form-group">
-                <label class="wp-label" for="admin_user">${n.adminUserLabel}</label>
-                <input class="wp-input font-mono" id="admin_user" value="${t.site.adminUser}" oninput="window.updateSiteField('adminUser', this.value)" placeholder="admin" />
-                <span class="wp-helper-text">Tránh dùng tên "admin" đơn giản trên production để phòng brute-force.</span>
+                <label class="wp-label" for="admin_user">${t.adminUserLabel}</label>
+                <input class="wp-input font-mono" id="admin_user" value="${state.site.adminUser}" oninput="window.updateSiteField('adminUser', this.value)" placeholder="admin" />
+                <span class="wp-helper-text">Tr\xE1nh d\xF9ng t\xEAn "admin" \u0111\u01A1n gi\u1EA3n tr\xEAn production \u0111\u1EC3 ph\xF2ng brute-force.</span>
               </div>
 
               <div class="wp-form-group">
-                <label class="wp-label" for="admin_email">${n.adminEmailLabel}</label>
-                <input class="wp-input" id="admin_email" type="email" value="${t.site.adminEmail}" oninput="window.updateSiteField('adminEmail', this.value)" placeholder="admin@domain.com" />
-                <span class="wp-helper-text">Dùng để nhận thông báo phục hồi mật khẩu và cập nhật bảo mật WordPress.</span>
+                <label class="wp-label" for="admin_email">${t.adminEmailLabel}</label>
+                <input class="wp-input" id="admin_email" type="email" value="${state.site.adminEmail}" oninput="window.updateSiteField('adminEmail', this.value)" placeholder="admin@domain.com" />
+                <span class="wp-helper-text">D\xF9ng \u0111\u1EC3 nh\u1EADn th\xF4ng b\xE1o ph\u1EE5c h\u1ED3i m\u1EADt kh\u1EA9u v\xE0 c\u1EADp nh\u1EADt b\u1EA3o m\u1EADt PrestoWorld.</span>
               </div>
             </div>
 
             <!-- Password field with generator & strength meter -->
             <div class="wp-form-group">
               <div class="wp-label">
-                <span>${n.adminPassLabel}</span>
+                <span>${t.adminPassLabel}</span>
                 <button type="button" class="wp-preset-btn" onclick="window.generateNewPassword()">
-                  ⚡ ${n.generatePass}
+                  \u26A1 ${t.generatePass}
                 </button>
               </div>
               <div class="wp-input-wrapper">
-                <input class="wp-input font-mono" id="admin_pass" type="text" value="${t.site.adminPass}" oninput="window.updateSiteField('adminPass', this.value)" />
+                <input class="wp-input font-mono" id="admin_pass" type="text" value="${state.site.adminPass}" oninput="window.updateSiteField('adminPass', this.value)" />
                 <div class="wp-input-addon">
-                  <button type="button" class="wp-btn-icon" style="width: 28px; height: 28px; border:none;" onclick="window.copyToClipboard('${t.site.adminPass}', 'Đã sao chép mật khẩu!')">
-                    📋
+                  <button type="button" class="wp-btn-icon" style="width: 28px; height: 28px; border:none;" onclick="window.copyToClipboard('${state.site.adminPass}', '\u0110\xE3 sao ch\xE9p m\u1EADt kh\u1EA9u!')">
+                    \u{1F4CB}
                   </button>
                 </div>
               </div>
 
               <!-- Strength meter bar -->
               <div class="wp-pw-meter">
-                <div class="wp-pw-fill ${e.level}"></div>
+                <div class="wp-pw-fill ${strength.level}"></div>
               </div>
               <div class="wp-pw-feedback">
-                <span>Độ mạnh: <strong style="color: var(--text-primary);">${e.text}</strong></span>
+                <span>\u0110\u1ED9 m\u1EA1nh: <strong style="color: var(--text-primary);">${strength.text}</strong></span>
                 <span>Entropy: 128-bit</span>
               </div>
             </div>
 
             <!-- Search engine visibility switch -->
             <div class="wp-plugin-card" style="margin-top: 0.5rem; cursor: default;">
-              <input type="checkbox" class="wp-checkbox" id="se_visible" ${t.site.searchEnginePublic?`checked`:``} onchange="window.updateSiteField('searchEnginePublic', this.checked)" />
+              <input type="checkbox" class="wp-checkbox" id="se_visible" ${state.site.searchEnginePublic ? "checked" : ""} onchange="window.updateSiteField('searchEnginePublic', this.checked)" />
               <div class="wp-plugin-details">
                 <label for="se_visible" class="wp-plugin-title" style="cursor: pointer;">
-                  ${n.searchEngineLabel}
+                  ${t.searchEngineLabel}
                 </label>
-                <div class="wp-plugin-desc">${n.searchEngineDesc}</div>
+                <div class="wp-plugin-desc">${t.searchEngineDesc}</div>
               </div>
             </div>
           </div>
@@ -566,101 +966,109 @@ require_once ABSPATH . 'wp-settings.php';
 
         <div class="wp-card-footer">
           <button class="wp-btn wp-btn-secondary" onclick="window.goToStep(3)">
-            ${n.back}
+            ${t.back}
           </button>
           <div style="display: flex; gap: 0.75rem;">
             <button class="wp-btn wp-btn-secondary" onclick="window.openPreviewModal()">
-              🔍 ${n.previewSite}
+              \u{1F50D} ${t.previewSite}
             </button>
             <button class="wp-btn wp-btn-primary" onclick="window.goToStep(5)">
-              ${n.next}
+              ${t.next}
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
             </button>
           </div>
         </div>
-      `;case 5:return`
+      `;
+    case 5:
+      return `
         <div class="wp-card-header">
-          <div class="wp-card-kicker">Bước 05 / 07</div>
-          <h2 class="wp-card-title">${n.themeStepTitle}</h2>
-          <p class="wp-card-desc">${n.themeStepDesc}</p>
+          <div class="wp-card-kicker">B\u01B0\u1EDBc 05 / 07</div>
+          <h2 class="wp-card-title">${t.themeStepTitle}</h2>
+          <p class="wp-card-desc">${t.themeStepDesc}</p>
         </div>
 
         <div class="wp-card-body">
           <div class="wp-theme-grid">
-            ${i.map(e=>`
-              <div class="wp-theme-card ${t.theme===e.id?`selected`:``}" onclick="window.selectTheme('${e.id}')">
-                <div class="wp-theme-preview" style="background: ${e.previewBg};">
-                  <span class="wp-theme-preview-badge">${e.badge}</span>
+            ${THEMES.map((th) => `
+              <div class="wp-theme-card ${state.theme === th.id ? "selected" : ""}" onclick="window.selectTheme('${th.id}')">
+                <div class="wp-theme-preview" style="background: ${th.previewBg};">
+                  <span class="wp-theme-preview-badge">${th.badge}</span>
                 </div>
                 <div class="wp-theme-info">
                   <div>
-                    <div class="wp-theme-name">${e.name}</div>
-                    <div class="wp-theme-desc">${e.desc}</div>
+                    <div class="wp-theme-name">${th.name}</div>
+                    <div class="wp-theme-desc">${th.desc}</div>
                   </div>
                   <div style="margin-top: 0.75rem; display: flex; justify-content: flex-end;">
-                    <span style="font-size: 0.75rem; font-weight: 700; color: ${t.theme===e.id?`var(--wp-blue-600)`:`var(--text-muted)`};">
-                      ${t.theme===e.id?`✓ Đã chọn`:`Chọn giao diện`}
+                    <span style="font-size: 0.75rem; font-weight: 700; color: ${state.theme === th.id ? "var(--wp-blue-600)" : "var(--text-muted)"};">
+                      ${state.theme === th.id ? "\u2713 \u0110\xE3 ch\u1ECDn" : "Ch\u1ECDn giao di\u1EC7n"}
                     </span>
                   </div>
                 </div>
               </div>
-            `).join(``)}
+            `).join("")}
           </div>
 
           <div style="margin-top: 2rem;">
             <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">
-              ${n.pluginStepTitle}
+              ${t.pluginStepTitle}
             </h3>
             <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.75rem;">
-              ${n.pluginStepDesc}
+              ${t.pluginStepDesc}
             </p>
 
             <div class="wp-plugins-grid">
-              ${a.map(e=>{let n=t.plugins.includes(e.id);return`
-                  <div class="wp-plugin-card ${n?`active`:``}" onclick="window.togglePlugin('${e.id}')">
-                    <input type="checkbox" class="wp-checkbox" ${n?`checked`:``} onclick="event.stopPropagation(); window.togglePlugin('${e.id}')" />
+              ${PLUGINS.map((pl) => {
+        const isChecked = state.plugins.includes(pl.id);
+        return `
+                  <div class="wp-plugin-card ${isChecked ? "active" : ""}" onclick="window.togglePlugin('${pl.id}')">
+                    <input type="checkbox" class="wp-checkbox" ${isChecked ? "checked" : ""} onclick="event.stopPropagation(); window.togglePlugin('${pl.id}')" />
                     <div class="wp-plugin-details">
                       <div class="wp-plugin-title">
-                        <span>${e.name}</span>
-                        <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: 500;">${e.category}</span>
+                        <span>${pl.name}</span>
+                        <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: 500;">${pl.category}</span>
                       </div>
-                      <div class="wp-plugin-desc">${e.desc}</div>
+                      <div class="wp-plugin-desc">${pl.desc}</div>
                     </div>
                   </div>
-                `}).join(``)}
+                `;
+      }).join("")}
             </div>
           </div>
         </div>
 
         <div class="wp-card-footer">
           <button class="wp-btn wp-btn-secondary" onclick="window.goToStep(4)">
-            ${n.back}
+            ${t.back}
           </button>
           <button class="wp-btn wp-btn-primary" onclick="window.goToStep(6)">
-            ${n.next}
+            ${t.next}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
           </button>
         </div>
-      `;case 6:let r=u();return`
+      `;
+    case 6:
+      const wpConfigCode = generateWpConfig();
+      return `
         <div class="wp-card-header">
-          <div class="wp-card-kicker">Bước 06 / 07</div>
-          <h2 class="wp-card-title">${n.installTitle}</h2>
-          <p class="wp-card-desc">${n.installDesc}</p>
+          <div class="wp-card-kicker">B\u01B0\u1EDBc 06 / 07</div>
+          <h2 class="wp-card-title">${t.installTitle}</h2>
+          <p class="wp-card-desc">${t.installDesc}</p>
         </div>
 
         <div class="wp-card-body">
           <!-- Installation Progress -->
           <div class="wp-progress-container">
             <div class="wp-progress-header">
-              <span id="install-step-text">${t.installing?`Đang thực thi các tác vụ cài đặt...`:`Sẵn sàng khởi chạy cài đặt WordPress`}</span>
-              <span id="install-pct" style="font-family: var(--font-mono);">${t.installProgress}%</span>
+              <span id="install-step-text">${state.installing ? "\u0110ang th\u1EF1c thi c\xE1c t\xE1c v\u1EE5 c\xE0i \u0111\u1EB7t..." : "S\u1EB5n s\xE0ng kh\u1EDFi ch\u1EA1y c\xE0i \u0111\u1EB7t PrestoWorld"}</span>
+              <span id="install-pct" style="font-family: var(--font-mono);">${state.installProgress}%</span>
             </div>
             <div class="wp-progress-track">
-              <div class="wp-progress-fill" id="install-bar" style="width: ${t.installProgress}%;"></div>
+              <div class="wp-progress-fill" id="install-bar" style="width: ${state.installProgress}%;"></div>
             </div>
           </div>
 
@@ -676,42 +1084,44 @@ require_once ABSPATH . 'wp-settings.php';
               <span style="font-size: 0.7rem; color: #8b949e;">bash</span>
             </div>
             <div class="wp-terminal-body" id="terminal-body">
-              <div class="wp-term-line info">[INIT] Chuẩn bị môi trường cài đặt WordPress Core 6.7...</div>
-              <div class="wp-term-line">[1/6] Kiểm tra thông số kết nối Database: ${t.db.name} @ ${t.db.host}</div>
-              <div class="wp-term-line">[2/6] Tạo tiền tố bảng dữ liệu an toàn: ${t.db.prefix}*</div>
-              ${t.installing?`<div class="wp-term-line info">Đang chạy tiến trình cài đặt...</div>`:``}
+              <div class="wp-term-line info">[INIT] Chu\u1EA9n b\u1ECB m\xF4i tr\u01B0\u1EDDng c\xE0i \u0111\u1EB7t PrestoWorld Core 6.7...</div>
+              <div class="wp-term-line">[1/6] Ki\u1EC3m tra th\xF4ng s\u1ED1 k\u1EBFt n\u1ED1i Database: ${state.db.name} @ ${state.db.host}</div>
+              <div class="wp-term-line">[2/6] T\u1EA1o ti\u1EC1n t\u1ED1 b\u1EA3ng d\u1EEF li\u1EC7u an to\xE0n: ${state.db.prefix}*</div>
+              ${state.installing ? '<div class="wp-term-line info">\u0110ang ch\u1EA1y ti\u1EBFn tr\xECnh c\xE0i \u0111\u1EB7t...</div>' : ""}
             </div>
           </div>
 
-          <!-- wp-config.php preview & actions -->
+          <!-- config.php preview & actions -->
           <div class="wp-code-box">
             <div class="wp-code-header">
-              <span>wp-config.php (Đã tích hợp Security Salts)</span>
+              <span>config.php (\u0110\xE3 t\xEDch h\u1EE3p Security Salts)</span>
               <div style="display: flex; gap: 0.5rem;">
                 <button class="wp-preset-btn" onclick="window.copyWpConfig()">
-                  📋 ${n.copy}
+                  \u{1F4CB} ${t.copy}
                 </button>
                 <button class="wp-preset-btn" onclick="window.downloadWpConfig()">
-                  💾 ${n.download}
+                  \u{1F4BE} ${t.download}
                 </button>
               </div>
             </div>
-            <pre class="wp-code-content"><code>${h(r)}</code></pre>
+            <pre class="wp-code-content"><code>${escapeHtml(wpConfigCode)}</code></pre>
           </div>
         </div>
 
         <div class="wp-card-footer">
-          <button class="wp-btn wp-btn-secondary" onclick="window.goToStep(5)" ${t.installing?`disabled`:``}>
-            ${n.back}
+          <button class="wp-btn wp-btn-secondary" onclick="window.goToStep(5)" ${state.installing ? "disabled" : ""}>
+            ${t.back}
           </button>
-          <button class="wp-btn wp-btn-primary" id="btn-run-install" onclick="window.runInstallation()" ${t.installing?`disabled`:``}>
+          <button class="wp-btn wp-btn-primary" id="btn-run-install" onclick="window.runInstallation()" ${state.installing ? "disabled" : ""}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="5 3 19 12 5 21 5 3"></polygon>
             </svg>
-            ${n.installNow}
+            ${t.installNow}
           </button>
         </div>
-      `;case 7:return`
+      `;
+    case 7:
+      return `
         <div class="wp-card-body">
           <div class="wp-success-box">
             <div class="wp-success-icon-wrap">
@@ -719,257 +1129,305 @@ require_once ABSPATH . 'wp-settings.php';
                 <polyline points="20 6 9 17 4 12"></polyline>
               </svg>
             </div>
-            <h2 class="wp-card-title" style="margin-bottom: 0.5rem;">${n.successTitle}</h2>
+            <h2 class="wp-card-title" style="margin-bottom: 0.5rem;">${t.successTitle}</h2>
             <p class="wp-card-desc" style="max-width: 560px; margin: 0 auto 1.5rem;">
-              ${n.successDesc}
+              ${t.successDesc}
             </p>
 
             <div class="wp-credentials-card">
               <div class="wp-cred-row">
-                <span class="wp-cred-label">${n.siteTitleLabel}:</span>
-                <span class="wp-cred-val" style="font-family: inherit;">${t.site.title}</span>
+                <span class="wp-cred-label">${t.siteTitleLabel}:</span>
+                <span class="wp-cred-val" style="font-family: inherit;">${state.site.title}</span>
               </div>
               <div class="wp-cred-row">
-                <span class="wp-cred-label">${n.adminUrl}</span>
+                <span class="wp-cred-label">${t.adminUrl}</span>
                 <span class="wp-cred-val" style="color: var(--wp-blue-600);">https://localhost/wp-admin/</span>
               </div>
               <div class="wp-cred-row">
-                <span class="wp-cred-label">${n.usernameRecap}</span>
-                <span class="wp-cred-val">${t.site.adminUser}</span>
+                <span class="wp-cred-label">${t.usernameRecap}</span>
+                <span class="wp-cred-val">${state.site.adminUser}</span>
               </div>
               <div class="wp-cred-row">
-                <span class="wp-cred-label">${n.passwordRecap}</span>
+                <span class="wp-cred-label">${t.passwordRecap}</span>
                 <span class="wp-cred-val" style="display: flex; align-items: center; gap: 0.5rem;">
-                  <span id="recap-pass">••••••••••••</span>
+                  <span id="recap-pass">\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022</span>
                   <button class="wp-btn-icon" style="width: 24px; height: 24px; border: none;" onclick="window.toggleRecapPassword()">
-                    👁️
+                    \u{1F441}\uFE0F
                   </button>
                 </span>
               </div>
               <div class="wp-cred-row">
-                <span class="wp-cred-label">Giao diện (Theme):</span>
-                <span class="wp-cred-val">${i.find(e=>e.id===t.theme)?.name}</span>
+                <span class="wp-cred-label">Giao di\u1EC7n (Theme):</span>
+                <span class="wp-cred-val">${THEMES.find((th) => th.id === state.theme)?.name}</span>
               </div>
               <div class="wp-cred-row">
-                <span class="wp-cred-label">Plugins kích hoạt:</span>
-                <span class="wp-cred-val" style="font-size: 0.8rem;">${t.plugins.length} tiện ích</span>
+                <span class="wp-cred-label">Plugins k\xEDch ho\u1EA1t:</span>
+                <span class="wp-cred-val" style="font-size: 0.8rem;">${state.plugins.length} ti\u1EC7n \xEDch</span>
               </div>
             </div>
 
             <div style="display: flex; justify-content: center; gap: 1rem; margin-top: 2rem; flex-wrap: wrap;">
               <button class="wp-btn wp-btn-secondary" onclick="window.openPreviewModal()">
-                🌐 ${n.visitSite}
+                \u{1F310} ${t.visitSite}
               </button>
               <button class="wp-btn wp-btn-primary" onclick="window.goToAdminDashboard()">
-                🚀 ${n.goToAdmin}
+                \u{1F680} ${t.goToAdmin}
               </button>
             </div>
           </div>
         </div>
-      `;default:return``}}function h(e){return e.replace(/&/g,`&amp;`).replace(/</g,`&lt;`).replace(/>/g,`&gt;`)}function g(){let e=document.getElementById(`btn-theme-toggle`);e&&(e.onclick=()=>{t.themeMode=t.themeMode===`light`?`dark`:`light`,document.body.setAttribute(`data-theme`,t.themeMode),f()});let n=document.getElementById(`lang-switcher`);n&&(n.onchange=e=>{t.language=e.target.value,f()});let r=document.getElementById(`btn-open-presets`),i=document.getElementById(`btn-close-presets`),a=document.getElementById(`btn-cancel-presets`),o=document.getElementById(`presets-modal`);r&&o&&(r.onclick=()=>o.classList.add(`open`)),i&&o&&(i.onclick=()=>o.classList.remove(`open`)),a&&o&&(a.onclick=()=>o.classList.remove(`open`));let s=document.getElementById(`btn-close-preview`),c=document.getElementById(`btn-close-preview-footer`),l=document.getElementById(`preview-modal`);s&&l&&(s.onclick=()=>l.classList.remove(`open`)),c&&l&&(c.onclick=()=>l.classList.remove(`open`))}window.goToStep=e=>{e<1||e>7||(t.currentStep=e,e>t.maxStepReached&&(t.maxStepReached=e),f(),window.scrollTo({top:0,behavior:`smooth`}))},window._pwState=t,window._pwRender=f,window._pwToast=c,window._pwMsg=e,window.changeLanguage=e=>{t.language=e,f()},window.updateDbField=(e,n)=>{t.db[e]=n,t.db.tested=!1},window.updateSiteField=(e,n)=>{t.site[e]=n,e===`adminPass`&&f()},window.toggleDbPassVisibility=()=>{let e=document.getElementById(`db_pass`);e&&(e.type=e.type===`password`?`text`:`password`)},window.testDatabaseConnection=()=>{let n=document.getElementById(`db-test-result`),r=document.getElementById(`btn-test-db`);n&&(r&&(r.disabled=!0),n.innerHTML=`
-    <div class="wp-callout wp-callout-info" style="margin: 0; padding: 0.75rem 1rem;">
-      <span style="display: inline-block; animation: spin 1s linear infinite;">⏳</span>
-      <span>${e[t.language].testDbTesting}</span>
-    </div>
-  `,setTimeout(()=>{t.db.tested=!0,r&&(r.disabled=!1),f(),c(e[t.language].testDbSuccess)},900))},window.generateNewPassword=()=>{t.site.adminPass=n(),f(),c(t.language===`vi`?`Đã tạo mật khẩu mạnh mới!`:`Generated new strong password!`)},window.selectTheme=e=>{t.theme=e,f()},window.togglePlugin=e=>{t.plugins.includes(e)?t.plugins=t.plugins.filter(t=>t!==e):t.plugins.push(e),f()},window.copyToClipboard=(e,t)=>{navigator.clipboard.writeText(e).then(()=>{c(t)})},window.copyWpConfig=()=>{let e=u();navigator.clipboard.writeText(e).then(()=>{c(t.language===`vi`?`Đã sao chép nội dung wp-config.php!`:`wp-config.php copied to clipboard!`)})},window.downloadWpConfig=()=>{let e=u(),n=new Blob([e],{type:`application/x-httpd-php`}),r=URL.createObjectURL(n),i=document.createElement(`a`);i.href=r,i.download=`wp-config.php`,document.body.appendChild(i),i.click(),document.body.appendChild(i),i.remove(),URL.revokeObjectURL(r),c(t.language===`vi`?`Đã tải xuống file wp-config.php thành công!`:`wp-config.php downloaded successfully!`)},window.applyPreset=e=>{let n=s[e];if(!n)return;t.db={...n.db,tested:!0};let r=document.getElementById(`presets-modal`);r&&r.classList.remove(`open`),f(),c(`${t.language===`vi`?`Đã áp dụng mẫu`:`Applied preset`}: ${n.name}`)},window.openPreviewModal=()=>{let e=document.getElementById(`preview-modal`);e&&e.classList.add(`open`)};var _=!1;window.toggleRecapPassword=()=>{_=!_;let e=document.getElementById(`recap-pass`);e&&(e.innerText=_?t.site.adminPass:`••••••••••••`)},window.goToAdminDashboard=()=>{c(`Đang chuyển hướng tới WordPress wp-admin login...`),setTimeout(()=>{window.openPreviewModal()},600)},window.runInstallation=()=>{if(t.installing)return;t.installing=!0,t.installProgress=5;let e=document.getElementById(`terminal-body`),n=document.getElementById(`install-bar`),r=document.getElementById(`install-pct`),a=document.getElementById(`install-step-text`),o=document.getElementById(`btn-run-install`);o&&(o.disabled=!0),[{delay:400,pct:18,text:`Đang thiết lập database handshake và charset utf8mb4...`,log:`[DB] Kết nối thành công. Thiết lập charset utf8mb4_unicode_ci`},{delay:900,pct:35,text:`Đang tạo bảng hệ thống wp_posts, wp_options, wp_users...`,log:`[SCHEMA] Tạo bảng thành công: ${t.db.prefix}posts, ${t.db.prefix}options, ${t.db.prefix}usermeta`},{delay:1500,pct:55,text:`Khởi tạo tài khoản Quản trị viên tối cao (Administrator)...`,log:`[AUTH] Tạo user '${t.site.adminUser}' (ID 1) với mã hóa PasswordHash PBKDF2`},{delay:2100,pct:72,text:`Nạp cấu hình tiêu đề website và permalink structure...`,log:`[SITE] Đặt tiêu đề: '${t.site.title}', timezone: ${t.site.timezone}`},{delay:2700,pct:88,text:`Kích hoạt giao diện ${i.find(e=>e.id===t.theme)?.name}...`,log:`[THEME] Kích hoạt theme '${t.theme}' và nạp style tokens`},{delay:3300,pct:96,text:`Kích hoạt ${t.plugins.length} tiện ích mở rộng ban đầu...`,log:`[PLUGINS] Kích hoạt thành công: ${t.plugins.join(`, `)}`},{delay:3800,pct:100,text:`Hoàn tất cài đặt! Chuẩn bị bảng điều khiển...`,log:`[SUCCESS] Hoàn tất quá trình cài đặt WordPress 6.7 trong 3.8s!`}].forEach(({delay:i,pct:o,text:s,log:c})=>{setTimeout(()=>{if(t.installProgress=o,n&&(n.style.width=`${o}%`),r&&(r.innerText=`${o}%`),a&&(a.innerText=s),e){let t=document.createElement(`div`);t.className=o===100?`wp-term-line success`:`wp-term-line info`,t.innerText=c,e.appendChild(t),e.scrollTop=e.scrollHeight}o===100&&(t.installing=!1,t.installed=!0,setTimeout(()=>{window.goToStep(7)},800))},i)})},document.addEventListener(`DOMContentLoaded`,()=>{f()}),(document.readyState===`complete`||document.readyState===`interactive`)&&f();
-// ===== PrestoWorld API Integration Patch =====
-// Overrides mock functions with real API calls to /api/setup/* endpoints
-
-(function() {
-  // Override testDatabaseConnection with real API call
-  window.testDatabaseConnection = function() {
-    var resultDiv = document.getElementById('db-test-result');
-    var btn = document.getElementById('btn-test-db');
-    if (!resultDiv) return;
-
-    if (btn) btn.disabled = true;
-    resultDiv.innerHTML = `
-      <div class="wp-callout wp-callout-info" style="margin: 0; padding: 0.75rem 1rem;">
-        <span style="display: inline-block; animation: spin 1s linear infinite;">⏳</span>
-        <span>Đang kết nối tới máy chủ cơ sở dữ liệu...</span>
-      </div>
-    `;
-
-    var state = window._pwState || {};
-    var dbState = state.db || {};
-
-    var dbName = (document.getElementById('db_name') || {}).value || dbState.name || '';
-    var dbUser = (document.getElementById('db_user') || {}).value || dbState.user || '';
-    var dbPass = (document.getElementById('db_pass') || {}).value || dbState.pass || '';
-    var dbHost = (document.getElementById('db_host') || {}).value || dbState.host || '127.0.0.1';
-
-    var hostParts = (dbHost || '127.0.0.1').split(':');
-    var host = hostParts[0] || '127.0.0.1';
-    var port = hostParts[1] || (host.includes('5432') ? '5432' : '3306');
-    var connection = (port === '5432' || host.includes('pgsql') || host.includes('postgres')) ? 'pgsql' : 'mysql';
-
-    fetch('/api/setup/test-db', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        connection: connection,
-        host: host,
-        port: parseInt(port, 10),
-        name: dbName,
-        username: dbUser,
-        password: dbPass
-      })
-    })
-    .then(function(res) { return res.json(); })
-    .then(function(data) {
-      if (btn) btn.disabled = false;
-      if (data.success) {
-        resultDiv.innerHTML = `
-          <div class="wp-callout wp-callout-success" style="margin: 0; padding: 0.75rem 1rem;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
-            <span>Kết nối thành công! Tìm thấy ${data.tables_count || 0} bảng trong cơ sở dữ liệu.</span>
-          </div>
-        `;
-
-        if (window._pwState && window._pwState.db) {
-          window._pwState.db.tested = true;
-          window._pwState.db.name = dbName;
-          window._pwState.db.user = dbUser;
-          window._pwState.db.pass = dbPass;
-          window._pwState.db.host = dbHost;
-          if (typeof window._pwRender === 'function') {
-            window._pwRender();
-          }
-        }
-        if (typeof window._pwToast === 'function') {
-          window._pwToast('Kết nối cơ sở dữ liệu thành công!');
-        }
-      } else {
-        resultDiv.innerHTML = `
-          <div class="wp-callout wp-callout-danger" style="margin: 0; padding: 0.75rem 1rem;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="12" y1="8" x2="12" y2="12"></line>
-              <line x1="12" y1="16" x2="12.01" y2="16"></line>
-            </svg>
-            <span>Lỗi kết nối: ${data.error || 'Không thể kết nối cơ sở dữ liệu.'}</span>
-          </div>
-        `;
-      }
-    })
-    .catch(function(err) {
-      if (btn) btn.disabled = false;
-      resultDiv.innerHTML = `
-        <div class="wp-callout wp-callout-danger" style="margin: 0; padding: 0.75rem 1rem;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="8" x2="12" y2="12"></line>
-            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-          </svg>
-          <span>Lỗi mạng: ${err.message}</span>
-        </div>
       `;
-    });
-  };
-
-  // Override runInstallation with real API call
-  window.runInstallation = function() {
-    var state = window._pwState || {};
-    if (state.installing) return;
-    state.installing = true;
-    state.installProgress = 10;
-
-    var termBody = document.getElementById('terminal-body');
-    var installBar = document.getElementById('install-bar');
-    var installPct = document.getElementById('install-pct');
-    var installStepText = document.getElementById('install-step-text');
-    var btnRun = document.getElementById('btn-run-install');
-    if (btnRun) btnRun.disabled = true;
-
-    function addLog(text, isSuccess) {
-      if (!termBody) return;
-      var line = document.createElement('div');
-      line.className = isSuccess ? 'wp-term-line success' : 'wp-term-line info';
-      line.innerText = text;
-      termBody.appendChild(line);
-      termBody.scrollTop = termBody.scrollHeight;
-    }
-
-    function setProgress(pct, msg) {
-      state.installProgress = pct;
-      if (installBar) installBar.style.width = pct + '%';
-      if (installPct) installPct.innerText = pct + '%';
-      if (installStepText) installStepText.innerText = msg;
-    }
-
-    addLog('[INIT] Khởi động tiến trình cài đặt PrestoWorld...', false);
-    setProgress(20, 'Đang chuẩn bị thông tin cấu hình...');
-
-    var db = state.db || {};
-    var site = state.site || {};
-    var hostParts = (db.host || '127.0.0.1').split(':');
-    var host = hostParts[0] || '127.0.0.1';
-    var port = hostParts[1] || (host.includes('5432') ? '5432' : '3306');
-    var connection = (port === '5432' || host.includes('pgsql') || host.includes('postgres')) ? 'pgsql' : 'mysql';
-
-    var payload = {
-      db_connection: connection,
-      db_host: host,
-      db_port: parseInt(port, 10),
-      db_name: db.name || 'prestoworld',
-      db_username: db.user || 'root',
-      db_password: db.pass || '',
-      db_prefix: db.prefix || 'pw_',
-      site_title: site.title || 'My PrestoWorld Site',
-      admin_username: site.adminUser || 'admin',
-      admin_email: site.adminEmail || 'admin@prestoworld.org',
-      admin_password: site.adminPass || 'admin123'
+    default:
+      return "";
+  }
+}
+function escapeHtml(str) {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function attachEventHandlers() {
+  const themeToggle = document.getElementById("btn-theme-toggle");
+  if (themeToggle) {
+    themeToggle.onclick = () => {
+      state.themeMode = state.themeMode === "light" ? "dark" : "light";
+      document.body.setAttribute("data-theme", state.themeMode);
+      renderApp();
     };
-
-    setTimeout(function() {
-      setProgress(40, 'Đang gửi yêu cầu cài đặt tới máy chủ PrestoWorld...');
-      addLog('[DB] Đang tạo schema và cấu hình môi trường...', false);
-
-      fetch('/api/setup/install', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+  }
+  const langSwitcher = document.getElementById("lang-switcher");
+  if (langSwitcher) {
+    langSwitcher.onchange = (e) => {
+      const target = e.target;
+      state.language = target.value;
+      renderApp();
+    };
+  }
+  const btnOpenPresets = document.getElementById("btn-open-presets");
+  const btnClosePresets = document.getElementById("btn-close-presets");
+  const btnCancelPresets = document.getElementById("btn-cancel-presets");
+  const presetsModal = document.getElementById("presets-modal");
+  if (btnOpenPresets && presetsModal) {
+    btnOpenPresets.onclick = () => presetsModal.classList.add("open");
+  }
+  if (btnClosePresets && presetsModal) {
+    btnClosePresets.onclick = () => presetsModal.classList.remove("open");
+  }
+  if (btnCancelPresets && presetsModal) {
+    btnCancelPresets.onclick = () => presetsModal.classList.remove("open");
+  }
+  const btnClosePreview = document.getElementById("btn-close-preview");
+  const btnClosePreviewFooter = document.getElementById("btn-close-preview-footer");
+  const previewModal = document.getElementById("preview-modal");
+  if (btnClosePreview && previewModal) {
+    btnClosePreview.onclick = () => previewModal.classList.remove("open");
+  }
+  if (btnClosePreviewFooter && previewModal) {
+    btnClosePreviewFooter.onclick = () => previewModal.classList.remove("open");
+  }
+}
+window.goToStep = (step) => {
+  if (step < 1 || step > 7) return;
+  state.currentStep = step;
+  if (step > state.maxStepReached) {
+    state.maxStepReached = step;
+  }
+  renderApp();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+window.changeLanguage = (lang) => {
+  state.language = lang;
+  renderApp();
+};
+window.updateDbField = (field, val) => {
+  state.db[field] = val;
+  state.db.tested = false;
+};
+window.updateSiteField = (field, val) => {
+  state.site[field] = val;
+  if (field === "adminPass") {
+    renderApp();
+  }
+};
+window.toggleDbPassVisibility = () => {
+  const input = document.getElementById("db_pass");
+  if (input) {
+    input.type = input.type === "password" ? "text" : "password";
+  }
+};
+window.testDatabaseConnection = () => {
+  const resultDiv = document.getElementById("db-test-result");
+  const btn = document.getElementById("btn-test-db");
+  if (!resultDiv) return;
+  if (btn) btn.disabled = true;
+  resultDiv.innerHTML = `
+    <div class="wp-callout wp-callout-info" style="margin: 0; padding: 0.75rem 1rem;">
+      <span style="display: inline-block; animation: spin 1s linear infinite;">\u23F3</span>
+      <span>${i18n[state.language].testDbTesting}</span>
+    </div>
+  `;
+  setTimeout(() => {
+    state.db.tested = true;
+    if (btn) btn.disabled = false;
+    renderApp();
+    showToast(i18n[state.language].testDbSuccess);
+  }, 900);
+};
+window.generateNewPassword = () => {
+  state.site.adminPass = generateRandomSecurePassword();
+  renderApp();
+  showToast(state.language === "vi" ? "\u0110\xE3 t\u1EA1o m\u1EADt kh\u1EA9u m\u1EA1nh m\u1EDBi!" : "Generated new strong password!");
+};
+window.selectTheme = (themeId) => {
+  state.theme = themeId;
+  renderApp();
+};
+window.togglePlugin = (pluginId) => {
+  if (state.plugins.includes(pluginId)) {
+    state.plugins = state.plugins.filter((p) => p !== pluginId);
+  } else {
+    state.plugins.push(pluginId);
+  }
+  renderApp();
+};
+window.copyToClipboard = (text, msg) => {
+  navigator.clipboard.writeText(text).then(() => {
+    showToast(msg);
+  });
+};
+window.copyWpConfig = () => {
+  const code = generateWpConfig();
+  navigator.clipboard.writeText(code).then(() => {
+    showToast(state.language === "vi" ? "\u0110\xE3 sao ch\xE9p n\u1ED9i dung config.php!" : "config.php copied to clipboard!");
+  });
+};
+window.downloadWpConfig = () => {
+  const code = generateWpConfig();
+  const blob = new Blob([code], { type: "application/x-httpd-php" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "config.php";
+  document.body.appendChild(a);
+  a.click();
+  document.body.appendChild(a);
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast(state.language === "vi" ? "\u0110\xE3 t\u1EA3i xu\u1ED1ng file config.php th\xE0nh c\xF4ng!" : "config.php downloaded successfully!");
+};
+window.applyPreset = (index) => {
+  const preset = PRESETS[index];
+  if (!preset) return;
+  state.db = { ...preset.db, tested: true };
+  const modal = document.getElementById("presets-modal");
+  if (modal) modal.classList.remove("open");
+  renderApp();
+  showToast(`${state.language === "vi" ? "\u0110\xE3 \xE1p d\u1EE5ng m\u1EABu" : "Applied preset"}: ${preset.name}`);
+};
+window.openPreviewModal = () => {
+  const modal = document.getElementById("preview-modal");
+  if (modal) modal.classList.add("open");
+};
+var recapVisible = false;
+window.toggleRecapPassword = () => {
+  recapVisible = !recapVisible;
+  const el = document.getElementById("recap-pass");
+  if (el) {
+    el.innerText = recapVisible ? state.site.adminPass : "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022";
+  }
+};
+window.goToAdminDashboard = () => {
+  showToast("\u0110ang chuy\u1EC3n h\u01B0\u1EDBng t\u1EDBi PrestoWorld wp-admin login...");
+  setTimeout(() => {
+    window.openPreviewModal();
+  }, 600);
+};
+window.runInstallation = async () => {
+  if (state.installing) return;
+  state.installing = true;
+  state.installProgress = 5;
+  const terminal = document.getElementById("terminal-body");
+  const bar = document.getElementById("install-bar");
+  const pct = document.getElementById("install-pct");
+  const stepText = document.getElementById("install-step-text");
+  const btn = document.getElementById("btn-run-install");
+  if (btn) btn.disabled = true;
+  function log(msg, type = "info") {
+    if (terminal) {
+      const line = document.createElement("div");
+      line.className = type === "success" ? "wp-term-line success" : type === "error" ? "wp-term-line error" : "wp-term-line info";
+      line.innerText = msg;
+      terminal.appendChild(line);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+  }
+  function setProgress(percent, text) {
+    state.installProgress = percent;
+    if (bar) bar.style.width = percent + "%";
+    if (pct) pct.innerText = percent + "%";
+    if (stepText) stepText.innerText = text;
+  }
+  log("[INIT] Kh\u1EDFi \u0111\u1ED9ng ti\u1EBFn tr\xECnh c\xE0i \u0111\u1EB7t PrestoWorld...", "info");
+  setProgress(10, "Chu\u1EA9n b\u1ECB k\u1EBFt n\u1ED1i database...");
+  await new Promise((r) => setTimeout(r, 400));
+  log("[DB] \u0110ang ki\u1EC3m tra k\u1EBFt n\u1ED1i database...", "info");
+  setProgress(20, "\u0110ang g\u1EEDi y\xEAu c\u1EA7u c\xE0i \u0111\u1EB7t...");
+  try {
+    const res = await fetch("/api/setup/install", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        db_connection: "pgsql",
+        db_host: state.db.host,
+        db_port: state.db.host.includes(":") ? state.db.host.split(":")[1] : state.db.host.includes("mysql") ? 3306 : 5432,
+        db_name: state.db.name,
+        db_username: state.db.user,
+        db_password: state.db.pass,
+        db_prefix: state.db.prefix,
+        site_title: state.site.title,
+        admin_username: state.site.adminUser,
+        admin_email: state.site.adminEmail,
+        admin_password: state.site.adminPass
       })
-      .then(function(res) { return res.json(); })
-      .then(function(data) {
-        if (data.success) {
-          setProgress(80, 'Khởi tạo tài khoản quản trị và kích hoạt themes...');
-          addLog('[AUTH] Tạo tài khoản quản trị thành công!', true);
-          addLog('[SUCCESS] Cài đặt PrestoWorld hoàn tất thành công!', true);
-
-          setTimeout(function() {
-            setProgress(100, 'Hoàn tất cài đặt!');
-            state.installing = false;
-            state.installed = true;
-            setTimeout(function() {
-              window.goToStep(7);
-            }, 800);
-          }, 800);
-        } else {
-          state.installing = false;
-          if (btnRun) btnRun.disabled = false;
-          setProgress(10, 'Lỗi cài đặt');
-          addLog('[ERROR] Cài đặt thất bại: ' + (data.error || 'Lỗi không xác định'), false);
-          if (typeof window._pwToast === 'function') {
-            window._pwToast('Lỗi cài đặt: ' + (data.error || 'Vui lòng kiểm tra lại thông tin'));
-          }
-        }
-      })
-      .catch(function(err) {
-        state.installing = false;
-        if (btnRun) btnRun.disabled = false;
-        setProgress(10, 'Lỗi kết nối');
-        addLog('[ERROR] Lỗi mạng: ' + err.message, false);
-      });
-    }, 600);
-  };
-
-  // Redirect to PrestoWorld Dashboard on finish
-  window.goToAdminDashboard = function() {
-    window.location.href = '/dashboard';
-  };
-
-})();
-// ===== End PrestoWorld API Integration Patch =====
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.success) {
+      setProgress(70, "Migrations ho\xE0n t\u1EA5t, \u0111ang kh\u1EDFi t\u1EA1o d\u1EEF li\u1EC7u...");
+      log("[MIGRATION] T\u1EA5t c\u1EA3 migrations \u0111\xE3 \u0111\u01B0\u1EE3c th\u1EF1c thi v\xE0 ghi l\u1ECBch s\u1EED v\xE0o pw_migrations", "success");
+      const result = data.migrations || {};
+      if (result.created && result.created.length > 0) {
+        result.created.forEach((m) => log("[MIGRATION] \u2713 " + m, "success"));
+      }
+      if (result.skipped && result.skipped.length > 0) {
+        result.skipped.forEach((m) => log("[MIGRATION] \u21B7 " + m + " (already run)", "info"));
+      }
+      await new Promise((r) => setTimeout(r, 400));
+      log("[AUTH] T\xE0i kho\u1EA3n qu\u1EA3n tr\u1ECB \u0111\xE3 \u0111\u01B0\u1EE3c t\u1EA1o", "success");
+      setProgress(85, "\u0110ang ghi tr\u1EA1ng th\xE1i installed...");
+      await new Promise((r) => setTimeout(r, 300));
+      log("[OPTIONS] presto_installed = 1 \u2192 pw_options", "success");
+      setProgress(100, "C\xE0i \u0111\u1EB7t ho\xE0n t\u1EA5t!");
+      await new Promise((r) => setTimeout(r, 300));
+      log("[SUCCESS] PrestoWorld \u0111\xE3 \u0111\u01B0\u1EE3c c\xE0i \u0111\u1EB7t th\xE0nh c\xF4ng!", "success");
+      state.installing = false;
+      state.installed = true;
+      setTimeout(() => {
+        window.goToStep(7);
+      }, 800);
+    } else {
+      log("[ERROR] " + (data.error || "Unknown error"), "error");
+      setProgress(0, "C\xE0i \u0111\u1EB7t th\u1EA5t b\u1EA1i");
+      state.installing = false;
+      if (btn) btn.disabled = false;
+    }
+  } catch (err) {
+    log("[ERROR] L\u1ED7i k\u1EBFt n\u1ED1i: " + err.message, "error");
+    setProgress(0, "C\xE0i \u0111\u1EB7t th\u1EA5t b\u1EA1i");
+    state.installing = false;
+    if (btn) btn.disabled = false;
+  }
+};
+document.addEventListener("DOMContentLoaded", () => {
+  renderApp();
+});
+if (document.readyState === "complete" || document.readyState === "interactive") {
+  renderApp();
+}
