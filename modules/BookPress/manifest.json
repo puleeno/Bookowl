@@ -13,7 +13,12 @@
         "Migrations/004_bookpress_vouchers.php",
         "Migrations/005_bookpress_themes.php"
     ],
-    "dependencies": ["book-catalog", "ecommerce", "context-builder", "headless-cms"],
+    "dependencies": {
+        "book-catalog": "^1.0.0",
+        "ecommerce": "^1.0.0",
+        "context-builder": "^1.0.0",
+        "headless-cms": "^1.0.0"
+    },
     "provides": ["bookpress.storage", "bookpress.headless", "bookpress.routing"],
     "headless": {
         "providers": {

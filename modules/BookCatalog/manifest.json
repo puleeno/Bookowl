@@ -7,5 +7,5 @@
     "providers": ["PrestoWorld\\Modules\\BookCatalog\\Module"],
     "config": ["config/book-catalog.php"],
     "migrations": ["Migrations/001_book_catalog_tables.php"],
-    "dependencies": ["ecommerce"]
+    "dependencies": { "ecommerce": "^1.0.0" }
 }
