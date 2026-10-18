@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\OwlPress;
 
+use PrestoWorld\Foundation\Admin\DashboardSubsystem;
 use Witals\Framework\Application;
 use Witals\Framework\Module\Module as WitalsModule;
 
@@ -29,6 +30,14 @@ class Module extends WitalsModule
 
     public function boot(): void
     {
+        DashboardSubsystem::register(
+            $this->app,
+            'owlpress',
+            'OwlPress',
+            'Phân phối đa kênh',
+            'Share2',
+            90,
+        );
     }
 
     public function getName(): string

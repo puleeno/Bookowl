@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PrestoWorld\Modules\BookCatalog;
 
 use Cycle\Database\DatabaseInterface;
+use PrestoWorld\Foundation\Admin\DashboardSubsystem;
 use PrestoWorld\Modules\BookCatalog\Contracts\ChannelProductRepositoryInterface;
 use PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface;
 use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantOptionRepositoryInterface;
@@ -48,7 +49,17 @@ class Module extends WitalsModule
         });
     }
 
-    public function boot(): void {}
+    public function boot(): void
+    {
+        DashboardSubsystem::register(
+            $this->app,
+            'inventory',
+            'Kho Hàng & Sách',
+            'Bán lẻ, Nhập tấn, PNK, API',
+            'Boxes',
+            30,
+        );
+    }
 
     public function getName(): string { return 'BookCatalog'; }
 

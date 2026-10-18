@@ -6,6 +6,7 @@ namespace PrestoWorld\Modules\BookPress;
 
 use App\Http\Routing\Contracts\RouteRegistryInterface;
 use Cycle\Database\DatabaseInterface;
+use PrestoWorld\Foundation\Admin\DashboardSubsystem;
 use PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader;
 use PrestoWorld\Modules\BookPress\Contracts\DomainRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
@@ -84,6 +85,15 @@ class Module extends WitalsModule
     public function boot(): void
     {
         $this->registerRoutes();
+
+        DashboardSubsystem::register(
+            $this->app,
+            'marketing',
+            'Kênh Bán & Marketing',
+            'BookPress Sub-site, Voucher, Hội sách',
+            'Globe',
+            60,
+        );
     }
 
     public function getName(): string
