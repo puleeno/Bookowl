@@ -40,19 +40,6 @@
             "PrestoWorld\\Modules\\ModuleManager\\": "framework/presto/Modules/ModuleManager/"
         }
     },
-    "repositories": [
-        {
-            "type": "path",
-            "url": "framework/witals",
-            "options": {
-                "symlink": true
-            }
-        },
-        {
-            "type": "path",
-            "url": "vendor/prestoworld/gutenberg-core"
-        }
-    ],
     "config": {
         "allow-plugins": {
             "php-http/discovery": true
