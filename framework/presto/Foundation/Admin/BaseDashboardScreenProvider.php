@@ -6,7 +6,7 @@ namespace PrestoWorld\Foundation\Admin;
 
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenProviderInterface;
 use PrestoWorld\Contracts\Admin\Screen\ScreenInterface;
-use PrestoWorld\Modules\Admin\Screen\Screen;
+use PrestoWorld\Admin\Screen\Screen;
 
 abstract class BaseDashboardScreenProvider implements DashboardScreenProviderInterface
 {
