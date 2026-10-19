@@ -53,10 +53,10 @@ class Module extends WitalsModule
     {
         DashboardSubsystem::register(
             $this->app,
-            'inventory',
-            'Kho Hàng & Sách',
-            'Bán lẻ, Nhập tấn, PNK, API',
-            'Boxes',
+            'books',
+            'Danh mục Sách',
+            'Quản lý sách, danh mục, tác giả',
+            'BookOpen',
             30,
         );
     }
