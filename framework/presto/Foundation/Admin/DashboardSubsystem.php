@@ -10,23 +10,18 @@ use Witals\Framework\Application;
 
 /**
  * Registers a Seller Center subsystem ("phân hệ") into the dashboard menu
- * context. Modules call register() from their boot() phase; the Dashboard
- * SPA renders the catalog from the serialized `subsystems` state built by
- * SpaController from the `dashboard-subsystems` menu group.
- * 
- * Sections (top-level sidebar categories):
- * - overview: Dashboard
- * - ecommerce: Orders, Products, Customers, Bills, Invoices, Ecom
- * - content: Products, Posts, Pages, Media
- * - analytics: Reports, Revenue
- * - crm: Messages, Support
- * - modules: Modules, Plugins
- * - appearance: Themes
- * - tools: Site Health
- * - settings: General, Writing, Reading, Discussion, Media, Permalink, Privacy
+ * context. Modules call register() from their boot() phase; each subsystem
+ * becomes its own menu group (tagged with a `subLabel` attribute) inside the
+ * given section, and the Dashboard SPA renders the catalog from the
+ * serialized `subsystems` state built by SpaController.
  */
 final class DashboardSubsystem
 {
+    /** @deprecated Legacy container group; each subsystem is now its own group. */
+    public const GROUP_ID = 'dashboard-subsystems';
+    public const GROUP_LABEL = 'Danh Mục Phân Hệ';
+    public const GROUP_PRIORITY = 0;
+
     public static function register(
         Application $app,
         string $id,
@@ -34,8 +29,8 @@ final class DashboardSubsystem
         string $subLabel,
         string $icon,
         int $priority,
-        string $section = 'ecommerce', // Default section for subsystems
         string $source = 'module',
+        string $section = 'overview',
     ): void {
         if (!$app->has(MenuContextRepository::class)) {
             return;
@@ -46,25 +41,19 @@ final class DashboardSubsystem
             return;
         }
 
-        // Register the subsystem group in the specified section
+        // Each subsystem is a standalone group inside its section. The
+        // `subLabel` attribute marks it for buildSubsystemNav(); `section`
+        // places it in the right sidebar category.
         $menu->registerGroup(
             $id,
             $label,
             icon: $icon,
-            attributes: ['section' => $section, 'subLabel' => $subLabel],
             priority: $priority,
-        );
-
-        // Register the screen item within the subsystem group
-        $menu->registerItem(
-            $id,
-            $label,
-            '#/' . $id,
-            icon: $icon,
-            attributes: ['subLabel' => $subLabel, 'section' => $section],
-            priority: $priority,
-            id: $id,
-            screenId: $id,
+            attributes: [
+                'subLabel' => $subLabel,
+                'section' => $section,
+                'source' => $source,
+            ],
         );
 
         self::registerScreen($app, $id, $label, $icon, $priority, $source);
