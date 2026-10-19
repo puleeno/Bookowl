@@ -22,3 +22,7 @@
 [submodule "content/themes/timeless"]
 	path = content/themes/timeless
 	url = git@github.com:PrestoWorld/timeless-theme.git
+	
+[submodule "modules/ZaloBusiness"]
+	path = modules/ZaloBusiness
+	url = https://github.com/BookowlNest/Zalo-Business-Module.git
