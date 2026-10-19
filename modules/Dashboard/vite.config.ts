@@ -9,6 +9,7 @@ export default defineConfig({
     outDir: '../../public/assets/dashboard',
     emptyOutDir: true,
     manifest: true,
+    sourcemap: true,
     rollupOptions: {
       input: 'src/main.tsx',
       output: {
