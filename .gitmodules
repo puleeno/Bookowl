@@ -44,3 +44,6 @@
 [submodule "modules/Accounting"]
 	path = modules/Accounting
 	url = git@github.com:PrestoWorld/Accounting-Module.git
+[submodule "modules/Omnichannel"]
+	path = modules/Omnichannel
+	url = git@github.com:PrestoWorld/Omnichannel-Module.git
