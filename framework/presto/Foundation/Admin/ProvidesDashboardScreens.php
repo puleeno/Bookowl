@@ -29,12 +29,45 @@ use PrestoWorld\Modules\Admin\Screen\Screen;
  *             ],
  *         ];
  *     }
+ *     
+ *     protected function getDashboardSubsystemDefinitions(): array {
+ *         return [
+ *             'my-subsystem' => [
+ *                 'label' => 'My Subsystem',
+ *                 'subLabel' => 'Description',
+ *                 'icon' => 'Box',
+ *                 'position' => 10,
+ *             ],
+ *         ];
+ *     }
  * }
  * ```
  */
 trait ProvidesDashboardScreens
 {
+    /**
+     * @return array<string, array{
+     *     title: string,
+     *     component: string,
+     *     icon?: string,
+     *     position?: int,
+     *     settings?: array
+     * }>
+     */
     abstract protected function getDashboardScreenDefinitions(): array;
+
+    /**
+     * @return array<string, array{
+     *     label: string,
+     *     subLabel: string,
+     *     icon?: string,
+     *     position?: int
+     * }>
+     */
+    protected function getDashboardSubsystemDefinitions(): array
+    {
+        return [];
+    }
 
     private ?DashboardScreenProviderInterface $dashboardScreenProvider = null;
 
@@ -61,7 +94,7 @@ trait ProvidesDashboardScreens
     }
 
     /**
-     * Register this module's dashboard screens.
+     * Register this module's dashboard screens in the screen registry.
      * Call this from the module's boot() method.
      */
     protected function registerDashboardScreens(\Witals\Framework\Application $app): void
@@ -76,5 +109,57 @@ trait ProvidesDashboardScreens
         }
 
         $registry->addProvider($this->getDashboardScreenProvider());
+    }
+
+    /**
+     * Register this module's subsystem menu items in the dashboard navigation.
+     * Call this from the module's boot() method.
+     */
+    protected function registerDashboardSubsystems(\Witals\Framework\Application $app): void
+    {
+        if (!$app->has(\PrestoWorld\Contracts\Admin\Menu\MenuContextRepository::class)) {
+            return;
+        }
+
+        $menu = $app->make(\PrestoWorld\Contracts\Admin\Menu\MenuContextRepository::class);
+        if (!$menu instanceof \PrestoWorld\Contracts\Admin\Menu\MenuContextRepository) {
+            return;
+        }
+
+        $definitions = $this->getDashboardSubsystemDefinitions();
+        if (empty($definitions)) {
+            return;
+        }
+
+        // Register the subsystem group if not exists
+        $groupId = 'dashboard-subsystems';
+        $groupLabel = 'Danh Mục Phân Hệ';
+
+        if (!$menu->has($groupId)) {
+            $menu->registerGroup($groupId, $groupLabel, icon: 'Layers', priority: 0);
+        }
+
+        foreach ($definitions as $id => $def) {
+            $menu->registerItem(
+                'dashboard-subsystems',
+                $def['label'],
+                '#/' . $id,
+                icon: $def['icon'] ?? 'Circle',
+                attributes: ['subLabel' => $def['subLabel'] ?? ''],
+                priority: $def['position'] ?? 10,
+                id: $id,
+                screenId: $id,
+            );
+        }
+    }
+
+    /**
+     * Register both screens and subsystems.
+     * Call this from the module's boot() method.
+     */
+    protected function registerDashboard(\Witals\Framework\Application $app): void
+    {
+        $this->registerDashboardScreens($app);
+        $this->registerDashboardSubsystems($app);
     }
 }
