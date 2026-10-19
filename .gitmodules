@@ -26,3 +26,6 @@
 [submodule "modules/ZaloBusiness"]
 	path = modules/ZaloBusiness
 	url = https://github.com/BookowlNest/Zalo-Business-Module.git
+[submodule "modules/Inventory"]
+	path = modules/Inventory
+	url = git@github.com:BookowlNest/Inventory-Prestoworld-Module.git
