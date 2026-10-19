@@ -227,11 +227,6 @@ class MenuContextRepository implements MenuContextRepositoryContract
         }
     }
 
-    public function getFilters(): array
-    {
-        return $this->filters;
-    }
-
     private function findSectionOrGroup(string $id): ?MenuItem
     {
         foreach ($this->sections as $section) {
