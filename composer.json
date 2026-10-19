@@ -17,7 +17,8 @@
         "prestoworld/marketplace-sdk": "*",
         "prestoworld/wp-bridge": "*",
         "prestoworld/search-engine": "dev-master",
-        "prestoworld/gutenberg-core": "dev-master"
+        "prestoworld/gutenberg-core": "dev-master",
+        "prestoworld/wordpress-shim": "dev-master"
     },
     "autoload": {
         "psr-4": {
@@ -37,8 +38,13 @@
             "PrestoWorld\\Modules\\HeadlessCMS\\Tests\\": "modules/HeadlessCms/tests/",
             "PrestoWorld\\Core\\": "app/src/Core/",
             "PrestoWorld\\Modules\\": "modules/",
-            "PrestoWorld\\Modules\\ModuleManager\\": "framework/presto/Modules/ModuleManager/"
-        }
+            "PrestoWorld\\Modules\\ModuleManager\\": "framework/presto/Modules/ModuleManager/",
+            "Presto\\": "framework/presto/",
+            "PrestoWorld\\Modules\\Schema\\": "framework/presto/Modules/Schema/"
+        },
+        "classmap": [
+            "framework/presto/Context/Builder/"
+        ]
     },
     "config": {
         "allow-plugins": {

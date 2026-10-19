@@ -43,7 +43,12 @@ class PostRepository
 
         if (isset($criteria['post_type'])) {
             $types = (array) $criteria['post_type'];
-            $query->where('p.post_type', 'IN', $types);
+            $query->where('p.type', 'IN', $types);
+        }
+
+        if (isset($criteria['id'])) {
+            $ids = array_map('intval', (array) $criteria['id']);
+            $query->where('p.id', 'IN', $ids);
         }
 
         if (isset($criteria['status'])) {
@@ -132,7 +137,7 @@ class PostRepository
 
         if (isset($criteria['post_type'])) {
             $types = (array) $criteria['post_type'];
-            $query->where('p.post_type', 'IN', $types);
+            $query->where('p.type', 'IN', $types);
         }
 
         if (isset($criteria['status'])) {
@@ -186,6 +191,8 @@ class PostRepository
         $indexedPosts = [];
 
         foreach ($posts as $post) {
+            // DB column is `type`; expose the WP-style `post_type` alias.
+            $post['post_type'] = $post['post_type'] ?? $post['type'] ?? 'post';
             $byType[$post['post_type']][] = $post['id'];
             $indexedPosts[$post['id']] = $post;
             $indexedPosts[$post['id']]['terms'] = [];
