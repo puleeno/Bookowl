@@ -1,10 +1,20 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
 import { SellerCenterPage } from './components/SellerCenterPage';
 import { api } from './api/client';
 import './screens';
 import type { InitialState } from './types';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5, // 5 minutes
+      retry: 1,
+    },
+  },
+});
 
 const fallbackInitialState: InitialState = {
   user: { id: '1', name: 'Administrator', role: 'admin' },
@@ -28,12 +38,14 @@ async function boot() {
   const root = ReactDOM.createRoot(document.getElementById('root')!);
   root.render(
     <React.StrictMode>
-      <SellerCenterPage
-        initialState={initialState}
-        onBackToMain={() => {
-          window.location.href = '/';
-        }}
-      />
+      <QueryClientProvider client={queryClient}>
+        <SellerCenterPage
+          initialState={initialState}
+          onBackToMain={() => {
+            window.location.href = '/';
+          }}
+        />
+      </QueryClientProvider>
     </React.StrictMode>,
   );
 }
