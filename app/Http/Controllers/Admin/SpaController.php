@@ -643,7 +643,7 @@ class SpaController
                 continue;
             }
             
-            $groups = $section['groups'];
+            $groups = array_values($section['groups']);
             
             // Use the first group as the primary screenId/icon for the section
             $firstGroup = $groups[0] ?? [];

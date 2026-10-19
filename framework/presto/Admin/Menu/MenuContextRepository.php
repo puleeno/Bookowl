@@ -187,7 +187,9 @@ class MenuContextRepository implements MenuContextRepositoryContract
                 'label' => $section['label'],
                 'icon' => $section['icon'],
                 'priority' => $section['priority'],
-                'groups' => array_map(fn(MenuItemContract $item) => $item->toArray(), $groups),
+                // array_values: groups are keyed by id internally; serialize
+                // as a JSON list — consumers iterate it with for...of.
+                'groups' => array_values(array_map(fn(MenuItemContract $item) => $item->toArray(), $groups)),
             ];
         }
 
