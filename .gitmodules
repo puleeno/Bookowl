@@ -29,3 +29,18 @@
 [submodule "modules/Inventory"]
 	path = modules/Inventory
 	url = git@github.com:BookowlNest/Inventory-Prestoworld-Module.git
+[submodule "modules/Suppliers"]
+	path = modules/Suppliers
+	url = git@github.com:BookowlNest/Suppliers-PrestoWorld-Module.git
+[submodule "modules/Identity"]
+	path = modules/Identity
+	url = git@github.com:BookowlNest/Identity-PrestoWorld-Module.git
+[submodule "modules/Organization"]
+	path = modules/Organization
+	url = git@github.com:BookowlNest/Organization-PrestoWorld-Module.git
+[submodule "modules/MarketingCampaign"]
+	path = modules/MarketingCampaign
+	url = git@github.com:BookowlNest/MarketingCampaign-PrestoWorld-Module.git
+[submodule "modules/Accounting"]
+	path = modules/Accounting
+	url = git@github.com:PrestoWorld/Accounting-Module.git
