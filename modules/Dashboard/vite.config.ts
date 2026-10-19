@@ -24,11 +24,17 @@ export default defineConfig({
           return 'assets/[name]-[hash][extname]';
         },
         manualChunks(id) {
-          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom') || id.includes('node_modules/scheduler')) {
             return 'vendor-react';
           }
           if (id.includes('node_modules/lucide-react')) {
             return 'vendor-lucide';
+          }
+          if (id.includes('node_modules/@tanstack/react-query')) {
+            return 'vendor-query';
+          }
+          if (id.includes('node_modules/antd') || id.includes('node_modules/@ant-design') || id.includes('node_modules/rc-') || id.includes('node_modules/@rc-component')) {
+            return 'vendor-antd';
           }
           if (id.includes('node_modules')) {
             return 'vendor';
