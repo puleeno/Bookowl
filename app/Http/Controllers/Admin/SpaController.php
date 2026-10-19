@@ -428,6 +428,47 @@ class SpaController
     }
 
     /**
+     * Get all dashboard screens with component paths for dynamic loading.
+     * Includes screens from all registered providers (modules, plugins, themes).
+     */
+    public function dashboardScreens(Request $request): Response
+    {
+        $this->dispatchAdminHooks();
+
+        $screens = [];
+        foreach ($this->screens->getScreens() as $screen) {
+            $screens[] = $screen->toArray();
+        }
+
+        // Also include fallback screens from menu items
+        $menuSections = $this->buildMenuSections();
+        $seen = [];
+        foreach ($menuSections as $section) {
+            foreach ($section['items'] ?? [] as $item) {
+                $screenId = $item['screenId'] ?? null;
+                if ($screenId === null || $screenId === '' || isset($seen[$screenId])) {
+                    continue;
+                }
+                $seen[$screenId] = true;
+                $screens[] = [
+                    'id' => $screenId,
+                    'title' => $item['label'] ?? $screenId,
+                    'icon' => $item['icon'] ?? 'Circle',
+                    'position' => $item['priority'] ?? count($screens) * 10,
+                    'component' => null,
+                    'source' => 'core',
+                    'settings' => [],
+                ];
+            }
+        }
+
+        return Response::json([
+            'success' => true,
+            'data' => $screens,
+        ]);
+    }
+
+    /**
      * Fire WordPress-compatible admin registration actions so plugins, modules
      * and themes can add nav items, screens and dashboard widgets through
      * add_action() before the SPA state is serialized.
