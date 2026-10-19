@@ -500,18 +500,45 @@ HTML;
         try {
             $dbal = $this->app->make(\Cycle\Database\DatabaseProviderInterface::class);
             $db = $dbal->database();
-            
-            // 1. Try native users table
-            $user = $db->table('users')
-                ->where('email', $email)
-                ->run()
-                ->fetch();
 
-            if ($user && password_verify($password, $user['password'])) {
-                return $user;
+            $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+
+            // 1. Native users tables (installer uses {prefix}users with password_hash;
+            //    legacy seed/db:init uses unprefixed users with password)
+            $nativeCandidates = [
+                ['table' => "{$prefix}users", 'passwordColumn' => 'password_hash', 'nameColumn' => 'display_name'],
+                ['table' => 'users', 'passwordColumn' => 'password', 'nameColumn' => 'name'],
+            ];
+
+            foreach ($nativeCandidates as $candidate) {
+                if (!$db->hasTable($candidate['table'])) {
+                    continue;
+                }
+
+                $user = $db->table($candidate['table'])
+                    ->where('email', $email)
+                    ->run()
+                    ->fetch();
+
+                if (
+                    $user
+                    && !empty($user[$candidate['passwordColumn']])
+                    && password_verify($password, $user[$candidate['passwordColumn']])
+                ) {
+                    return [
+                        'id'    => $user['id'],
+                        'email' => $user['email'],
+                        'name'  => $user[$candidate['nameColumn']] ?? ($user['username'] ?? $email),
+                        'role'  => $user['role'] ?? 'user',
+                    ];
+                }
             }
 
             // 2. Try WordPress users table (Bridge)
+            if (!$db->hasTable('wp_users')) {
+                return null;
+            }
+
             $wpUser = $db->table('wp_users')
                 ->where('user_email', $email)
                 ->orWhere('user_login', $email)
