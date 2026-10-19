@@ -682,6 +682,7 @@ class SpaController
     /**
      * Serialize the Seller Center subsystem catalog ("Danh Mục Phân Hệ")
      * registered by modules through the dashboard menu context.
+     * Subsystems are now distributed across sections, identified by having a 'subLabel' attribute.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -689,29 +690,39 @@ class SpaController
     {
         $this->dispatchAdminHooks();
 
-        foreach ($this->menu->getTreeAsArray() as $group) {
-            if (($group['id'] ?? '') !== DashboardSubsystem::GROUP_ID) {
+        $subsystems = [];
+        
+        foreach ($this->menu->getSections() as $section) {
+            // Skip modules section - it's handled separately in sidebar
+            if (($section['id'] ?? '') === 'modules') {
                 continue;
             }
+            
+            foreach ($section['groups'] ?? [] as $group) {
+                $attributes = $group['attributes'] ?? [];
+                
+                // Only include groups that have a subLabel (marks them as subsystem items)
+                if (!isset($attributes['subLabel']) || $attributes['subLabel'] === '') {
+                    continue;
+                }
 
-            $subsystems = [];
-            foreach ($group['children'] ?? [] as $child) {
-                $attributes = $child['attributes'] ?? [];
-                $screenId = $child['screenId'] ?? $child['id'] ?? '';
+                $screenId = $group['screenId'] ?? $group['id'] ?? '';
                 $subsystems[] = [
                     'id' => $screenId,
-                    'label' => $child['label'] ?? '',
+                    'label' => $group['label'] ?? '',
                     'subLabel' => $attributes['subLabel'] ?? '',
-                    'icon' => $child['icon'] ?? 'Circle',
+                    'icon' => $group['icon'] ?? 'Circle',
                     'screenId' => $screenId,
-                    'priority' => $child['priority'] ?? 10,
+                    'priority' => $group['priority'] ?? 10,
+                    'section' => $section['id'] ?? '',
                 ];
             }
-
-            return $subsystems;
         }
 
-        return [];
+        // Sort by priority
+        usort($subsystems, fn($a, $b) => ($a['priority'] ?? 10) <=> ($b['priority'] ?? 10));
+
+        return $subsystems;
     }
 
     /** Build widget definitions with SPA component mapping */
