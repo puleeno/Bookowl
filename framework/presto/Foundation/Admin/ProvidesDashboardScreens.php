@@ -131,21 +131,27 @@ trait ProvidesDashboardScreens
             return;
         }
 
-        // Register the subsystem group if not exists
-        $groupId = 'dashboard-subsystems';
-        $groupLabel = 'Danh Mục Phân Hệ';
-
-        if (!$menu->has($groupId)) {
-            $menu->registerGroup($groupId, $groupLabel, icon: 'Layers', priority: 0);
-        }
-
         foreach ($definitions as $id => $def) {
+            $menu->registerGroup(
+                $id,
+                $def['label'],
+                icon: $def['icon'] ?? 'Circle',
+                attributes: [
+                    'section' => $def['section'] ?? 'overview',
+                    'subLabel' => $def['subLabel'] ?? '',
+                ],
+                priority: $def['position'] ?? 10,
+            );
+
             $menu->registerItem(
-                'dashboard-subsystems',
+                $id,
                 $def['label'],
                 '#/' . $id,
                 icon: $def['icon'] ?? 'Circle',
-                attributes: ['subLabel' => $def['subLabel'] ?? ''],
+                attributes: [
+                    'subLabel' => $def['subLabel'] ?? '',
+                    'section' => $def['section'] ?? 'overview',
+                ],
                 priority: $def['position'] ?? 10,
                 id: $id,
                 screenId: $id,

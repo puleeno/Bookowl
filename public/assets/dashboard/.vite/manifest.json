@@ -1,225 +1,70 @@
 {
-  "_vendor-BsgWEnUx.js": {
-    "file": "js/vendor-BsgWEnUx.js",
-    "name": "vendor",
-    "imports": [
-      "_vendor-react-9lL5g-LG.js"
-    ]
+  "_vendor-D_d2xD_V.js": {
+    "file": "js/vendor-D_d2xD_V.js",
+    "name": "vendor"
   },
-  "_vendor-lucide-ByaK-TWp.js": {
-    "file": "js/vendor-lucide-ByaK-TWp.js",
+  "_vendor-lucide-DwzSDb3W.js": {
+    "file": "js/vendor-lucide-DwzSDb3W.js",
     "name": "vendor-lucide",
     "imports": [
-      "_vendor-react-9lL5g-LG.js"
+      "_vendor-react-DBmKrCFF.js"
     ]
   },
-  "_vendor-react-9lL5g-LG.js": {
-    "file": "js/vendor-react-9lL5g-LG.js",
-    "name": "vendor-react",
+  "_vendor-query-CGFsu5uw.js": {
+    "file": "js/vendor-query-CGFsu5uw.js",
+    "name": "vendor-query",
     "imports": [
-      "_vendor-BsgWEnUx.js"
+      "_vendor-react-DBmKrCFF.js"
     ]
   },
-  "src/components/pages/AccountingScreen.tsx": {
-    "file": "js/AccountingScreen-BtdpkQsY.js",
-    "name": "AccountingScreen",
-    "src": "src/components/pages/AccountingScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
+  "_vendor-react-DBmKrCFF.js": {
+    "file": "js/vendor-react-DBmKrCFF.js",
+    "name": "vendor-react"
   },
   "src/components/pages/AnalyticsPage.tsx": {
-    "file": "js/AnalyticsPage-ChTnnNR8.js",
+    "file": "js/AnalyticsPage-I81giP9c.js",
     "name": "AnalyticsPage",
     "src": "src/components/pages/AnalyticsPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/BillsScreen.tsx": {
-    "file": "js/BillsScreen-BmHqRslJ.js",
-    "name": "BillsScreen",
-    "src": "src/components/pages/BillsScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/BookCatalogScreen.tsx": {
-    "file": "js/BookCatalogScreen-DEfSBUFs.js",
-    "name": "BookCatalogScreen",
-    "src": "src/components/pages/BookCatalogScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/CustomersScreen.tsx": {
-    "file": "js/CustomersScreen-CTQcq8IK.js",
-    "name": "CustomersScreen",
-    "src": "src/components/pages/CustomersScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/DepartmentsScreen.tsx": {
-    "file": "js/DepartmentsScreen-DW6BN-XU.js",
-    "name": "DepartmentsScreen",
-    "src": "src/components/pages/DepartmentsScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/DepotsScreen.tsx": {
-    "file": "js/DepotsScreen-OC193IRJ.js",
-    "name": "DepotsScreen",
-    "src": "src/components/pages/DepotsScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/EcomScreen.tsx": {
-    "file": "js/EcomScreen-Db7z1ilq.js",
-    "name": "EcomScreen",
-    "src": "src/components/pages/EcomScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/InventoryPage.tsx": {
-    "file": "js/InventoryPage-DEQd7w4H.js",
-    "name": "InventoryPage",
-    "src": "src/components/pages/InventoryPage.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-lucide-ByaK-TWp.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/InventoryScreen.tsx": {
-    "file": "js/InventoryScreen-TqCLcj6o.js",
-    "name": "InventoryScreen",
-    "src": "src/components/pages/InventoryScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/InvoicesScreen.tsx": {
-    "file": "js/InvoicesScreen-DX-y4KMT.js",
-    "name": "InvoicesScreen",
-    "src": "src/components/pages/InvoicesScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
+      "_vendor-react-DBmKrCFF.js"
     ]
   },
   "src/components/pages/MarketingPage.tsx": {
-    "file": "js/MarketingPage-DatDlOkL.js",
+    "file": "js/MarketingPage-CnuchVPE.js",
     "name": "MarketingPage",
     "src": "src/components/pages/MarketingPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
+      "_vendor-react-DBmKrCFF.js"
     ]
   },
   "src/components/pages/MessagesPage.tsx": {
-    "file": "js/MessagesPage-kbz6x46D.js",
+    "file": "js/MessagesPage-C8T5AUoS.js",
     "name": "MessagesPage",
     "src": "src/components/pages/MessagesPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
+      "_vendor-react-DBmKrCFF.js"
     ]
   },
   "src/components/pages/OrdersPage.tsx": {
-    "file": "js/OrdersPage-C7IJnD5t.js",
+    "file": "js/OrdersPage-zoJj2Evx.js",
     "name": "OrdersPage",
     "src": "src/components/pages/OrdersPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
+      "_vendor-react-DBmKrCFF.js"
     ]
   },
   "src/components/pages/OverviewPage.tsx": {
-    "file": "js/OverviewPage-DS29UZvA.js",
+    "file": "js/OverviewPage-DPirY-v4.js",
     "name": "OverviewPage",
     "src": "src/components/pages/OverviewPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-lucide-ByaK-TWp.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/ProductsScreen.tsx": {
-    "file": "js/ProductsScreen-QkHoRzdj.js",
-    "name": "ProductsScreen",
-    "src": "src/components/pages/ProductsScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/PromotionsScreen.tsx": {
-    "file": "js/PromotionsScreen-Cn3FIy-x.js",
-    "name": "PromotionsScreen",
-    "src": "src/components/pages/PromotionsScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/SuppliersScreen.tsx": {
-    "file": "js/SuppliersScreen-D_ERyfsq.js",
-    "name": "SuppliersScreen",
-    "src": "src/components/pages/SuppliersScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/UsersScreen.tsx": {
-    "file": "js/UsersScreen-CjAs4oTB.js",
-    "name": "UsersScreen",
-    "src": "src/components/pages/UsersScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
-    ]
-  },
-  "src/components/pages/ZaloScreen.tsx": {
-    "file": "js/ZaloScreen-O0QqmZlK.js",
-    "name": "ZaloScreen",
-    "src": "src/components/pages/ZaloScreen.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-BsgWEnUx.js"
+      "_vendor-react-DBmKrCFF.js",
+      "_vendor-lucide-DwzSDb3W.js"
     ]
   },
   "src/main.tsx": {
@@ -228,30 +73,16 @@
     "src": "src/main.tsx",
     "isEntry": true,
     "imports": [
-      "_vendor-react-9lL5g-LG.js",
-      "_vendor-lucide-ByaK-TWp.js",
-      "_vendor-BsgWEnUx.js"
+      "_vendor-react-DBmKrCFF.js",
+      "_vendor-query-CGFsu5uw.js",
+      "_vendor-D_d2xD_V.js",
+      "_vendor-lucide-DwzSDb3W.js"
     ],
     "dynamicImports": [
       "src/components/pages/OverviewPage.tsx",
       "src/components/pages/OrdersPage.tsx",
-      "src/components/pages/InventoryPage.tsx",
       "src/components/pages/MessagesPage.tsx",
       "src/components/pages/AnalyticsPage.tsx",
-      "src/components/pages/SuppliersScreen.tsx",
-      "src/components/pages/DepotsScreen.tsx",
-      "src/components/pages/DepartmentsScreen.tsx",
-      "src/components/pages/UsersScreen.tsx",
-      "src/components/pages/ProductsScreen.tsx",
-      "src/components/pages/CustomersScreen.tsx",
-      "src/components/pages/BillsScreen.tsx",
-      "src/components/pages/InventoryScreen.tsx",
-      "src/components/pages/PromotionsScreen.tsx",
-      "src/components/pages/AccountingScreen.tsx",
-      "src/components/pages/ZaloScreen.tsx",
-      "src/components/pages/EcomScreen.tsx",
-      "src/components/pages/InvoicesScreen.tsx",
-      "src/components/pages/BookCatalogScreen.tsx",
       "src/components/pages/MarketingPage.tsx"
     ],
     "css": [

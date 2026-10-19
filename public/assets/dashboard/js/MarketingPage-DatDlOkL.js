@@ -1,1 +1,0 @@
-import{j as r}from"./vendor-react-9lL5g-LG.js";import"./vendor-BsgWEnUx.js";const s=({subTab:e})=>e==="bookpress"?r.jsx("div",{children:r.jsx("h1",{children:"BookPress Sub-site"})}):e==="promotions"?r.jsx("div",{children:r.jsx("h1",{children:"Voucher"})}):e==="events"?r.jsx("div",{children:r.jsx("h1",{children:"Hội sách"})}):null;export{s as MarketingPage};

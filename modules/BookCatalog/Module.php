@@ -58,6 +58,7 @@ class Module extends WitalsModule
             'Quản lý sách, danh mục, tác giả',
             'BookOpen',
             30,
+            'content',
         );
     }
 

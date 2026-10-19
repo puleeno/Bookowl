@@ -7,6 +7,7 @@ interface DashboardScreen {
   icon?: string;
   position?: number;
   component?: string | null;
+  componentUrl?: string | null; // Full URL to the module's screen bundle
   source?: string;
   settings?: Record<string, unknown>;
 }
@@ -43,59 +44,67 @@ export function useDashboardScreens() {
     fetchScreens();
   }, [fetchScreens]);
 
-  const getScreenComponent = useCallback((screenId: string): ComponentType<any> | null => {
-    // Return cached component if available
+  const loadModuleComponent = useCallback(async (screenId: string): Promise<ComponentType<any> | null> => {
     if (componentMap[screenId]) {
       return componentMap[screenId];
     }
 
-    // Find screen definition
     const screen = screens.find(s => s.id === screenId);
-    if (!screen || !screen.component) {
+    if (!screen) {
       return null;
     }
 
-    // Dynamic import using Vite's import()
-    // The component path should be relative to the components/pages directory
-    const componentPath = screen.component;
-    
-    try {
-      const module = await import(
-        /* @vite-ignore */
-        `../components/pages/${componentPath}`
-      ).then((m) => ({ default: m.default || m[Object.keys(m)[0]] }));
-      
-      const component = module.default;
-      setComponentMap(prev => ({ ...prev, [screenId]: component }));
-      return component;
-    } catch (err) {
-      console.error(`Failed to load screen component for ${screenId}:`, err);
-      return null;
+    // If screen has a componentUrl (module asset URL), load from there
+    if (screen.componentUrl) {
+      try {
+        const module = await import(
+          /* @vite-ignore */
+          screen.componentUrl
+        ).then((m) => ({ default: m.default || m[Object.keys(m)[0]] }));
+        
+        const component = module.default;
+        setComponentMap(prev => ({ ...prev, [screenId]: component }));
+        return component;
+      } catch (err) {
+        console.error(`Failed to load screen component for ${screenId} from ${screen.componentUrl}:`, err);
+        return null;
+      }
     }
+
+    // Fallback: try local component path (for core dashboard screens)
+    if (screen.component) {
+      try {
+        const module = await import(
+          /* @vite-ignore */
+          `../components/pages/${screen.component}`
+        ).then((m) => ({ default: m.default || m[Object.keys(m)[0]] }));
+        
+        const component = module.default;
+        setComponentMap(prev => ({ ...prev, [screenId]: component }));
+        return component;
+      } catch (err) {
+        console.error(`Failed to load local screen component for ${screenId}:`, err);
+        return null;
+      }
+    }
+
+    return null;
   }, [screens, componentMap]);
+
+  const getScreenComponent = useCallback((screenId: string): ComponentType<any> | null => {
+    // Synchronous check - return cached or null (async loading happens via loadModuleComponent)
+    return componentMap[screenId] || null;
+  }, [componentMap]);
 
   const preloadScreen = useCallback(async (screenId: string) => {
     if (componentMap[screenId]) return;
-    
-    const screen = screens.find(s => s.id === screenId);
-    if (!screen || !screen.component) return;
-
-    try {
-      const module = await import(
-        /* @vite-ignore */
-        `../components/pages/${screen.component}`
-      ).then((m) => ({ default: m.default || m[Object.keys(m)[0]] }));
-      
-      setComponentMap(prev => ({ ...prev, [screenId]: module.default }));
-    } catch (err) {
-      console.error(`Failed to preload screen ${screenId}:`, err);
-    }
-  }, [screens, componentMap]);
+    await loadModuleComponent(screenId);
+  }, [loadModuleComponent, componentMap]);
 
   const preloadAllScreens = useCallback(async () => {
     await Promise.all(
       screens
-        .filter(s => s.component)
+        .filter(s => s.componentUrl || s.component)
         .map(s => preloadScreen(s.id))
     );
   }, [screens, preloadScreen]);
@@ -105,6 +114,7 @@ export function useDashboardScreens() {
     loading,
     error,
     getScreenComponent,
+    loadModuleComponent,
     preloadScreen,
     preloadAllScreens,
     refetch: fetchScreens,
