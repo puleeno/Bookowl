@@ -27,8 +27,8 @@ class Application extends BaseApplication
     {
         if ($this->isLongRunning() && !$this->sessionGlobalsBridgeRegistered) {
             $this->sessionGlobalsBridgeRegistered = true;
-            $this->beforeRequest(function (Request $r): void {
-                $this->syncSessionGlobals($r);
+            $this->beforeRequest(function (Request $request): void {
+                $this->syncSessionGlobals($request);
             });
         }
 
@@ -292,6 +292,20 @@ class Application extends BaseApplication
         // WordPress bridge must register BEFORE DatabaseServiceProvider
         // so it can detect wp-config.php and set DB env vars early.
         $this->register(\PrestoWorld\Bridge\WordPress\BridgeServiceProvider::class);
+
+        // Bind before AuthServiceProvider so its has() guard skips the
+        // singleton — per-instance AuthContext prevents token leaks across
+        // requests on long-running workers.
+        $this->bind(
+            \Witals\Framework\Contracts\Auth\AuthContextInterface::class,
+            function ($app) {
+                return new \Witals\Framework\Auth\AuthContext(
+                    $app->has(\Witals\Framework\Contracts\Auth\ActorProviderInterface::class)
+                        ? $app->make(\Witals\Framework\Contracts\Auth\ActorProviderInterface::class)
+                        : null
+                );
+            }
+        );
 
         $this->register(\Witals\Framework\Auth\AuthServiceProvider::class);
         $this->register(\PrestoWorld\Foundation\Providers\DatabaseServiceProvider::class);
