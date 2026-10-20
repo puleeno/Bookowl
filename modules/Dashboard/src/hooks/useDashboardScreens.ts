@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { lazy, ComponentType } from 'react';
+import { type ComponentType } from 'react';
 
 interface DashboardScreen {
   id: string;

@@ -8,7 +8,7 @@ registerScreen(
 );
 registerScreen(
   'orders',
-  lazy(() => import('../components/pages/OrdersPage').then((m) => ({ default: m.OrdersPage }))),
+  lazy(() => import('../components/pages/ShopOrdersPage').then((m) => ({ default: m.ShopOrdersPage }))),
 );
 registerScreen(
   'messages',
@@ -18,7 +18,10 @@ registerScreen(
   'analytics',
   lazy(() => import('../components/pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage }))),
 );
-// InventoryPage moved to Inventory module - loaded dynamically from module assets
+registerScreen(
+  'inventory',
+  lazy(() => import('../components/pages/InventoryPage').then((m) => ({ default: m.InventoryPage }))),
+);
 // MarketingPage is loaded dynamically in SellerCenterPage
 
 export { registerScreen, getScreenComponent, hasScreen } from './registry';
