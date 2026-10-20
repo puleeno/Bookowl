@@ -437,7 +437,11 @@ class SpaController
 
         $screens = [];
         foreach ($this->screens->getScreens() as $screen) {
-            $screens[] = $screen->toArray();
+            $screenData = $screen->toArray();
+            // Same module-asset URL as buildScreens() so the SPA can lazy-load
+            // module-owned screens from /api/admin/dashboard/screens too.
+            $screenData['componentUrl'] = $this->getModuleComponentUrl($screen->getId());
+            $screens[] = $screenData;
         }
 
         // Also include fallback screens from menu items
