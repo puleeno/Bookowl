@@ -153,6 +153,7 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
         menuSections={initialState.menuSections}
         user={initialState.user}
         settings={screen?.settings}
+        onNavigate={navigateTo}
       />
     );
   };

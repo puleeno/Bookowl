@@ -232,7 +232,7 @@ export interface OrderChatConversation {
     quantity: number;
     price: number;
     shippingFee: number;
-    status: 'Chờ xử lý' | 'Đang giao' | 'Đã hoàn thành' | 'Đã hủy' | 'Đang giữ đơn';
+    status: 'Chờ xử lý' | 'Nháp' | 'Giữ đơn' | 'Đang giao' | 'Đã hoàn thành' | 'Đã hủy' | 'Đang giữ đơn';
     date: string;
     paymentMethod: string;
     shippingCode?: string;

@@ -9,6 +9,8 @@ export interface ScreenProps {
   menuSections: MenuSection[];
   user: User;
   settings?: Record<string, unknown>;
+  /** Switch to another Seller Center screen (e.g. orders → messages). */
+  onNavigate?: (screenId: string) => void;
 }
 
 export type ScreenComponent = ComponentType<ScreenProps>;
