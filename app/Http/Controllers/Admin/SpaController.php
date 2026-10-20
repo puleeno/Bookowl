@@ -579,9 +579,14 @@ class SpaController
         if ($manifestPath && is_file($manifestPath)) {
             $manifest = json_decode(file_get_contents($manifestPath), true);
             if (is_array($manifest)) {
+                // baseUrl may include a file prefix (e.g. ".../ecommerce-screens.");
+                // the manifest "file" already contains the full hashed filename, so
+                // resolve it against the module asset directory only.
+                $slash = strrpos($baseUrl, '/');
+                $baseDir = $slash === false ? '/' : substr($baseUrl, 0, $slash + 1);
                 foreach ($manifest as $node) {
                     if (is_array($node) && ($node['isEntry'] ?? false) === true && ($node['file'] ?? '')) {
-                        return $baseUrl . $node['file'];
+                        return $baseDir . $node['file'];
                     }
                 }
             }
