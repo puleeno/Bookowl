@@ -47,3 +47,6 @@
 [submodule "modules/Omnichannel"]
 	path = modules/Omnichannel
 	url = git@github.com:PrestoWorld/Omnichannel-Module.git
+[submodule "agents"]
+	path = agents
+	url = git@github.com:BookowlNest/BookOwl-Agent.git
