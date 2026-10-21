@@ -15,88 +15,88 @@
     "file": "js/vendor-D_d2xD_V.js",
     "name": "vendor"
   },
-  "_vendor-lucide-CnLWJ1B-.js": {
-    "file": "js/vendor-lucide-CnLWJ1B-.js",
+  "_vendor-lucide-CsLE5Ei0.js": {
+    "file": "js/vendor-lucide-CsLE5Ei0.js",
     "name": "vendor-lucide",
     "imports": [
-      "_vendor-react-DBmKrCFF.js"
+      "_vendor-react-XnWW3dXX.js"
     ]
   },
-  "_vendor-query-CGFsu5uw.js": {
-    "file": "js/vendor-query-CGFsu5uw.js",
+  "_vendor-query-Y9mUW1ld.js": {
+    "file": "js/vendor-query-Y9mUW1ld.js",
     "name": "vendor-query",
     "imports": [
-      "_vendor-react-DBmKrCFF.js"
+      "_vendor-react-XnWW3dXX.js"
     ]
   },
-  "_vendor-react-DBmKrCFF.js": {
-    "file": "js/vendor-react-DBmKrCFF.js",
+  "_vendor-react-XnWW3dXX.js": {
+    "file": "js/vendor-react-XnWW3dXX.js",
     "name": "vendor-react"
   },
   "src/components/pages/AnalyticsPage.tsx": {
-    "file": "js/AnalyticsPage-CWuZaWNy.js",
+    "file": "js/AnalyticsPage-CDurFo4L.js",
     "name": "AnalyticsPage",
     "src": "src/components/pages/AnalyticsPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-DBmKrCFF.js",
+      "_vendor-react-XnWW3dXX.js",
       "_ordersData-P-s8t3jl.js",
       "_inventoryData-Bdfu47GJ.js",
-      "_vendor-lucide-CnLWJ1B-.js"
+      "_vendor-lucide-CsLE5Ei0.js"
     ]
   },
   "src/components/pages/InventoryPage.tsx": {
-    "file": "js/InventoryPage-CI69u4Qt.js",
+    "file": "js/InventoryPage-DtR-kx3o.js",
     "name": "InventoryPage",
     "src": "src/components/pages/InventoryPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-DBmKrCFF.js",
-      "_vendor-lucide-CnLWJ1B-.js",
+      "_vendor-react-XnWW3dXX.js",
+      "_vendor-lucide-CsLE5Ei0.js",
       "_inventoryData-Bdfu47GJ.js"
     ]
   },
   "src/components/pages/MarketingPage.tsx": {
-    "file": "js/MarketingPage-CnuchVPE.js",
+    "file": "js/MarketingPage-DkI-ClTt.js",
     "name": "MarketingPage",
     "src": "src/components/pages/MarketingPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-DBmKrCFF.js"
+      "_vendor-react-XnWW3dXX.js"
     ]
   },
   "src/components/pages/MessagesPage.tsx": {
-    "file": "js/MessagesPage-ChmWOmal.js",
+    "file": "js/MessagesPage-VyaA2Upq.js",
     "name": "MessagesPage",
     "src": "src/components/pages/MessagesPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-DBmKrCFF.js",
-      "_vendor-lucide-CnLWJ1B-.js",
+      "_vendor-react-XnWW3dXX.js",
+      "_vendor-lucide-CsLE5Ei0.js",
       "_chatData-I9FsK_Z0.js",
       "_ordersData-P-s8t3jl.js"
     ]
   },
   "src/components/pages/OverviewPage.tsx": {
-    "file": "js/OverviewPage-0JGrTnBu.js",
+    "file": "js/OverviewPage-CqeVJtaO.js",
     "name": "OverviewPage",
     "src": "src/components/pages/OverviewPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-DBmKrCFF.js",
-      "_vendor-lucide-CnLWJ1B-.js"
+      "_vendor-react-XnWW3dXX.js",
+      "_vendor-lucide-CsLE5Ei0.js"
     ]
   },
   "src/components/pages/ShopOrdersPage.tsx": {
-    "file": "js/ShopOrdersPage-DbXJ_HFB.js",
+    "file": "js/ShopOrdersPage-DsdwvGWA.js",
     "name": "ShopOrdersPage",
     "src": "src/components/pages/ShopOrdersPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-DBmKrCFF.js",
+      "_vendor-react-XnWW3dXX.js",
       "_ordersData-P-s8t3jl.js",
       "_chatData-I9FsK_Z0.js",
-      "_vendor-lucide-CnLWJ1B-.js"
+      "_vendor-lucide-CsLE5Ei0.js"
     ]
   },
   "src/main.tsx": {
@@ -105,10 +105,10 @@
     "src": "src/main.tsx",
     "isEntry": true,
     "imports": [
-      "_vendor-react-DBmKrCFF.js",
-      "_vendor-query-CGFsu5uw.js",
+      "_vendor-react-XnWW3dXX.js",
+      "_vendor-query-Y9mUW1ld.js",
       "_vendor-D_d2xD_V.js",
-      "_vendor-lucide-CnLWJ1B-.js"
+      "_vendor-lucide-CsLE5Ei0.js"
     ],
     "dynamicImports": [
       "src/components/pages/OverviewPage.tsx",

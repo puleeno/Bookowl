@@ -41,18 +41,28 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
       if (!screen?.componentUrl) return null;
       try {
         const mod: any = await import(/* @vite-ignore */ screen.componentUrl);
-        // Module bundles export a default map keyed by screen id
-        // (e.g. { products: ProductsScreen, ... }); also accept a plain
-        // default component or a same-named export.
-        const map = mod?.default && typeof mod.default === 'object' ? mod.default : mod;
+        // Module bundles (IIFE, react-family external) publish their
+        // screen-id map on window.__moduleScreens at eval time; ES-module
+        // builds expose it as `default` on the namespace instead.
+        const published = (window as any).__moduleScreens?.[screenId];
+        const raw =
+          (mod?.default && typeof mod.default === 'object' ? mod.default : null) ??
+          (window as any).EcommerceScreens ??
+          mod;
+        const map = raw?.default && typeof raw.default === 'object' ? raw.default : raw;
         const component =
+          published ??
           (typeof map === 'object' ? map[screenId] : undefined) ??
-          (typeof mod?.default === 'function' ? mod.default : undefined) ??
-          mod?.[screenId];
+          (typeof raw === 'object' ? raw[screenId] : undefined) ??
+          (typeof mod?.default === 'function' ? mod.default : undefined);
         if (typeof component === 'function') {
           setModuleComponents((prev) => ({ ...prev, [screenId]: component }));
           return component;
         }
+        console.error(
+          `Module bundle loaded but screen "${screenId}" is not exported (url: ${screen.componentUrl}, keys: ` +
+            `${Object.keys((window as any).__moduleScreens ?? {}).join(',') || 'none'})`,
+        );
       } catch (err) {
         console.error(`Failed to load module screen "${screenId}" from ${screen.componentUrl}:`, err);
       }

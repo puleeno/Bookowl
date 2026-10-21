@@ -1,11 +1,23 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import * as ReactDOMFull from 'react-dom';
+import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import './index.css';
 import { SellerCenterPage } from './components/SellerCenterPage';
 import { api } from './api/client';
 import './screens';
 import type { InitialState } from './types';
+
+// Shared React runtime for dynamically loaded module screen bundles
+// (they treat react/react-dom as IIFE externals — see modules/Ecommerce/vite.config.ts).
+{
+  const w = window as unknown as Record<string, unknown>;
+  w.React = React;
+  w.ReactDOMClient = ReactDOM;
+  w.ReactDOM = ReactDOMFull;
+  w.ReactJSXRuntime = { jsx, jsxs, Fragment };
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {
