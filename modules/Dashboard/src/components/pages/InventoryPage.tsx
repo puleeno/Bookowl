@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Boxes, Plus, FileText, Printer, Search, CheckCircle2, AlertTriangle, DollarSign, Eye, X, Check, RefreshCw, Database, FileSpreadsheet, Edit, Trash2, Scan, Cpu, History, Clock, Radio, SlidersHorizontal } from 'lucide-react';
 import { type InventoryBookItem, type InboundReceipt, type InboundReceiptItem, type StockMovementLog, type ApiPlatformConfig, type ApiSyncLog, type SyncDiffItem, type SyncPlatform } from '../../types';
 import { EditInventoryBookModal } from '../../components/EditInventoryBookModal';
@@ -2634,6 +2634,46 @@ export const WarehouseInventoryManager: React.FC<WarehouseInventoryManagerProps>
   );
 };
 
+interface StockApiItem {
+  variantExternalId: string;
+  sku: string | null;
+  barcode: string | null;
+  title: string;
+  coverImage: string | null;
+  onHand: number;
+  reserved: number;
+  available: number;
+  reorderPoint: number;
+  status: string;
+}
+
+const FALLBACK_COVER =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="112"><rect width="80" height="112" fill="#e2e8f0"/><path d="M20 34h40v44H20z" fill="#cbd5e1"/><path d="M26 42h28v4H26zm0 10h28v4H26zm0 10h18v4H26z" fill="#94a3b8"/></svg>',
+  );
+
+const statusTag = (item: StockApiItem): string => {
+  if (item.onHand <= 0) return 'Hết hàng';
+  if (item.reorderPoint > 0 && item.onHand <= item.reorderPoint) return 'Sắp hết hàng';
+  return 'Còn hàng';
+};
+
+const toInventoryBookItem = (item: StockApiItem): InventoryBookItem => ({
+  id: item.variantExternalId,
+  sku: item.sku ?? '',
+  title: item.title,
+  author: '—',
+  coverImage: item.coverImage || FALLBACK_COVER,
+  price: 0,
+  costPrice: 0,
+  stock: item.onHand ?? 0,
+  location: '—',
+  tags: [statusTag(item)],
+  barcode: item.barcode ?? undefined,
+  minStockAlert: item.reorderPoint ?? undefined,
+});
+
 /**
  * Seller Center → Kho Hàng & Sách.
  * Wraps WarehouseInventoryManager with local inventory state (ported from bookowl-nest).
@@ -2641,6 +2681,25 @@ export const WarehouseInventoryManager: React.FC<WarehouseInventoryManagerProps>
 export const InventoryPage: React.FC = () => {
   const [inventoryList, setInventoryList] = useState<InventoryBookItem[]>(INITIAL_INVENTORY_ITEMS);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch('/api/admin/stock?per_page=100', { credentials: 'same-origin' });
+        if (!res.ok) return;
+        const json = await res.json();
+        const items: StockApiItem[] = json?.data?.items ?? [];
+        if (cancelled) return;
+        setInventoryList(items.map(toInventoryBookItem));
+      } catch {
+        // Keep the static demo list when the stock API is unavailable.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
