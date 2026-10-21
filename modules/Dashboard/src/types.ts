@@ -54,6 +54,8 @@ export interface Screen {
   icon: string;
   position: number;
   component?: string | null;
+  /** URL of the module screen bundle (from SpaController::dashboardScreens). */
+  componentUrl?: string | null;
   source?: string;
   settings?: Record<string, unknown>;
 }

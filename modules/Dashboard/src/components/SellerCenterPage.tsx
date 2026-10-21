@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
+import type { ComponentType } from 'react';
 import type { InitialState, SubsystemNavItem } from '../types';
 import { resolveSubsystemIcon } from '../nav/subsystemIcons';
 import { screenFromPath, pushScreen, replaceScreen, isKnownScreen } from '../router';
@@ -28,6 +29,47 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
   const [activeTab, setActiveTab] = useState<string>(initialState.page.screenId || 'overview');
   const [marketingSubTab, setMarketingSubTab] = useState<'bookpress' | 'promotions' | 'events'>('bookpress');
   const [showMobileMoreMenu, setShowMobileMoreMenu] = useState(false);
+
+  // Module screens loaded on demand via each screen's componentUrl
+  // (see SpaController::dashboardScreens → getModuleComponentUrl).
+  const [moduleComponents, setModuleComponents] = useState<Record<string, ComponentType<any>>>({});
+  const [moduleFailed, setModuleFailed] = useState<Record<string, boolean>>({});
+
+  const loadModuleScreen = useCallback(
+    async (screenId: string): Promise<ComponentType<any> | null> => {
+      const screen = initialState.screens.find((s) => s.id === screenId);
+      if (!screen?.componentUrl) return null;
+      try {
+        const mod: any = await import(/* @vite-ignore */ screen.componentUrl);
+        // Module bundles export a default map keyed by screen id
+        // (e.g. { products: ProductsScreen, ... }); also accept a plain
+        // default component or a same-named export.
+        const map = mod?.default && typeof mod.default === 'object' ? mod.default : mod;
+        const component =
+          (typeof map === 'object' ? map[screenId] : undefined) ??
+          (typeof mod?.default === 'function' ? mod.default : undefined) ??
+          mod?.[screenId];
+        if (typeof component === 'function') {
+          setModuleComponents((prev) => ({ ...prev, [screenId]: component }));
+          return component;
+        }
+      } catch (err) {
+        console.error(`Failed to load module screen "${screenId}" from ${screen.componentUrl}:`, err);
+      }
+      setModuleFailed((prev) => ({ ...prev, [screenId]: true }));
+      return null;
+    },
+    [initialState.screens],
+  );
+
+  useEffect(() => {
+    if (getScreenComponent(activeTab)) return;
+    if (moduleComponents[activeTab] || moduleFailed[activeTab]) return;
+    const screen = initialState.screens.find((s) => s.id === activeTab);
+    if (screen?.componentUrl) {
+      void loadModuleScreen(activeTab);
+    }
+  }, [activeTab, initialState.screens, moduleComponents, moduleFailed, loadModuleScreen]);
 
   const merchantNav = useMemo(
     () =>
@@ -142,7 +184,28 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
     }
 
     const screen = initialState.screens.find((s) => s.id === activeTab);
-    const Component = getScreenComponent(activeTab) ?? GenericScreen;
+    const LocalComponent = getScreenComponent(activeTab);
+    const ModuleComponent = moduleComponents[activeTab];
+    const Component = LocalComponent ?? ModuleComponent;
+
+    if (!Component) {
+      // Module screen with a componentUrl: show the loader while it streams in.
+      if (screen?.componentUrl && !moduleFailed[activeTab]) {
+        return <ScreenLoader />;
+      }
+      return (
+        <GenericScreen
+          screenId={activeTab}
+          title={screen?.title ?? activeTab}
+          widgets={initialState.widgets}
+          screens={initialState.screens}
+          menuSections={initialState.menuSections}
+          user={initialState.user}
+          settings={screen?.settings}
+          onNavigate={navigateTo}
+        />
+      );
+    }
 
     return (
       <Component
