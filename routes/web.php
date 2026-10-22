@@ -17,6 +17,9 @@ $router->get('/logout', [App\Http\Controllers\AuthController::class, 'handleLogo
 // Admin SPA entry — dynamic routes: /dashboard, /dashboard/{screen}
 $router->get('/dashboard/{screen?::[a-z0-9\-]+}', [\App\Http\Controllers\Admin\SpaController::class, 'dashboard']);
 
+// Deep link to a single record inside a screen (e.g. /dashboard/products/{id})
+$router->get('/dashboard/{screen::[a-z0-9\-]+}/{id::[A-Za-z0-9_\-]+}', [\App\Http\Controllers\Admin\SpaController::class, 'dashboardRecord']);
+
 // Static content files (theme/plugin assets) - extension whitelist only,
 // PHP sources are never exposed or executed (see ContentFileController).
 $router->get('/content/{path::.+}', [\App\Http\Controllers\ContentFileController::class, 'serve']);

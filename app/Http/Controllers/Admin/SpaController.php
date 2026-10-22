@@ -148,6 +148,15 @@ class SpaController
         return $this->serveNewDashboard($request, $screen);
     }
 
+    /**
+     * Serve the SPA for a record deep link (/dashboard/{screen}/{id}).
+     * The screen receives the id from the browser path.
+     */
+    public function dashboardRecord(Request $request, string $screen, string $id): Response
+    {
+        return $this->serveNewDashboard($request, $screen);
+    }
+
     protected function serveNewDashboard(Request $request, ?string $screen = null): Response
     {
         $dashboardDir = __DIR__ . '/../../../../public/assets/dashboard';
