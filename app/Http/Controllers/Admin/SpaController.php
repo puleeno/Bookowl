@@ -588,6 +588,11 @@ class SpaController
             
             // BookCatalog module
             'books' => '/assets/modules/bookcatalog/bookcatalog-screens.',
+
+            // NhanhDataConnector module
+            'nhanh-sync' => '/assets/modules/nhanh-sync/nhanh-sync-screens.',
+            'nhanh-sync-logs' => '/assets/modules/nhanh-sync/nhanh-sync-screens.',
+            'nhanh-sync-settings' => '/assets/modules/nhanh-sync/nhanh-sync-screens.',
         ];
 
         $baseUrl = $moduleMap[$screenId] ?? null;
@@ -636,6 +641,9 @@ class SpaController
             'promotions' => 'marketingcampaign',
             'zalo' => 'zalobusiness',
             'books' => 'bookcatalog',
+            'nhanh-sync' => 'nhanh-sync',
+            'nhanh-sync-logs' => 'nhanh-sync',
+            'nhanh-sync-settings' => 'nhanh-sync',
         ];
 
         $module = $moduleMap[$screenId] ?? null;
