@@ -15,20 +15,29 @@ class Application extends BaseApplication
 {
     protected ?ConfigRepository $configRepository = null;
     protected bool $sessionGlobalsBridgeRegistered = false;
-
-    public function registerCoreContainerAliases(): void
-    {
-        parent::registerCoreContainerAliases();
-
-        $this->instance(self::class, $this);
-    }
-
+    /**
+     * Force canonical HTTPS for EVERY request (routed AND frontend fallback).
+     *
+     * The auth cookie is Secure-flagged, so browsers only send it over https.
+     * A http:// visit would silently drop it → user looks logged-out → no admin
+     * bar. This must run here (not only as a RouteRegistry middleware) because
+     * frontend URLs with no explicit route (/, /hello-world, …) fall through to
+     * the HTTP Kernel and BYPASS the middleware pipeline entirely.
+     *
+     * Disable with env PW_FORCE_HTTPS=false (pure-http dev/CI).
+     */
     public function handle(Request $request): Response
     {
+        $redirect = $this->httpsRedirectResponse($request);
+        if ($redirect !== null) {
+            return $redirect;
+        }
+
         if ($this->isLongRunning() && !$this->sessionGlobalsBridgeRegistered) {
             $this->sessionGlobalsBridgeRegistered = true;
             $this->beforeRequest(function (Request $request): void {
                 $this->syncSessionGlobals($request);
+                \PrestoWorld\Core\AuthService::reset();
             });
         }
 
@@ -39,6 +48,51 @@ class Application extends BaseApplication
         }
 
         return $response;
+    }
+
+    protected function httpsRedirectResponse(Request $request): ?Response
+    {
+        $enabled = getenv('PW_FORCE_HTTPS');
+        if ($enabled !== false && strtolower((string) $enabled) === 'false') {
+            return null;
+        }
+
+        // Behind a TLS-terminating proxy that already marks the request https.
+        $forwarded = strtolower((string) ($request->header('X-Forwarded-Proto') ?? ''));
+        if ($forwarded === 'https') {
+            return null;
+        }
+
+        // Direct https connection (PHP sets HTTPS=on on port 443).
+        $https = $_SERVER['HTTPS'] ?? '';
+        if (is_string($https) && $https !== '' && strtolower($https) !== 'off') {
+            return null;
+        }
+
+        $host = (string) ($request->header('Host') ?? ($_SERVER['HTTP_HOST'] ?? ''));
+        if ($host === '') {
+            return null;
+        }
+
+        $uri = $request->uri();
+        $path = parse_url($uri, PHP_URL_PATH) ?: '/';
+        $query = parse_url($uri, PHP_URL_QUERY);
+        $location = 'https://' . $host . $path;
+        if (is_string($query) && $query !== '') {
+            $location .= '?' . $query;
+        }
+
+        return Response::html('', 302, [
+            'Location' => $location,
+            'Cache-Control' => 'no-store',
+        ]);
+    }
+
+    public function registerCoreContainerAliases(): void
+    {
+        parent::registerCoreContainerAliases();
+
+        $this->instance(self::class, $this);
     }
 
     private function syncSessionGlobals(Request $request): void
@@ -67,6 +121,10 @@ class Application extends BaseApplication
         }
 
         $_COOKIE = $cookies;
+        $_SESSION = [];
+
+        $sid = (string) ($cookies[session_name()] ?? '');
+        session_id($sid !== '' && preg_match('/^[a-zA-Z0-9,-]+$/', $sid) ? $sid : bin2hex(random_bytes(16)));
     }
 
     private function attachSessionCookie(Response $response): Response
@@ -355,7 +413,7 @@ class Application extends BaseApplication
             // Admin auth only applies to admin routes — lazy-load
             $registry->addMiddlewareFor(
                 \App\Http\Middleware\AdminAuthMiddleware::class,
-                only: ['/dashboard', '/api/admin'],
+                only: ['/dashboard', '/api/admin', '/site-editor', '/wp-json'],
             );
             // Global middleware runs on all matched routes
             $registry->addMiddleware(\App\Http\Middleware\EnsureInstalledMiddleware::class);

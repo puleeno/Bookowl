@@ -27,12 +27,14 @@ interface RouterInterface
 
     public function addRoute(string $method, string $path, mixed $action): void;
 
+    public function options(string $path, mixed $action): void;
+
     /**
      * Dispatch the request.
      *
      * Returns a Response when a route matched (a 404 Response when nothing
      * matched), or a plain result when the action produced one.
-     */
+    */
     public function dispatch(Request $request): mixed;
 
     /**

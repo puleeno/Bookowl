@@ -452,9 +452,11 @@ HTML;
         $httpTransport = $this->app->make(HttpTransportInterface::class);
         $authContext = $this->app->make(AuthContextInterface::class);
 
-        $expiresAt = $remember
-            ? Chronos::now()->addDays(30)
-            : Chronos::now()->addHours(8);
+        // Default token lifetime is 30 days so a session survives across
+        // days of normal use (previously 8h, which silently dropped the
+        // cookie and made the admin bar "disappear" while /dashboard stayed
+        // open). "Remember me" also yields 30 days.
+        $expiresAt = Chronos::now()->addDays(30);
 
         $token = $tokenStorage->create([
             'user_id' => $user['id'],
@@ -500,11 +502,9 @@ HTML;
         try {
             $dbal = $this->app->make(\Cycle\Database\DatabaseProviderInterface::class);
             $db = $dbal->database();
-
             $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
 
-            // 1. Native users tables (installer uses {prefix}users with password_hash;
-            //    legacy seed/db:init uses unprefixed users with password)
+            // 1. Native users tables (installer and legacy database schemas).
             $nativeCandidates = [
                 ['table' => "{$prefix}users", 'passwordColumn' => 'password_hash', 'nameColumn' => 'display_name'],
                 ['table' => 'users', 'passwordColumn' => 'password', 'nameColumn' => 'name'],
@@ -522,7 +522,9 @@ HTML;
 
                 if (
                     $user
-                    && !empty($user[$candidate['passwordColumn']])
+                    && isset($user[$candidate['passwordColumn']])
+                    && is_string($user[$candidate['passwordColumn']])
+                    && $user[$candidate['passwordColumn']] !== ''
                     && password_verify($password, $user[$candidate['passwordColumn']])
                 ) {
                     return [
@@ -535,15 +537,18 @@ HTML;
             }
 
             // 2. Try WordPress users table (Bridge)
-            if (!$db->hasTable('wp_users')) {
-                return null;
-            }
+            $wpPrefix = env('WP_TABLE_PREFIX', 'wp_');
+            $wpUsersTable = $db->hasTable('wp_users') ? 'wp_users' : ($db->hasTable($wpPrefix . 'users') ? $wpPrefix . 'users' : null);
 
-            $wpUser = $db->table('wp_users')
-                ->where('user_email', $email)
-                ->orWhere('user_login', $email)
-                ->run()
-                ->fetch();
+            if ($wpUsersTable !== null) {
+                $wpUser = $db->table($wpUsersTable)
+                    ->where('user_email', $email)
+                    ->orWhere('user_login', $email)
+                    ->run()
+                    ->fetch();
+            } else {
+                $wpUser = null;
+            }
 
             if ($wpUser) {
                 $hash = $wpUser['user_pass'];
@@ -562,14 +567,16 @@ HTML;
 
                 if ($isValid) {
                     // Fetch role from wp_usermeta (Bridge Role Detection)
-                    $prefix = env('WP_TABLE_PREFIX', 'wp_');
-                    $metaKey = "{$prefix}capabilities";
+                    $metaKey = "{$wpPrefix}capabilities";
                     
-                    $capabilitiesMeta = $db->table('wp_usermeta')
+                    $wpUsermetaTable = $db->hasTable('wp_usermeta') ? 'wp_usermeta' : $wpPrefix . 'usermeta';
+                    $capabilitiesMeta = $db->hasTable($wpUsermetaTable)
+                        ? $db->table($wpUsermetaTable)
                         ->where('user_id', $wpUser['ID'])
                         ->where('meta_key', $metaKey)
                         ->run()
-                        ->fetch();
+                        ->fetch()
+                        : null;
 
                     $role = 'user'; // Default
                     if ($capabilitiesMeta && !empty($capabilitiesMeta['meta_value'])) {

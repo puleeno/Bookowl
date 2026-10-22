@@ -41,6 +41,22 @@ $router->get('/api/admin/media', [MediaController::class, 'media']);
 $router->post('/api/admin/media/upload', [MediaController::class, 'uploadMedia']);
 $router->post('/api/admin/media/{id}/offload', [MediaController::class, 'offloadMedia']);
 
+// Settings routes
+$router->get("/api/admin/settings/general", [\App\Http\Controllers\Admin\SettingsController::class, "getGeneral"]);
+$router->get("/api/admin/settings/writing", [\App\Http\Controllers\Admin\SettingsController::class, "getWriting"]);
+$router->get("/api/admin/settings/reading", [\App\Http\Controllers\Admin\SettingsController::class, "getReading"]);
+$router->get("/api/admin/settings/discussion", [\App\Http\Controllers\Admin\SettingsController::class, "getDiscussion"]);
+$router->get("/api/admin/settings/media", [\App\Http\Controllers\Admin\SettingsController::class, "getMedia"]);
+$router->get("/api/admin/settings/permalink", [\App\Http\Controllers\Admin\SettingsController::class, "getPermalink"]);
+$router->get("/api/admin/settings/privacy", [\App\Http\Controllers\Admin\SettingsController::class, "getPrivacy"]);
+$router->post("/api/admin/settings/general", [\App\Http\Controllers\Admin\SettingsController::class, "saveGeneral"]);
+$router->post("/api/admin/settings/writing", [\App\Http\Controllers\Admin\SettingsController::class, "saveWriting"]);
+$router->post("/api/admin/settings/reading", [\App\Http\Controllers\Admin\SettingsController::class, "saveReading"]);
+$router->post("/api/admin/settings/discussion", [\App\Http\Controllers\Admin\SettingsController::class, "saveDiscussion"]);
+$router->post("/api/admin/settings/media", [\App\Http\Controllers\Admin\SettingsController::class, "saveMedia"]);
+$router->post("/api/admin/settings/permalink", [\App\Http\Controllers\Admin\SettingsController::class, "savePermalink"]);
+$router->post("/api/admin/settings/privacy", [\App\Http\Controllers\Admin\SettingsController::class, "savePrivacy"]);
+
 // Setup routes (accessible before installation)
 $router->post('/api/setup/install', [\App\Http\Controllers\Api\SetupController::class, 'install']);
 
@@ -50,3 +66,10 @@ $router->get('/api/setup/env', [\App\Http\Controllers\Api\SetupController::class
 $router->post('/api/setup/test-db', [\App\Http\Controllers\Api\SetupController::class, 'testDb']);
 $router->get('/api/setup/themes', [\App\Http\Controllers\Api\SetupController::class, 'themes']);
 $router->get('/api/setup/modules', [\App\Http\Controllers\Api\SetupController::class, 'modules']);
+
+// Context Editor data API — /api/admin/context/* (Site Editor standalone page)
+$router->get('/api/admin/context/types', [\App\Http\Controllers\ContextApiController::class, 'types']);
+$router->get('/api/admin/context/blocks', [\App\Http\Controllers\ContextApiController::class, 'blocks']);
+$router->get('/api/admin/context/layout/{contextType::[a-z0-9\-]+}', [\App\Http\Controllers\ContextApiController::class, 'getLayout']);
+$router->post('/api/admin/context/layout/{contextType::[a-z0-9\-]+}', [\App\Http\Controllers\ContextApiController::class, 'saveLayout']);
+$router->post('/api/admin/context/render/{contextType::[a-z0-9\-]+}', [\App\Http\Controllers\ContextApiController::class, 'render']);

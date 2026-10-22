@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Http\Rest\RestHeaders;
+use App\Http\Rest\WpNonce;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
-use App\Foundation\Application;
 
 /**
  * Admin Authentication Middleware
@@ -16,42 +17,51 @@ use App\Foundation\Application;
  * 1. User is authenticated (has valid token)
  * 2. User has admin role
  *
- * If not authenticated, browser routes are redirected to the login page and
- * API routes receive a 401 JSON payload.
+ * If not authenticated, redirects to login page (401 JSON for /api/*).
  * If authenticated but not admin, returns 403 Forbidden.
  *
- * Path scoping is handled by RouteRegistry::addMiddlewareFor() in
- * Application::boot().
- *
- * Auth can be bypassed in development via config/admin.php auth.enabled=false.
+ * Auth is ALWAYS enforced for the protected prefixes — there is no
+ * development bypass anymore; use a real login to access admin surfaces.
  */
 class AdminAuthMiddleware
 {
+    use RestHeaders;
+
     protected ?AuthContextInterface $auth;
 
-    protected Application $app;
-
-    public function __construct(Application $app, ?AuthContextInterface $auth = null)
+    public function __construct(?AuthContextInterface $auth = null)
     {
-        $this->app = $app;
         $this->auth = $auth;
     }
 
     public function handle(Request $request, callable $next): Response
     {
-        // Skip auth check when disabled in config (dev mode)
-        if (!$this->app->config('admin.auth.enabled', false)) {
+        $path = $request->path();
+
+        // Only apply to admin surfaces: dashboard SPA, admin API, the
+        // standalone Site Editor page and the WordPress-compatible REST
+        // namespace the Site Editor talks to.
+        $protectedPrefixes = ['/dashboard', '/api/admin', '/site-editor', '/wp-json'];
+        $isProtected = false;
+        foreach ($protectedPrefixes as $prefix) {
+            if (str_starts_with($path, $prefix)) {
+                $isProtected = true;
+                break;
+            }
+        }
+
+        if (!$isProtected) {
             return $next($request);
         }
 
         if ($this->auth === null) {
-            return $this->unauthorized($request);
+            return $this->deny($request);
         }
 
         // Check if user is authenticated
         $token = $this->auth->getToken();
         if ($token === null) {
-            return $this->unauthorized($request);
+            return $this->deny($request);
         }
 
         // Check if user has admin role
@@ -61,8 +71,60 @@ class AdminAuthMiddleware
             return $this->forbidden();
         }
 
+        // The REST namespace additionally requires the nonce the editor page
+        // injects (`X-WP-Nonce`) on write requests — a cross-site form cannot
+        // set that header, which is what makes cookie auth safe to accept.
+        if ($this->isRestPath($path) && $this->isWrite($request)) {
+            $nonce = $this->headerValue($request, WpNonce::HEADER);
+            if (!WpNonce::verify($nonce)) {
+                return $this->deny($request, 'rest_cookie_invalid_nonce', 'The nonce is invalid or has expired.');
+            }
+        }
+
         // User is authenticated and is admin — proceed
         return $next($request);
+    }
+
+    /**
+     * Unauthenticated response: WP-shaped 401 JSON for the REST namespace,
+     * 401 JSON for /api/* (so fetch/XHR clients can react without parsing
+     * HTML), 302 to login for page requests.
+     */
+    protected function deny(
+        Request $request,
+        string $code = 'rest_not_logged_in',
+        string $message = 'Cookie authentication is not available. Authentication must be passed explicitly.',
+    ): Response {
+        if ($this->isRestPath($request->path())) {
+            return Response::html(
+                json_encode(
+                    ['code' => $code, 'message' => $message, 'data' => ['status' => 401]],
+                    JSON_UNESCAPED_SLASHES,
+                ),
+                401,
+                ['Content-Type' => 'application/json; charset=utf-8'],
+            );
+        }
+
+        if (str_starts_with($request->path(), '/api/')) {
+            return Response::html(
+                json_encode(['error' => 'unauthenticated', 'message' => 'Authentication required.']),
+                401,
+                ['Content-Type' => 'application/json; charset=utf-8']
+            );
+        }
+
+        return $this->redirectToLogin($request);
+    }
+
+    protected function isRestPath(string $path): bool
+    {
+        return str_starts_with($path, '/wp-json');
+    }
+
+    protected function isWrite(Request $request): bool
+    {
+        return in_array(strtoupper($request->method()), ['POST', 'PUT', 'PATCH', 'DELETE'], true);
     }
 
     /**
