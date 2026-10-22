@@ -16,7 +16,7 @@ define('DB_PGSQL_PORT', 5432);
 define('DB_PGSQL_USERNAME', 'prestoworld');
 define('DB_PGSQL_PASSWORD', 'prestoworld');
 
-$table_prefix = 'pw_';
+$table_prefix = 'bow_';
 
 define('AUTH_KEY', 'Ym9va293bC1hdXRoLWtleS1jaGFuZ2UtbWU');
 define('SECURE_AUTH_KEY', 'Ym9va293bC1zZWN1cmUtYXV0aC1rZXktY2hhbmdlLW1l');
