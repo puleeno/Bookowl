@@ -310,7 +310,11 @@ class SetupController
         }
 
         // Run migrations (core, modules, framework)
-        $migrationManager = new SchemaMigrationManager($db, $this->app->basePath());
+        $migrationManager = new SchemaMigrationManager(
+            $db,
+            $this->app->basePath(),
+            $this->app->moduleMigrationPaths(),
+        );
         $migrationResult = $migrationManager->runMigrations(false);
         $this->logger->info('Migrations run', $migrationResult);
 

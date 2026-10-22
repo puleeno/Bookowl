@@ -22,7 +22,11 @@ class MigrateCommand extends Command
         }
 
         $db = app(\Cycle\Database\DatabaseInterface::class);
-        $manager = new SchemaMigrationManager($db, $this->app->basePath());
+        $manager = new SchemaMigrationManager(
+            $db,
+            $this->app->basePath(),
+            $this->app->moduleMigrationPaths(),
+        );
 
         $this->info('Running migrations...');
         $result = $manager->runMigrations($force);

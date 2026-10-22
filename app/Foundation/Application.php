@@ -404,6 +404,37 @@ class Application extends BaseApplication
         return $config;
     }
 
+    /**
+     * Migration directories owned by enabled modules. Modules own their
+     * migrations; database/migrations only holds app-level ones.
+     *
+     * @return list<string>
+     */
+    public function moduleMigrationPaths(): array
+    {
+        if (!$this->has(\Witals\Framework\Module\ModuleManager::class)) {
+            return [];
+        }
+
+        $manager = $this->make(\Witals\Framework\Module\ModuleManager::class);
+        if (!$manager instanceof \Witals\Framework\Module\ModuleManager) {
+            return [];
+        }
+
+        $paths = [];
+        foreach ($manager->all() as $metadata) {
+            if (!is_array($metadata) || empty($metadata['enabled'])) {
+                continue;
+            }
+            $modulePath = $metadata['_path'] ?? null;
+            if (is_string($modulePath) && is_dir($modulePath . '/migrations')) {
+                $paths[] = $modulePath . '/migrations';
+            }
+        }
+
+        return array_values(array_unique($paths));
+    }
+
     public function resolveConfigRepository(): ConfigRepository
     {
         if ($this->configRepository === null) {

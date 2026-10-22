@@ -10,15 +10,73 @@ class SchemaMigrationManager
 {
     private DatabaseInterface $db;
     private string $migrationsPath;
+    /** @var list<string> */
+    private array $migrationPaths;
     private string $tablePrefix;
 
     private const MIGRATIONS_TABLE = 'pw_migrations';
 
-    public function __construct(DatabaseInterface $db, string $basePath)
+    /**
+     * @param list<string> $moduleMigrationPaths Directories owned by enabled
+     *        modules. Module migrations take precedence over published copies
+     *        in database/migrations.
+     */
+    public function __construct(DatabaseInterface $db, string $basePath, array $moduleMigrationPaths = [])
     {
         $this->db = $db;
         $this->migrationsPath = $basePath . '/database/migrations';
         $this->tablePrefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+
+        $paths = array_merge([$this->migrationsPath], $moduleMigrationPaths);
+        $this->migrationPaths = array_values(array_unique(array_filter(
+            array_map(static fn (string $path): string => rtrim($path, '/'), $paths),
+            static fn (string $path): bool => $path !== '',
+        )));
+    }
+
+    /**
+     * All migration files keyed by migration name, sorted by name. Duplicate
+     * names are only allowed when the database/migrations copy is shadowed by
+     * the module-owned file (modules are the source of truth).
+     *
+     * @return array<string, string>
+     */
+    public function migrationFiles(): array
+    {
+        $files = [];
+        $owners = [];
+
+        foreach ($this->migrationPaths as $path) {
+            if (!is_dir($path)) {
+                continue;
+            }
+
+            foreach (glob($path . '/*.php') ?: [] as $file) {
+                $name = basename($file, '.php');
+
+                if (isset($files[$name])) {
+                    $existingIsRoot = ($owners[$name] ?? '') === $this->migrationsPath;
+                    if ($path === $this->migrationsPath) {
+                        continue;
+                    }
+                    if (!$existingIsRoot) {
+                        throw new \RuntimeException(sprintf(
+                            'Duplicate migration "%s" in "%s" and "%s". Rename one of them.',
+                            $name,
+                            $owners[$name],
+                            $path,
+                        ));
+                    }
+                }
+
+                $files[$name] = $file;
+                $owners[$name] = $path;
+            }
+        }
+
+        ksort($files);
+
+        return $files;
     }
 
     public function ensureMigrationsTable(): void
@@ -70,19 +128,13 @@ class SchemaMigrationManager
 
         if (!is_dir($this->migrationsPath)) {
             mkdir($this->migrationsPath, 0755, true);
-            return ['created' => [], 'skipped' => []];
         }
-
-        $files = glob($this->migrationsPath . '/*.php');
-        sort($files);
 
         $batch = $this->getNextBatch();
         $created = [];
         $skipped = [];
 
-        foreach ($files as $file) {
-            $name = basename($file, '.php');
-
+        foreach ($this->migrationFiles() as $name => $file) {
             if (in_array($name, $executed, true)) {
                 $skipped[] = $name;
                 continue;
@@ -118,9 +170,11 @@ class SchemaMigrationManager
 
         $names = array_map(fn(array $row) => $row['migration'], $rows);
 
+        $files = $this->migrationFiles();
+
         foreach ($names as $name) {
-            $file = $this->migrationsPath . '/' . $name . '.php';
-            if (file_exists($file)) {
+            $file = $files[$name] ?? null;
+            if ($file !== null && is_file($file)) {
                 $migration = require $file;
                 if ($migration instanceof MigrationInterface) {
                     $migration->down($this->db, $this->tablePrefix);
