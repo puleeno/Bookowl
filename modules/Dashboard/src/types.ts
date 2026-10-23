@@ -2,8 +2,11 @@ export interface User {
   id: string;
   name: string;
   role: string;
+  roles?: string[];
+  groups?: string[];
   avatar?: string;
   email?: string;
+  permissions?: string[];
 }
 
 export interface MenuItem {
@@ -60,6 +63,43 @@ export interface Screen {
   componentUrl?: string | null;
   source?: string;
   settings?: Record<string, unknown>;
+  /** Required permission slug to view this screen (e.g. "orders:edit"). */
+  permission?: string | null;
+}
+
+export interface Permission {
+  slug: string;
+  name: string;
+  description?: string;
+  resource?: string;
+  module?: string;
+}
+
+export interface Role {
+  slug: string;
+  name: string;
+  description?: string;
+  module?: string;
+  is_system?: boolean;
+  permissions?: string[];
+}
+
+export interface UserGroup {
+  slug: string;
+  name: string;
+  description?: string;
+  module?: string;
+  is_system?: boolean;
+  roles?: string[];
+}
+
+export interface ModulePermission {
+  module: string;
+  label: string;
+  resource: string;
+  features: string[];
+  roles: string[];
+  groups: string[];
 }
 
 export interface ScreenOption {
@@ -97,6 +137,9 @@ export interface InitialState {
   widgets: DashboardWidget[];
   screenOptions: ScreenOptionsContext[];
   adminBar: AdminBarContext;
+  permissions?: Permission[];
+  roles?: Role[];
+  userGroups?: UserGroup[];
   page: {
     path: string;
     title: string;
