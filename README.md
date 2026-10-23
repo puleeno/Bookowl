@@ -19,6 +19,7 @@ See [docs/quick-start.md](docs/quick-start.md) for detailed setup.
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Namespace ownership, directory structure, dependency flow |
 | [docs/quick-start.md](docs/quick-start.md) | Local dev setup, common commands |
 | [docs/module-guide.md](docs/module-guide.md) | Module conventions, manifest.json spec |
+| [docs/queue.md](docs/queue.md) | Queue system: drivers, registry, worker, jobs |
 | [framework/presto/README.md](framework/presto/README.md) | Business logic structure |
 | [modules/NhanhApiReplacement/README.md](modules/NhanhApiReplacement/README.md) | Nhanh API middleman — endpoint roadmap & status |
 
