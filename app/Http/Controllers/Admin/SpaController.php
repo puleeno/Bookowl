@@ -589,6 +589,24 @@ class SpaController
             // BookCatalog module
             'books' => '/assets/modules/bookcatalog/bookcatalog-screens.',
 
+            // SocialFeed module
+            'social-feed' => '/assets/modules/socialfeed/socialfeed-screens.',
+            'social-ads' => '/assets/modules/socialfeed/socialfeed-screens.',
+            'social-gallery' => '/assets/modules/socialfeed/socialfeed-screens.',
+
+            // UserFollows module
+            'user-follows' => '/assets/modules/userfollows/userfollows-screens.',
+
+            // BookSocial module
+            'book-social' => '/assets/modules/booksocial/booksocial-screens.',
+            'book-quotes' => '/assets/modules/booksocial/booksocial-screens.',
+            'book-reviews' => '/assets/modules/booksocial/booksocial-screens.',
+            'book-events' => '/assets/modules/booksocial/booksocial-screens.',
+
+            // BookAuction module
+            'book-auction' => '/assets/modules/bookauction/bookauction-screens.',
+            'book-auction-bids' => '/assets/modules/bookauction/bookauction-screens.',
+
             // NhanhDataConnector module
             'nhanh-sync' => '/assets/modules/nhanh-sync/nhanh-sync-screens.',
             'nhanh-sync-logs' => '/assets/modules/nhanh-sync/nhanh-sync-screens.',
@@ -641,6 +659,16 @@ class SpaController
             'promotions' => 'marketingcampaign',
             'zalo' => 'zalobusiness',
             'books' => 'bookcatalog',
+            'social-feed' => 'socialfeed',
+            'social-ads' => 'socialfeed',
+            'social-gallery' => 'socialfeed',
+            'user-follows' => 'userfollows',
+            'book-social' => 'booksocial',
+            'book-quotes' => 'booksocial',
+            'book-reviews' => 'booksocial',
+            'book-events' => 'booksocial',
+            'book-auction' => 'bookauction',
+            'book-auction-bids' => 'bookauction',
             'nhanh-sync' => 'nhanh-sync',
             'nhanh-sync-logs' => 'nhanh-sync',
             'nhanh-sync-settings' => 'nhanh-sync',
