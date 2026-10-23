@@ -19,6 +19,10 @@ registerScreen(
   lazy(() => import('../components/pages/InventoryPage').then((m) => ({ default: m.InventoryPage }))),
 );
 // MarketingPage is loaded dynamically in SellerCenterPage
+registerScreen(
+  'cache',
+  lazy(() => import('../components/pages/CachePage').then((m) => ({ default: m.CachePage }))),
+);
 
 export { registerScreen, getScreenComponent, hasScreen } from './registry';
 export { GenericScreen } from './GenericScreen';
