@@ -1,11 +1,15 @@
 {
     "name": "bookpress",
     "version": "1.0.0",
-    "description": "BookPress — Multi-tenant sub-site module for book stores. Sellers can create branded storefront sub-sites from their product catalog, served under /bookpress/<site_id> and reverse-proxied to custom domains.",
+    "description": "BookPress \u2014 Multi-tenant sub-site module for book stores. Sellers can create branded storefront sub-sites from their product catalog, served under /bookpress/<site_id> and reverse-proxied to custom domains.",
     "author": "BookOwl Team",
     "namespace": "PrestoWorld\\Modules\\BookPress",
-    "providers": ["PrestoWorld\\Modules\\BookPress\\Module"],
-    "config": ["config/bookpress.php"],
+    "providers": [
+        "PrestoWorld\\Modules\\BookPress\\Module"
+    ],
+    "config": [
+        "config/bookpress.php"
+    ],
     "migrations": [
         "Migrations/001_bookpress_stores.php",
         "Migrations/002_bookpress_subsites.php",
@@ -19,10 +23,19 @@
         "context-builder": "^1.0.0",
         "headless-cms": "^1.0.0"
     },
-    "provides": ["bookpress.storage", "bookpress.headless", "bookpress.routing"],
+    "provides": [
+        "bookpress.storage",
+        "bookpress.headless",
+        "bookpress.routing"
+    ],
     "headless": {
         "providers": {
             "bookpress": "PrestoWorld\\Modules\\BookPress\\Headless\\BookPressProvider"
+        }
+    },
+    "autoload": {
+        "psr-4": {
+            "PrestoWorld\\Modules\\BookPress\\": "."
         }
     }
 }

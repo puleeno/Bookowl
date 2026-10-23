@@ -4,8 +4,21 @@
     "description": "Book Catalog - 4-level hierarchy: Master (ISBN/legal), Variant (edition), Option (physical), Channel (distribution)",
     "author": "BookOwl Team",
     "namespace": "PrestoWorld\\Modules\\BookCatalog",
-    "providers": ["PrestoWorld\\Modules\\BookCatalog\\Module"],
-    "config": ["config/book-catalog.php"],
-    "migrations": ["Migrations/001_book_catalog_tables.php"],
-    "dependencies": { "ecommerce": "^1.0.0" }
+    "providers": [
+        "PrestoWorld\\Modules\\BookCatalog\\Module"
+    ],
+    "config": [
+        "config/book-catalog.php"
+    ],
+    "migrations": [
+        "Migrations/001_book_catalog_tables.php"
+    ],
+    "dependencies": {
+        "ecommerce": "^1.0.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "PrestoWorld\\Modules\\BookCatalog\\": "."
+        }
+    }
 }
