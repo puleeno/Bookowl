@@ -46,31 +46,11 @@ $posts = $home['posts'];
             <!-- Active Users / Stories Row -->
             <?= $view->partial('stories', ['home' => $home]) ?>
 
-            <!-- Post Creation Box -->
+            <!-- Post Creation Box (SSR) -->
             <?= $view->partial('composer') ?>
 
-            <!-- FEED POST 1: Atomic Habits Review -->
-            <?= $view->partial('feed-atomic') ?>
-
-            <!-- QUOTE BANNER -->
-            <?= $view->partial('feed-quote') ?>
-
-            <!-- FORMAT 1: AUDIO / PODCAST -->
-            <?= $view->partial('feed-audio') ?>
-
-            <!-- FORMAT 2: VIDEO REVIEW -->
-            <?= $view->partial('feed-video') ?>
-
-            <!-- FORMAT 3: SÁCH MỚI & NỔI BẬT -->
-            <?= $view->partial('feed-books', ['home' => $home]) ?>
-
-            <!-- FORMAT 4: SPONSORED / AD CARD -->
-            <?= $view->partial('feed-ad') ?>
-
-            <!-- Additional Community Posts from Data Provider -->
-            <?php foreach ($posts as $post): ?>
-                <?= $view->partial('post-card', ['post' => $post]) ?>
-            <?php endforeach; ?>
+            <!-- CSR Feed Content — SolidJS hydrates #csr-app -->
+            <div id="csr-app"></div>
         </main>
 
         <!-- RIGHT COLUMN -->
