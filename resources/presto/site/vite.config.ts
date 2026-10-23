@@ -5,10 +5,10 @@ export default defineConfig({
   plugins: [solidPlugin()],
   build: {
     lib: {
-      entry: './src/islands/index.ts',
+      entry: './src/islands/entry.ts',
       formats: ['iife'],
       name: 'BookOwlIslands',
-      fileName: 'bookowl-islands.js'
+      fileName: 'islands.js'
     },
     rollupOptions: {
       // Externalize solid-js if we want to keep it separate, or leave it blank to bundle
@@ -19,7 +19,7 @@ export default defineConfig({
       }
     },
     target: 'esnext',
-    outDir: '../../public/site/js/islands',
+    outDir: '../../public/assets/frontend',
     emptyOutDir: true
   },
   server: {

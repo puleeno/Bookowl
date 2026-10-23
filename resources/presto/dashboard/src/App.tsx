@@ -1,20 +1,5 @@
 import { createSignal, For, Show, Switch, Match, lazy, Suspense, onMount, onCleanup, type Component } from 'solid-js';
-import { 
-  LayoutDashboard,
-  FileText,
-  Puzzle,
-  Settings,
-  Palette,
-  Plus,
-  Globe,
-  Bell,
-  ExternalLink,
-  Sparkles,
-  X,
-  Check,
-  Upload,
-  ImageIcon,
-} from 'lucide-solid';
+import { LayoutDashboard, FileText, Puzzle, Settings, Palette, Plus, Globe, Bell, ExternalLink, Sparkles, X, Check, Upload, ImageIcon } from 'lucide-solid';
 import { WPPost, WPPlugin, WPTheme, WPActivity, WPToast, AdminInitialState, AdminMenuItem, AdminMenuSection, AdminBarItem, DashboardWidgetDefinition } from './types';
 import { fetchPosts, fetchPlugins, fetchThemes, fetchActivities, fetchStats, type DashboardStats } from './api';
 
@@ -48,14 +33,15 @@ const CustomizePage = lazy(() => import('./pages/CustomizePage'));
 const WidgetsPage = lazy(() => import('./pages/WidgetsPage'));
 const NavMenusPage = lazy(() => import('./pages/NavMenusPage'));
 const ThemeEditorPage = lazy(() => import('./pages/ThemeEditorPage'));
+
 declare global {
   interface Window {
-    __INITIAL_STATE__?: AdminInitialState;
+    __INITIAL_DASHBOARD_STATE__?: AdminInitialState;
   }
 }
 
-const initialState = window.__INITIAL_STATE__;
-const initialUser = initialState?.user ?? { name: 'Administrator', role: 'admin', avatar: null };
+const initialState = window.__INITIAL_DASHBOARD_STATE__;
+const initialUser = initialState?.user ?? { id: '1', name: 'Administrator', role: 'admin', avatar: null };
 const initialScreens = initialState?.screens ?? [
   { id: 'dashboard', title: 'Dashboard', position: 0 },
   { id: 'posts',     title: 'Posts',     position: 10 },
@@ -65,30 +51,7 @@ const initialScreens = initialState?.screens ?? [
   { id: 'plugins',   title: 'Plugins',   position: 20 },
   { id: 'settings',  title: 'Settings',  position: 30 },
 ];
-const initialMenuSections = initialState?.menuSections ?? [
-  {
-    id: 'management', title: 'Management', priority: 10,
-    items: [
-      { id: 'dashboard-item', screenId: 'dashboard', label: 'Dashboard', icon: 'LayoutDashboard' },
-      { id: 'posts-item',     screenId: 'posts',     label: 'Posts',     icon: 'FileText' },
-      { id: 'post-new-item',  screenId: 'post-new',  label: 'Add New Post', icon: 'Plus' },
-      { id: 'pages-item',     screenId: 'edit-pages', label: 'Pages',    icon: 'FileText' },
-    ],
-  },
-  {
-    id: 'appearance', title: 'Appearance', priority: 15,
-    items: [
-      { id: 'themes-item', screenId: 'themes', label: 'Themes', icon: 'Palette' },
-    ],
-  },
-  {
-    id: 'configuration', title: 'Configuration', priority: 20,
-    items: [
-      { id: 'plugins-item',   screenId: 'plugins',   label: 'Plugins',   icon: 'Puzzle' },
-      { id: 'settings-item', screenId: 'settings', label: 'Settings', icon: 'Settings' },
-    ],
-  },
-];
+const initialMenuSections = initialState?.menuSections ?? [];
 const initialAdminBar = initialState?.adminBar ?? {
   items: [
     { id: 'new-post',       label: 'New Post',       icon: 'Plus',  type: 'button' },
@@ -110,6 +73,7 @@ const ICON_MAP: Record<string, Component<{ size?: number }>> = {
   Sparkles,
   X,
   Check,
+  ImageIcon,
 };
 
 function resolveIcon(name?: string): Component<{ size?: number }> {
@@ -120,7 +84,6 @@ function resolveIcon(name?: string): Component<{ size?: number }> {
 function hashToScreen(hash: string): string {
   const cleaned = hash.replace(/^#\/+/, '').replace(/\/+$/, '');
   if (cleaned && initialScreens.some(s => s.id === cleaned)) return cleaned;
-  // Handle #/post/123
   const parts = cleaned.split('/');
   if (parts.length === 2 && parts[0] === 'post' && /^\d+$/.test(parts[1])) return 'post';
   return initialScreens[0]?.id ?? 'dashboard';
@@ -136,15 +99,52 @@ function hashToPostId(hash: string): number {
 export default function App() {
   const [screenId, setScreenId] = createSignal<string>(hashToScreen(window.location.hash));
   const [currentPostId, setCurrentPostId] = createSignal<number>(hashToPostId(window.location.hash));
+  const [isMobileOpen, setIsMobileOpen] = createSignal(false);
+  const [isMediaUploadOpen, setIsMediaUploadOpen] = createSignal(false);
+
+  // Data fetched via CSR (sidebar/header come from SSR HTML)
+  const [posts, setPosts] = createSignal<WPPost[]>([]);
+  const [plugins, setPlugins] = createSignal<WPPlugin[]>([]);
+  const [activities, setActivities] = createSignal<WPActivity[]>([]);
+  const [themes, setThemes] = createSignal<WPTheme[]>([]);
+  const [loading, setLoading] = createSignal(true);
+  const [stats, setStats] = createSignal<DashboardStats>({ posts: { total: 0, published: 0, draft: 0 }, plugins: { total: 0, active: 0, inactive: 0 }, byPostType: [] });
+
+  const [activatingTheme, setActivatingTheme] = createSignal<string | null>(null);
+  const activeTheme = () => themes().find(t => t.is_active);
+
+  const [toasts, setToasts] = createSignal<WPToast[]>([]);
+  const [draftTitle, setDraftTitle] = createSignal('');
+  const [draftContent, setDraftContent] = createSignal('');
+  const [siteTitle, setSiteTitle] = createSignal(initialState?.page?.title ?? 'PrestoWorld');
+  const [siteTagline, setSiteTagline] = createSignal('Digital marketplace platform');
+  const [siteUrl, setSiteUrl] = createSignal<string>(typeof window !== 'undefined' ? window.location.origin : '/');
+  const [adminEmail, setAdminEmail] = createSignal('admin@prestoworld.org');
+  const [membershipOpen, setMembershipOpen] = createSignal(true);
+  const [defaultRole, setDefaultRole] = createSignal('Subscriber');
+  const [permalinkStructure, setPermalinkStructure] = createSignal('post-name');
+  const [postSearch, setPostSearch] = createSignal('');
+  const [postCategoryFilter, setPostCategoryFilter] = createSignal('All');
+  const [pluginSearch, setPluginSearch] = createSignal('');
+  const [pluginCategoryFilter, setPluginCategoryFilter] = createSignal('All');
+
+  const [updatingPlugins, setUpdatingPlugins] = createSignal<Record<string, boolean>>({});
+  const [isAddPostOpen, setIsAddPostOpen] = createSignal(false);
+  const [newPostTitle, setNewPostTitle] = createSignal('');
+  const [newPostCategory, setNewPostCategory] = createSignal('Development');
+  const [newPostStatus, setNewPostStatus] = createSignal<'Published' | 'Draft'>('Published');
+  const [newPostAuthor, setNewPostAuthor] = createSignal('admin');
 
   onMount(() => {
     const onHashChange = () => {
       setScreenId(hashToScreen(window.location.hash));
       setCurrentPostId(hashToPostId(window.location.hash));
+      setIsMobileOpen(false);
     };
     window.addEventListener('hashchange', onHashChange);
     onCleanup(() => window.removeEventListener('hashchange', onHashChange));
 
+    // CSR fetch for dynamic data (sidebar/header already SSR'd)
     Promise.all([
       fetchPosts().then(setPosts).catch(() => {}),
       fetchPlugins().then(setPlugins).catch(() => {}),
@@ -162,23 +162,6 @@ export default function App() {
     }
     setIsMobileOpen(false);
   };
-
-  const [posts, setPosts] = createSignal<WPPost[]>([]);
-  const [plugins, setPlugins] = createSignal<WPPlugin[]>([]);
-  const [activities, setActivities] = createSignal<WPActivity[]>([]);
-  const [toasts, setToasts] = createSignal<WPToast[]>([]);
-  const [loading, setLoading] = createSignal(true);
-  const [stats, setStats] = createSignal<DashboardStats>({ posts: { total: 0, published: 0, draft: 0 }, plugins: { total: 0, active: 0, inactive: 0 }, byPostType: [] });
-
-  const [isMobileOpen, setIsMobileOpen] = createSignal(false);
-  const [isMediaUploadOpen, setIsMediaUploadOpen] = createSignal(false);
-
-  const [postSearch, setPostSearch] = createSignal('');
-  const [postCategoryFilter, setPostCategoryFilter] = createSignal('All');
-  const [themes, setThemes] = createSignal<WPTheme[]>([]);
-  const [activatingTheme, setActivatingTheme] = createSignal<string | null>(null);
-
-  const activeTheme = () => themes().find(t => t.is_active);
 
   const activateTheme = (directory: string) => {
     setActivatingTheme(directory);
@@ -200,32 +183,6 @@ export default function App() {
       .finally(() => setActivatingTheme(null));
   };
 
-  const [pluginSearch, setPluginSearch] = createSignal('');
-  const [pluginCategoryFilter, setPluginCategoryFilter] = createSignal('All');
-
-  const [draftTitle, setDraftTitle] = createSignal('');
-  const [draftContent, setDraftContent] = createSignal('');
-
-  const [isAddPostOpen, setIsAddPostOpen] = createSignal(false);
-  const [newPostTitle, setNewPostTitle] = createSignal('');
-  const [newPostCategory, setNewPostCategory] = createSignal('Development');
-  const [newPostStatus, setNewPostStatus] = createSignal<'Published' | 'Draft'>('Published');
-  const [newPostAuthor, setNewPostAuthor] = createSignal('admin');
-
-  const [siteTitle, setSiteTitle] = createSignal('PrestoWorld');
-  const [siteTagline, setSiteTagline] = createSignal('Digital marketplace platform');
-  // Default to the origin the dashboard is served from so "Visit Site" opens
-  // the SAME host the auth cookie was set on — a hardcoded cross-domain URL
-  // (e.g. https://prestoworld.org) would drop the Secure token cookie and the
-  // frontend would render without the admin bar. Overridable in Settings.
-  const [siteUrl, setSiteUrl] = createSignal<string>(
-    typeof window !== 'undefined' ? window.location.origin : '/'
-  );
-  const [adminEmail, setAdminEmail] = createSignal('admin@prestoworld.org');
-  const [membershipOpen, setMembershipOpen] = createSignal(true);
-  const [defaultRole, setDefaultRole] = createSignal('Subscriber');
-  const [permalinkStructure, setPermalinkStructure] = createSignal('post-name');
-
   const addToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
     const id = Math.random().toString(36).substr(2, 9);
     setToasts([...toasts(), { id, message, type }]);
@@ -240,7 +197,6 @@ export default function App() {
       addToast('Draft title is required', 'error');
       return;
     }
-
     const newDraft: WPPost = {
       id: posts().length + 1,
       title: draftTitle(),
@@ -250,9 +206,7 @@ export default function App() {
       date: new Date().toISOString().replace('T', ' ').substr(0, 16),
       commentsCount: 0
     };
-
     setPosts([newDraft, ...posts()]);
-
     const log: WPActivity = {
       id: activities().length + 1,
       text: `Saved quick draft: "${draftTitle()}"`,
@@ -271,7 +225,6 @@ export default function App() {
       addToast('Post title is required', 'error');
       return;
     }
-
     const newPostItem: WPPost = {
       id: posts().length + 1,
       title: newPostTitle(),
@@ -281,9 +234,7 @@ export default function App() {
       date: new Date().toISOString().replace('T', ' ').substr(0, 16),
       commentsCount: 0
     };
-
     setPosts([newPostItem, ...posts()]);
-
     const log: WPActivity = {
       id: activities().length + 1,
       text: `Created new post: "${newPostTitle()}" (${newPostStatus()})`,
@@ -291,7 +242,7 @@ export default function App() {
       type: 'post'
     };
     setActivities([log, ...activities()]);
-    addToast(`Post "${newPostTitle()}" created!`);
+    addToast(`Post "${newPostTitle}" created!`);
     setIsAddPostOpen(false);
     setNewPostTitle('');
     setNewPostCategory('Development');
@@ -329,14 +280,10 @@ export default function App() {
     );
   };
 
-  const [updatingPlugins, setUpdatingPlugins] = createSignal<Record<string, boolean>>({});
-
   const updatePlugin = (id: string, name: string) => {
     if (updatingPlugins()[id]) return;
-
     setUpdatingPlugins({ ...updatingPlugins(), [id]: true });
     addToast(`Downloading updates for ${name}...`, 'info');
-
     setTimeout(() => {
       setPlugins(
         plugins().map(pl => {
@@ -344,18 +291,13 @@ export default function App() {
             const currentParts = pl.version.split('.').map(Number);
             currentParts[currentParts.length - 1] += 1;
             const newVersion = currentParts.join('.');
-            return {
-              ...pl,
-              version: newVersion,
-              updateAvailable: false
-            };
+            return { ...pl, version: newVersion, updateAvailable: false };
           }
           return pl;
         })
       );
       setUpdatingPlugins({ ...updatingPlugins(), [id]: false });
       addToast(`Plugin "${name}" updated successfully to the latest version!`, 'success');
-
       const log: WPActivity = {
         id: activities().length + 1,
         text: `Updated plugin: ${name}`,
@@ -380,10 +322,8 @@ export default function App() {
       addToast(`Plugin "${name}" is already installed`, 'error');
       return;
     }
-
     setUpdatingPlugins({ ...updatingPlugins(), [slug]: true });
     addToast(`Installing ${name} from directory...`, 'info');
-
     setTimeout(() => {
       const newPl: WPPlugin = {
         id: slug,
@@ -398,7 +338,6 @@ export default function App() {
       setPlugins([...plugins(), newPl]);
       setUpdatingPlugins({ ...updatingPlugins(), [slug]: false });
       addToast(`"${name}" is installed successfully! Click Activate to initialize.`, 'success');
-
       const log: WPActivity = {
         id: activities().length + 1,
         text: `Installed plugin: ${name}`,
@@ -433,561 +372,356 @@ export default function App() {
   const updatePluginsCount = () => plugins().filter(p => p.updateAvailable).length;
   const totalComments = () => posts().reduce((sum, p) => sum + p.commentsCount, 0);
 
+  // ── TOASTS (floating) ─────────────────────────────────────
+  const toastsHtml = (
+    <div class="wp-toast-container">
+      <For each={toasts()}>
+        {(toast) => (
+          <div 
+            class="wp-toast transition-all"
+            classList={{
+              'toast-success': toast.type === 'success',
+              'toast-error': toast.type === 'error',
+              'border-l-indigo-600': toast.type === 'info',
+            }}
+          >
+            <div class="flex-grow flex items-center gap-2">
+              <Switch>
+                <Match when={toast.type === 'success'}>
+                  <div class="flex items-center justify-center text-emerald-500 w-4 h-4 bg-emerald-55 rounded-full">
+                    <Check size={12} strokeWidth={3} />
+                  </div>
+                </Match>
+                <Match when={toast.type === 'error'}>
+                  <div class="flex items-center justify-center text-rose-500 w-4 h-4 bg-rose-50 rounded-full">
+                    <X size={12} strokeWidth={3} />
+                  </div>
+                </Match>
+                <Match when={toast.type === 'info'}>
+                  <div class="flex items-center justify-center text-indigo-500 w-4 h-4 bg-indigo-50 rounded-full">
+                    <Sparkles size={11} />
+                  </div>
+                </Match>
+              </Switch>
+              <span>{toast.message}</span>
+            </div>
+            <button 
+              onClick={() => setToasts(toasts().filter(t => t.id !== toast.id))} 
+              class="text-slate-300 hover:text-slate-600 transition-colors p-1"
+              aria-label="Close toast"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+      </For>
+    </div>
+  );
+
+  // ── MAIN CONTENT (CSR - only the page content area) ───────
+  const content = (
+    <Switch>
+      <Match when={screenId() === 'dashboard'}>
+        <DashboardPage
+          publishedPostsCount={publishedPostsCount}
+          totalComments={totalComments}
+          activePluginsCount={activePluginsCount}
+          totalPlugins={() => plugins().length}
+          byPostType={() => stats().byPostType ?? []}
+          draftTitle={draftTitle}
+          setDraftTitle={setDraftTitle}
+          draftContent={draftContent}
+          setDraftContent={setDraftContent}
+          handleSaveDraft={handleSaveDraft}
+          activities={activities}
+          addToast={addToast}
+          onOpenMediaUpload={() => setIsMediaUploadOpen(true)}
+        />
+      </Match>
+          <Match when={screenId() === 'posts'}>
+            <PostsPage
+              postSearch={postSearch}
+              setPostSearch={setPostSearch}
+              postCategoryFilter={postCategoryFilter}
+              setPostCategoryFilter={setPostCategoryFilter}
+              filteredPosts={filteredPosts}
+              togglePostStatus={togglePostStatus}
+              handleDeletePost={handleDeletePost}
+              setIsAddPostOpen={setIsAddPostOpen}
+              goTo={goTo}
+            />
+          </Match>
+          <Match when={screenId() === 'post-new' || screenId() === 'post'}>
+            <PostEditorPage screenId={screenId} postId={currentPostId} />
+          </Match>
+          <Match when={screenId() === 'edit-pages'}>
+            <PagesPage />
+          </Match>
+          <Match when={screenId() === 'themes'}>
+            <ThemesPage
+              themes={themes}
+              activeTheme={activeTheme}
+              activating={activatingTheme()}
+              onActivate={activateTheme}
+            />
+          </Match>
+          <Match when={screenId() === 'plugins'}>
+            <PluginsPage
+              pluginSearch={pluginSearch}
+              setPluginSearch={setPluginSearch}
+              pluginCategoryFilter={pluginCategoryFilter}
+              setPluginCategoryFilter={setPluginCategoryFilter}
+              filteredPlugins={filteredPlugins}
+              togglePlugin={togglePlugin}
+              updatePlugin={updatePlugin}
+              updatingPlugins={updatingPlugins}
+              mockInstallPlugin={mockInstallPlugin}
+            />
+          </Match>
+          <Match when={screenId() === 'settings'}>
+            <SettingsPage
+              siteTitle={siteTitle}
+              setSiteTitle={setSiteTitle}
+              siteTagline={siteTagline}
+              setSiteTagline={setSiteTagline}
+              siteUrl={siteUrl}
+              setSiteUrl={setSiteUrl}
+              adminEmail={adminEmail}
+              setAdminEmail={setAdminEmail}
+              membershipOpen={membershipOpen}
+              setMembershipOpen={setMembershipOpen}
+              defaultRole={defaultRole}
+              setDefaultRole={setDefaultRole}
+              permalinkStructure={permalinkStructure}
+              setPermalinkStructure={setPermalinkStructure}
+              saveSettings={saveSettings}
+            />
+          </Match>
+          <Match when={screenId() === 'options-writing'}>
+            <WritingSettingsPage
+              siteTitle={siteTitle}
+              setSiteTitle={setSiteTitle}
+              siteTagline={siteTagline}
+              setSiteTagline={setSiteTagline}
+            />
+          </Match>
+          <Match when={screenId() === 'options-reading'}>
+            <ReadingSettingsPage
+              siteTitle={siteTitle}
+              setSiteTitle={setSiteTitle}
+              siteTagline={siteTagline}
+              setSiteTagline={setSiteTagline}
+            />
+          </Match>
+          <Match when={screenId() === 'options-discussion'}>
+            <DiscussionSettingsPage
+              siteTitle={siteTitle}
+              setSiteTitle={setSiteTitle}
+              siteTagline={siteTagline}
+              setSiteTagline={setSiteTagline}
+            />
+          </Match>
+          <Match when={screenId() === 'options-media'}>
+            <MediaSettingsPage
+              siteTitle={siteTitle}
+              setSiteTitle={setSiteTitle}
+              siteTagline={siteTagline}
+              setSiteTagline={setSiteTagline}
+            />
+          </Match>
+          <Match when={screenId() === 'options-permalink'}>
+            <PermalinkSettingsPage
+              siteTitle={siteTitle}
+              setSiteTitle={setSiteTitle}
+              siteTagline={siteTagline}
+              setSiteTagline={setSiteTagline}
+            />
+          </Match>
+          <Match when={screenId() === 'options-privacy'}>
+            <PrivacySettingsPage
+              siteTitle={siteTitle}
+              setSiteTitle={setSiteTitle}
+              siteTagline={siteTagline}
+              setSiteTagline={setSiteTagline}
+            />
+          </Match>
+          <Match when={screenId() === 'upload' || screenId() === 'media-new'}>
+            <MediaPage onOpenUploadModal={() => setIsMediaUploadOpen(true)} />
+          </Match>
+          <Match when={screenId() === 'users' || screenId() === 'user-new' || screenId() === 'profile'}>
+            <UsersPage />
+          </Match>
+          <Match when={screenId() === 'edit-comments'}>
+            <CommentsPage />
+          </Match>
+          <Match when={screenId() === 'tools'}>
+            <ToolsPage />
+          </Match>
+          <Match when={screenId() === 'import'}>
+            <ImportPage />
+          </Match>
+          <Match when={screenId() === 'export'}>
+            <ExportPage />
+          </Match>
+          <Match when={screenId() === 'site-health'}>
+            <SiteHealthPage />
+          </Match>
+          <Match when={screenId() === 'site-health-info'}>
+            <SiteHealthInfoPage />
+          </Match>
+          <Match when={screenId() === 'customize'}>
+            <CustomizePage />
+          </Match>
+          <Match when={screenId() === 'widgets'}>
+            <WidgetsPage />
+          </Match>
+          <Match when={screenId() === 'nav-menus'}>
+            <NavMenusPage />
+          </Match>
+          <Match when={screenId() === 'theme-editor'}>
+            <ThemeEditorPage />
+          </Match>
+          <Match when={screenId() === 'user-edit'}>
+            <UserEditPage />
+          </Match>
+          <Match when={screenId() === 'plugin-install'}>
+            <PluginInstallPage />
+          </Match>
+          <Match when={screenId() === 'plugin-editor'}>
+            <PluginEditorPage />
+          </Match>
+          <Match when={true}>
+            <GenericPage screenId={screenId} />
+          </Match>
+        </Switch>
+      );
+
+      // ── ADD POST MODAL ────────────────────────────────────────
+  const addPostModal = (
+    <Show when={isAddPostOpen()}>
+      <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-100 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md border border-slate-200 shadow-2xl overflow-hidden animate-slideIn">
+          <div class="px-6 py-4 border-b border-slate-150 flex items-center justify-between bg-slate-50/50">
+            <span class="font-bold text-sm tracking-tight text-slate-800 flex items-center gap-1.5">
+              <Sparkles size={14} class="text-indigo-600" /> New Post
+            </span>
+            <button 
+              onClick={() => setIsAddPostOpen(false)} 
+              class="text-slate-400 hover:text-sla
+te-705 p-1 bg-slate-100 hover:bg-slate-200/55 rounded-full transition-colors cursor-pointer"
+              aria-label="Close dialog"
+            >
+              <X size={14} />
+            </button>
+          </div>
+          <form onSubmit={handleAddPost} class="p-6 space-y-4">
+            <div class="space-y-1.5">
+              <label for="post-title" class="text-xs font-bold text-slate-450 uppercase tracking-wider text-slate-500">
+                Post Title
+              </label>
+              <input
+                id="post-title"
+                type="text"
+                placeholder="e.g. Getting Started with Your Marketplace"
+                value={newPostTitle()}
+                onInput={(e) => setNewPostTitle(e.currentTarget.value)}
+                class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-lg px-4 py-2.5 outline-none transition-all focus:bg-white"
+                required
+              />
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="space-y-1.5">
+                <label for="post-cat" class="text-xs font-bold text-slate-450 uppercase tracking-wider text-slate-500">
+                  Category
+                </label>
+                <select
+                  id="post-cat"
+                  value={newPostCategory()}
+                  onChange={(e) => setNewPostCategory(e.target.value)}
+                  class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 hover:bg-slate-100 px-3 py-2.5 rounded-lg outline-none cursor-pointer transition-colors"
+                >
+                  <option value="Development">Development</option>
+                  <option value="Performance">Performance</option>
+                  <option value="E-Commerce">E-Commerce</option>
+                  <option value="Design">Design</option>
+                  <option value="Security">Security</option>
+                </select>
+              </div>
+              <div class="space-y-1.5">
+                <label for="post-status" class="text-xs font-bold text-slate-450 uppercase tracking-wider text-slate-500">
+                  Status
+                </label>
+                <select
+                  id="post-status"
+                  value={newPostStatus()}
+                  onChange={(e) => setNewPostStatus(e.target.value as 'Published' | 'Draft')}
+                  class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 hover:bg-slate-100 px-3 py-2.5 rounded-lg outline-none cursor-pointer transition-colors"
+                >
+                  <option value="Published">Publish Immediately</option>
+                  <option value="Draft">Save as Draft</option>
+                </select>
+              </div>
+            </div>
+            <div class="space-y-1.5">
+              <label for="post-author" class="text-xs font-bold text-slate-450 uppercase tracking-wider text-slate-500">
+                Author
+              </label>
+              <input
+                id="post-author"
+                type="text"
+                value={newPostAuthor()}
+                onInput={(e) => setNewPostAuthor(e.currentTarget.value)}
+                class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-lg px-4 py-2.5 outline-none transition-all focus:bg-white"
+                placeholder="admin"
+              />
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 mt-4 h-11">
+              <button
+                type="button"
+                onClick={() => setIsAddPostOpen(false)}
+                class="text-xs font-semibold px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                class="text-xs font-bold bg-[#3858e9] hover:bg-indigo-700 text-white px-5 py-2 rounded-lg transition-colors cursor-pointer"
+              >
+                Publish
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </Show>
+  );
+
+  // ── MEDIA UPLOAD MODAL ────────────────────────────────────
+  const mediaUploadModal = (
+    <Suspense fallback={null}>
+      <MediaUploadModal
+        isOpen={isMediaUploadOpen()}
+        onClose={() => setIsMediaUploadOpen(false)}
+        onUploadComplete={() => {}}
+      />
+    </Suspense>
+  );
+
   return (
     <div class="wp-admin-layout" data-screen-id={screenId()}>
-      
-      <div class="wp-toast-container">
-        <For each={toasts()}>
-          {(toast) => (
-            <div 
-              class="wp-toast transition-all"
-              classList={{
-                'toast-success': toast.type === 'success',
-                'toast-error': toast.type === 'error',
-                'border-l-indigo-600': toast.type === 'info',
-              }}
-            >
-              <div class="flex-grow flex items-center gap-2">
-                <Switch>
-                  <Match when={toast.type === 'success'}>
-                    <div class="flex items-center justify-center text-emerald-500 w-4 h-4 bg-emerald-55 rounded-full">
-                      <Check size={12} strokeWidth={3} />
-                    </div>
-                  </Match>
-                  <Match when={toast.type === 'error'}>
-                    <div class="flex items-center justify-center text-rose-500 w-4 h-4 bg-rose-50 rounded-full">
-                      <X size={12} strokeWidth={3} />
-                    </div>
-                  </Match>
-                  <Match when={toast.type === 'info'}>
-                    <div class="flex items-center justify-center text-indigo-500 w-4 h-4 bg-indigo-50 rounded-full">
-                      <Sparkles size={11} />
-                    </div>
-                  </Match>
-                </Switch>
-                <span>{toast.message}</span>
-              </div>
-              <button 
-                onClick={() => setToasts(toasts().filter(t => t.id !== toast.id))} 
-                class="text-slate-300 hover:text-slate-600 transition-colors p-1"
-                aria-label="Close toast"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          )}
-        </For>
-      </div>
-
-      <aside 
-        class={`wp-sidebar flex flex-col justify-between fixed lg:static top-0 bottom-0 left-0 transform lg:transform-none transition-transform duration-300 ${
-          isMobileOpen() ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        }`}
-      >
-        <div>
-          <div class="sidebar-header">
-            <div class="logo-icon w-9 h-9 rounded-lg flex items-center justify-center text-white font-extrabold text-[16px] tracking-tight">
-              P
-            </div>
-            <div class="flex flex-col">
-              <span class="font-bold text-sm tracking-tight text-white uppercase">PrestoWorld</span>
-              <span class="text-[10px] text-slate-500 font-bold font-mono">Admin Dashboard</span>
-            </div>
-            <button 
-              class="lg:hidden ml-auto text-slate-400 hover:text-white p-1"
-              onClick={() => setIsMobileOpen(false)}
-              aria-label="Close menu"
-            >
-              <X size={16} />
-            </button>
-          </div>
-
-            <nav class="sidebar-menu">
-            <For each={initialMenuSections}>
-              {(section) => {
-                const firstItem = section.items[0];
-                if (!firstItem) return null;
-                const parentIcon = () => resolveIcon(firstItem.icon || section.icon);
-                const parentScreenId = section.screenId || firstItem.screenId;
-                const hasChildren = section.items.length > 1;
-                const anyChildActive = () => section.items.some(item => screenId() === item.screenId);
-                const [expanded, setExpanded] = createSignal(anyChildActive());
-                const wrapperRef = (el: HTMLElement | null) => {
-                  if (!el || !hasChildren) return;
-                };
-
-                return (
-                  <div
-                    ref={wrapperRef}
-                    style={hasChildren ? { position: 'relative' } : undefined}
-                    onMouseEnter={() => hasChildren && setExpanded(true)}
-                    onMouseLeave={() => hasChildren && setExpanded(false)}
-                  >
-                    <button
-                      class={`menu-item w-full text-left ${hasChildren ? 'menu-parent' : ''} ${anyChildActive() ? 'active' : ''}`}
-                      onClick={() => goTo(parentScreenId)}
-                    >
-                      <span class="icon-wrapper">
-                        <parentIcon size={18} />
-                      </span>
-                      <span class="menu-parent-label">{section.title || firstItem.label}</span>
-                      <Show when={anyChildActive()}>
-                        <span class="active-indicator" />
-                      </Show>
-                      <Show when={hasChildren}>
-                        <span class="submenu-arrow" data-open={expanded()}>&#9662;</span>
-                      </Show>
-                    </button>
-                    <Show when={hasChildren}>
-                      <div class="submenu-items" data-show={expanded()}>
-                        <For each={section.items}>
-                          {(item) => {
-                            const Icon = resolveIcon(item.icon);
-                            const isChildActive = () => screenId() === item.screenId;
-                            return (
-                              <button
-                                class={`menu-item sub-menu-item w-full text-left ${isChildActive() ? 'active' : ''}`}
-                                onClick={() => goTo(item.screenId)}
-                              >
-                                <span class="icon-wrapper">
-                                  <Icon size={14} />
-                                </span>
-                                <span>{item.label}</span>
-                              </button>
-                            );
-                          }}
-                        </For>
-                      </div>
-                    </Show>
-                  </div>
-                );
-              }}
-            </For>
-          </nav>
-        </div>
-
-        <div class="p-4 border-t border-slate-800 m-3 bg-[#161616] rounded-xl flex items-center gap-3">
-          <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-[11px] font-mono text-indigo-400 font-bold border border-slate-600">
-            {initialUser.name.slice(0, 2).toUpperCase()}
-          </div>
-          <div class="flex-grow min-w-0">
-            <p class="text-xs font-semibold text-white truncate">{initialUser.name}</p>
-            <p class="text-[9px] text-slate-500 font-mono truncate capitalize">{initialUser.role}</p>
-          </div>
-          <div class="text-right">
-            <span class="inline-block w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
+      {toastsHtml}
+      <Show when={loading()} fallback={
+        <div class="flex items-center justify-center min-h-[400px]">
+          <div class="flex flex-col items-center gap-3">
+            <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+            <span class="text-xs font-mono font-bold text-slate-400 tracking-widest uppercase">Loading</span>
           </div>
         </div>
-      </aside>
-
-      <div class="wp-content-wrapper bg-[#f6f8fa]">
-        
-        <header class="wp-topbar bg-white px-6">
-          <div class="flex items-center gap-3">
-            <button 
-              class="lg:hidden text-slate-600 hover:text-indigo-600 p-1 bg-slate-100 hover:bg-slate-200/50 rounded-lg transition-colors cursor-pointer"
-              onClick={() => setIsMobileOpen(true)}
-              aria-label="Open menu"
-            >
-              <span class="block w-5 h-0.5 bg-current mb-1"></span>
-              <span class="block w-5 h-0.5 bg-current mb-1"></span>
-              <span class="block w-5 h-0.5 bg-current"></span>
-            </button>
-            
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-bold text-slate-800 tracking-tight hidden sm:inline-block">
-                {siteTitle()}
-              </span>
-              <a 
-                href={siteUrl()} 
-                target="_blank" 
-                class="flex items-center gap-1 text-[11px] font-mono text-indigo-600 hover:text-indigo-800 transition-colors bg-indigo-50/50 hover:bg-indigo-50 px-2 py-1 rounded-md border border-indigo-100 font-semibold"
-                referrerpolicy="no-referrer"
-              >
-                <Globe size={11} />
-                <span>Visit Site</span>
-                <ExternalLink size={9} />
-              </a>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-3 sm:gap-4">
-            <button
-              onClick={() => setIsMediaUploadOpen(true)}
-              class="flex items-center gap-1.5 text-indigo-600 hover:text-white bg-indigo-50 hover:bg-indigo-600 font-semibold text-xs tracking-tight px-3 py-2 rounded-lg transition-all cursor-pointer shadow-sm border border-indigo-100 hover:border-indigo-600"
-            >
-              <Upload size={13} strokeWidth={2.5} />
-              <span class="hidden sm:inline">Upload</span>
-            </button>
-
-            <For each={initialAdminBar.items}>
-              {(barItem) => {
-                const BarIcon = resolveIcon(barItem.icon);
-                const isNotif = barItem.type === 'notification';
-                return (
-                  <>
-                    <Show when={barItem.type === 'button'}>
-                      <button
-                        onClick={() => { if (barItem.id === 'new-post') goTo('post-new'); }}
-                        class="flex items-center gap-1.5 bg-slate-900 hover:bg-indigo-600 text-white font-semibold text-xs tracking-tight px-3 py-2 rounded-lg transition-colors cursor-pointer shadow-sm shadow-slate-200"
-                      >
-                        <BarIcon size={13} strokeWidth={2.5} />
-                        <span class="hidden sm:inline">{barItem.label}</span>
-                      </button>
-                    </Show>
-                    <Show when={isNotif}>
-                      <div class="h-4 w-px bg-slate-200"></div>
-                      <div class="flex items-center gap-3">
-                        <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer transition-colors border border-slate-150 relative">
-                          <BarIcon size={14} />
-                          <Show when={barItem.badge}>
-                            <span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 bg-indigo-650 rounded-full animate-ping"></span>
-                          </Show>
-                        </div>
-                      </div>
-                    </Show>
-                  </>
-                );
-              }}
-            </For>
-            <div class="h-5 w-px bg-slate-200"></div>
-            <div class="flex items-center gap-2 pl-1">
-              <div class="w-7 h-7 rounded-full bg-indigo-100 flex items-center justify-center text-[10px] font-bold text-indigo-700 uppercase border border-indigo-200">
-                {initialUser.name.slice(0, 2)}
-              </div>
-              <span class="hidden sm:inline text-xs font-semibold text-slate-700">{initialUser.name}</span>
-            </div>
-          </div>
-        </header>
-
-        <main class="wp-main-content" data-screen-id={screenId()}>
-          <Show when={loading()} fallback={
-            <Suspense fallback={
-              <div class="flex items-center justify-center min-h-[400px]">
-                <div class="flex flex-col items-center gap-3">
-                  <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-                  <span class="text-xs font-mono font-bold text-slate-400 tracking-widest uppercase">Loading</span>
-                </div>
-              </div>
-            }>
-            <Switch>
-              <Match when={screenId() === 'dashboard'}>
-                <DashboardPage
-                  publishedPostsCount={publishedPostsCount}
-                  totalComments={totalComments}
-                  activePluginsCount={activePluginsCount}
-                  totalPlugins={() => plugins().length}
-                  byPostType={() => stats().byPostType ?? []}
-                  draftTitle={draftTitle}
-                  setDraftTitle={setDraftTitle}
-                  draftContent={draftContent}
-                  setDraftContent={setDraftContent}
-                  handleSaveDraft={handleSaveDraft}
-                  activities={activities}
-                  addToast={addToast}
-                  onOpenMediaUpload={() => setIsMediaUploadOpen(true)}
-                />
-              </Match>
-
-              <Match when={screenId() === 'posts'}>
-                <PostsPage
-                  postSearch={postSearch}
-                  setPostSearch={setPostSearch}
-                  postCategoryFilter={postCategoryFilter}
-                  setPostCategoryFilter={setPostCategoryFilter}
-                  filteredPosts={filteredPosts}
-                  togglePostStatus={togglePostStatus}
-                  handleDeletePost={handleDeletePost}
-                  setIsAddPostOpen={setIsAddPostOpen}
-                  goTo={goTo}
-                />
-              </Match>
-
-              <Match when={screenId() === 'post-new' || screenId() === 'post'}>
-                <PostEditorPage screenId={screenId} postId={currentPostId} />
-              </Match>
-
-              <Match when={screenId() === 'edit-pages'}>
-                <PagesPage />
-              </Match>
-
-              <Match when={screenId() === 'themes'}>
-                <ThemesPage
-                  themes={themes}
-                  activeTheme={activeTheme}
-                  activating={activatingTheme()}
-                  onActivate={activateTheme}
-                />
-              </Match>
-
-              <Match when={screenId() === 'plugins'}>
-                <PluginsPage
-                  pluginSearch={pluginSearch}
-                  setPluginSearch={setPluginSearch}
-                  pluginCategoryFilter={pluginCategoryFilter}
-                  setPluginCategoryFilter={setPluginCategoryFilter}
-                  filteredPlugins={filteredPlugins}
-                  togglePlugin={togglePlugin}
-                  updatePlugin={updatePlugin}
-                  updatingPlugins={updatingPlugins}
-                  mockInstallPlugin={mockInstallPlugin}
-                />
-              </Match>
-
-              <Match when={screenId() === 'settings'}>
-                <SettingsPage
-                  siteTitle={siteTitle}
-                  setSiteTitle={setSiteTitle}
-                  siteTagline={siteTagline}
-                  setSiteTagline={setSiteTagline}
-                  siteUrl={siteUrl}
-                  setSiteUrl={setSiteUrl}
-                  adminEmail={adminEmail}
-                  setAdminEmail={setAdminEmail}
-                  membershipOpen={membershipOpen}
-                  setMembershipOpen={setMembershipOpen}
-                  defaultRole={defaultRole}
-                  setDefaultRole={setDefaultRole}
-                  permalinkStructure={permalinkStructure}
-                  setPermalinkStructure={setPermalinkStructure}
-                  saveSettings={saveSettings}
-                />
-              </Match>
-              <Match when={screenId() === 'options-writing'}>
-                <WritingSettingsPage
-                  siteTitle={siteTitle}
-                  setSiteTitle={setSiteTitle}
-                  siteTagline={siteTagline}
-                  setSiteTagline={setSiteTagline}
-                />
-              </Match>
-              <Match when={screenId() === 'options-reading'}>
-                <ReadingSettingsPage
-                  siteTitle={siteTitle}
-                  setSiteTitle={setSiteTitle}
-                  siteTagline={siteTagline}
-                  setSiteTagline={setSiteTagline}
-                />
-              </Match>
-              <Match when={screenId() === 'options-discussion'}>
-                <DiscussionSettingsPage
-                  siteTitle={siteTitle}
-                  setSiteTitle={setSiteTitle}
-                  siteTagline={siteTagline}
-                  setSiteTagline={setSiteTagline}
-                />
-              </Match>
-              <Match when={screenId() === 'options-media'}>
-                <MediaSettingsPage
-                  siteTitle={siteTitle}
-                  setSiteTitle={siteTitle}
-                  siteTagline={siteTagline}
-                  setSiteTagline={siteTagline}
-                />
-              </Match>
-              <Match when={screenId() === 'options-permalink'}>
-                <PermalinkSettingsPage
-                  siteTitle={siteTitle}
-                  setSiteTitle={setSiteTitle}
-                  siteTagline={siteTagline}
-                  setSiteTagline={setSiteTagline}
-                />
-              </Match>
-              <Match when={screenId() === 'options-privacy'}>
-                <PrivacySettingsPage
-                  siteTitle={siteTitle}
-                  setSiteTitle={setSiteTitle}
-                  siteTagline={siteTagline}
-                  setSiteTagline={setSiteTagline}
-                />
-              </Match>
-
-              <Match when={screenId() === 'upload' || screenId() === 'media-new'}>
-                <MediaPage onOpenUploadModal={() => setIsMediaUploadOpen(true)} />
-              </Match>
-
-              <Match when={screenId() === 'users' || screenId() === 'user-new' || screenId() === 'profile'}>
-                <UsersPage />
-              </Match>
-
-              <Match when={screenId() === 'edit-comments'}>
-                <CommentsPage />
-              </Match>
-
-              <Match when={screenId() === 'tools'}>
-                <ToolsPage />
-              </Match>
-              <Match when={screenId() === 'import'}>
-                <ImportPage />
-              </Match>
-              <Match when={screenId() === 'export'}>
-                <ExportPage />
-              </Match>
-              <Match when={screenId() === 'site-health'}>
-                <SiteHealthPage />
-              </Match>
-              <Match when={screenId() === 'site-health-info'}>
-                <SiteHealthInfoPage />
-              </Match>
-
-              <Match when={screenId() === 'customize'}>
-                <CustomizePage />
-              </Match>
-              <Match when={screenId() === 'widgets'}>
-                <WidgetsPage />
-              </Match>
-              <Match when={screenId() === 'nav-menus'}>
-                <NavMenusPage />
-              </Match>
-              <Match when={screenId() === 'theme-editor'}>
-                <ThemeEditorPage />
-              </Match>
-              <Match when={screenId() === 'user-edit'}>
-                <UserEditPage />
-              </Match>
-              <Match when={screenId() === 'plugin-install'}>
-                <PluginInstallPage />
-              </Match>
-              <Match when={screenId() === 'plugin-editor'}>
-                <PluginEditorPage />
-              </Match>
-
-              <Match when={true}>
-                <GenericPage screenId={screenId} />
-              </Match>            </Switch>
-            </Suspense>
-          }>
-            <div class="flex items-center justify-center min-h-[400px]">
-              <div class="flex flex-col items-center gap-3">
-                <div class="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-                <span class="text-xs font-mono font-bold text-slate-400 tracking-widest uppercase">Loading</span>
-              </div>
-            </div>
-          </Show>
-        </main>
-
-        <footer class="mt-auto px-6 py-4 bg-white border-t border-slate-200 text-center text-[10px] uppercase tracking-[0.2em] font-mono text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>&copy; PrestoWorld &bull; 2026</span>
-          <span class="normal-case leading-none tracking-normal font-sans font-medium text-[11px]">Powered by SolidJS</span>
-        </footer>
-
-      </div>
-
-      <Show when={isAddPostOpen()}>
-        <div class="fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] z-100 flex items-center justify-center p-4">
-          <div class="bg-white rounded-2xl w-full max-w-md border border-slate-200 shadow-2xl overflow-hidden animate-slideIn">
-            
-            <div class="px-6 py-4 border-b border-slate-150 flex items-center justify-between bg-slate-50/50">
-              <span class="font-bold text-sm tracking-tight text-slate-800 flex items-center gap-1.5">
-                <Sparkles size={14} class="text-indigo-600" /> New Post
-              </span>
-              <button 
-                onClick={() => setIsAddPostOpen(false)} 
-                class="text-slate-400 hover:text-slate-705 p-1 bg-slate-100 hover:bg-slate-200/55 rounded-full transition-colors cursor-pointer"
-                aria-label="Close dialog"
-              >
-                <X size={14} />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddPost} class="p-6 space-y-4">
-              
-              <div class="space-y-1.5">
-                <label for="post-title" class="text-xs font-bold text-slate-450 uppercase tracking-wider text-slate-500">
-                  Post Title
-                </label>
-                <input
-                  id="post-title"
-                  type="text"
-                  placeholder="e.g. Getting Started with Your Marketplace"
-                  value={newPostTitle()}
-                  onInput={(e) => setNewPostTitle(e.currentTarget.value)}
-                  class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-lg px-4 py-2.5 outline-none transition-all focus:bg-white"
-                  required
-                />
-              </div>
-
-              <div class="grid grid-cols-2 gap-4">
-                <div class="space-y-1.5">
-                  <label for="post-cat" class="text-xs font-bold text-slate-450 uppercase tracking-wider text-slate-500">
-                    Category
-                  </label>
-                  <select
-                    id="post-cat"
-                    value={newPostCategory()}
-                    onChange={(e) => setNewPostCategory(e.target.value)}
-                    class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 hover:bg-slate-100 px-3 py-2.5 rounded-lg outline-none cursor-pointer transition-colors"
-                  >
-                    <option value="Development">Development</option>
-                    <option value="Performance">Performance</option>
-                    <option value="E-Commerce">E-Commerce</option>
-                    <option value="Design">Design</option>
-                    <option value="Security">Security</option>
-                  </select>
-                </div>
-
-                <div class="space-y-1.5">
-                  <label for="post-status" class="text-xs font-bold text-slate-450 uppercase tracking-wider text-slate-500">
-                    Status
-                  </label>
-                  <select
-                    id="post-status"
-                    value={newPostStatus()}
-                    onChange={(e) => setNewPostStatus(e.target.value as 'Published' | 'Draft')}
-                    class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 hover:bg-slate-100 px-3 py-2.5 rounded-lg outline-none cursor-pointer transition-colors"
-                  >
-                    <option value="Published">Publish Immediately</option>
-                    <option value="Draft">Save as Draft</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="space-y-1.5">
-                <label for="post-author" class="text-xs font-bold text-slate-450 uppercase tracking-wider text-slate-500">
-                  Author
-                </label>
-                <input
-                  id="post-author"
-                  type="text"
-                  value={newPostAuthor()}
-                  onInput={(e) => setNewPostAuthor(e.currentTarget.value)}
-                  class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-lg px-4 py-2.5 outline-none transition-all focus:bg-white"
-                  placeholder="admin"
-                />
-              </div>
-
-              <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 mt-4 h-11">
-                <button
-                  type="button"
-                  onClick={() => setIsAddPostOpen(false)}
-                  class="text-xs font-semibold px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  class="text-xs font-bold bg-[#3858e9] hover:bg-indigo-700 text-white px-5 py-2 rounded-lg transition-colors cursor-pointer"
-                >
-                  Publish
-                </button>
-              </div>
-
-            </form>
-
-          </div>
-        </div>
+      }>
+        {content}
       </Show>
-
-      <Suspense fallback={null}>
-        <MediaUploadModal
-          isOpen={isMediaUploadOpen()}
-          onClose={() => setIsMediaUploadOpen(false)}
-          onUploadComplete={() => {
-            // Force media page refresh by navigating through hash
-          }}
-        />
-      </Suspense>
-
+      {addPostModal}
+      {mediaUploadModal}
     </div>
   );
 }

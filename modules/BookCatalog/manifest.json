@@ -14,11 +14,17 @@
         "Migrations/001_book_catalog_tables.php"
     ],
     "dependencies": {
-        "ecommerce": "^1.0.0"
+        "ecommerce": "^1.0.0",
+        "headless-cms": "^1.0.0"
     },
     "autoload": {
         "psr-4": {
             "PrestoWorld\\Modules\\BookCatalog\\": "."
+        }
+    },
+    "headless": {
+        "providers": {
+            "book-catalog": "PrestoWorld\\Modules\\BookCatalog\\Headless\\BookCatalogProvider"
         }
     }
 }
