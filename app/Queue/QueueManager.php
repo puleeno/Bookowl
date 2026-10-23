@@ -17,7 +17,7 @@ class QueueManager extends BaseQueueManager
     {
         return new DatabaseQueue(
             connection: $config['connection'] ?? 'presto',
-            table: $config['table'] ?? 'pw_jobs',
+            table: $config['table'] ?? 'jobs',
             queue: $config['queue'] ?? 'default',
             retryAfter: $config['retry_after'] ?? 90,
             afterCommit: $config['after_commit'] ?? false,

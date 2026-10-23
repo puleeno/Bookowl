@@ -125,16 +125,80 @@ php presto queue:work [connection] [options]
 ```
 
 **Arguments:**
-- `connection` — Tên queue connection (mặc định: `default`)
+- `connection` — Tên queue connection (mặc định: lấy từ `QUEUE_CONNECTION` trong `.env`)
 
 **Options:**
-- `--queue` — Queue để listen (mặc định: `default`)
+- `--queue` — Queue để listen (mặc định: lấy từ `queue` trong config của connection)
 - `--sleep` — Giây chờ khi không có job (mặc định: `3`)
 - `--max-tries` — Số lần thử tối đa cho mỗi job (`0` = không giới hạn)
 - `--backoff` — Giây chờ trước khi retry (mặc định: `0`)
 - `--timeout` — Số giây tối đa cho một child process (mặc định: `60`)
 - `--memory` — Giới hạn bộ nhớ (MB) (mặc định: `128`)
 - `--rest` — Giây chờ trước khi restart worker (mặc định: `0`)
+
+### Chuyển đổi queue driver
+
+Không cần sửa code khi đổi driver. Chọn connection mặc định bằng `.env`:
+
+```bash
+QUEUE_CONNECTION=database   # hoặc redis, sync, null
+QUEUE_NAME=sync
+```
+
+Worker không cần truyền connection/queue; nó đọc từ config:
+
+```bash
+php witals queue:work
+# tương đương: queue:work <QUEUE_CONNECTION> --queue=<queue của connection>
+```
+
+Config connection có thể trỏ thẳng tới một class driver:
+
+```php
+'connections' => [
+    'sqs' => [
+        'driver' => App\Queue\SqsQueue::class,
+        'queue' => 'sync',
+        'region' => 'ap-southeast-1',
+    ],
+],
+```
+
+Hoặc đăng ký alias cho driver của bạn trong service provider:
+
+```php
+$manager = $app->make(Witals\Framework\Queue\QueueManager::class);
+
+$manager->extend('sqs', fn (array $config) => new App\Queue\SqsQueue(
+    region: $config['region'],
+    queue: $config['queue'],
+));
+
+$manager->extendFailedJobProvider('custom', fn (array $config) => new App\Queue\CustomFailedJobs());
+```
+
+Connection cũng hỗ trợ `factory` để kiểm soát toàn bộ việc khởi tạo:
+
+```php
+'connections' => [
+    'custom' => [
+        'driver'    => 'custom',
+        'factory'   => [App\Queue\CustomDriverFactory::class, 'create'],
+        'queue'     => 'sync',
+    ],
+],
+```
+
+Driver class có thể dùng một trong các cách sau:
+
+- Bind trong container (khuyến nghị cho driver có nhiều dependency).
+- `public static function fromConfig(array $config, QueueManager $manager): self`.
+- Constructor nhận `array $config`.
+- Constructor nhận named arguments khớp key trong config.
+
+Redis dùng `client` (object/callable/class) nếu có; nếu không sẽ tự dùng
+`ext-redis` hoặc `predis/predis` với `REDIS_HOST`, `REDIS_PORT`,
+`REDIS_PASSWORD`, `REDIS_DB`, `REDIS_TIMEOUT`, `REDIS_PERSISTENT`.
 
 ### `queue:failed`
 Liệt kê tất cả failed jobs.

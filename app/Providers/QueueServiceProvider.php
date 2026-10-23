@@ -6,7 +6,6 @@ namespace App\Providers;
 
 use App\Queue\DatabaseFailedJobProvider;
 use App\Queue\QueueManager;
-use Witals\Framework\Queue\Contracts\FailedJobProviderInterface;
 use Witals\Framework\Queue\QueueManager as BaseQueueManager;
 use Witals\Framework\Queue\QueueServiceProvider as BaseQueueServiceProvider;
 
@@ -23,12 +22,22 @@ class QueueServiceProvider extends BaseQueueServiceProvider
             $config = (array) $app->config('queue', $this->getDefaultConfig());
 
             $manager = new QueueManager($config);
+            $manager->setContainer($app);
+
+            // Bookowl's database driver patches cycle/database 2.x API
+            // compatibility, so replace the framework's built-in provider.
+            $manager->extendFailedJobProvider('database', static fn (array $failedConfig) => new DatabaseFailedJobProvider(
+                connection: $failedConfig['connection'] ?? 'presto',
+                table: $failedConfig['table'] ?? 'failed_jobs',
+            ));
 
             if ($app->has(\Psr\Log\LoggerInterface::class)) {
                 $manager->setLogger($app->make(\Psr\Log\LoggerInterface::class));
             }
 
-            $manager->setFailedJobProvider($this->resolveFailedJobProvider($config));
+            $manager->setFailedJobProvider(
+                $manager->createFailedJobProvider($config['failed'] ?? null)
+            );
 
             return $manager;
         };
@@ -38,19 +47,4 @@ class QueueServiceProvider extends BaseQueueServiceProvider
         $this->app->alias(BaseQueueManager::class, 'queue');
     }
 
-    protected function resolveFailedJobProvider(array $config): ?FailedJobProviderInterface
-    {
-        $driver = $config['failed'] ?? null;
-        if ($driver === null) {
-            return null;
-        }
-
-        return match ($driver['driver'] ?? 'database') {
-            'database' => new DatabaseFailedJobProvider(
-                connection: $driver['connection'] ?? 'presto',
-                table: $driver['table'] ?? 'pw_failed_jobs',
-            ),
-            default => null,
-        };
-    }
 }
