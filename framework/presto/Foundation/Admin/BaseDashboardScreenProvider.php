@@ -36,7 +36,7 @@ abstract class BaseDashboardScreenProvider implements DashboardScreenProviderInt
         $definitions = $this->getScreenDefinitions();
 
         foreach ($definitions as $id => $def) {
-            $screens[$id] = new Screen(
+            $screen = new Screen(
                 id: $id,
                 title: $def['title'],
                 icon: $def['icon'] ?? 'Circle',
@@ -44,7 +44,10 @@ abstract class BaseDashboardScreenProvider implements DashboardScreenProviderInt
                 component: $def['component'] ?? null,
                 source: 'module',
                 settings: $def['settings'] ?? [],
+                permission: $def['permission'] ?? null,
             );
+
+            $screens[$id] = $screen;
         }
 
         return $screens;

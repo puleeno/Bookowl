@@ -12,6 +12,7 @@ use PrestoWorld\Admin\SkinManager;
 use PrestoWorld\Contracts\Admin\Menu\MenuContextRepository;
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenRegistryInterface;
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardWidgetRepository;
+use PrestoWorld\AccessControl\AccessControlManager;
 use PrestoWorld\Admin\ScreenOptions\ScreenOption;
 use PrestoWorld\Admin\ScreenOptions\ScreenOptionsContext;
 use PrestoWorld\Admin\AdminBar\AdminBarItem;
@@ -35,6 +36,7 @@ class SpaController
         protected DashboardWidgetRepository $widgets,
         protected DashboardScreenRegistryInterface $screens,
         protected ?AuthContextInterface $auth = null,
+        protected ?AccessControlManager $access = null,
     ) {}
 
     protected const WP_SCREEN_MAP = [
@@ -195,7 +197,7 @@ class SpaController
             $html .= '  <div id="root"></div>' . "\n";
 
             // Inject initial state (screen resolved from the route)
-            $initialState = $this->getNewDashboardInitialState($screen, $request->path());
+            $initialState = $this->getNewDashboardInitialState($request, $screen, $request->path());
             $html .= '  <script>window.__INITIAL_DASHBOARD_STATE__ = ' . json_encode($initialState, JSON_UNESCAPED_UNICODE) . ';</script>' . "\n";
 
             // Inject JS files (entry only — lazy chunks load on demand)
@@ -283,7 +285,7 @@ class SpaController
         return [$cssFiles, $jsFiles];
     }
 
-    protected function getNewDashboardInitialState(?string $screenId = null, ?string $path = null): array
+    protected function getNewDashboardInitialState(Request $request, ?string $screenId = null, ?string $path = null): array
     {
         $menuSections = $this->buildMenuSections();
         $screens = $this->buildScreens($menuSections);
@@ -296,8 +298,19 @@ class SpaController
             'events-news'  => 'EventsNews',
         ];
 
+        $subject = $this->resolveSubject($request);
+
         $widgets = [];
         foreach ($this->widgets->getWidgets() as $widget) {
+            // Widget permission is stored in props['permission'] or via getProps()
+            $widgetPermission = $widget->getProps()['permission'] ?? null;
+            if ($widgetPermission !== null && $this->access !== null) {
+                $result = $this->access->can($subject, $widgetPermission);
+                if (!$result['allowed']) {
+                    continue;
+                }
+            }
+
             $id = $widget->getId();
             $component = $newWidgetComponents[$id] ?? '';
 
@@ -405,6 +418,28 @@ class SpaController
         return 'dashboard';
     }
 
+    protected function resolveSubject(Request $request): string
+    {
+        if ($this->auth !== null) {
+            $user = $this->auth->user();
+            if ($user !== null && method_exists($user, 'getId')) {
+                return (string) $user->getId();
+            }
+        }
+
+        $auth = $request->getAttribute('auth.user');
+        if (is_array($auth) && isset($auth['id']) && is_string($auth['id'])) {
+            return $auth['id'];
+        }
+
+        $id = $request->header('X-User-Id');
+        if (is_string($id)) {
+            return $id;
+        }
+
+        return 'anonymous';
+    }
+
     public function adminAjax(Request $request): Response
     {
         $action = $request->query('action', $request->post('action', ''));
@@ -417,7 +452,7 @@ class SpaController
 
     public function initialState(Request $request): Response
     {
-        return Response::json($this->getNewDashboardInitialState());
+        return Response::json($this->getNewDashboardInitialState($request));
     }
 
     public function menu(Request $request): Response
@@ -457,8 +492,18 @@ class SpaController
     {
         $this->dispatchAdminHooks();
 
+        $subject = $this->resolveSubject($request);
+
         $screens = [];
         foreach ($this->screens->getScreens() as $screen) {
+            $permission = $screen->getPermission();
+            if ($permission !== null && $this->access !== null) {
+                $result = $this->access->can($subject, $permission);
+                if (!$result['allowed']) {
+                    continue;
+                }
+            }
+
             $screenData = $screen->toArray();
             // Same module-asset URL as buildScreens() so the SPA can lazy-load
             // module-owned screens from /api/admin/dashboard/screens too.

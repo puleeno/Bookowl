@@ -10,6 +10,7 @@ interface ScreenInterface
     public function getTitle(): string;
     public function getParent(): ?string;
     public function getCapability(): ?string;
+    public function getPermission(): ?string;
     public function getIcon(): ?string;
     public function getPosition(): int;
 
