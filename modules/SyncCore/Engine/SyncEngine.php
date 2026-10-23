@@ -196,11 +196,22 @@ final class SyncEngine
 
             if ($observer->cancelled()) {
                 $this->jobs->finish($jobId, SyncStatus::CANCELLED, 'Đã huỷ bởi người dùng');
+            } elseif ($totals['failed'] > 0 && $totals['succeeded'] === 0) {
+                $this->jobs->finish(
+                    $jobId,
+                    SyncStatus::FAILED,
+                    sprintf('Đồng bộ thất bại: %d lỗi, 0 bản ghi thành công.', $totals['failed']),
+                );
             } else {
                 $this->jobs->finish(
                     $jobId,
                     SyncStatus::COMPLETED,
-                    sprintf('Đồng bộ xong: %d bản ghi.', $count),
+                    sprintf(
+                        'Đồng bộ xong: %d thành công, %d lỗi, %d bỏ qua.',
+                        $totals['succeeded'],
+                        $totals['failed'],
+                        $totals['skipped'],
+                    ),
                 );
             }
 

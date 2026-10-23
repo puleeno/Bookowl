@@ -13,7 +13,7 @@ use DateTimeInterface;
 use DateInterval;
 use Throwable;
 
-class DatabaseQueue implements QueueInterface
+class DatabaseQueue extends \Witals\Framework\Queue\Drivers\DatabaseQueue implements QueueInterface
 {
     protected string $connectionName;
 
@@ -37,6 +37,7 @@ class DatabaseQueue implements QueueInterface
         bool $afterCommit = false,
     ) {
         $this->connection = $connection;
+        $this->connectionName = $connection;
         $this->table = $table;
         $this->queue = $queue;
         $this->retryAfter = $retryAfter;
@@ -123,53 +124,49 @@ class DatabaseQueue implements QueueInterface
         $this->releaseReservedJobs($queue);
 
         $job = $this->getDatabase()
-            ->select()
+            ->select('*')
             ->from($this->table)
             ->where('queue', $queue)
             ->andWhere('reserved_at', 'is', null)
             ->andWhere('available_at', '<=', time())
             ->orderBy('id', 'asc')
             ->limit(1)
-            ->fetchOne();
+            ->run()
+            ->fetch();
 
-        return $job !== false ? $job : null;
+        return $job === false ? null : (object) $job;
     }
 
     protected function releaseReservedJobs(string $queue): void
     {
         $expired = time() - $this->retryAfter;
+        $db = $this->getDatabase();
 
-        $this->getDatabase()
-            ->update($this->table, [
-                'reserved_at' => null,
-            ])
+        $rows = $db->select('id')->from($this->table)
             ->where('queue', $queue)
-            ->andWhere('reserved_at', '<=', $expired)
-            ->run();
+            ->where('reserved_at', '<=', $expired)
+            ->run()->fetchAll();
+
+        foreach ($rows as $row) {
+            $db->update($this->table, ['reserved_at' => null], ['id' => (int) ((array) $row)['id']])->run();
+        }
     }
 
     protected function markJobAsReserved(string|int $id): void
     {
-        $this->getDatabase()
-            ->update($this->table, [
-                'reserved_at' => time(),
-                'attempts' => $this->getDatabase()
-                    ->select()
-                    ->from($this->table)
-                    ->where('id', $id)
-                    ->fetchColumn('attempts') + 1,
-            ])
-            ->where('id', $id)
-            ->run();
+        $db = $this->getDatabase();
+        $row = $db->select('attempts')->from($this->table)->where('id', $id)->run()->fetch();
+        $attempts = (int) (((array) $row)['attempts'] ?? 0) + 1;
+
+        $db->update($this->table, [
+            'reserved_at' => time(),
+            'attempts' => $attempts,
+        ], ['id' => $id])->run();
     }
 
     public function deleteReserved(string|int $id): void
     {
-        $this->getDatabase()
-            ->delete()
-            ->from($this->table)
-            ->where('id', $id)
-            ->run();
+        $this->getDatabase()->delete($this->table, ['id' => $id])->run();
     }
 
     public function releaseReserved(string|int $id, int $delay = 0): void
@@ -180,8 +177,7 @@ class DatabaseQueue implements QueueInterface
             ->update($this->table, [
                 'reserved_at' => null,
                 'available_at' => $availableAt,
-            ])
-            ->where('id', $id)
+            ], ['id' => $id])
             ->run();
     }
 

@@ -762,7 +762,23 @@ class SpaController
                 }
 
                 $screenId = $group['screenId'] ?? $group['id'] ?? '';
-                $subsystems[] = [
+                $items = [];
+                foreach ($group['items'] ?? [] as $child) {
+                    $childScreenId = $child['screenId'] ?? $child['id'] ?? '';
+                    $items[] = [
+                        'id' => $child['id'] ?? $childScreenId,
+                        'label' => $child['label'] ?? '',
+                        'icon' => $child['icon'] ?? null,
+                        'url' => $child['url'] ?? '',
+                        'screenId' => $childScreenId,
+                        'priority' => $child['priority'] ?? 10,
+                    ];
+                }
+                if ($items !== []) {
+                    usort($items, fn(array $a, array $b) => ($a['priority'] ?? 10) <=> ($b['priority'] ?? 10));
+                }
+
+                $entry = [
                     'id' => $screenId,
                     'label' => $group['label'] ?? '',
                     'subLabel' => $attributes['subLabel'] ?? '',
@@ -771,6 +787,10 @@ class SpaController
                     'priority' => $group['priority'] ?? 10,
                     'section' => $section['id'] ?? '',
                 ];
+                if ($items !== []) {
+                    $entry['items'] = $items;
+                }
+                $subsystems[] = $entry;
             }
         }
 

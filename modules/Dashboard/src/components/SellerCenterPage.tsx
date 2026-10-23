@@ -88,6 +88,11 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
         label: sub.label,
         subLabel: sub.subLabel ?? '',
         icon: resolveSubsystemIcon(sub.icon),
+        items: (sub.items ?? []).map((child) => ({
+          id: child.screenId ?? child.id,
+          label: child.label,
+          icon: resolveSubsystemIcon(child.icon),
+        })),
       })),
     [initialState.subsystems],
   );

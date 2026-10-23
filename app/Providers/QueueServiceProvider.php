@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use Witals\Framework\Queue\QueueManager;
+use App\Queue\DatabaseFailedJobProvider;
+use App\Queue\QueueManager;
+use Witals\Framework\Queue\Contracts\FailedJobProviderInterface;
+use Witals\Framework\Queue\QueueManager as BaseQueueManager;
 use Witals\Framework\Queue\QueueServiceProvider as BaseQueueServiceProvider;
 
 /**
@@ -16,7 +19,7 @@ class QueueServiceProvider extends BaseQueueServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(QueueManager::class, function ($app) {
+        $factory = function ($app) {
             $config = (array) $app->config('queue', $this->getDefaultConfig());
 
             $manager = new QueueManager($config);
@@ -28,8 +31,26 @@ class QueueServiceProvider extends BaseQueueServiceProvider
             $manager->setFailedJobProvider($this->resolveFailedJobProvider($config));
 
             return $manager;
-        });
+        };
 
-        $this->app->alias(QueueManager::class, 'queue');
+        $this->app->singleton(BaseQueueManager::class, $factory);
+        $this->app->singleton(QueueManager::class, fn ($app) => $app->make(BaseQueueManager::class));
+        $this->app->alias(BaseQueueManager::class, 'queue');
+    }
+
+    protected function resolveFailedJobProvider(array $config): ?FailedJobProviderInterface
+    {
+        $driver = $config['failed'] ?? null;
+        if ($driver === null) {
+            return null;
+        }
+
+        return match ($driver['driver'] ?? 'database') {
+            'database' => new DatabaseFailedJobProvider(
+                connection: $driver['connection'] ?? 'presto',
+                table: $driver['table'] ?? 'pw_failed_jobs',
+            ),
+            default => null,
+        };
     }
 }

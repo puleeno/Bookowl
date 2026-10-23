@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+$tablePrefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+
 return [
     /*
      * Default queue connection. Sync jobs are pushed onto the database queue
@@ -23,7 +25,7 @@ return [
         'database' => [
             'driver' => 'database',
             'connection' => 'presto',
-            'table' => 'pw_jobs',
+            'table' => $tablePrefix . 'jobs',
             'queue' => 'sync',
             'retry_after' => (int) (getenv('QUEUE_RETRY_AFTER') ?: 1800),
             'after_commit' => false,
@@ -40,6 +42,6 @@ return [
     'failed' => [
         'driver' => 'database',
         'connection' => 'presto',
-        'table' => 'pw_failed_jobs',
+        'table' => $tablePrefix . 'failed_jobs',
     ],
 ];

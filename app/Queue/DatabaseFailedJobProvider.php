@@ -41,16 +41,14 @@ class DatabaseFailedJobProvider implements FailedJobProviderInterface
     {
         $db = $this->db();
 
-        return iterator_to_array(
-            $db->select()->from($this->table)->orderBy('id', 'desc')->getIterator()
-        );
+        return $db->select('*')->from($this->table)->orderBy('id', 'desc')->run()->fetchAll();
     }
 
     public function find(string $id): ?array
     {
         $db = $this->db();
 
-        $row = $db->select()->from($this->table)->where('id', (int) $id)->fetchOne();
+        $row = $db->select()->from($this->table)->where('id', (int) $id)->run()->fetch();
 
         return $row !== false ? (array) $row : null;
     }
@@ -59,7 +57,7 @@ class DatabaseFailedJobProvider implements FailedJobProviderInterface
     {
         $db = $this->db();
 
-        $deleted = $db->delete()->from($this->table)->where('id', (int) $id)->run();
+        $deleted = $db->delete($this->table, ['id' => (int) $id])->run();
 
         return $deleted > 0;
     }
@@ -68,7 +66,7 @@ class DatabaseFailedJobProvider implements FailedJobProviderInterface
     {
         $db = $this->db();
 
-        return $db->delete()->from($this->table)->run();
+        return $db->delete($this->table, [])->run();
     }
 
     protected function db(): DatabaseInterface

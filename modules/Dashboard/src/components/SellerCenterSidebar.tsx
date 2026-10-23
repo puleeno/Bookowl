@@ -37,6 +37,7 @@ interface NavItem {
   label: string;
   subLabel: string;
   icon: React.ComponentType<{ className?: string }>;
+  items?: { id: string; label: string; icon: React.ComponentType<{ className?: string }> }[];
 }
 
 interface CoreItem {
@@ -103,7 +104,10 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
   mobileMoreClick,
 }) => {
   const [flyout, setFlyout] = React.useState<{ id: string; top: number; left: number } | null>(null);
+  const [expandedNav, setExpandedNav] = React.useState<Record<string, boolean>>({});
   const closeTimer = React.useRef<number | null>(null);
+  const toggleNav = (id: string) =>
+    setExpandedNav((prev) => ({ ...prev, [id]: !(prev[id] ?? false) }));
   const overflowActive = navItems.slice(4).some((item) => isTabActive(item.id));
 
   const menuSections = React.useMemo(() => {
@@ -208,33 +212,52 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
 
             <div className="grid grid-cols-1 gap-2">
               {navItems.map((item) => {
-                const isCurrent = isTabActive(item.id);
+                const isCurrent = isTabActive(item.id) || (item.items ?? []).some((child) => isTabActive(child.id));
                 return (
-                  <button
-                    key={item.id}
-                    onClick={() => mobileMoreClick(item.id)}
-                    className={`flex items-center gap-3 p-3 rounded-2xl border text-left text-xs font-bold transition-all cursor-pointer ${
-                      isCurrent
-                        ? 'bg-blue-50 border-blue-300 text-blue-700 shadow-2xs ring-1 ring-blue-500/20'
-                        : 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 text-slate-700'
-                    }`}
-                  >
-                    <div
-                      className={`p-2 rounded-xl ${
-                        isCurrent ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 shadow-2xs'
+                  <div key={item.id} className="space-y-1">
+                    <button
+                      onClick={() => mobileMoreClick(item.id)}
+                      className={`w-full flex items-center gap-3 p-3 rounded-2xl border text-left text-xs font-bold transition-all cursor-pointer ${
+                        isCurrent
+                          ? 'bg-blue-50 border-blue-300 text-blue-700 shadow-2xs ring-1 ring-blue-500/20'
+                          : 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 text-slate-700'
                       }`}
                     >
-                      <item.icon className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <p className="truncate text-xs font-extrabold">{item.label}</p>
+                      <div
+                        className={`p-2 rounded-xl ${
+                          isCurrent ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 shadow-2xs'
+                        }`}
+                      >
+                        <item.icon className="w-4 h-4" />
                       </div>
-                      <p className="text-[10px] text-slate-500 font-normal truncate mt-0.5">
-                        {item.subLabel}
-                      </p>
-                    </div>
-                  </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between">
+                          <p className="truncate text-xs font-extrabold">{item.label}</p>
+                        </div>
+                        <p className="text-[10px] text-slate-500 font-normal truncate mt-0.5">
+                          {item.subLabel}
+                        </p>
+                      </div>
+                    </button>
+                    {(item.items ?? []).length > 0 && (
+                      <div className="ml-6 pl-3 border-l border-slate-200 space-y-0.5">
+                        {(item.items ?? []).map((child) => (
+                          <button
+                            key={child.id}
+                            onClick={() => mobileMoreClick(child.id)}
+                            className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left text-[11.5px] font-semibold cursor-pointer ${
+                              isTabActive(child.id)
+                                ? 'bg-blue-50 text-blue-700'
+                                : 'text-slate-600 hover:bg-slate-100'
+                            }`}
+                          >
+                            <child.icon className="w-3.5 h-3.5 flex-shrink-0" />
+                            <span className="truncate">{child.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
@@ -264,23 +287,60 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
 
         <nav className="flex-1 px-2.5 py-1 space-y-1 overflow-y-auto no-scrollbar">
           {navItems.map((item) => {
-            const isActive = isTabActive(item.id);
+            const childActive = (item.items ?? []).some((child) => isTabActive(child.id));
+            const isActive = isTabActive(item.id) || childActive;
+            const hasChildren = (item.items ?? []).length > 0;
+            const isExpanded = expandedNav[item.id] ?? childActive;
             return (
-              <button
-                key={item.id}
-                onClick={() => onTabChange(item.id)}
-                className={`w-full flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-blue-600 text-white shadow-xs ring-1 ring-blue-700/20'
-                    : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/90'
-                }`}
-              >
-                <item.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`} />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold truncate leading-tight">{item.label}</p>
-                  <p className="text-[9.5px] truncate mt-0.5 leading-tight">{item.subLabel}</p>
-                </div>
-              </button>
+              <div key={item.id}>
+                <button
+                  onClick={() => {
+                    onTabChange(item.id);
+                    if (hasChildren) toggleNav(item.id);
+                  }}
+                  className={`w-full flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-blue-600 text-white shadow-xs ring-1 ring-blue-700/20'
+                      : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/90'
+                  }`}
+                >
+                  <item.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold truncate leading-tight">{item.label}</p>
+                    <p className="text-[9.5px] truncate mt-0.5 leading-tight">{item.subLabel}</p>
+                  </div>
+                  {hasChildren && (
+                    <ChevronRight
+                      className={`w-3.5 h-3.5 flex-shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''} ${
+                        isActive ? 'text-white/80' : 'text-slate-400'
+                      }`}
+                    />
+                  )}
+                </button>
+                {hasChildren && isExpanded && (
+                  <div className="mt-0.5 ml-3 pl-2.5 border-l border-slate-200 space-y-0.5">
+                    {(item.items ?? []).map((child) => {
+                      const childIsActive = isTabActive(child.id);
+                      return (
+                        <button
+                          key={child.id}
+                          onClick={() => onTabChange(child.id)}
+                          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-all cursor-pointer ${
+                            childIsActive
+                              ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/70'
+                              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/90'
+                          }`}
+                        >
+                          <child.icon
+                            className={`w-3.5 h-3.5 flex-shrink-0 ${childIsActive ? 'text-blue-600' : 'text-slate-400'}`}
+                          />
+                          <span className="text-[11.5px] font-semibold truncate">{child.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             );
           })}
 

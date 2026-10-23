@@ -33,6 +33,8 @@ export interface SubsystemNavItem {
   icon?: string;
   screenId?: string;
   priority?: number;
+  url?: string;
+  items?: SubsystemNavItem[];
 }
 
 export interface DashboardWidget {
