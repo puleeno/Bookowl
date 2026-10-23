@@ -187,7 +187,7 @@ class SchemaMigrationManager
     {
         $this->ensureMigrationsTable();
 
-        $batch = ((int) $this->db->select('batch')->from($this->migrationsTable)->max('batch')) + 0;
+        $batch = (int) $this->db->select('batch')->from($this->migrationsTable)->max('batch');
         if ($batch === 0) {
             return [];
         }
@@ -220,6 +220,6 @@ class SchemaMigrationManager
 
     private function getNextBatch(): int
     {
-        return ((int) $this->db->select('batch')->from($this->migrationsTable)->max('batch')) + 1;
+        return (int) $this->db->select('batch')->from($this->migrationsTable)->max('batch') + 1;
     }
 }

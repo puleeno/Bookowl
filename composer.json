@@ -24,20 +24,11 @@
         "psr-4": {
             "App\\": "app/",
             "PrestoWorld\\": "framework/presto/",
-            "PrestoWorld\\Modules\\": "modules/",
-            "PrestoWorld\\Modules\\HeadlessCMS\\": "modules/HeadlessCms/",
-            "PrestoWorld\\Modules\\NhanhSync\\": "modules/NhanhDataConnector/"
-        }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "Tests\\": "tests/",
-            "PrestoWorld\\Modules\\Ecommerce\\Tests\\": "modules/Ecommerce/tests/",
-            "PrestoWorld\\Modules\\NhanhApiReplacement\\Tests\\": "modules/NhanhApiReplacement/tests/",
-            "PrestoWorld\\Modules\\NhanhSync\\Tests\\": "modules/NhanhDataConnector/tests/",
-            "PrestoWorld\\Modules\\HeadlessCMS\\Tests\\": "modules/HeadlessCms/tests/",
+            "PrestoWorld\\AccessControl\\": "framework/presto/AccessControl/",
             "PrestoWorld\\Core\\": "app/src/Core/",
             "PrestoWorld\\Modules\\": "modules/",
+            "PrestoWorld\\Modules\\HeadlessCMS\\": "modules/HeadlessCms/",
+            "PrestoWorld\\Modules\\NhanhSync\\": "modules/NhanhDataConnector/",
             "PrestoWorld\\Modules\\ModuleManager\\": "framework/presto/Modules/ModuleManager/",
             "Presto\\": "framework/presto/",
             "PrestoWorld\\Modules\\Schema\\": "framework/presto/Modules/Schema/"
@@ -45,6 +36,15 @@
         "classmap": [
             "framework/presto/Context/Builder/"
         ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/",
+            "PrestoWorld\\Modules\\Ecommerce\\Tests\\": "modules/Ecommerce/tests/",
+            "PrestoWorld\\Modules\\NhanhApiReplacement\\Tests\\": "modules/NhanhApiReplacement/tests/",
+            "PrestoWorld\\Modules\\NhanhSync\\Tests\\": "modules/NhanhDataConnector/tests/",
+            "PrestoWorld\\Modules\\HeadlessCMS\\Tests\\": "modules/HeadlessCms/tests/"
+        }
     },
     "config": {
         "allow-plugins": {
