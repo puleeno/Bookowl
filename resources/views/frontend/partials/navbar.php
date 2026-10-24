@@ -4,7 +4,14 @@
  * Theme switching = CSR island (data-island="header-theme").
  *
  * @var \App\Services\Frontend\BookowlView $view
+ * @var int $notificationCount
+ * @var int $cartCount
+ * @var array<string, mixed> $currentUser
  */
+$notificationCount = (int) ($notificationCount ?? 0);
+$cartCount = (int) ($cartCount ?? 0);
+$currentUserName = (string) ($currentUser['name'] ?? '');
+$currentUserAvatar = (string) ($currentUser['avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120');
 ?>
 <header data-island="header-theme" data-theme-state="sapphire" data-theme-part="wrapper"
         class="sticky top-0 z-30 bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 border-b border-blue-500/25 px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex items-center justify-between shadow-xl shadow-black/10 gap-2 sm:gap-3 relative transition-all duration-300 overflow-hidden">
@@ -121,30 +128,34 @@
         </a>
 
         <!-- Notifications Icon with crimson red badge -->
-        <button type="button" data-toast="Bạn có 3 thông báo mới"
+        <button type="button" data-toast="Bạn có <?= $notificationCount ?> thông báo mới"
                 data-theme-part="actionBtn"
                 class="p-2 sm:p-2.5 rounded-full bg-white/10 hover:bg-white/20 border-white/15 text-blue-100 hover:text-white backdrop-blur-md transition-all hover:scale-105 active:scale-95 relative cursor-pointer"
                 title="Thông báo" aria-label="Thông báo">
             <?= $view->icon('Bell', 'w-4 h-4') ?>
-            <span class="absolute -top-0.5 -right-0.5 bg-rose-500 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-slate-950 shadow-md shadow-rose-500/50">3</span>
+            <?php if ($notificationCount > 0): ?>
+            <span class="absolute -top-0.5 -right-0.5 bg-rose-500 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-slate-950 shadow-md shadow-rose-500/50"><?= $notificationCount ?></span>
+            <?php endif; ?>
         </button>
 
         <!-- Shopping Cart Icon with crimson red badge -->
-        <button type="button" data-toast="Giỏ hàng của bạn có 2 sản phẩm"
+        <button type="button" data-toast="Giỏ hàng của bạn có <?= $cartCount ?> sản phẩm"
                 data-theme-part="actionBtn"
                 class="p-2 sm:p-2.5 rounded-full bg-white/10 hover:bg-white/20 border-white/15 text-blue-100 hover:text-white backdrop-blur-md transition-all hover:scale-105 active:scale-95 relative cursor-pointer"
                 title="Giỏ hàng" aria-label="Giỏ hàng">
             <?= $view->icon('ShoppingCart', 'w-4 h-4') ?>
-            <span class="absolute -top-0.5 -right-0.5 bg-rose-500 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-slate-950 shadow-md shadow-rose-500/50">2</span>
+            <?php if ($cartCount > 0): ?>
+            <span class="absolute -top-0.5 -right-0.5 bg-rose-500 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-slate-950 shadow-md shadow-rose-500/50"><?= $cartCount ?></span>
+            <?php endif; ?>
         </button>
 
         <!-- User Profile Avatar with luminous glowing ring -->
-        <button type="button" data-toast="Trang cá nhân Minh Anh"
+        <button type="button" data-toast="Trang cá nhân <?= $view->e($currentUserName) ?>"
                 data-theme-part="avatarRing"
                 class="relative focus:outline-hidden ring-2 ring-cyan-400 shadow-cyan-500/25 rounded-full p-0.5 transition-all hover:scale-105 cursor-pointer ml-0.5 shadow-md"
-                title="Minh Anh - Trang cá nhân" aria-label="Trang cá nhân">
-            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&amp;fit=crop&amp;q=80&amp;w=120"
-                 alt="Minh Anh Avatar" width="32" height="32"
+                title="<?= $view->e($currentUserName) ?> - Trang cá nhân" aria-label="Trang cá nhân">
+            <img src="<?= $view->e($currentUserAvatar) ?>"
+                 alt="<?= $view->e($currentUserName) ?> Avatar" width="32" height="32"
                  class="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover">
         </button>
     </div>

@@ -268,7 +268,14 @@ class Application extends BaseApplication
                     $posts = null;
                 }
 
-                return new \App\Services\Frontend\FeedDataProvider($posts);
+                $db = null;
+                try {
+                    $db = $app->make(\Cycle\Database\DatabaseInterface::class);
+                } catch (\Throwable) {
+                    $db = null;
+                }
+
+                return new \App\Services\Frontend\FeedDataProvider($posts, $db);
             },
         );
 

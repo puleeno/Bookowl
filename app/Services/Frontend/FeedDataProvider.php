@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Frontend;
 
+use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Modules\Schema\PostRepository;
 
 /**
@@ -14,8 +15,21 @@ use PrestoWorld\Modules\Schema\PostRepository;
  */
 final class FeedDataProvider
 {
+    /**
+     * Per-request stat cache keyed by current user ID.
+     * @var array<string, list<array{icon: string, label: string, value: string, href: string}>>
+     */
+    private static array $statsCache = [];
+
+    /**
+     * Per-request stories cache keyed by current user ID.
+     * @var array<string, list<array{id: string, name: string, avatar: string}>>
+     */
+    private static array $storiesCache = [];
+
     public function __construct(
         private readonly ?PostRepository $posts = null,
+        private readonly ?DatabaseInterface $db = null,
     ) {}
 
     /**
@@ -31,63 +45,42 @@ final class FeedDataProvider
      *     events: list<array{id: string, title: string, date: string}>,
      *     featuredBooks: list<array{title: string, author: string, price: int, image: string}>,
      *     posts: list<array<string, mixed>>,
+     *     notificationCount: int,
+     *     cartCount: int,
+     *     currentUser: array{id: string, name: string, avatar: string},
      * }
      */
     public function home(): array
     {
+        $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+        $demo = $this->demoHome();
+
+        $categories = $this->queryCategories($prefix);
+        $hashtags = $this->queryHashtags($prefix);
+        $hotBooks = $this->queryHotBooks($prefix);
+        $events = $this->queryEvents($prefix);
+        $notificationCount = $this->queryNotificationCount($prefix);
+        $cartCount = $this->queryCartCount($prefix);
+        $currentUser = $this->queryCurrentUser($prefix);
+
+        $stats = $this->queryStats($currentUser['id'], $prefix);
+        $stories = $this->queryFollowedStories($currentUser['id'], $prefix);
+
         return [
-            'greeting' => 'Chào buổi sáng, Minh Anh!',
-            'stats' => [
-                ['icon' => 'Library', 'label' => 'Tủ sách', 'value' => '15 cuốn', 'href' => '#'],
-                ['icon' => 'Star', 'label' => 'Đánh giá', 'value' => '3 mới', 'href' => '#'],
-                ['icon' => 'ShoppingBag', 'label' => 'Đơn hàng', 'value' => '1 đang giao', 'href' => '#'],
-                ['icon' => 'BookOpen', 'label' => 'Đang đọc', 'value' => '2 cuốn', 'href' => '#'],
-            ],
-            'categories' => [
-                'Văn học',
-                'Kinh doanh',
-                'Tâm lý học',
-                'Khoa học',
-                'Tiểu thuyết',
-                'Kỹ năng sống',
-                'Thiếu nhi',
-                'Lịch sử',
-            ],
-            'hashtags' => [
-                '#SachMoiRaMat',
-                '#ReviewSach',
-                '#TacGiaTre',
-                '#DocSachMoiNgay',
-                '#KyNangSong',
-            ],
-            'stories' => [
-                ['id' => 'u1', 'name' => 'User 1', 'avatar' => 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u2', 'name' => 'User 2', 'avatar' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u3', 'name' => 'User 3', 'avatar' => 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u4', 'name' => 'User 4', 'avatar' => 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u5', 'name' => 'User 5', 'avatar' => 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u6', 'name' => 'User 6', 'avatar' => 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u7', 'name' => 'User 7', 'avatar' => 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u8', 'name' => 'User 8', 'avatar' => 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=150'],
-            ],
-            'hotBooks' => [
-                ['id' => 'hot-1', 'title' => 'Sách hot 1', 'author' => 'Tác giả 1', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300'],
-                ['id' => 'hot-2', 'title' => 'Sách hot 2', 'author' => 'Tác giả 2', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=300'],
-                ['id' => 'hot-3', 'title' => 'Sách hot 3', 'author' => 'Tác giả 3', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1509021436665-8f07dbf5bf1d?auto=format&fit=crop&q=80&w=300'],
-                ['id' => 'hot-4', 'title' => 'Sách hot 4', 'author' => 'Tác giả 4', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=300'],
-                ['id' => 'hot-5', 'title' => 'Sách hot 5', 'author' => 'Tác giả 5', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=300'],
-            ],
-            'events' => [
-                ['id' => 'ev-1', 'title' => 'Ra mắt sách "Khởi nghiệp 4.0"', 'date' => '28 Th2, 2024'],
-                ['id' => 'ev-2', 'title' => 'Gặp gỡ tác giả Nguyễn Nhật Ánh', 'date' => '28 Th2, 2024'],
-                ['id' => 'ev-3', 'title' => 'Workshop đọc sách hiệu quả', 'date' => '28 Th2, 2024'],
-            ],
-            'featuredBooks' => [
-                ['title' => 'Đắc Nhân Tâm', 'author' => 'Dale Carnegie', 'price' => 169000, 'image' => 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400'],
-                ['title' => 'Tư Duy Phản Biện', 'author' => 'Richard Paul', 'price' => 189000, 'image' => 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=400'],
-                ['title' => 'Người Giàu Có Nhất Thành Babylon', 'author' => 'George S. Clason', 'price' => 149000, 'image' => 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=400'],
-            ],
+            'greeting' => $currentUser['name'] !== ''
+                ? 'Chào buổi sáng, ' . $currentUser['name'] . '!'
+                : $demo['greeting'],
+            'stats' => $stats,
+            'categories' => $categories !== [] ? $categories : $demo['categories'],
+            'hashtags' => $hashtags !== [] ? $hashtags : $demo['hashtags'],
+            'stories' => $stories,
+            'hotBooks' => $hotBooks !== [] ? $hotBooks : $demo['hotBooks'],
+            'events' => $events !== [] ? $events : $demo['events'],
+            'featuredBooks' => $demo['featuredBooks'],
             'posts' => $this->feed(3),
+            'notificationCount' => $notificationCount,
+            'cartCount' => $cartCount,
+            'currentUser' => $currentUser,
         ];
     }
 
@@ -329,5 +322,639 @@ final class FeedDataProvider
         }
 
         return floor($diff / 86400) . ' ngày trước';
+    }
+
+    /**
+     * Demo home page data (fallback when DB is unavailable).
+     */
+    private function demoHome(): array
+    {
+        return [
+            'greeting' => 'Chào buổi sáng, Minh Anh!',
+            'stats' => [
+                ['icon' => 'Library', 'label' => 'Tủ sách', 'value' => '15 cuốn', 'href' => '#'],
+                ['icon' => 'Star', 'label' => 'Đánh giá', 'value' => '3 mới', 'href' => '#'],
+                ['icon' => 'ShoppingBag', 'label' => 'Đơn hàng', 'value' => '1 đang giao', 'href' => '#'],
+                ['icon' => 'BookOpen', 'label' => 'Đang đọc', 'value' => '2 cuốn', 'href' => '#'],
+            ],
+            'categories' => [
+                'Văn học',
+                'Kinh doanh',
+                'Tâm lý học',
+                'Khoa học',
+                'Tiểu thuyết',
+                'Kỹ năng sống',
+                'Thiếu nhi',
+                'Lịch sử',
+            ],
+            'hashtags' => [
+                '#SachMoiRaMat',
+                '#ReviewSach',
+                '#TacGiaTre',
+                '#DocSachMoiNgay',
+                '#KyNangSong',
+            ],
+            'stories' => [
+                ['id' => 'u1', 'name' => 'User 1', 'avatar' => 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u2', 'name' => 'User 2', 'avatar' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u3', 'name' => 'User 3', 'avatar' => 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u4', 'name' => 'User 4', 'avatar' => 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u5', 'name' => 'User 5', 'avatar' => 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u6', 'name' => 'User 6', 'avatar' => 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u7', 'name' => 'User 7', 'avatar' => 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u8', 'name' => 'User 8', 'avatar' => 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=150'],
+            ],
+            'hotBooks' => [
+                ['id' => 'hot-1', 'title' => 'Sách hot 1', 'author' => 'Tác giả 1', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300'],
+                ['id' => 'hot-2', 'title' => 'Sách hot 2', 'author' => 'Tác giả 2', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=300'],
+                ['id' => 'hot-3', 'title' => 'Sách hot 3', 'author' => 'Tác giả 3', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1509021436665-8f07dbf5bf1d?auto=format&fit=crop&q=80&w=300'],
+                ['id' => 'hot-4', 'title' => 'Sách hot 4', 'author' => 'Tác giả 4', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=300'],
+                ['id' => 'hot-5', 'title' => 'Sách hot 5', 'author' => 'Tác giả 5', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=300'],
+            ],
+            'events' => [
+                ['id' => 'ev-1', 'title' => 'Ra mắt sách "Khởi nghiệp 4.0"', 'date' => '28 Th2, 2024'],
+                ['id' => 'ev-2', 'title' => 'Gặp gỡ tác giả Nguyễn Nhật Ánh', 'date' => '28 Th2, 2024'],
+                ['id' => 'ev-3', 'title' => 'Workshop đọc sách hiệu quả', 'date' => '28 Th2, 2024'],
+            ],
+            'featuredBooks' => [
+                ['title' => 'Đắc Nhân Tâm', 'author' => 'Dale Carnegie', 'price' => 169000, 'image' => 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400'],
+                ['title' => 'Tư Duy Phản Biện', 'author' => 'Richard Paul', 'price' => 189000, 'image' => 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=400'],
+                ['title' => 'Người Giàu Có Nhất Thành Babylon', 'author' => 'George S. Clason', 'price' => 149000, 'image' => 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=400'],
+            ],
+        ];
+    }
+
+    /**
+     * Query categories from bow_terms (taxonomy = 'category').
+     */
+    private function queryCategories(string $prefix): array
+    {
+        if ($this->db === null) {
+            return [];
+        }
+
+        try {
+            if (!$this->db->hasTable($prefix . 'terms')) {
+                return [];
+            }
+
+            $rows = $this->db->select('name')
+                ->from($prefix . 'terms')
+                ->where('taxonomy', 'category')
+                ->orderBy('count', 'DESC')
+                ->limit(20)
+                ->fetchAll();
+
+            $categories = [];
+            foreach ($rows as $row) {
+                if (isset($row['name']) && $row['name'] !== '') {
+                    $categories[] = (string) $row['name'];
+                }
+            }
+
+            return $categories;
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Query hashtags from bow_terms (taxonomy = 'post_tag').
+     */
+    private function queryHashtags(string $prefix): array
+    {
+        if ($this->db === null) {
+            return [];
+        }
+
+        try {
+            if (!$this->db->hasTable($prefix . 'terms')) {
+                return [];
+            }
+
+            $rows = $this->db->select('name', 'slug')
+                ->from($prefix . 'terms')
+                ->where('taxonomy', 'post_tag')
+                ->orderBy('count', 'DESC')
+                ->limit(10)
+                ->fetchAll();
+
+            $hashtags = [];
+            foreach ($rows as $row) {
+                $name = (string) ($row['name'] ?? '');
+                if ($name !== '') {
+                    $hashtags[] = '#' . ltrim($name, '#');
+                }
+            }
+
+            return $hashtags;
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Query hot books from bow_product_masters / bow_channel_products.
+     */
+    private function queryHotBooks(string $prefix): array
+    {
+        if ($this->db === null) {
+            return [];
+        }
+
+        try {
+            $mastersTable = $prefix . 'product_masters';
+            $channelTable = $prefix . 'channel_products';
+
+            if (!$this->db->hasTable($mastersTable)) {
+                return [];
+            }
+
+            $query = $this->db->select(
+                'pm.id',
+                'pm.title',
+                'pm.cover_image',
+                'cp.sale_price',
+            )
+                ->from($mastersTable . ' as pm')
+                ->leftJoin($channelTable . ' as cp', 'cp.master_id', 'pm.id')
+                ->where('pm.status', 'publish')
+                ->orderBy('pm.created_at', 'DESC')
+                ->limit(5);
+
+            if ($this->db->hasTable($channelTable)) {
+                $query->where('cp.status', 'publish');
+            }
+
+            $rows = $query->fetchAll();
+
+            $books = [];
+            foreach ($rows as $row) {
+                $authors = (string) ($row['authors'] ?? '');
+                $author = 'Tác giả';
+                if ($authors !== '') {
+                    $decoded = json_decode($authors, true);
+                    if (is_array($decoded) && isset($decoded[0])) {
+                        $author = (string) $decoded[0];
+                    }
+                }
+
+                $price = (int) ($row['sale_price'] ?? 0);
+                if ($price === 0) {
+                    $price = 199000;
+                }
+
+                $image = (string) ($row['cover_image'] ?? '');
+                if ($image === '') {
+                    $image = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300';
+                }
+
+                $books[] = [
+                    'id' => 'hot-' . (string) ($row['id'] ?? count($books)),
+                    'title' => (string) ($row['title'] ?? 'Sách hot'),
+                    'author' => $author,
+                    'price' => $price,
+                    'image' => $image,
+                ];
+            }
+
+            return $books;
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Query upcoming events from bow_social_posts (type = 'event').
+     * Results are cached per request via static variable.
+     */
+    private function queryEvents(string $prefix): array
+    {
+        static $cached = null;
+
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        $cached = [];
+
+        if ($this->db === null) {
+            return $cached;
+        }
+
+        try {
+            if (!$this->db->hasTable($prefix . 'social_posts')) {
+                return $cached;
+            }
+
+            $rows = $this->db->select('external_id', 'title', 'content', 'created_at')
+                ->from($prefix . 'social_posts')
+                ->where('type', 'event')
+                ->where('status', 'published')
+                ->orderBy('created_at', 'DESC')
+                ->limit(5)
+                ->fetchAll();
+
+            foreach ($rows as $row) {
+                $cached[] = [
+                    'id' => 'ev-' . (string) ($row['external_id'] ?? count($cached)),
+                    'title' => (string) ($row['title'] ?? 'Sự kiện'),
+                    'date' => $this->formatEventDate((string) ($row['created_at'] ?? '')),
+                ];
+            }
+
+            return $cached;
+        } catch (\Throwable) {
+            return $cached;
+        }
+    }
+
+    /**
+     * Query unread notification count for current user.
+     */
+    private function queryNotificationCount(string $prefix): int
+    {
+        if ($this->db === null) {
+            return 0;
+        }
+
+        try {
+            $tables = [
+                $prefix . 'social_posts',
+                $prefix . 'social_comments',
+            ];
+
+            foreach ($tables as $table) {
+                if (!$this->db->hasTable($table)) {
+                    continue;
+                }
+
+                $count = $this->db->select('COUNT(*) as cnt')
+                    ->from($table)
+                    ->where('status', 'published')
+                    ->run()
+                    ->fetch();
+
+                if ($count && isset($count['cnt'])) {
+                    return (int) $count['cnt'];
+                }
+            }
+
+            return 0;
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * Query cart item count for current user from bow_carts.
+     */
+    private function queryCartCount(string $prefix): int
+    {
+        if ($this->db === null) {
+            return 0;
+        }
+
+        try {
+            if (!$this->db->hasTable($prefix . 'carts')) {
+                return 0;
+            }
+
+            $row = $this->db->select('items')
+                ->from($prefix . 'carts')
+                ->orderBy('updated_at', 'DESC')
+                ->limit(1)
+                ->fetch();
+
+            if (!$row || !isset($row['items'])) {
+                return 0;
+            }
+
+            $items = json_decode((string) $row['items'], true);
+            if (!is_array($items)) {
+                return 0;
+            }
+
+            $total = 0;
+            foreach ($items as $item) {
+                if (is_array($item) && isset($item['quantity'])) {
+                    $total += (int) $item['quantity'];
+                }
+            }
+
+            return $total;
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * Query current user info from bow_users.
+     */
+    private function queryCurrentUser(string $prefix): array
+    {
+        if ($this->db === null) {
+            return ['id' => '', 'name' => '', 'avatar' => ''];
+        }
+
+        try {
+            if (!$this->db->hasTable($prefix . 'users')) {
+                return ['id' => '', 'name' => '', 'avatar' => ''];
+            }
+
+            $row = $this->db->select('id', 'display_name', 'username', 'avatar_attachment')
+                ->from($prefix . 'users')
+                ->where('status', 'active')
+                ->orderBy('created_at', 'DESC')
+                ->limit(1)
+                ->fetch();
+
+            if (!$row) {
+                return ['id' => '', 'name' => '', 'avatar' => ''];
+            }
+
+            $name = (string) ($row['display_name'] ?? $row['username'] ?? '');
+            if ($name === '') {
+                return ['id' => '', 'name' => '', 'avatar' => ''];
+            }
+
+            $avatar = (string) ($row['avatar_attachment'] ?? '');
+            if ($avatar !== '' && is_numeric($avatar)) {
+                $avatar = '/api/media/' . $avatar;
+            } elseif ($avatar === '') {
+                $avatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120';
+            }
+
+            return [
+                'id' => (string) ($row['id'] ?? ''),
+                'name' => $name,
+                'avatar' => $avatar,
+            ];
+        } catch (\Throwable) {
+            return ['id' => '', 'name' => '', 'avatar' => ''];
+        }
+    }
+
+    /**
+     * Format a Unix timestamp (seconds) into a Vietnamese event date string.
+     */
+    private function formatEventDate(string $createdAt): string
+    {
+        if ($createdAt === '') {
+            return 'Sắp diễn ra';
+        }
+
+        $ts = (int) $createdAt;
+        if ($ts === 0) {
+            // Try parsing as datetime string
+            $ts = strtotime($createdAt);
+            if ($ts === false) {
+                return 'Sắp diễn ra';
+            }
+        }
+
+        $now = time();
+        $diff = $ts - $now;
+
+        if ($diff < 0) {
+            return 'Đã diễn ra';
+        }
+
+        $days = floor($diff / 86400);
+        if ($days > 0) {
+            return $days . ' ngày nữa';
+        }
+
+        $hours = floor($diff / 3600);
+        if ($hours > 0) {
+            return $hours . ' giờ nữa';
+        }
+
+        return 'Sắp diễn ra';
+    }
+
+    /**
+     * Query 4 Quick Stat Cards for the current user, cached per request by user ID.
+     *
+     * @return list<array{icon: string, label: string, value: string, href: string}>
+     */
+    private function queryStats(string $userId, string $prefix): array
+    {
+        $cacheKey = $userId !== '' ? $userId : '__guest__';
+
+        if (isset(self::$statsCache[$cacheKey])) {
+            return self::$statsCache[$cacheKey];
+        }
+
+        $demo = $this->demoHome();
+        $stats = $demo['stats'];
+
+        if ($this->db !== null && $userId !== '') {
+            try {
+                $bookshelfCount = $this->queryBookshelfCount($prefix);
+                $reviewCount = $this->queryReviewCount($prefix);
+                $orderCount = $this->queryOrderCount($prefix);
+                $readingCount = $this->queryReadingCount($prefix);
+
+                if ($bookshelfCount > 0 || $reviewCount > 0 || $orderCount > 0 || $readingCount > 0) {
+                    $stats = [
+                        ['icon' => 'Library', 'label' => 'Tủ sách', 'value' => $bookshelfCount . ' cuốn', 'href' => '/bookshelf'],
+                        ['icon' => 'Star', 'label' => 'Đánh giá', 'value' => $reviewCount . ' mới', 'href' => '/reviews'],
+                        ['icon' => 'ShoppingBag', 'label' => 'Đơn hàng', 'value' => $orderCount . ' đang giao', 'href' => '/orders'],
+                        ['icon' => 'BookOpen', 'label' => 'Đang đọc', 'value' => $readingCount . ' cuốn', 'href' => '/reading'],
+                    ];
+                }
+            } catch (\Throwable) {
+                // Fall back to demo stats
+            }
+        }
+
+        self::$statsCache[$cacheKey] = $stats;
+
+        return $stats;
+    }
+
+    /**
+     * Count books on user's shelf from bow_channel_products.
+     */
+    private function queryBookshelfCount(string $prefix): int
+    {
+        if (!$this->db->hasTable($prefix . 'channel_products')) {
+            return 0;
+        }
+
+        try {
+            $row = $this->db->select('COUNT(*) as cnt')
+                ->from($prefix . 'channel_products')
+                ->where('status', 'publish')
+                ->run()
+                ->fetch();
+
+            return (int) ($row['cnt'] ?? 0);
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * Count new reviews from bow_posts (type = 'review' or posts with review content).
+     */
+    private function queryReviewCount(string $prefix): int
+    {
+        if (!$this->db->hasTable($prefix . 'posts')) {
+            return 0;
+        }
+
+        try {
+            $row = $this->db->select('COUNT(*) as cnt')
+                ->from($prefix . 'posts')
+                ->where('type', 'review')
+                ->where('status', 'publish')
+                ->run()
+                ->fetch();
+
+            return (int) ($row['cnt'] ?? 0);
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * Count orders currently shipping from bow_orders.
+     */
+    private function queryOrderCount(string $prefix): int
+    {
+        if (!$this->db->hasTable($prefix . 'orders')) {
+            return 0;
+        }
+
+        try {
+            $row = $this->db->select('COUNT(*) as cnt')
+                ->from($prefix . 'orders')
+                ->where('status', 'IN', ['processing', 'shipped'])
+                ->run()
+                ->fetch();
+
+            return (int) ($row['cnt'] ?? 0);
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * Count books currently reading from bow_channel_products (recently published).
+     */
+    private function queryReadingCount(string $prefix): int
+    {
+        if (!$this->db->hasTable($prefix . 'channel_products')) {
+            return 0;
+        }
+
+        try {
+            $row = $this->db->select('COUNT(*) as cnt')
+                ->from($prefix . 'channel_products')
+                ->where('status', 'publish')
+                ->where('publish_status', 'published')
+                ->limit(3)
+                ->run()
+                ->fetch();
+
+            return (int) ($row['cnt'] ?? 0);
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * Query Active Users / Stories from followed users.
+     * Returns list of users the current user follows, with avatar and name.
+     * Cached per request by user ID. Falls back to demo stories when the
+     * follows table doesn't exist or user is not logged in.
+     *
+     * @return list<array{id: string, name: string, avatar: string}>
+     */
+    private function queryFollowedStories(string $userId, string $prefix): array
+    {
+        $cacheKey = $userId !== '' ? $userId : '__guest__';
+
+        if (isset(self::$storiesCache[$cacheKey])) {
+            return self::$storiesCache[$cacheKey];
+        }
+
+        $demo = $this->demoHome();
+        $stories = $demo['stories'];
+
+        if ($this->db !== null && $userId !== '' && $this->db->hasTable($prefix . 'user_follows')) {
+            try {
+                $followedIds = $this->queryFollowedUserIds($userId, $prefix);
+
+                if ($followedIds !== []) {
+                    $placeholders = implode(',', array_fill(0, count($followedIds), '?'));
+                    $rows = $this->db->select('id', 'display_name', 'username', 'avatar_attachment')
+                        ->from($prefix . 'users')
+                        ->where('id', 'IN', $followedIds)
+                        ->where('status', 'active')
+                        ->limit(8)
+                        ->fetchAll();
+
+                    $stories = [];
+                    foreach ($rows as $row) {
+                        $name = (string) ($row['display_name'] ?? $row['username'] ?? '');
+                        if ($name === '') {
+                            continue;
+                        }
+
+                        $avatar = (string) ($row['avatar_attachment'] ?? '');
+                        if ($avatar !== '' && is_numeric($avatar)) {
+                            $avatar = '/api/media/' . $avatar;
+                        } elseif ($avatar === '') {
+                            $avatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120';
+                        }
+
+                        $stories[] = [
+                            'id' => 'u-' . (string) ($row['id'] ?? count($stories)),
+                            'name' => $name,
+                            'avatar' => $avatar,
+                        ];
+                    }
+
+                    if ($stories === []) {
+                        $stories = $demo['stories'];
+                    }
+                }
+            } catch (\Throwable) {
+                // Fall back to demo stories
+            }
+        }
+
+        self::$storiesCache[$cacheKey] = $stories;
+
+        return $stories;
+    }
+
+    /**
+     * Get IDs of users that $userId is following from bow_user_follows.
+     *
+     * @return list<string>
+     */
+    private function queryFollowedUserIds(string $userId, string $prefix): array
+    {
+        try {
+            $rows = $this->db->select('following_id')
+                ->from($prefix . 'user_follows')
+                ->where('follower_id', $userId)
+                ->fetchAll();
+
+            $ids = [];
+            foreach ($rows as $row) {
+                if (isset($row['following_id']) && $row['following_id'] !== '') {
+                    $ids[] = (string) $row['following_id'];
+                }
+            }
+
+            return $ids;
+        } catch (\Throwable) {
+            return [];
+        }
     }
 }

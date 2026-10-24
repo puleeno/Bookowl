@@ -108,6 +108,9 @@ final class CustomContentRenderer implements ContentRendererContract
             'title' => $title,
             'description' => self::DEFAULT_DESCRIPTION,
             'content' => $content,
+            'notificationCount' => $home['notificationCount'] ?? 0,
+            'cartCount' => $home['cartCount'] ?? 0,
+            'currentUser' => $home['currentUser'] ?? ['id' => '', 'name' => '', 'avatar' => ''],
         ]);
     }
 

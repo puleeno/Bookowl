@@ -4,9 +4,15 @@
  * @var string $title
  * @var string $description
  * @var string $content
+ * @var int $notificationCount
+ * @var int $cartCount
+ * @var array<string, mixed> $currentUser
  */
 $title = $title ?? 'BookOwl';
 $description = $description ?? '';
+$notificationCount = $notificationCount ?? 0;
+$cartCount = $cartCount ?? 0;
+$currentUser = $currentUser ?? ['id' => '', 'name' => '', 'avatar' => ''];
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -22,7 +28,11 @@ $description = $description ?? '';
 </head>
 <body class="min-h-screen bg-slate-100 flex flex-col font-sans transition-colors">
 <div class="w-full bg-slate-50/50 min-h-screen flex flex-col overflow-x-hidden">
-    <?= $view->partial('navbar') ?>
+    <?= $view->partial('navbar', [
+        'notificationCount' => $notificationCount,
+        'cartCount' => $cartCount,
+        'currentUser' => $currentUser,
+    ]) ?>
     <main class="flex-1 bg-slate-50/50 pb-20 md:pb-6">
         <?= $content ?>
     </main>
