@@ -421,9 +421,9 @@ class SpaController
     protected function resolveSubject(Request $request): string
     {
         if ($this->auth !== null) {
-            $user = $this->auth->user();
-            if ($user !== null && method_exists($user, 'getId')) {
-                return (string) $user->getId();
+            $actor = $this->auth->getActor();
+            if ($actor !== null && method_exists($actor, 'getId')) {
+                return (string) $actor->getId();
             }
         }
 

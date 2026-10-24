@@ -239,6 +239,38 @@ class SeedCommand extends Command
             $this->line("  - {$postData['title']}: created.");
         }
 
+        // Seed AccessControl (RBAC + module permissions + user groups)
+        $this->line('  Seeding access control...');
+        try {
+            $access = app(\PrestoWorld\AccessControl\AccessControlManager::class);
+            $modulePerm = app(\PrestoWorld\AccessControl\ModulePermissionManager::class);
+            $seeder = new \Database\Seeders\AccessControlSeeder(app(\Witals\Framework\Application::class), $access, $modulePerm);
+            $seeder->run();
+            $this->line('  - Access control seeded.');
+        } catch (\Throwable $e) {
+            $this->error('  Access control seeding failed: ' . $e->getMessage());
+        }
+
+        // Seed dashboard mock data (posts/categories from mockData.ts)
+        $this->line('  Seeding dashboard mock data...');
+        try {
+            $seeder = new \Database\Seeders\DashboardMockSeeder($db);
+            $seeder->run();
+            $this->line('  - Dashboard mock data seeded.');
+        } catch (\Throwable $e) {
+            $this->error('  Dashboard mock seeding failed: ' . $e->getMessage());
+        }
+
+        // Seed frontend mock data
+        $this->line('  Seeding frontend mock data...');
+        try {
+            $seeder = new \Database\Seeders\FrontendMockSeeder($db);
+            $seeder->run();
+            $this->line('  - Frontend mock data seeded.');
+        } catch (\Throwable $e) {
+            $this->error('  Frontend mock seeding failed: ' . $e->getMessage());
+        }
+
         $this->info('Seed complete!');
         $this->line('Created:');
         $this->line('  - Home / Trang chủ');
