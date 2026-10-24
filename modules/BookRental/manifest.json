@@ -1,0 +1,22 @@
+{
+    "name": "book-rental",
+    "version": "1.0.0",
+    "description": "Cho thuê sách: cọc tiền, giao sách, thu về và trừ phí thuê từ cọc theo ngạch giá ngày",
+    "type": "support",
+    "priority": 60,
+    "enabled": true,
+    "namespace": "PrestoWorld\\Modules\\BookRental",
+    "entry": "Module.php",
+    "requires": { "php": "^8.1" },
+    "dependencies": {
+        "book-catalog": "^1.0.0",
+        "ecommerce": "^1.0.0"
+    },
+    "providers": [],
+    "route_prefix": "",
+    "routes": [],
+    "provides": ["book-rental.storage"],
+    "autoload": {
+        "psr-4": { "PrestoWorld\\Modules\\BookRental\\": "." }
+    }
+}

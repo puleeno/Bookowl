@@ -58,9 +58,10 @@ const TYPE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = 
   fragment: LayoutTemplate,
   parse: Braces,
   hooks: Link2,
+  graphql: Braces,
 };
 
-const TYPE_ORDER = ['page', 'fragment', 'parse', 'hooks'];
+const TYPE_ORDER = ['page', 'fragment', 'parse', 'hooks', 'graphql'];
 
 function formatBytes(bytes: number): string {
   if (bytes <= 0) return '0 B';

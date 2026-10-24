@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Core\Cache;
 
+use PrestoWorld\Core\Cache\CacheSettings;
+use PrestoWorld\Core\Cache\FileCacheStore;
+use PrestoWorld\Core\Cache\FragmentCache;
+use PrestoWorld\Core\Cache\PageCache;
+use PrestoWorld\Core\Cache\RenderTiming;
+use PrestoWorld\Core\Cache\StatsCollector;
+use PrestoWorld\Modules\GraphQL\Registry\SchemaRegistry;
 use Witals\Framework\Http\Request;
 
 /**
@@ -103,6 +110,23 @@ final class CacheManager
                         'Manual: nút Clear (salt bump → mọi worker rebuild trong ≤1s)',
                     ],
                 ],
+                'graphql' => [
+                    'label' => 'GraphQL schema',
+                    'driver' => 'RAM',
+                    'location' => 'Bộ nhớ worker (SchemaRegistry)',
+                    'description' => 'Schema đã merge từ các GraphQL provider và được cache trong SchemaRegistry.',
+                    'enabled' => true,
+                    'ttl' => null,
+                    'entries' => self::graphqlEntries(),
+                    'bytes' => 0,
+                    'hits' => 0,
+                    'misses' => 0,
+                    'hit_rate' => 0.0,
+                    'clears' => [
+                        'Auto: khi đăng ký provider mới (invalidate)',
+                        'Manual: nút Clear (invalidate schema cache)',
+                    ],
+                ],
             ],
             'framework' => self::frameworkStats(),
             'timing' => RenderTiming::read(),
@@ -112,7 +136,7 @@ final class CacheManager
     }
 
     /**
-     * @param string $type page|fragment|parse|hooks|all
+     * @param string $type page|fragment|parse|hooks|graphql|all
      * @return array{type: string, purged: mixed}
      */
     public static function purge(string $type): array
@@ -123,6 +147,7 @@ final class CacheManager
                 'fragment' => self::purge('fragment')['purged'],
                 'parse' => self::purge('parse')['purged'],
                 'hooks' => self::purge('hooks')['purged'],
+                'graphql' => self::purge('graphql')['purged'],
             ];
 
             return ['type' => 'all', 'purged' => $purged];
@@ -133,6 +158,7 @@ final class CacheManager
             'fragment' => ['type' => $type, 'purged' => self::purgeFragment()],
             'parse' => ['type' => $type, 'purged' => self::purgeSalted('parse')],
             'hooks' => ['type' => $type, 'purged' => self::purgeSalted('hooks')],
+            'graphql' => ['type' => $type, 'purged' => self::purgeGraphql()],
             'framework' => ['type' => $type, 'purged' => self::purgeFramework()],
             default => throw new \InvalidArgumentException("Unknown cache type: $type"),
         };
@@ -142,6 +168,14 @@ final class CacheManager
     {
         if (!in_array($type, CacheSettings::TYPES, true)) {
             throw new \InvalidArgumentException("Unknown cache type: $type");
+        }
+
+        if ($type === 'graphql') {
+            // GraphQL schema cache is runtime RAM cache, no persistent settings
+            if (!$enabled) {
+                self::purgeGraphql();
+            }
+            return;
         }
 
         CacheSettings::set($type, $enabled, $ttl);
@@ -158,6 +192,170 @@ final class CacheManager
             CacheSalt::bump($type);
         }
     }
+
+    private static function purgeFragment(): int
+    {
+        $stats = FragmentCache::stats();
+        FragmentCache::flush();
+
+        return (int) $stats['entries'];
+    }
+
+    private static function purgeGraphql(): int
+    {
+        try {
+            if (function_exists('app')) {
+                $registry = app(SchemaRegistry::class);
+                if ($registry instanceof SchemaRegistry) {
+                    $count = count($registry->getProviders());
+                    $registry->invalidateSchema();
+                    return $count;
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        return 0;
+    }
+
+    private static function graphqlEntries(): int
+    {
+        try {
+            if (function_exists('app')) {
+                $registry = app(SchemaRegistry::class);
+                if ($registry instanceof SchemaRegistry) {
+                    return count($registry->getProviders());
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        return 0;
+    }
+
+    /** Salt bump → mọi worker miss trong ≤1s; trả về entry mẫu của worker này. */
+    private static function purgeSalted(string $ns): int
+    {
+        $entries = 0;
+
+        if ($ns === 'parse' && class_exists(\PrestoWorld\Gutenberg\Parser\BlockSerializer::class)) {
+            $entries = (int) (\PrestoWorld\Gutenberg\Parser\BlockSerializer::cacheStats()['entries'] ?? 0);
+        } elseif ($ns === 'hooks' && class_exists(\PrestoWorld\Core\Legacy\LegacyState::class)) {
+            $entries = (int) (\PrestoWorld\Core\Legacy\LegacyState::registry()->hooksCacheStats()['entries'] ?? 0);
+        }
+
+        CacheSalt::bump($ns);
+
+        return $entries;
+    }
+
+    /**
+     * Xoá các file cache của framework (config/route/rewrite/discovery/views).
+     * An toàn: mọi file này đều tự rebuild khi thiếu.
+     */
+    private static function purgeFramework(): int
+    {
+        $cacheDir = self::storageDir();
+        $count = 0;
+
+        foreach (['config.php', 'routes.php', 'rewrite-rules.json', 'modules-discovery.php', 'plugins-discovery.php'] as $file) {
+            $path = $cacheDir . '/' . $file;
+            if (is_file($path) && @unlink($path)) {
+                $count++;
+            }
+        }
+
+        foreach (glob($cacheDir . '/views/*.php') ?: [] as $view) {
+            if (@unlink($view)) {
+                $count++;
+            }
+        }
+
+        StatsCollector::increment('framework_purged', $count);
+
+        return $count;
+    }
+
+    private static function rate(int $hits, int $misses): float
+    {
+        $total = $hits + $misses;
+
+        return $total > 0 ? round($hits / $total * 100, 1) : 0.0;
+    }
+
+    /** Entry count parse cache trong worker hiện tại (mẫu). */
+    private static function parseEntries(): int
+    {
+        if (!class_exists(\PrestoWorld\Gutenberg\Parser\BlockSerializer::class)) {
+            return 0;
+        }
+
+        return (int) (\PrestoWorld\Gutenberg\Parser\BlockSerializer::cacheStats()['entries'] ?? 0);
+    }
+
+    /** Entry count hooks index trong worker hiện tại (mẫu). */
+    private static function hooksEntries(): int
+    {
+        if (!class_exists(\PrestoWorld\Core\Legacy\LegacyState::class)) {
+            return 0;
+        }
+
+        return (int) (\PrestoWorld\Core\Legacy\LegacyState::registry()->hooksCacheStats()['entries'] ?? 0);
+    }
+
+    /** @return list<array{id: string, label: string, entries: int, bytes: int}> */
+    private static function frameworkStats(): array
+    {
+        $cacheDir = self::storageDir();
+        $items = [];
+
+        $describe = static function (string $id, string $label, string $file) use ($cacheDir): array {
+            $exists = is_file($cacheDir . '/' . $file);
+            $bytes = $exists ? (int) (filesize($cacheDir . '/' . $file) ?: 0) : 0;
+
+            return [
+                'id' => $id,
+                'label' => $label,
+                'entries' => $exists ? 1 : 0,
+                'bytes' => $bytes,
+            ];
+        };
+
+        $items[] = $describe('config', 'Config cache', 'config.php');
+        $items[] = $describe('routes', 'Route index', 'routes.php');
+        $items[] = $describe('rewrite', 'Rewrite rules', 'rewrite-rules.json');
+        $items[] = $describe('schema', 'DB schema health', 'db_schema_verified.json');
+
+        foreach (['modules-discovery.php', 'plugins-discovery.php'] as $file) {
+            $items[] = $describe('discovery-' . basename($file, '.php'), 'Discovery: ' . $file, $file);
+        }
+
+        $views = glob($cacheDir . '/views/*.php') ?: [];
+        $items[] = [
+            'id' => 'compiled-views',
+            'label' => 'Compiled views',
+            'entries' => count($views),
+            'bytes' => array_sum(array_map(static fn (string $f): int => (int) (filesize($f) ?: 0), $views)),
+        ];
+
+        return $items;
+    }
+
+    private static function storageDir(): string
+    {
+        try {
+            if (function_exists('storage_path')) {
+                return rtrim(storage_path('framework/cache'), '/');
+            }
+        } catch (\Throwable) {
+        }
+
+        $base = defined('PW_BASE_PATH') ? PW_BASE_PATH : (string) getcwd();
+
+        return rtrim($base, '/') . '/storage/framework/cache';
+    }
+}
+
 
     private static function purgeFragment(): int
     {

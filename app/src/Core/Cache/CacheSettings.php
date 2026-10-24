@@ -11,7 +11,7 @@ namespace PrestoWorld\Core\Cache;
  */
 final class CacheSettings
 {
-    public const TYPES = ['page', 'fragment', 'parse', 'hooks'];
+    public const TYPES = ['page', 'fragment', 'parse', 'hooks', 'graphql'];
 
     /** @var array<string, array{enabled: bool, ttl: int}> */
     private static array $cache = [];
@@ -97,6 +97,7 @@ final class CacheSettings
             'fragment' => ['enabled' => true, 'ttl' => 3600],
             'parse' => ['enabled' => true, 'ttl' => 0],
             'hooks' => ['enabled' => true, 'ttl' => 0],
+            'graphql' => ['enabled' => true, 'ttl' => 0],
         ];
     }
 }

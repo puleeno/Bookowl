@@ -7,6 +7,7 @@ namespace PrestoWorld\Modules\GraphQL\Http;
 use PrestoWorld\Modules\GraphQL\Registry\SchemaRegistry;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Witals\Framework\Http\Response;
 
 class GraphQLController
 {
@@ -16,22 +17,66 @@ class GraphQLController
     {
         $body = (string) $request->getBody();
         $data = json_decode($body, true) ?? [];
-        $query = $data['query'] ?? '';
-        $variables = $data['variables'] ?? [];
+        $query = (string) ($data['query'] ?? '');
+        $variables = is_array($data['variables'] ?? null) ? $data['variables'] : [];
 
-        $schema = $this->registry->getSchema();
+        try {
+            $schema = $this->registry->getSchema();
+            $result = $this->execute($query, $variables, $schema);
 
-        return response()->json([
+            return Response::json($result);
+        } catch (\Throwable $e) {
+            return Response::json([
+                'errors' => [['message' => $e->getMessage()]],
+            ], 500);
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $schema
+     * @return array<string, mixed>
+     */
+    private function execute(string $query, array $variables, array $schema): array
+    {
+        $queries = $schema['queries'] ?? [];
+
+        if (preg_match('/\bfeed\s*(\(([^()]*)\))?/is', $query, $m)) {
+            $args = [];
+            $argStr = $m[2] ?? '';
+            if ($argStr !== '' && preg_match('/limit\s*:\s*(\d+)/i', $argStr, $lm)) {
+                $args['limit'] = (int) $lm[1];
+            }
+            if (isset($variables['limit'])) {
+                $args['limit'] = (int) $variables['limit'];
+            }
+            if (isset($queries['feed'])) {
+                $resolver = $queries['feed']['resolve'] ?? null;
+                if (is_callable($resolver)) {
+                    $data = $resolver(null, $args);
+
+                    return ['data' => ['feed' => $data]];
+                }
+            }
+        }
+
+        if (stripos($query, 'home') !== false && isset($queries['home'])) {
+            $resolver = $queries['home']['resolve'] ?? null;
+            if (is_callable($resolver)) {
+                $data = $resolver(null, $variables);
+
+                return ['data' => ['home' => $data]];
+            }
+        }
+
+        return [
             'data' => null,
             'extensions' => [
-                'query' => $query,
-                'variables' => $variables,
                 'schema' => [
-                    'types' => array_keys($schema['types']),
-                    'queries' => array_keys($schema['queries']),
-                    'mutations' => array_keys($schema['mutations']),
+                    'types' => array_keys($schema['types'] ?? []),
+                    'queries' => array_keys($schema['queries'] ?? []),
+                    'mutations' => array_keys($schema['mutations'] ?? []),
                 ],
             ],
-        ]);
+        ];
     }
 }

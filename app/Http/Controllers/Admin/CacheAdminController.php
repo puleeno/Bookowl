@@ -31,6 +31,10 @@ class CacheAdminController
             return Response::json(['error' => 'Missing "type" param'], 400);
         }
 
+        if (!in_array($type, array_merge(CacheSettings::TYPES, ['all', 'framework']), true)) {
+            return Response::json(['error' => 'Unknown "type"'], 400);
+        }
+
         try {
             $result = CacheManager::purge($type);
         } catch (\InvalidArgumentException $e) {
