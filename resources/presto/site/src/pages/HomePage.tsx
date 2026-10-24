@@ -13,7 +13,6 @@ import {
   TRENDING_HASHTAGS,
 } from '../data/mockData'
 import type { Post, BookDetail, TabType } from '../types'
-import { fetchFeed } from '../graphql/client'
 
 export default function HomePage(props: {
   activeTab: TabType
@@ -24,56 +23,6 @@ export default function HomePage(props: {
   const [books] = createSignal<BookDetail[]>(FEATURED_BOOKS)
   const [notifications] = createSignal<any[]>([])
   const [chatConversations] = createSignal<any[]>([])
-  const [loadingFeed, setLoadingFeed] = createSignal(false)
-
-  onMount(async () => {
-    try {
-      setLoadingFeed(true)
-      const feed = await fetchFeed(10)
-      if (Array.isArray(feed) && feed.length > 0) {
-        const mapped: Post[] = feed.map((item: any) => ({
-          id: String(item.id || `post-${Date.now()}-${Math.random()}`),
-          author: {
-            name: item.author?.name || 'BookOwl',
-            avatar: item.author?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150',
-            badge: item.author?.badge || undefined,
-            verified: item.author?.verified || false,
-          },
-          timeAgo: item.timeAgo || '',
-          content: item.content || '',
-          bookInfo: item.bookCard
-            ? {
-                id: 'bk-graphql',
-                title: item.bookCard.title,
-                authorName: item.bookCard.author,
-                price: Number(item.bookCard.price) || 0,
-                ctaText: 'Xem chi tiết',
-                ctaStyle: 'blue',
-                rating: 4.5,
-                category: '',
-                publisher: '',
-                pages: 0,
-                description: '',
-              }
-            : undefined,
-          actionType: item.bookCard ? 'buy_direct' : undefined,
-          stats: {
-            likes: Number(item.stats?.likes) || 0,
-            commentsCount: Number(item.stats?.commentsCount) || 0,
-            shares: Number(item.stats?.shares) || 0,
-            isLiked: !!item.stats?.isLiked,
-            isSaved: !!item.stats?.isSaved,
-          },
-          categoryTag: 'review',
-        }))
-        setPosts(mapped)
-      }
-    } catch (e) {
-      // Fallback to mock data on error
-    } finally {
-      setLoadingFeed(false)
-    }
-  })
 
   const unreadNotificationsCount = createMemo(() =>
     notifications().filter((n) => !n.read).length

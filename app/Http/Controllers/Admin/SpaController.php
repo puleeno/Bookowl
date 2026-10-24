@@ -621,6 +621,7 @@ class SpaController
             // Inventory module
             'inventory' => '/assets/modules/inventory/inventory-screens.',
             'inventory-movements' => '/assets/modules/inventory/inventory-screens.',
+            'book-rental' => '/assets/modules/bookrental/bookrental-screens.',
             
             // Accounting module
             'accounting' => '/assets/modules/accounting/accounting-screens.',
@@ -700,6 +701,7 @@ class SpaController
             'invoices' => 'ecommerce',
             'inventory' => 'inventory',
             'inventory-movements' => 'inventory',
+            'book-rental' => 'bookrental',
             'accounting' => 'accounting',
             'promotions' => 'marketingcampaign',
             'zalo' => 'zalobusiness',
