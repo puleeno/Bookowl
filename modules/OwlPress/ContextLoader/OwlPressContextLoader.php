@@ -45,7 +45,7 @@ final class OwlPressContextLoader
         // Switch theme dir cho OwlPress site duy nhất này.
         $this->baseLoader->setThemeDir($themeDir);
 
-        $theme = isset($data['theme']) && is_string($data['theme']) ? $data['theme'] : 'amber';
+        $theme = isset($data['theme']) && is_string($data['theme']) ? $data['theme'] : 'timeless';
         $contextTypeName = 'owlpress_' . $pageType;
 
         $contextType = new ContextType(

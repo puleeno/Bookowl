@@ -8,8 +8,8 @@ return [
     'route_prefix' => getenv('OWLPRESS_ROUTE_PREFIX') ?: '/owlpress',
 
     'theme' => [
-        'default' => getenv('OWLPRESS_THEME_DEFAULT') ?: 'amber',
-        'allowed' => ['amber', 'blue', 'emerald', 'rose', 'dark'],
+        'default' => getenv('OWLPRESS_THEME_DEFAULT') ?: 'timeless',
+        'allowed' => ['timeless', 'amber', 'blue', 'emerald', 'rose', 'dark'],
     ],
 
     'headless' => [

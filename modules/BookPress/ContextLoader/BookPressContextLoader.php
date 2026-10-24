@@ -198,7 +198,7 @@ final class BookPressContextLoader
 
         $basePath = dirname(__DIR__, 3);
 
-        return $basePath . '/content/themes/bookpress';
+        return $basePath . '/content/themes/timeless';
     }
 
     /**
@@ -266,6 +266,7 @@ final class BookPressContextLoader
     private function applyThemeStyles(string &$html, string $theme): void
     {
         $themeClasses = [
+            'timeless' => 'theme-timeless',
             'amber' => 'theme-amber',
             'blue' => 'theme-blue',
             'emerald' => 'theme-emerald',

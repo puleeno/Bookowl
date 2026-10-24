@@ -18,6 +18,10 @@ registerScreen(
   'inventory',
   lazy(() => import('../components/pages/InventoryPage').then((m) => ({ default: m.InventoryPage }))),
 );
+registerScreen(
+  'book-rental',
+  lazy(() => import('../../../BookRental/src/components/pages/BookRentalPage').then((m) => ({ default: m.BookRentalPage }))),
+);
 // MarketingPage is loaded dynamically in SellerCenterPage
 registerScreen(
   'cache',

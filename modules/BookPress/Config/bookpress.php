@@ -17,8 +17,8 @@ return [
     ],
 
     'theme' => [
-        'default' => getenv('BOOKPRESS_THEME_DEFAULT') ?: 'amber',
-        'allowed' => ['amber', 'blue', 'emerald', 'rose', 'dark'],
+        'default' => getenv('BOOKPRESS_THEME_DEFAULT') ?: 'timeless',
+        'allowed' => ['timeless', 'amber', 'blue', 'emerald', 'rose', 'dark'],
     ],
 
     'ssl' => [
