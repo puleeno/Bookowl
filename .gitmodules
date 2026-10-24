@@ -50,3 +50,6 @@
 [submodule "agents"]
 	path = agents
 	url = git@github.com:BookowlNest/BookOwl-Agent.git
+[submodule "modules/content-serp-flow"]
+	path = modules/content-serp-flow
+	url = git@github.com:PrestoWorld/Content-SERP-Flow-Module.git

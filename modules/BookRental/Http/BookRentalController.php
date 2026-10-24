@@ -219,6 +219,52 @@ final class BookRentalController
         ]);
     }
 
+    private function listTiers(Request $request): Response
+    {
+        $businessId = $this->businessId();
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = max(1, min(100, (int) $request->query('per_page', 100)));
+        $offset = ($page - 1) * $perPage;
+
+        $result = $this->priceTierRepo->search(
+            $businessId,
+            [],
+            $offset,
+            $perPage,
+            ['sort_order' => 'asc'],
+        );
+
+        return Response::json([
+            'success' => true,
+            'data' => [
+                'items' => $result['items'],
+                'total' => (int) $result['total'],
+                'page' => $page,
+                'perPage' => $perPage,
+            ],
+        ]);
+    }
+
+    private function saveTier(Request $request): Response
+    {
+        $input = $request->getJson() ?? [];
+        $result = $this->priceTierRepo->save($this->businessId(), $input);
+
+        return Response::json([
+            'success' => true,
+            'data' => $result,
+        ], $result['status'] === 'created' ? 201 : 200);
+    }
+
+    private function deleteTier(string $id): Response
+    {
+        if (!$this->priceTierRepo->delete($this->businessId(), $id)) {
+            return $this->error('Price tier not found', 404);
+        }
+
+        return Response::json(['success' => true]);
+    }
+
     private function rentalItems(string $businessId, int $rentalId): array
     {
         $result = $this->itemRepo->search($businessId, ['rental_id' => $rentalId], 0, 100, ['created_at' => 'asc']);

@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import * as ReactDOMFull from 'react-dom';
 import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as ReactQuery from '@tanstack/react-query';
 import './index.css';
 import { SellerCenterPage } from './components/SellerCenterPage';
 import { api } from './api/client';
@@ -17,6 +18,7 @@ import type { InitialState } from './types';
   w.ReactDOMClient = ReactDOM;
   w.ReactDOM = ReactDOMFull;
   w.ReactJSXRuntime = { jsx, jsxs, Fragment };
+  w.ReactQuery = ReactQuery;
 }
 
 const queryClient = new QueryClient({

@@ -1,6 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Calendar, DollarSign, Plus, RotateCcw } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BookOpen, Calendar, DollarSign } from 'lucide-react';
 
 interface Rental {
   id: number;
@@ -45,11 +44,15 @@ const fetchTiers = async (): Promise<PriceTier[]> => {
 };
 
 export const BookRentalPage: React.FC = () => {
-  const qc = useQueryClient();
-  const { data: rentals = [], isLoading } = useQuery({ queryKey: ['book-rental'], queryFn: fetchRentals });
-  const { data: tiers = [] } = useQuery({ queryKey: ['book-rental-tiers'], queryFn: fetchTiers });
+  const [rentals, setRentals] = useState<Rental[]>([]);
+  const [tiers, setTiers] = useState<PriceTier[]>([]);
   const [tab, setTab] = useState<'rentals' | 'tiers'>('rentals');
   const [statusFilter, setStatusFilter] = useState('all');
+
+  useEffect(() => {
+    fetchRentals().then(setRentals).catch(() => setRentals([]));
+    fetchTiers().then(setTiers).catch(() => setTiers([]));
+  }, []);
 
   const filtered = useMemo(() => {
     if (statusFilter === 'all') return rentals;
@@ -76,7 +79,6 @@ export const BookRentalPage: React.FC = () => {
           <button onClick={() => setTab('tiers')} className={`px-3 py-1.5 rounded-lg text-sm ${tab === 'tiers' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'}`}>Ngạch giá theo ngày</button>
         </div>
       </div>
-
       {tab === 'rentals' && (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 mb-4">
@@ -108,7 +110,6 @@ export const BookRentalPage: React.FC = () => {
               </div>
             </div>
           </div>
-
           <div className="flex items-center gap-2 mb-2">
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-2 border border-slate-200 rounded-lg text-sm">
               <option value="all">Tất cả trạng thái</option>
@@ -117,7 +118,6 @@ export const BookRentalPage: React.FC = () => {
               <option value="closed">Đã đóng</option>
             </select>
           </div>
-
           <div className="overflow-x-auto bg-white rounded-2xl border border-slate-200 shadow-sm">
             <table className="min-w-full text-sm">
               <thead>
@@ -166,7 +166,6 @@ export const BookRentalPage: React.FC = () => {
           </div>
         </>
       )}
-
       {tab === 'tiers' && (
         <div className="overflow-x-auto bg-white rounded-2xl border border-slate-200 shadow-sm">
           <table className="min-w-full text-sm">

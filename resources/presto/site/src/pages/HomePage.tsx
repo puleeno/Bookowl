@@ -2,27 +2,68 @@ import { createSignal, createMemo, onMount } from 'solid-js'
 import { Navbar } from '../components/Navbar'
 import { BottomNav } from '../components/BottomNav'
 import { HomeView } from '../components/HomeView'
-import {
-  INITIAL_POSTS,
-  INITIAL_STORIES,
-  FEATURED_BOOKS,
-  HOT_BOOKS,
-  UPCOMING_EVENTS,
-  ACTIVE_USERS,
-  POPULAR_CATEGORIES,
-  TRENDING_HASHTAGS,
-} from '../data/mockData'
 import type { Post, BookDetail, TabType } from '../types'
+import { fetchFeed } from '../graphql/client'
 
 export default function HomePage(props: {
   activeTab: TabType
   onTabChange: (tab: TabType) => void
 }) {
   const { activeTab, onTabChange } = props
-  const [posts, setPosts] = createSignal<Post[]>(INITIAL_POSTS)
-  const [books] = createSignal<BookDetail[]>(FEATURED_BOOKS)
+  const [posts, setPosts] = createSignal<Post[]>([])
+  const [books] = createSignal<BookDetail[]>([])
   const [notifications] = createSignal<any[]>([])
   const [chatConversations] = createSignal<any[]>([])
+  const [loadingFeed, setLoadingFeed] = createSignal(false)
+
+  onMount(async () => {
+    try {
+      setLoadingFeed(true)
+      const feed = await fetchFeed(10)
+      if (Array.isArray(feed)) {
+        const mapped: Post[] = feed.map((item: any, idx: number) => ({
+          id: String(item.id || `post-${Date.now()}-${idx}`),
+          author: {
+            name: item.author?.name || 'BookOwl',
+            avatar: item.author?.avatar || '',
+            badge: item.author?.badge || undefined,
+            verified: !!item.author?.verified,
+          },
+          timeAgo: item.timeAgo || '',
+          content: item.content || '',
+          bookInfo: item.bookCard
+            ? {
+                id: `bk-${idx}`,
+                title: item.bookCard.title,
+                authorName: item.bookCard.author || '',
+                price: Number(item.bookCard.price) || 0,
+                ctaText: 'Xem chi tiết',
+                ctaStyle: 'blue',
+                rating: 0,
+                category: '',
+                publisher: '',
+                pages: 0,
+                description: '',
+              }
+            : undefined,
+          actionType: item.bookCard ? 'buy_direct' : undefined,
+          stats: {
+            likes: Number(item.stats?.likes) || 0,
+            commentsCount: Number(item.stats?.commentsCount) || 0,
+            shares: Number(item.stats?.shares) || 0,
+            isLiked: !!item.stats?.isLiked,
+            isSaved: !!item.stats?.isSaved,
+          },
+          categoryTag: 'review',
+        }))
+        setPosts(mapped)
+      }
+    } catch (e) {
+      setPosts([])
+    } finally {
+      setLoadingFeed(false)
+    }
+  })
 
   const unreadNotificationsCount = createMemo(() =>
     notifications().filter((n) => !n.read).length
@@ -104,7 +145,7 @@ export default function HomePage(props: {
       <main class="flex-1 overflow-y-auto pb-20 md:pb-6 bg-slate-50/50">
         {activeTab === 'home' && (
           <HomeView
-            stories={INITIAL_STORIES}
+            stories={[]}
             posts={posts()}
             activeCategory="all"
             onSelectCategory={(cat) => console.log(`Category selected: ${cat}`)}

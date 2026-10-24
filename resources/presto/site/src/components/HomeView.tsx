@@ -9,16 +9,7 @@ import type {
   ActiveUser,
   TabType
 } from '../types'
-import { 
-  INITIAL_STORIES, 
-  INITIAL_POSTS, 
-  FEATURED_BOOKS, 
-  HOT_BOOKS, 
-  UPCOMING_EVENTS, 
-  ACTIVE_USERS, 
-  POPULAR_CATEGORIES, 
-  TRENDING_HASHTAGS 
-} from '../data/mockData'
+import { fetchFeed } from '../graphql/client'
 
 interface HomeViewProps {
   stories?: StoryCategory[]
@@ -39,9 +30,60 @@ interface HomeViewProps {
 
 export function HomeView(props: HomeViewProps) {
   // Initialize reactive signals from props
-  const [posts, setPosts] = createSignal<Post[]>(props.posts)
+  const [posts, setPosts] = createSignal<Post[]>([])
   const [activeNav, setActiveNav] = createSignal<'home' | 'explore' | 'bookshelf' | 'orders' | 'following' | 'collections'>('home')
   const [activeCategory, setActiveCategoryLocal] = createSignal<string>(props.activeCategory)
+  
+  // Load posts from GraphQL if none provided
+  onMount(async () => {
+    if (!props.posts || props.posts.length === 0) {
+      try {
+        const feed = await fetchFeed(10)
+        if (Array.isArray(feed)) {
+          const mapped: Post[] = feed.map((item: any, idx: number) => ({
+            id: String(item.id || `post-${Date.now()}-${idx}`),
+            author: {
+              name: item.author?.name || 'BookOwl',
+              avatar: item.author?.avatar || '',
+              badge: item.author?.badge || undefined,
+              verified: !!item.author?.verified,
+            },
+            timeAgo: item.timeAgo || '',
+            content: item.content || '',
+            bookInfo: item.bookCard
+              ? {
+                  id: `bk-${idx}`,
+                  title: item.bookCard.title,
+                  authorName: item.bookCard.author || '',
+                  price: Number(item.bookCard.price) || 0,
+                  ctaText: 'Xem chi tiết',
+                  ctaStyle: 'blue',
+                  rating: 0,
+                  category: '',
+                  publisher: '',
+                  pages: 0,
+                  description: '',
+                }
+              : undefined,
+            actionType: item.bookCard ? 'buy_direct' : undefined,
+            stats: {
+              likes: Number(item.stats?.likes) || 0,
+              commentsCount: Number(item.stats?.commentsCount) || 0,
+              shares: Number(item.stats?.shares) || 0,
+              isLiked: !!item.stats?.isLiked,
+              isSaved: !!item.stats?.isSaved,
+            },
+            categoryTag: 'review',
+          }))
+          setPosts(mapped)
+        }
+      } catch (e) {
+        setPosts([])
+      }
+    } else {
+      setPosts(props.posts)
+    }
+  })
   
   // Local states for interactive components
   const [pomodoroSeconds, setPomodoroSeconds] = createSignal<number>(25 * 60)
@@ -260,7 +302,16 @@ export function HomeView(props: HomeViewProps) {
           <div className="pt-2">
             <h3 className="text-sm font-bold text-slate-900 mb-3 px-4">Thể loại phổ biến</h3>
             <div className="space-y-1">
-              {POPULAR_CATEGORIES.map(cat => (
+              {[
+                'Văn học',
+                'Kinh doanh',
+                'Tâm lý học',
+                'Khoa học',
+                'Tiểu thuyết',
+                'Kỹ năng sống',
+                'Thiếu nhi',
+                'Lịch sử',
+              ].map(cat => (
                 <button
                   key={cat}
                   onClick={() => props.onSelectCategory(cat)}
@@ -280,7 +331,13 @@ export function HomeView(props: HomeViewProps) {
           <div className="pt-2">
             <h3 className="text-sm font-bold text-slate-900 mb-3 px-4">Trending</h3>
             <div className="space-y-2 px-4">
-              {TRENDING_HASHTAGS.map(tag => (
+              {[
+                '#SachMoiRaMat',
+                '#ReviewSach',
+                '#TacGiaTre',
+                '#DocSachMoiNgay',
+                '#KyNangSong',
+              ].map(tag => (
                 <div
                   key={tag}
                   onClick={() => props.onSelectCategory(tag.replace('#', ''))}
@@ -374,7 +431,16 @@ export function HomeView(props: HomeViewProps) {
             >
               Tất cả
             </button>
-            {POPULAR_CATEGORIES.map(cat => (
+            {[
+              'Văn học',
+              'Kinh doanh',
+              'Tâm lý học',
+              'Khoa học',
+              'Tiểu thuyết',
+              'Kỹ năng sống',
+              'Thiếu nhi',
+              'Lịch sử',
+            ].map(cat => (
               <button
                 key={cat}
                 onClick={() => props.onSelectCategory(cat)}
@@ -387,7 +453,13 @@ export function HomeView(props: HomeViewProps) {
                 {cat}
               </button>
             ))}
-            {TRENDING_HASHTAGS.map(tag => (
+            {[
+              '#SachMoiRaMat',
+              '#ReviewSach',
+              '#TacGiaTre',
+              '#DocSachMoiNgay',
+              '#KyNangSong',
+            ].map(tag => (
               <button
                 key={tag}
                 onClick={() => props.onSelectCategory(tag.replace('#', ''))}
@@ -401,7 +473,16 @@ export function HomeView(props: HomeViewProps) {
           
           {/* Active Users / Stories */}
           <div className="flex items-center gap-2.5 sm:gap-4 overflow-x-auto no-scrollbar py-2 -mx-1 px-1">
-            {ACTIVE_USERS.map(usr => (
+            {[
+              { id: 'u1', name: 'User 1', avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150' },
+              { id: 'u2', name: 'User 2', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150' },
+              { id: 'u3', name: 'User 3', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150' },
+              { id: 'u4', name: 'User 4', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150' },
+              { id: 'u5', name: 'User 5', avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&q=80&w=150' },
+              { id: 'u6', name: 'User 6', avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=150' },
+              { id: 'u7', name: 'User 7', avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=150' },
+              { id: 'u8', name: 'User 8', avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=150' },
+            ].map(usr => (
               <div
                 key={usr.id}
                 onClick={props.onCreatePostClick}
@@ -767,11 +848,24 @@ export function HomeView(props: HomeViewProps) {
                   <div className="flex items-center justify-between pt-2">
                     <span className="font-bold text-blue-600 text-sm tabular-nums">169.000đ</span>
                     <button
-                      onClick={() => props.onInspectBook?.(FEATURED_BOOKS[0])}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
-                    >
-                      Mua Ngay
-                    </button>
+                   onClick={() => props.onInspectBook?.({
+                     id: 'bk-dac-nhan-tam',
+                     title: 'Đắc Nhân Tâm',
+                     author: 'Dale Carnegie',
+                     coverImage: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400',
+                     price: 169000,
+                     rating: 5.0,
+                     reviewCount: 380,
+                     category: 'Kỹ năng sống',
+                     publisher: 'NXB Tổng Hợp',
+                     pages: 320,
+                     description: 'Cuốn sách nghệ thuật thu phục lòng người kinh điển nhất mọi thời đại.',
+                     sellerName: 'Nhà Sách Phương Nam',
+                   } as any)}
+                   className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
+                 >
+                   Mua Ngay
+                 </button>
                   </div>
                 </div>
               </div>
@@ -800,11 +894,24 @@ export function HomeView(props: HomeViewProps) {
                   <div className="flex items-center justify-between pt-2">
                     <span className="font-bold text-blue-600 text-sm tabular-nums">189.000đ</span>
                     <button
-                      onClick={() => props.onInspectBook?.(FEATURED_BOOKS[1])}
-                      className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
-                    >
-                      Mua Ngay
-                    </button>
+                   onClick={() => props.onInspectBook?.({
+                     id: 'bk-tu-duy-phan-bien',
+                     title: 'Tư Duy Phản Biện',
+                     author: 'Richard Paul',
+                     coverImage: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=400',
+                     price: 189000,
+                     rating: 4.8,
+                     reviewCount: 210,
+                     category: 'Tư duy, Kỹ năng',
+                     publisher: 'NXB Thế Giới',
+                     pages: 280,
+                     description: 'Rèn luyện thói quen tư duy sắc bén, phân tích đa chiều và độc lập.',
+                     sellerName: 'Nhà Sách Phương Nam',
+                   } as any)}
+                   className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
+                 >
+                   Mua Ngay
+                 </button>
                   </div>
                 </div>
               </div>
@@ -835,11 +942,24 @@ export function HomeView(props: HomeViewProps) {
                   <div className="flex items-center justify-between pt-2">
                     <span className="font-bold text-blue-600 text-sm tabular-nums">149.000đ</span>
                     <button
-                      onClick={() => props.onInspectBook?.(FEATURED_BOOKS[2])}
-                      className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
-                    >
-                      Mua Ngay
-                    </button>
+                   onClick={() => props.onInspectBook?.({
+                     id: 'bk-nguoi-giau-co-babylon',
+                     title: 'Người Giàu Có Nhất Thành Babylon',
+                     author: 'George S. Clason',
+                     coverImage: 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=400',
+                     price: 149000,
+                     rating: 4.9,
+                     reviewCount: 310,
+                     category: 'Kinh doanh, Tài chính',
+                     publisher: 'NXB Trẻ',
+                     pages: 240,
+                     description: 'Bí quyết quản lý tài chính và làm giàu vượt thời gian.',
+                     sellerName: 'Nhà Sách Phương Nam',
+                   } as any)}
+                   className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
+                 >
+                   Mua Ngay
+                 </button>
                   </div>
                 </div>
               </div>
@@ -951,7 +1071,13 @@ export function HomeView(props: HomeViewProps) {
             </div>
             
             <div className="space-y-2">
-              {HOT_BOOKS.map(book => (
+              {[
+                { id: 'hot-1', title: 'Sách hot 1', author: 'Tác giả 1', price: 199000, image: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300' },
+                { id: 'hot-2', title: 'Sách hot 2', author: 'Tác giả 2', price: 199000, image: 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=300' },
+                { id: 'hot-3', title: 'Sách hot 3', author: 'Tác giả 3', price: 199000, image: 'https://images.unsplash.com/photo-1509021436665-8f07dbf5bf1d?auto=format&fit=crop&q=80&w=300' },
+                { id: 'hot-4', title: 'Sách hot 4', author: 'Tác giả 4', price: 199000, image: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=300' },
+                { id: 'hot-5', title: 'Sách hot 5', author: 'Tác giả 5', price: 199000, image: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=300' },
+              ].map(book => (
                 <div
                   key={book.id}
                   className="flex items-center space-x-3 py-2 border-b border-slate-100 last:border-b-0"

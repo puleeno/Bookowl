@@ -101,6 +101,9 @@ class Module extends WitalsModule
 
         $routes = [
             ['POST', $prefix . '/calculate'],
+            ['GET', $prefix . '/tiers'],
+            ['POST', $prefix . '/tiers'],
+            ['DELETE', $prefix . '/tiers/{id}'],
             ['GET', $prefix],
             ['POST', $prefix],
             ['GET', $prefix . '/{id}'],

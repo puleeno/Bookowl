@@ -1,11 +1,5 @@
 import { createSignal, onMount, onCleanup, Switch, Match } from 'solid-js';
 import { FeedIsland } from './components/FeedIsland.tsx';
-import {
-  INITIAL_POSTS,
-  FEATURED_BOOKS,
-  POPULAR_CATEGORIES,
-  TRENDING_HASHTAGS,
-} from './data/mockData';
 import type { Post, BookDetail, TabType } from './types';
 
 /**
@@ -57,8 +51,8 @@ export default function App() {
       <Switch>
         <Match when={activeTab() === 'home'}>
           <FeedIsland
-            initialPosts={INITIAL_POSTS as Post[]}
-            initialBooks={FEATURED_BOOKS as BookDetail[]}
+            initialPosts={[] as Post[]}
+            initialBooks={[] as BookDetail[]}
             activeTab="home"
             onTabChange={goTo}
             apiBase="/api"

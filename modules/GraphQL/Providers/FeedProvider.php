@@ -9,7 +9,7 @@ use PrestoWorld\Modules\GraphQL\Contracts\ProviderInterface;
 
 class FeedProvider implements ProviderInterface
 {
-    public function __construct(private FeedDataProvider $feed) {}
+    public function __construct(private ?FeedDataProvider $feed = null) {}
 
     public function types(): array
     {
@@ -49,24 +49,38 @@ class FeedProvider implements ProviderInterface
                     'image' => ['type' => 'String'],
                 ],
             ],
+            'Home' => [
+                'fields' => [
+                    'greeting' => ['type' => 'String'],
+                    'posts' => ['type' => '[Post]'],
+                ],
+            ],
         ];
     }
 
     public function queries(): array
     {
+        $feed = $this->feed ?? (function_exists('app') ? app(FeedDataProvider::class) : null);
+
         return [
             'feed' => [
                 'type' => '[Post]',
                 'args' => ['limit' => ['type' => 'Int', 'default' => 10]],
-                'resolve' => function ($root, $args) {
+                'resolve' => function ($root, $args) use ($feed) {
                     $limit = (int) ($args['limit'] ?? 10);
-                    return $this->feed->feed($limit);
+                    if ($feed instanceof FeedDataProvider) {
+                        return $feed->feed($limit);
+                    }
+                    return [];
                 },
             ],
             'home' => [
                 'type' => 'Home',
-                'resolve' => function () {
-                    return $this->feed->home();
+                'resolve' => function () use ($feed) {
+                    if ($feed instanceof FeedDataProvider) {
+                        return $feed->home();
+                    }
+                    return ['greeting' => '', 'posts' => []];
                 },
             ],
         ];
