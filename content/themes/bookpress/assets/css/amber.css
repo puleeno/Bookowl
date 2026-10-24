@@ -1,0 +1,177 @@
+/* ============================================
+   BookPress Theme — Amber (default)
+   ============================================ */
+
+:root {
+  --bp-color-primary: #f59e0b;
+  --bp-color-primary-dark: #d97706;
+  --bp-color-bg: #fffbeb;
+  --bp-color-surface: #ffffff;
+  --bp-color-text: #451a03;
+  --bp-color-text-muted: #7c2d12;
+  --bp-color-border: #fcd34d;
+  --bp-font-stack: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body.theme-amber {
+  background: var(--bp-color-bg);
+  color: var(--bp-color-text);
+  font-family: var(--bp-font-stack);
+  margin: 0;
+  line-height: 1.6;
+}
+
+a { color: var(--bp-color-primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Platform bar */
+.bp-platform-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.5rem;
+  background: var(--bp-color-primary);
+  color: #fff;
+  gap: 1rem;
+}
+
+.bp-platform-logo {
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
+}
+
+.bp-domain-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: rgba(255,255,255,0.15);
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  border: 1px solid rgba(255,255,255,0.3);
+  color: #fff;
+}
+
+.bp-copy-btn {
+  background: rgba(255,255,255,0.2);
+  border: none;
+  color: #fff;
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+.bp-copy-btn:hover { background: rgba(255,255,255,0.35); }
+
+/* Hero */
+.bp-hero {
+  position: relative;
+  height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--bp-color-primary) 0%, var(--bp-color-primary-dark) 100%);
+  color: #fff;
+  text-align: center;
+  overflow: hidden;
+}
+.bp-hero-overlay {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.25);
+}
+.bp-hero .bp-store-profile {
+  position: relative; z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+.bp-store-logo {
+  width: 80px; height: 80px;
+  border-radius: 50%;
+  border: 4px solid rgba(255,255,255,0.5);
+  background: #fff;
+}
+.bp-store-info h1.bp-store-name {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.bp-store-slogan {
+  margin: 0;
+  font-size: 1rem;
+  opacity: 0.95;
+  font-style: italic;
+}
+.bp-store-stats {
+  display: flex;
+  gap: 1.5rem;
+  font-size: 0.875rem;
+  opacity: 0.9;
+  margin-top: 0.5rem;
+}
+
+/* Nav */
+.bp-nav {
+  display: flex;
+  justify-content: center;
+  padding: 0.75rem 0;
+  background: var(--bp-color-surface);
+  border-bottom: 1px solid var(--bp-color-border);
+}
+.bp-nav-item {
+  padding: 0.5rem 1rem;
+  border: none;
+  background: transparent;
+  color: var(--bp-color-text-muted);
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 0.5rem;
+  transition: all 0.2s;
+}
+.bp-nav-item:hover { background: var(--bp-color-bg); color: var(--bp-color-primary); }
+.bp-nav-item.active { background: var(--bp-color-primary); color: #fff; }
+
+/* Main */
+.bp-main {
+  max-width: 1000px;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+
+/* Footer */
+.bp-footer {
+  padding: 2rem 1.5rem;
+  background: var(--bp-color-surface);
+  border-top: 1px solid var(--bp-color-border);
+  color: var(--bp-color-text-muted);
+  text-align: center;
+  font-size: 0.875rem;
+}
+.bp-footer-bottom { margin-top: 1rem; }
+
+/* Catalog grid */
+.bp-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+.bp-card {
+  background: var(--bp-color-surface);
+  border: 1px solid var(--bp-color-border);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  text-align: center;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.bp-card:hover { transform: translateY(-4px); box-shadow: 0 12px 24px -6px rgba(69,26,3,0.12); }
+
+/* Responsive */
+@media (max-width: 640px) {
+  .bp-platform-bar { flex-direction: column; align-items: flex-start; gap: 0.75rem; }
+  .bp-hero { height: 240px; }
+  .bp-store-info h1.bp-store-name { font-size: 1.25rem; }
+}
