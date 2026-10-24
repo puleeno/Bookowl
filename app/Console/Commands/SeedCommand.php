@@ -239,6 +239,61 @@ class SeedCommand extends Command
             $this->line("  - {$postData['title']}: created.");
         }
 
+        // Seed social feed posts (home page social news feed reads bow_social_posts)
+        $this->line('  Seeding social feed posts...');
+        $socialPostsTable = $prefix . 'social_posts';
+        if ($db->hasTable($socialPostsTable)) {
+            $socialPosts = [
+                [
+                    'external_id' => 'social-1',
+                    'user_id' => 'user-1',
+                    'user_name' => 'Admin',
+                    'user_avatar' => 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=150',
+                    'type' => 'status',
+                    'content' => 'Chào mừng đến với BookOwl - cộng đồng đọc sách & mạng xã hội!',
+                    'status' => 'published',
+                    'like_count' => 12,
+                    'comment_count' => 3,
+                ],
+                [
+                    'external_id' => 'social-2',
+                    'user_id' => 'user-2',
+                    'user_name' => 'Biên tập viên',
+                    'type' => 'book_review',
+                    'content' => 'Vừa đọc xong "Dėl tội và trừng phạt" của Dostoievsky. Một tác phẩm kinh điển không thể bỏ qua.',
+                    'status' => 'published',
+                    'like_count' => 25,
+                    'comment_count' => 7,
+                ],
+                [
+                    'external_id' => 'social-3',
+                    'user_id' => 'user-3',
+                    'user_name' => 'Tác giả',
+                    'type' => 'status',
+                    'content' => 'Sắp ra mắt cuốn sách mới về công nghệ AI trong game. Đang chốt bản trình bày.',
+                    'status' => 'published',
+                    'like_count' => 8,
+                    'comment_count' => 2,
+                ],
+            ];
+            $now = time();
+            foreach ($socialPosts as $sp) {
+                $existing = $db->select('id')->from($socialPostsTable)->where('external_id', $sp['external_id'])->run()->fetch();
+                if ($existing) {
+                    continue;
+                }
+                $db->insert($socialPostsTable)->values(array_merge($sp, [
+                    'business_id' => '',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]))->run();
+                $this->line("  - {$sp['external_id']}: created.");
+            }
+            $this->line('  - Social feed posts seeded.');
+        } else {
+            $this->line('  - bow_social_posts table missing, skipping.');
+        }
+
         // Seed AccessControl (RBAC + module permissions + user groups)
         $this->line('  Seeding access control...');
         try {

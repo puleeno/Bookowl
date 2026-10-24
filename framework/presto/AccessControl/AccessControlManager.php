@@ -340,6 +340,14 @@ class AccessControlManager implements AccessControlInterface
     }
 
     /**
+     * @return array<string, mixed>|null
+     */
+    public function getUserGroup(string $slug): ?array
+    {
+        return $this->ensureCurrent()->getUserGroup($slug);
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function listUserGroups(string $module = ''): array

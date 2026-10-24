@@ -184,7 +184,7 @@ final class FeedDataProvider
             }
 
             $title = (string) ($row['title'] ?? '');
-            $content = (string) ($row['content'] ?? '');
+            $content = strip_tags((string) ($row['content'] ?? ''));
 
             if ($title === '' && $content === '') {
                 continue;

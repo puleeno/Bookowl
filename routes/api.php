@@ -77,4 +77,33 @@ $router->get('/api/admin/context/types', [\App\Http\Controllers\ContextApiContro
 $router->get('/api/admin/context/blocks', [\App\Http\Controllers\ContextApiController::class, 'blocks']);
 $router->get('/api/admin/context/layout/{contextType::[a-z0-9\-]+}', [\App\Http\Controllers\ContextApiController::class, 'getLayout']);
 $router->post('/api/admin/context/layout/{contextType::[a-z0-9\-]+}', [\App\Http\Controllers\ContextApiController::class, 'saveLayout']);
+
+// GraphQL endpoint — SSR/CSR data for BookOwl frontend
+$router->post('/graphql', function ($request) {
+    // Ensure FeedProvider is registered in the GraphQL schema
+    \PrestoWorld\Modules\GraphQL\Providers\ProviderRegistry::register(
+        \PrestoWorld\Modules\GraphQL\Providers\FeedProvider::class
+    );
+
+    $factory = new \Nyholm\Psr7\Factory\Psr17Factory();
+    $body = $request->body() ?? '';
+    $parsed = json_decode($body, true) ?? [];
+
+    $psr7Request = $factory->createServerRequest('POST', 'http://localhost/graphql');
+    $psr7Request = $psr7Request->withHeader('Content-Type', 'application/json');
+    $psr7Request = $psr7Request->withParsedBody($parsed);
+    $psr7Request = $psr7Request->withBody($factory->createStream($body));
+
+    $controller = $this->app->make(\PrestoWorld\Modules\GraphQL\Http\GraphQLController::class);
+    $psr7Response = $controller->handle($psr7Request);
+
+    $responseBody = (string) $psr7Response->getBody();
+    $status = $psr7Response->getStatusCode();
+    $headers = [];
+    foreach ($psr7Response->getHeaders() as $name => $values) {
+        $headers[$name] = implode(', ', $values);
+    }
+
+    return new \Witals\Framework\Http\Response($responseBody, $status, $headers);
+});
 $router->post('/api/admin/context/render/{contextType::[a-z0-9\-]+}', [\App\Http\Controllers\ContextApiController::class, 'render']);

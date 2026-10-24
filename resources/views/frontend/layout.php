@@ -25,6 +25,7 @@ $currentUser = $currentUser ?? ['id' => '', 'name' => '', 'avatar' => ''];
     <meta property="og:description" content="<?= $view->e($description) ?>">
     <link rel="stylesheet" href="/assets/frontend/bookowl.css">
     <script src="/assets/frontend/islands.js" defer></script>
+    <script src="/assets/frontend/social-feed.js" defer></script>
 </head>
 <body class="min-h-screen bg-slate-100 flex flex-col font-sans transition-colors">
 <div class="w-full bg-slate-50/50 min-h-screen flex flex-col overflow-x-hidden">
