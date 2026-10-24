@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DatabaseHealthController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Api\InventoryController;
 
 /** @var RouterInterface $router */
 
@@ -71,6 +72,10 @@ $router->get('/api/setup/env', [\App\Http\Controllers\Api\SetupController::class
 $router->post('/api/setup/test-db', [\App\Http\Controllers\Api\SetupController::class, 'testDb']);
 $router->get('/api/setup/themes', [\App\Http\Controllers\Api\SetupController::class, 'themes']);
 $router->get('/api/setup/modules', [\App\Http\Controllers\Api\SetupController::class, 'modules']);
+
+// Public Inventory API — real-time stock query for connected channels
+$router->get('/api/inventory/stock/{variantExternalId}', [InventoryController::class, 'handle']);
+$router->get('/api/inventory/stock', [InventoryController::class, 'handle']);
 
 // Context Editor data API — /api/admin/context/* (Site Editor standalone page)
 $router->get('/api/admin/context/types', [\App\Http\Controllers\ContextApiController::class, 'types']);

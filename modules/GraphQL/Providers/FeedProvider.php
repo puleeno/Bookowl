@@ -17,11 +17,18 @@ class FeedProvider implements ProviderInterface
             'Post' => [
                 'fields' => [
                     'id' => ['type' => 'ID'],
+                    'type' => ['type' => 'String'],
                     'content' => ['type' => 'String'],
+                    'rawContent' => ['type' => 'String'],
                     'author' => ['type' => 'Author'],
                     'stats' => ['type' => 'Stats'],
                     'bookCard' => ['type' => 'BookCard'],
                     'timeAgo' => ['type' => 'String'],
+                    'images' => ['type' => '[String]'],
+                    'media_url' => ['type' => 'String'],
+                    'embed_url' => ['type' => 'String'],
+                    'thumbnail_url' => ['type' => 'String'],
+                    'payload' => ['type' => 'JSON'],
                 ],
             ],
             'Author' => [
@@ -55,6 +62,7 @@ class FeedProvider implements ProviderInterface
                     'posts' => ['type' => '[Post]'],
                 ],
             ],
+            'JSON' => ['scalar' => true],
         ];
     }
 
