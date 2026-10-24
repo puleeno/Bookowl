@@ -4,14 +4,24 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress\ContextLoader;
 
+use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\ContextBuilder\BlockRegistry;
 use PrestoWorld\Modules\ContextBuilder\ContextLoader as BaseContextLoader;
 use PrestoWorld\Modules\ContextBuilder\ContextType;
 
 /**
- * BookPressContextLoader — extends ContextLoader to support multi-tenant
- * sub-site rendering. Each sub-site can have its own theme/layout, resolved
- * from the bookpress_subsites table.
+ * BookPressContextLoader — renders BookPress sub-site pages using the
+ * gutenberg-core context loader architecture.
+ *
+ * MULTI-TENANCY: 1 store owner có nhiều BookPress subsites. Mỗi subsite
+ * (được định danh bởi $subsiteId) thuộc về 1 store owner và có theme
+ * WordPress riêng, layout riêng (STORAGE → THEME → fallback).
+ *
+ * Layout được load/save qua flat file .html (STORAGE → THEME → fallback),
+ * render đi qua BlockRenderer/BlockParser của vendor/prestoworld/gutenberg-core.
+ *
+ * Mỗi subsite có thể chọn theme WordPress riêng (qua ThemeRepository),
+ * theme directory được set động qua setThemeDir() trước khi render.
  */
 final class BookPressContextLoader
 {
@@ -19,27 +29,98 @@ final class BookPressContextLoader
         private BlockRegistry $registry,
         private BaseContextLoader $baseLoader,
         private ContextType $bookPressContextType,
+        private ?ThemeRepositoryInterface $themeRepository = null,
     ) {}
 
     /**
      * Render a BookPress sub-site page with theme/layout from storage.
      *
-     * @param string $subsiteId
+     * Resolve order: storage/user-edited layout → theme default → fallback canvas.
+     * Render engine: gutenberg-core BlockRenderer + BlockParser.
+     *
+     * @param string $subsiteId BookPress subsite id (định danh 1 subsite của 1 store owner)
      * @param string $pageType Context page type (home, catalog, vouchers, about)
      * @param array<string, mixed> $data
      * @return string
      */
     public function renderSubsite(string $subsiteId, string $pageType, array $data = []): string
     {
-        $layoutPath = $this->resolveSubsiteLayout($subsiteId, $pageType);
-        $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
+        $themeDir = $this->resolveThemeDir($subsiteId);
 
-        ob_start();
-        include $canvasPath;
-        $html = (string) ob_get_clean();
+        // Switch theme dir cho subsite này (per-subsite theme).
+        $this->baseLoader->setThemeDir($themeDir);
 
         $theme = isset($data['theme']) && is_string($data['theme']) ? $data['theme'] : 'amber';
+        $contextTypeName = 'bookpress_' . $pageType;
+
+        $contextType = new ContextType(
+            $contextTypeName,
+            'BookPress ' . ucfirst($pageType),
+            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+        );
+
+        // 1. Try storage/user-edited layout first, then theme default.
+        $layout = $this->baseLoader->loadLayout($contextType);
+
+        if ($layout !== []) {
+            $html = $this->baseLoader->render($contextType, array_merge($data, [
+                'theme' => $theme,
+                'regions' => $layout,
+            ]));
+        } else {
+            // 2. Fallback: render template file via gutenberg-core.
+            $templatePath = $this->resolveTemplatePath($pageType, $themeDir);
+            if ($templatePath !== null) {
+                $html = $this->baseLoader->renderTemplate($templatePath, array_merge($data, [
+                    'theme' => $theme,
+                ]));
+            } else {
+                // 3. Final fallback: legacy canvas include.
+                $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
+                ob_start();
+                include $canvasPath;
+                $html = (string) ob_get_clean();
+            }
+        }
+
+        // Always substitute {{ VAR }} placeholders and apply theme styles.
+        $html = $this->substitutePlaceholders($html, $data);
         $this->applyThemeStyles($html, $theme);
+
+        return $html;
+    }
+
+    private function substitutePlaceholders(string $html, array $data): string
+    {
+        $replacements = [];
+
+        foreach ($data as $key => $value) {
+            if (is_string($value) || is_int($value) || is_float($value)) {
+                $replacements['{{ ' . $key . ' }}'] = (string) $value;
+            } elseif (is_array($value)) {
+                foreach ($value as $subKey => $subValue) {
+                    if (is_string($subValue) || is_int($subValue) || is_float($subValue)) {
+                        $replacements['{{ ' . $key . '.' . $subKey . ' }}'] = (string) $subValue;
+                    }
+                }
+            }
+        }
+
+        // Add common convenience aliases
+        $replacements['{{ STORE_NAME }}'] = (string) ($data['store_name'] ?? '');
+        $replacements['{{ STORE_SLOGAN }}'] = (string) ($data['store_slogan'] ?? '');
+        $replacements['{{ STORE_DOMAIN }}'] = (string) ($data['store_domain'] ?? '');
+        $replacements['{{ STORE_BANNER }}'] = (string) ($data['store_banner'] ?? '');
+        $replacements['{{ STORE_LOGO }}'] = (string) ($data['store_logo'] ?? '');
+        $replacements['{{ PAGE_TITLE }}'] = (string) ($data['page_type'] ?? 'home');
+        $replacements['{{ SSL_BADGE }}'] = '';
+
+        foreach ($replacements as $placeholder => $replacement) {
+            $html = str_replace($placeholder, $replacement, $html);
+        }
+
+        // Remove any remaining unreplaced {{ VAR }} placeholders
+        $html = preg_replace('/\{\{[^}]+\}\}/', '', $html);
 
         return $html;
     }
@@ -54,22 +135,17 @@ final class BookPressContextLoader
     {
         $themeDir = $this->resolveThemeDir($subsiteId);
 
-        $paths = [
-            "bookpress/subsites/{$subsiteId}/layouts/{$pageType}.html",
-            "bookpress/subsites/{$subsiteId}/layout.html",
-            "bookpress/{$pageType}.html",
-        ];
-
-        foreach ($paths as $path) {
-            $fullPath = $this->baseLoader->supports($path)
-                ? $this->resolveFull($path, $themeDir)
-                : null;
-            if ($fullPath !== null && is_file($fullPath)) {
-                return $fullPath;
-            }
+        $storagePath = $this->baseLoader->getStorageDir() . '/bookpress_' . $pageType . '/layout.html';
+        if (is_file($storagePath)) {
+            return $storagePath;
         }
 
-        return $themeDir !== '' ? $themeDir . '/templates/bookpress/' . $pageType . '.html' : null;
+        $themePath = $themeDir . '/templates/bookpress_' . $pageType . '/layout.html';
+        if (is_file($themePath)) {
+            return $themePath;
+        }
+
+        return null;
     }
 
     /**
@@ -82,55 +158,109 @@ final class BookPressContextLoader
         $themeDir = $this->resolveThemeDir($subsiteId);
 
         $paths = [
-            "bookpress/subsites/{$subsiteId}/template-canvas.php",
-            'templates/bookpress/template-canvas.php',
-            'templates/template-canvas.php',
+            $themeDir . '/templates/bookpress/template-canvas.php',
+            $themeDir . '/templates/template-canvas.php',
+            __DIR__ . '/../Views/Routes/template-canvas.php',
         ];
 
         foreach ($paths as $path) {
-            $fullPath = $themeDir !== '' ? $themeDir . '/' . $path : null;
-            if ($fullPath !== null && is_file($fullPath)) {
-                return $fullPath;
-            }
-
-            $localPath = __DIR__ . '/../Views/Routes/' . $path;
-            if (is_file($localPath)) {
-                return $localPath;
+            if ($path !== null && is_file($path)) {
+                return $path;
             }
         }
 
         return __DIR__ . '/../Views/Routes/template-canvas.php';
     }
 
+    /**
+     * Resolve theme directory for a sub-site.
+     * Reads theme from ThemeRepository (subsite's selected WordPress theme)
+     * or falls back to PW_THEME_DIR env / content/themes/bookpress.
+     */
     public function resolveThemeDir(string $subsiteId): string
     {
-        $themeDir = getenv('PW_THEME_DIR');
-
-        if ($themeDir && is_dir($themeDir)) {
-            return $themeDir;
+        $envThemeDir = getenv('PW_THEME_DIR');
+        if ($envThemeDir && is_dir($envThemeDir)) {
+            return $envThemeDir;
         }
 
-        $basePath = dirname(__DIR__, 3);
-
-        return $basePath . '/content/themes/' . 'bookpress';
-    }
-
-    private function resolveFull(string $template, string $themeDir): ?string
-    {
-        if ($themeDir !== '') {
-            $candidates = [
-                $themeDir . '/templates/' . $template,
-                $themeDir . '/' . $template,
-            ];
-
-            foreach ($candidates as $candidate) {
-                if (is_file($candidate)) {
+        if ($this->themeRepository !== null) {
+            // Try to find subsite's theme from repository.
+            // subsiteId is used as store_id lookup.
+            $theme = $this->themeRepository->findByStore('', $subsiteId);
+            if ($theme !== null && isset($theme['slug']) && $theme['slug'] !== '') {
+                $candidate = dirname(__DIR__, 3) . '/content/themes/' . $theme['slug'];
+                if (is_dir($candidate)) {
                     return $candidate;
                 }
             }
         }
 
+        $basePath = dirname(__DIR__, 3);
+
+        return $basePath . '/content/themes/bookpress';
+    }
+
+    /**
+     * Resolve template file path for a page type within a theme.
+     */
+    protected function resolveTemplatePath(string $pageType, string $themeDir): ?string
+    {
+        $candidates = [
+            $themeDir . '/templates/bookpress_' . $pageType . '/render.php',
+            $themeDir . '/templates/bookpress/' . $pageType . '.html',
+            $themeDir . '/templates/bookpress_' . $pageType . '.html',
+        ];
+
+        foreach ($candidates as $path) {
+            if (is_file($path)) {
+                return $path;
+            }
+        }
+
         return null;
+    }
+
+    /**
+     * Save layout (layout.html) for a sub-site page type to STORAGE.
+     * Used by gutenberg editor full-site-edit.
+     *
+     * @param array<string, array<array<string, mixed>>> $layout
+     */
+    public function saveLayout(string $subsiteId, string $pageType, array $layout): bool
+    {
+        $contextType = new ContextType(
+            'bookpress_' . $pageType,
+            'BookPress ' . ucfirst($pageType),
+            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+        );
+
+        return $this->baseLoader->saveLayout($contextType, $layout);
+    }
+
+    /**
+     * Load layout (layout.html) for a sub-site page type.
+     * Used by gutenberg editor full-site-edit.
+     *
+     * @return array<string, array<array<string, mixed>>>
+     */
+    public function getLayout(string $subsiteId, string $pageType): array
+    {
+        $themeDir = $this->resolveThemeDir($subsiteId);
+        $this->baseLoader->setThemeDir($themeDir);
+
+        $contextType = new ContextType(
+            'bookpress_' . $pageType,
+            'BookPress ' . ucfirst($pageType),
+            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+        );
+
+        return $this->baseLoader->loadLayout($contextType);
+    }
+
+    public function resolveThemeDirForSubsite(string $subsiteId): string
+    {
+        return $this->resolveThemeDir($subsiteId);
     }
 
     private function applyThemeStyles(string &$html, string $theme): void

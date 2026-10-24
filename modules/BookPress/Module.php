@@ -7,6 +7,8 @@ namespace PrestoWorld\Modules\BookPress;
 use App\Http\Routing\Contracts\RouteRegistryInterface;
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Foundation\Admin\DashboardSubsystem;
+use PrestoWorld\Gutenberg\Kernel\Kernel;
+use PrestoWorld\Gutenberg\GutenbergIntegration;
 use PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader;
 use PrestoWorld\Modules\BookPress\Contracts\DomainRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
@@ -23,6 +25,14 @@ use PrestoWorld\Modules\BookPress\Storage\BookPress\StoreRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\SubsiteRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\ThemeRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\VoucherRepository;
+use PrestoWorld\Modules\ContextBuilder\BlockRegistry;
+use PrestoWorld\Modules\ContextBuilder\ContextLoader;
+use PrestoWorld\Modules\ContextBuilder\ContextRegistry;
+use PrestoWorld\Modules\ContextBuilder\ContextType;
+use PrestoWorld\Modules\ContextBuilder\Block\HeadingBlock;
+use PrestoWorld\Modules\ContextBuilder\Block\ParagraphBlock;
+use PrestoWorld\Modules\ContextBuilder\Block\ImageBlock;
+use PrestoWorld\Modules\ContextBuilder\Block\QueryLoopBlock;
 use Witals\Framework\Application;
 use Witals\Framework\Module\Module as WitalsModule;
 
@@ -66,19 +76,107 @@ class Module extends WitalsModule
             );
         });
 
-        if ($this->app->has(\PrestoWorld\Modules\ContextBuilder\ContextLoader::class)) {
-            $this->app->singleton(BookPressContextLoader::class, function (Application $app): BookPressContextLoader {
-                $baseLoader = $this->resolve($app, \PrestoWorld\Modules\ContextBuilder\ContextLoader::class);
-                $blockRegistry = $this->resolve($app, \PrestoWorld\Modules\ContextBuilder\BlockRegistry::class);
+        $this->registerContextBuilder();
 
-                $contextType = new \PrestoWorld\Modules\ContextBuilder\ContextType(
-                    'bookpress',
-                    'BookPress Subsite',
-                    ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+        // Always register BookPressContextLoader — context-builder may or may not
+        // be loaded, but BookPress needs its own context loader regardless.
+        $this->app->singleton(BookPressContextLoader::class, function (Application $app): BookPressContextLoader {
+            $blockRegistry = $this->resolve($app, BlockRegistry::class);
+
+            // Ensure ContextLoader base is available (from context-builder if loaded,
+            // otherwise created directly without gutenberg kernel).
+            if ($this->app->has(ContextLoader::class)) {
+                $baseLoader = $this->resolve($app, ContextLoader::class);
+            } else {
+                $baseLoader = new ContextLoader(
+                    $blockRegistry,
+                    $this->app->basePath('storage/contexts'),
+                    getenv('PW_THEME_DIR') ?: $this->app->basePath('content/themes/' . $this->app->config('theme.active', 'timeless')),
                 );
+            }
 
-                return new BookPressContextLoader($blockRegistry, $baseLoader, $contextType);
+            $contextType = new ContextType(
+                'bookpress',
+                'BookPress Subsite',
+                ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+            );
+
+            return new BookPressContextLoader($blockRegistry, $baseLoader, $contextType);
+        });
+    }
+
+    /**
+     * Register gutenberg-core context builder services for BookPress:
+     * context types, blocks, and the context loader bound with the
+     * gutenberg BlockRenderer/BlockParser.
+     */
+    protected function registerContextBuilder(): void
+    {
+        // Ensure BlockRegistry exists (from context-builder if loaded, otherwise direct).
+        if (!$this->app->has(BlockRegistry::class)) {
+            $this->app->singleton(BlockRegistry::class, function () {
+                return new BlockRegistry();
             });
+        }
+
+        // Ensure ContextRegistry exists (from context-builder if loaded, otherwise direct).
+        if (!$this->app->has(ContextRegistry::class)) {
+            $this->app->singleton(ContextRegistry::class, function () {
+                return new ContextRegistry();
+            });
+        }
+
+        $blockRegistry = $this->resolve($this->app, BlockRegistry::class);
+        $blockRegistry->register(new HeadingBlock());
+        $blockRegistry->register(new ParagraphBlock());
+        $blockRegistry->register(new ImageBlock());
+        $blockRegistry->register(new QueryLoopBlock());
+
+        $contextRegistry = $this->resolve($this->app, ContextRegistry::class);
+        $contextRegistry->register(new ContextType(
+            'bookpress_home',
+            'BookPress Home',
+            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+        ));
+        $contextRegistry->register(new ContextType(
+            'bookpress_catalog',
+            'BookPress Catalog',
+            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+        ));
+        $contextRegistry->register(new ContextType(
+            'bookpress_vouchers',
+            'BookPress Vouchers',
+            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+        ));
+        $contextRegistry->register(new ContextType(
+            'bookpress_about',
+            'BookPress About',
+            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+        ));
+
+        // Bind PrestoWorld\\Modules\\ContextBuilder\\ContextLoader with gutenberg-core engine
+        // ONLY if context-builder's Kernel is available.
+        if ($this->app->has(Kernel::class)) {
+            $this->app->singleton(ContextLoader::class, function (): ContextLoader {
+                $kernel = $this->app->make(Kernel::class);
+                $themeDir = getenv('PW_THEME_DIR');
+                if (!is_string($themeDir) || $themeDir === '') {
+                    $themeDir = $this->app->basePath('content/themes/' . $this->app->config('theme.active', 'timeless'));
+                }
+
+                $loader = new ContextLoader(
+                    $this->app->make(BlockRegistry::class),
+                    $this->app->basePath('storage/contexts'),
+                    $themeDir,
+                );
+                $loader->setBlockRenderer($kernel->renderer());
+                $loader->setBlockParser($kernel->parser());
+
+                return $loader;
+            });
+
+            // Enqueue gutenberg editor assets for layout editing.
+            GutenbergIntegration::enqueueEditorAssets();
         }
     }
 

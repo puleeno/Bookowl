@@ -30,7 +30,7 @@ final class SubsiteController
             return Response::json(['error' => 'Subsite not found'], 404);
         }
 
-        $store = $this->resolveStore($subsite['store_id'] ?? '');
+        $store = $this->resolveStore($siteId, $subsite);
 
         if ($store === null) {
             return Response::json(['error' => 'Store not found'], 404);
@@ -54,14 +54,40 @@ final class SubsiteController
         return $resolver->resolveBySiteId($siteId);
     }
 
-    private function resolveStore(string $storeId): ?array
+    private function resolveStore(string $siteId, array $subsite): ?array
     {
+        $storeId = $subsite['store_id'] ?? '';
+        if ($storeId === '') {
+            return null;
+        }
+
         $repo = $this->app->make(\PrestoWorld\Modules\BookPress\Contracts\StoreRepositoryInterface::class);
 
-        return $repo->findById(
-            (string) $this->app->config('bookpress.headless.business_id', ''),
-            $storeId
-        );
+        // Use the subsite's own business_id (multi-tenancy: each store owner
+        // has their own business scope), falling back to config headless id.
+        $businessId = (string) ($subsite['business_id'] ?? $this->app->config('bookpress.headless.business_id', ''));
+
+        // StoreRepository::findById() looks up by external_id, but subsite
+        // stores the store's internal id in store_id. Query by internal id.
+        $row = $this->app->make(\Cycle\Database\DatabaseInterface::class)
+            ->select('*')
+            ->from($this->table('bookpress_stores'))
+            ->where('business_id', $businessId)
+            ->where('id', $storeId)
+            ->run()
+            ->fetch();
+
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Resolve the prefixed table name for BookPress tables.
+     */
+    private function table(string $name): string
+    {
+        $prefix = (string) $this->app->config('bookpress.table_prefix', 'pw_');
+
+        return $prefix . $name;
     }
 
     private function buildPageData(array $subsite, array $store, string $pageType, string $slug): array
@@ -111,22 +137,13 @@ final class SubsiteController
         string $pageType,
         array $pageData
     ): string {
-        $loader = $this->app->make(\PrestoWorld\Modules\ContextBuilder\ContextLoader::class);
+        $loader = $this->app->make(\PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader::class);
 
-        $contextType = new \PrestoWorld\Modules\ContextBuilder\ContextType(
-            'bookpress',
-            'BookPress Subsite',
-            [
-                'render_mode' => $subsite['theme'] ?? 'ssr',
-                'regions' => ['header', 'content', 'sidebar', 'footer'],
-            ]
+        return $loader->renderSubsite(
+            $subsite['subsite_id'] ?? '',
+            $pageType,
+            $pageData
         );
-
-        $layoutPath = $loader->supports('bookpress/' . $pageType)
-            ? 'bookpress/' . $pageType
-            : 'bookpress/home';
-
-        return $loader->renderTemplate($layoutPath, $pageData);
     }
 
     /**

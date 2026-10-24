@@ -1,7 +1,7 @@
 {
   "name": "bookpress",
   "version": "1.0.0",
-  "description": "BookPress — Multi-tenant sub-site module for book stores. Sellers can create branded storefront sub-sites from their product catalog, served under /bookpress/<site_id> and reverse-proxied to custom domains.",
+  "description": "BookPress — Multi-tenant sub-site module for book stores. 1 store owner có nhiều BookPress subsites (mỗi subsite định danh bởi site_id), served under /bookpress/<site_id> and reverse-proxied to custom domains.",
   "type": "feature",
   "priority": 20,
   "enabled": true,

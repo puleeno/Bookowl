@@ -70,6 +70,21 @@ class Module extends WitalsModule
             return $loader;
         });
 
+        $this->app->singleton(ContextLoader::class, function ($app) {
+            $kernel = $app->make(Kernel::class);
+
+            $loader = new ContextLoader(
+                $app->make(BlockRegistry::class),
+                $app->basePath('storage/contexts'),
+                $this->resolveThemePath(),
+            );
+
+            $loader->setBlockRenderer($kernel->renderer());
+            $loader->setBlockParser($kernel->parser());
+
+            return $loader;
+        });
+
         $this->app->singleton(ContextBuilder::class, function ($app) {
             return new ContextBuilder(
                 $app->make(ContextRegistry::class),

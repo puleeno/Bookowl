@@ -271,6 +271,16 @@ class SeedCommand extends Command
             $this->error('  Frontend mock seeding failed: ' . $e->getMessage());
         }
 
+        // Seed BookPress demo store + subsite (multi-tenancy: 1 store owner → 1 demo bookpress)
+        $this->line('  Seeding BookPress demo...');
+        try {
+            $seeder = new \Database\Seeders\BookPressDemoSeeder($db);
+            $seeder->run();
+            $this->line('  - BookPress demo store + subsite seeded (http://localhost/bookpress/demo-bookpress).');
+        } catch (\Throwable $e) {
+            $this->error('  BookPress demo seeding failed: ' . $e->getMessage());
+        }
+
         $this->info('Seed complete!');
         $this->line('Created:');
         $this->line('  - Home / Trang chủ');

@@ -1,15 +1,24 @@
 {
   "name": "owlpress",
   "version": "1.0.0",
-  "description": "OwlPress — system-wide distribution layer reusing BookPress (deepest dropship).",
+  "description": "OwlPress — single-instance distribution platform owned by root only (1 OwlPress duy nhất, chỉ root role thao tác).",
   "type": "feature",
   "priority": 21,
   "enabled": true,
   "namespace": "PrestoWorld\\Modules\\OwlPress",
   "entry": "Module.php",
-  "requires": { "php": ">=8.1" },
-  "dependencies": { "bookpress": "^1.0.0" },
-  "provides": ["owlpress.distribution"],
+  "requires": {
+    "php": ">=8.1"
+  },
+  "dependencies": {
+    "bookpress": "^1.0.0",
+    "context-builder": "^1.0.0"
+  },
+  "provides": ["owlpress.distribution", "owlpress.theme", "owlpress.layout"],
   "providers": ["PrestoWorld\\Modules\\OwlPress\\Module"],
-  "autoload": { "psr-4": { "PrestoWorld\\Modules\\OwlPress\\": "." } }
+  "autoload": {
+    "psr-4": {
+      "PrestoWorld\\Modules\\OwlPress\\": "."
+    }
+  }
 }
