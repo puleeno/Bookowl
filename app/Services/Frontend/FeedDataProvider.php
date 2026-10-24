@@ -86,13 +86,18 @@ final class FeedDataProvider
 
     /**
      * Community feed posts (DB when available, demo content otherwise).
+     * Uses bow_social_posts (single feed table) mapped to feed shape.
      *
      * @return list<array<string, mixed>>
      */
     public function feed(int $limit = 3): array
     {
-        $dbPosts = $this->databasePosts($limit);
+        $social = $this->socialFeedPosts($limit);
+        if ($social !== []) {
+            return $social;
+        }
 
+        $dbPosts = $this->databasePosts($limit);
         if ($dbPosts !== []) {
             return $dbPosts;
         }
@@ -524,10 +529,85 @@ final class FeedDataProvider
         }
     }
 
-    /**
-     * Query upcoming events from bow_social_posts (type = 'event').
-     * Results are cached per request via static variable.
-     */
+    private function socialFeedPosts(int $limit): array
+    {
+        if ($this->db === null) {
+            return [];
+        }
+        $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+        $table = $prefix . 'social_posts';
+        try {
+            if (!$this->db->hasTable($table)) {
+                return [];
+            }
+            $rows = $this->db->select('*')
+                ->from($table)
+                ->where('status', 'published')
+                ->where('business_id', '')
+                ->orderBy('created_at', 'DESC')
+                ->limit($limit)
+                ->fetchAll();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $posts = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $content = (string) ($row['content'] ?? '');
+            $contentClean = strip_tags($content);
+            $payload = is_string($row['payload'] ?? null) ? json_decode((string) $row['payload'], true) : ($row['payload'] ?? null);
+            if (!is_array($payload)) {
+                $payload = [];
+            }
+            $images = is_string($row['images'] ?? null) ? json_decode((string) $row['images'], true) : ($row['images'] ?? null);
+            if (!is_array($images)) {
+                $images = [];
+            }
+            $bookCard = null;
+            if (!empty($payload['book_title'])) {
+                $bookCard = [
+                    'title' => (string) ($payload['book_title'] ?? ''),
+                    'author' => (string) ($payload['book_author'] ?? ''),
+                    'price' => (int) ($payload['book_price'] ?? 0),
+                    'image' => (string) ($images[0] ?? ($payload['book_image'] ?? 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400')),
+                ];
+            }
+            $createdAt = $row['created_at'] ?? null;
+            if (is_numeric($createdAt)) {
+                $createdAt = date('c', (int) $createdAt);
+            }
+            $posts[] = [
+                'id' => (string) ($row['external_id'] ?? ('sp-' . ($row['id'] ?? count($posts)))),
+                'type' => (string) ($row['type'] ?? 'status'),
+                'author' => [
+                    'name' => (string) ($row['user_name'] ?? 'Độc giả BookOwl'),
+                    'avatar' => (string) ($row['user_avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'),
+                    'verified' => !empty($row['user_avatar']) || ($row['user_name'] ?? '') === 'Sách & Cuộc Sống' || ($row['user_name'] ?? '') === 'CLB Đọc Sách Nhã Nam',
+                    'badge' => $payload['badge'] ?? '',
+                ],
+                'timeAgo' => $this->timeAgo((string) $createdAt),
+                'content' => $contentClean !== '' ? $contentClean : $content,
+                'rawContent' => $content,
+                'bookCard' => $bookCard,
+                'images' => $images,
+                'media_url' => $row['media_url'] ?? null,
+                'embed_url' => $row['embed_url'] ?? null,
+                'thumbnail_url' => $row['thumbnail_url'] ?? ($images[0] ?? null),
+                'payload' => $payload,
+                'stats' => [
+                    'likes' => (int) ($row['like_count'] ?? 0),
+                    'commentsCount' => (int) ($row['comment_count'] ?? 0),
+                    'shares' => (int) ($row['share_count'] ?? 0),
+                    'isLiked' => false,
+                    'isSaved' => false,
+                ],
+            ];
+        }
+        return $posts;
+    }
     private function queryEvents(string $prefix): array
     {
         static $cached = null;

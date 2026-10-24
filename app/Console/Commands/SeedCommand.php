@@ -168,115 +168,283 @@ class SeedCommand extends Command
             $this->line("  - {$cat['name']}: created.");
         }
 
-        // Create demo posts
-        $this->line('  Creating demo posts...');
-        $posts = [
+        // Seed demo posts to bow_posts to match bookowl-nest mockData for home feed
+        $this->line('  Creating demo posts (bookowl-nest style)...');
+        $nowTs = time();
+        $demoHomePosts = [
             [
-                'title' => 'Tin Game Mới Nhất 2026',
-                'slug' => 'tin-game-moi-nhat-2026',
-                'content' => '<p>Cập nhật tin tức game mới nhất trong năm 2026.</p>',
-                'category' => 'tin-game',
+                'title' => 'Tâm lý học người Việt & Hành trình chữa lành sâu sắc: "Đại Dương Đen"',
+                'slug' => 'tam-ly-hoc-nguoi-viet-dai-duong-den',
+                'content' => '<p>Tâm lý học người Việt & Hành trình chữa lành sâu sắc: "Đại Dương Đen" - Cuốn sách mở ra góc nhìn đầy thấu cảm về thế giới nội tâm của người trẻ 📖✨</p>',
+                'created_at' => date('Y-m-d H:i:s', $nowTs - 20 * 60),
             ],
             [
-                'title' => 'Công Nghệ AI Trong Game',
-                'slug' => 'cong-nghe-ai-trong-game',
-                'content' => '<p>AI đang thay đổi ngành công nghiệp game như thế nào.</p>',
-                'category' => 'cong-nghe',
+                'title' => 'Thanh lý trọn bộ Harry Potter bản bìa cứng Minh Long',
+                'slug' => 'thanh-ly-tron-bo-harry-potter-bia-cung',
+                'content' => '<p>Thanh lý trọn bộ Harry Potter bản bìa cứng Minh Long mới 98%, bọc nylon bảo quản kỹ càng - Siêu phẩm cho bạn nào mê sưu tầm ⚡🧙‍♂️</p>',
+                'created_at' => date('Y-m-d H:i:s', $nowTs - 60 * 60),
             ],
             [
-                'title' => 'Giải Đấu Esports Quốc Tế',
-                'slug' => 'giai-dau-esports-quoc-te',
-                'content' => '<p>Tổng hợp các giải đấu esports quốc tế lớn nhất.</p>',
-                'category' => 'esports',
+                'title' => 'Xu hướng sách tâm lý & kỹ năng sống hot nhất 2026',
+                'slug' => 'xu-huong-sach-tam-ly-ky-nang-song-hot-nhat-2026',
+                'content' => '<p>Xu hướng sách tâm lý & kỹ năng sống hot nhất 2026 🧘‍♀️✨ Buổi giao lưu tác giả & thảo luận cuốn "Hiểu Về Trái Tim" tuần này tại BookHub Cafe!</p>',
+                'created_at' => date('Y-m-d H:i:s', $nowTs - 2 * 60 * 60),
+            ],
+            [
+                'title' => 'Review Sapiens: Lược Sử Loài Người',
+                'slug' => 'review-sapiens-luoc-su-loai-nguoi',
+                'content' => '<p>Vừa hoàn thành xong "Sapiens - Lược Sử Loài Người". Thật sự choáng ngợp bởi tư duy của Yuval Noah Harari. Ai có cuốn "Homo Deus" đổi đọc chung không ạ? 🧠📚</p>',
+                'created_at' => date('Y-m-d H:i:s', $nowTs - 4 * 60 * 60),
+            ],
+            [
+                'title' => 'Giảm giá sớm đến 50% cho bộ sách kỹ năng sống',
+                'slug' => 'giam-gia-sach-ky-nang-song',
+                'content' => '<p>Giảm giá sớm đến 50% cho bộ sách kỹ năng sống tuần này. Nhanh tay sắm trước khi hết hàng! 🎁📚</p>',
+                'created_at' => date('Y-m-d H:i:s', $nowTs - 6 * 60 * 60),
+            ],
+            [
+                'title' => 'Sách cổ hiếm: Người Giàu Có Nhất Thành Babylon',
+                'slug' => 'sach-co-hiem-nguoi-giau-co-nhat-thanh-babylon',
+                'content' => '<p>Tìm thấy cuốn "Người Giàu Có Nhất Thành Babylon" bản in đầu 1938, bảo tồn tuyệt đẹp. Dành cho collector đam mê sách cổ. 🏺</p>',
+                'created_at' => date('Y-m-d H:i:s', $nowTs - 9 * 60 * 60),
+            ],
+            [
+                'title' => 'Review cuốn Sapiens thay đổi cách nhìn về nhân loại',
+                'slug' => 'review-sapiens-thay-doi-cach-nhin-nhan-loai',
+                'content' => '<p>Review cuốn "Sapiens: Lược Sử Loài Người" - một cuốn sách thay đổi cách nhìn về nhân loại. Bạn đã đọc chưa? 🧠</p>',
+                'created_at' => date('Y-m-d H:i:s', $nowTs - 12 * 60 * 60),
+            ],
+            [
+                'title' => 'CLB Sách Cổ Việt Nam: Gặp gỡ tác giả cuối tuần',
+                'slug' => 'clb-sach-co-viet-nam-gap-go-tac-gia-cuoi-tuan',
+                'content' => '<p>Buổi gặp gỡ tác giả cuối tuần này tại BookHub Cafe. Gần 50 thành viên đã đăng ký tham gia. Hẹn gặp các bạn! ☕📖</p>',
+                'created_at' => date('Y-m-d H:i:s', $nowTs - 18 * 60 * 60),
             ],
         ];
-
-        foreach ($posts as $postData) {
-            $existing = $db->select('id')
-                ->from($postsTable)
-                ->where('slug', $postData['slug'])
-                ->where('type', 'post')
-                ->run()
-                ->fetch();
-
+        try {
+            $db->execute("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
+        } catch (\Throwable $e) {
+        }
+        foreach ($demoHomePosts as $dp) {
+            $existing = $db->select('id')->from($postsTable)->where('slug', $dp['slug'])->where('type', 'post')->run()->fetch();
             if ($existing) {
-                $this->line("  - {$postData['title']}: already exists, skipping.");
                 continue;
             }
-
             $db->insert($postsTable)->values([
                 'type' => 'post',
-                'title' => $postData['title'],
-                'slug' => $postData['slug'],
-                'content' => $postData['content'],
+                'title' => $dp['title'],
+                'slug' => $dp['slug'],
+                'content' => $dp['content'],
                 'status' => 'publish',
                 'author_id' => 1,
+                'created_at' => $dp['created_at'],
+                'updated_at' => $dp['created_at'],
             ])->run();
-
-            $post = $db->select('id')
-                ->from($postsTable)
-                ->where('slug', $postData['slug'])
-                ->run()
-                ->fetch();
-
-            $postId = (int) $post['id'];
-
-            // Get category term id
-            $term = $db->select('id')
-                ->from($termsTable)
-                ->where('slug', $postData['category'])
-                ->where('taxonomy', 'category')
-                ->run()
-                ->fetch();
-
-            if ($term) {
-                $db->insert($relationsTable)->values([
-                    'object_id' => $postId,
-                    'term_id' => (int) $term['id'],
-                ])->run();
-            }
-
-            $this->line("  - {$postData['title']}: created.");
+            $this->line("  - {$dp['title']}: created.");
         }
+        $this->line("  - Home feed demo posts seeded (bookowl-nest style).");
 
         // Seed social feed posts (home page social news feed reads bow_social_posts)
+        // Demo data ported from bookowl-nest src/data/mockData.ts (INITIAL_POSTS)
         $this->line('  Seeding social feed posts...');
         $socialPostsTable = $prefix . 'social_posts';
         if ($db->hasTable($socialPostsTable)) {
+            try {
+                $db->execute("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
+            } catch (\Throwable $e) {
+            }
+            $now = time();
             $socialPosts = [
                 [
-                    'external_id' => 'social-1',
+                    'external_id' => 'post-1',
                     'user_id' => 'user-1',
-                    'user_name' => 'Admin',
-                    'user_avatar' => 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=150',
+                    'user_name' => 'Quán Sách Tri Thức',
+                    'user_avatar' => 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150',
                     'type' => 'status',
-                    'content' => 'Chào mừng đến với BookOwl - cộng đồng đọc sách & mạng xã hội!',
+                    'content' => 'Tâm lý học người Việt & Hành trình chữa lành sâu sắc: "Đại Dương Đen" - Cuốn sách mở ra góc nhìn đầy thấu cảm về thế giới nội tâm của người trẻ 📖✨',
+                    'images' => json_encode(['https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=800']),
                     'status' => 'published',
-                    'like_count' => 12,
-                    'comment_count' => 3,
+                    'like_count' => 128,
+                    'comment_count' => 32,
+                    'share_count' => 5,
+                    'save_count' => 0,
+                    'view_count' => 0,
+                    'payload' => json_encode([
+                        'book_title' => 'Đại Dương Đen - Những Câu Chuyện Về Trầm Cảm',
+                        'book_author' => 'Đặng Hoàng Giang',
+                        'book_price' => 125000,
+                        'category_tag' => 'banchay',
+                        'action_type' => 'buy_direct',
+                    ]),
+                    'created_at' => $now - 20 * 60,
+                    'updated_at' => $now - 20 * 60,
                 ],
                 [
-                    'external_id' => 'social-2',
+                    'external_id' => 'post-2',
                     'user_id' => 'user-2',
-                    'user_name' => 'Biên tập viên',
-                    'type' => 'book_review',
-                    'content' => 'Vừa đọc xong "Dėl tội và trừng phạt" của Dostoievsky. Một tác phẩm kinh điển không thể bỏ qua.',
+                    'user_name' => 'Tiệm Sách Cũ BookHub',
+                    'user_avatar' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150',
+                    'type' => 'status',
+                    'content' => 'Thanh lý trọn bộ Harry Potter bản bìa cứng Minh Long mới 98%, bọc nylon bảo quản kỹ càng - Siêu phẩm cho bạn nào mê sưu tầm ⚡🧙‍♂️',
+                    'images' => json_encode(['https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=800']),
                     'status' => 'published',
-                    'like_count' => 25,
-                    'comment_count' => 7,
+                    'like_count' => 89,
+                    'comment_count' => 15,
+                    'share_count' => 8,
+                    'save_count' => 0,
+                    'view_count' => 0,
+                    'payload' => json_encode([
+                        'book_title' => 'Harry Potter Trọn Bộ 7 Tập (Bìa Cứng Cũ 98%)',
+                        'book_author' => 'J.K. Rowling',
+                        'book_price' => 350000,
+                        'category_tag' => 'sachcu',
+                        'action_type' => 'buy_marketplace',
+                    ]),
+                    'created_at' => $now - 60 * 60,
+                    'updated_at' => $now - 60 * 60,
                 ],
                 [
-                    'external_id' => 'social-3',
+                    'external_id' => 'post-3',
                     'user_id' => 'user-3',
-                    'user_name' => 'Tác giả',
+                    'user_name' => 'CLB Đọc Sách Nhã Nam',
+                    'user_avatar' => 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=150',
                     'type' => 'status',
-                    'content' => 'Sắp ra mắt cuốn sách mới về công nghệ AI trong game. Đang chốt bản trình bày.',
+                    'content' => 'Xu hướng sách tâm lý & kỹ năng sống hot nhất 2026 🧘‍♀️✨ Buổi giao lưu tác giả & thảo luận cuốn "Hiểu Về Trái Tim" tuần này tại BookHub Cafe!',
+                    'images' => json_encode(['https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&q=80&w=800']),
                     'status' => 'published',
-                    'like_count' => 8,
-                    'comment_count' => 2,
+                    'like_count' => 245,
+                    'comment_count' => 56,
+                    'share_count' => 12,
+                    'save_count' => 0,
+                    'view_count' => 0,
+                    'payload' => json_encode([
+                        'book_title' => 'Hiểu Về Trái Tim - Nghệ Thuật Sống Hạnh Phúc',
+                        'book_author' => 'Thầy Minh Niệm',
+                        'book_price' => 110000,
+                        'category_tag' => 'clb',
+                        'action_type' => 'follow_club',
+                    ]),
+                    'created_at' => $now - 2 * 60 * 60,
+                    'updated_at' => $now - 2 * 60 * 60,
+                ],
+                [
+                    'external_id' => 'post-4',
+                    'user_id' => 'user-4',
+                    'user_name' => 'Minh Anh Đọc Sách',
+                    'user_avatar' => 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=150',
+                    'type' => 'status',
+                    'content' => 'Vừa hoàn thành xong "Sapiens - Lược Sử Loài Người". Thật sự choáng ngợp bởi tư duy của Yuval Noah Harari. Ai có cuốn "Homo Deus" đổi đọc chung không ạ? 🧠📚',
+                    'images' => json_encode(['https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=800']),
+                    'status' => 'published',
+                    'like_count' => 172,
+                    'comment_count' => 41,
+                    'share_count' => 19,
+                    'save_count' => 0,
+                    'view_count' => 0,
+                    'payload' => json_encode([
+                        'book_title' => 'Sapiens: Lược Sử Loài Người',
+                        'book_author' => 'Yuval Noah Harari',
+                        'book_price' => 168000,
+                        'category_tag' => 'review',
+                        'action_type' => 'read_sample',
+                    ]),
+                    'created_at' => $now - 4 * 60 * 60,
+                    'updated_at' => $now - 4 * 60 * 60,
+                ],
+                [
+                    'external_id' => 'post-5',
+                    'user_id' => 'user-5',
+                    'user_name' => 'Nhà Sách Phương Nam',
+                    'user_avatar' => 'https://images.unsplash.com/photo-1544717305-2782549b5136?auto=format&fit=crop&q=80&w=150',
+                    'type' => 'status',
+                    'content' => 'Giảm giá sớm até 50% cho bộ sách kỹ năng sống tuần này. Nhanh tay sắm trước khi hết hàng! 🎁📚',
+                    'images' => json_encode(['https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=800']),
+                    'status' => 'published',
+                    'like_count' => 64,
+                    'comment_count' => 18,
+                    'share_count' => 4,
+                    'save_count' => 0,
+                    'view_count' => 0,
+                    'payload' => json_encode([
+                        'book_title' => 'Tâm Lý Học Về Tiền',
+                        'book_author' => 'Morgan Housel',
+                        'book_price' => 148000,
+                        'category_tag' => 'banchay',
+                        'action_type' => 'buy_direct',
+                    ]),
+                    'created_at' => $now - 6 * 60 * 60,
+                    'updated_at' => $now - 6 * 60 * 60,
+                ],
+                [
+                    'external_id' => 'post-6',
+                    'user_id' => 'user-1',
+                    'user_name' => 'Sách Cũ Hà Nội',
+                    'user_avatar' => 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150',
+                    'type' => 'status',
+                    'content' => 'Tìm thấy cuốn "Người Giàu Có Nhất Thành Babylon" bản in đầu 1938, bảo tồn tuyệt đẹp. Dành cho collector đam mê sách cổ. 🏺',
+                    'images' => json_encode(['https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=800']),
+                    'status' => 'published',
+                    'like_count' => 310,
+                    'comment_count' => 84,
+                    'share_count' => 22,
+                    'save_count' => 0,
+                    'view_count' => 0,
+                    'payload' => json_encode([
+                        'book_title' => 'Cây Cam Ngọt Của Tôi',
+                        'book_author' => 'José Mauro de Vasconcelos',
+                        'book_price' => 95000,
+                        'category_tag' => 'sachcu',
+                        'action_type' => 'read_sample',
+                    ]),
+                    'created_at' => $now - 9 * 60 * 60,
+                    'updated_at' => $now - 9 * 60 * 60,
+                ],
+                [
+                    'external_id' => 'post-7',
+                    'user_id' => 'user-4',
+                    'user_name' => 'Trần Hương',
+                    'user_avatar' => 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=150',
+                    'type' => 'status',
+                    'content' => 'Review cuốn "Sapiens: Lược Sử Loài Người" - một cuốn sách thay đổi cách nhìn về nhân loại. Bạn đã đọc chưa? 🧠',
+                    'images' => json_encode(['https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=800']),
+                    'status' => 'published',
+                    'like_count' => 512,
+                    'comment_count' => 134,
+                    'share_count' => 38,
+                    'save_count' => 0,
+                    'view_count' => 0,
+                    'payload' => json_encode([
+                        'book_title' => 'Sapiens: Lược Sử Loài Người',
+                        'book_author' => 'Yuval Noah Harari',
+                        'book_price' => 168000,
+                        'category_tag' => 'review',
+                        'action_type' => 'buy_direct',
+                    ]),
+                    'created_at' => $now - 12 * 60 * 60,
+                    'updated_at' => $now - 12 * 60 * 60,
+                ],
+                [
+                    'external_id' => 'post-8',
+                    'user_id' => 'user-3',
+                    'user_name' => 'CLB Sách Cổ Việt Nam',
+                    'user_avatar' => 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=150',
+                    'type' => 'status',
+                    'content' => 'Buổi gặp gỡ tác giả cuối tuần này tại BookHub Cafe. Gần 50 thành viên đã đăng ký tham gia. Hẹn gặp các bạn! ☕📖',
+                    'images' => null,
+                    'status' => 'published',
+                    'like_count' => 189,
+                    'comment_count' => 45,
+                    'share_count' => 15,
+                    'save_count' => 0,
+                    'view_count' => 0,
+                    'payload' => json_encode([
+                        'category_tag' => 'clb',
+                        'action_type' => 'follow_club',
+                    ]),
+                    'created_at' => $now - 18 * 60 * 60,
+                    'updated_at' => $now - 18 * 60 * 60,
                 ],
             ];
-            $now = time();
             foreach ($socialPosts as $sp) {
                 $existing = $db->select('id')->from($socialPostsTable)->where('external_id', $sp['external_id'])->run()->fetch();
                 if ($existing) {
@@ -284,8 +452,8 @@ class SeedCommand extends Command
                 }
                 $db->insert($socialPostsTable)->values(array_merge($sp, [
                     'business_id' => '',
-                    'created_at' => $now,
-                    'updated_at' => $now,
+                    'created_at' => $sp['created_at'],
+                    'updated_at' => $sp['updated_at'],
                 ]))->run();
                 $this->line("  - {$sp['external_id']}: created.");
             }
