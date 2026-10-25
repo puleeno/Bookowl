@@ -78,6 +78,24 @@ $router->get('/api/inventory/stock/{variantExternalId}', [InventoryController::c
 $router->get('/api/inventory/stock', [InventoryController::class, 'handle']);
 
 // Context Editor data API — /api/admin/context/* (Site Editor standalone page)
+// GraphQL endpoint — SSR/CSR data for BookOwl frontend
+$router->post('/graphql', function ($request) {
+    $factory = new \Nyholm\Psr7\Factory\Psr17Factory();
+    $psr7Request = $factory->createServerRequest($request->method(), $request->uri());
+    $psr7Request = $psr7Request->withParsedBody($request->getJson() ?? []);
+    $psr7Request = $psr7Request->withBody($factory->createStream($request->body() ?? ''));
+    $controller = app()->make(\PrestoWorld\Modules\GraphQL\Http\GraphQLController::class);
+    $psr7Response = $controller->handle($psr7Request);
+    $headers = [];
+    foreach ($psr7Response->getHeaders() as $name => $values) {
+        $headers[$name] = is_array($values) ? implode(', ', $values) : (string) $values;
+    }
+    return new \Witals\Framework\Http\Response(
+        (string) $psr7Response->getBody(),
+        $psr7Response->getStatusCode(),
+        $headers
+    );
+});
 $router->get('/api/admin/context/types', [\App\Http\Controllers\ContextApiController::class, 'types']);
 $router->get('/api/admin/context/blocks', [\App\Http\Controllers\ContextApiController::class, 'blocks']);
 $router->get('/api/admin/context/layout/{contextType::[a-z0-9\-]+}', [\App\Http\Controllers\ContextApiController::class, 'getLayout']);

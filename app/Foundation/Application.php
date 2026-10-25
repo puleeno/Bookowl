@@ -418,6 +418,11 @@ class Application extends BaseApplication
             );
         });
 
+        // GraphQL SchemaRegistry — singleton so providers registered once are visible everywhere
+        $this->singleton(\PrestoWorld\Modules\GraphQL\Registry\SchemaRegistry::class, function ($app) {
+            return new \PrestoWorld\Modules\GraphQL\Registry\SchemaRegistry();
+        });
+
         // Persist compiled config cache for long-running environments
         if ($this->isLongRunning() && $this->configRepository !== null) {
             $this->configRepository->persistCache();

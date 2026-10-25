@@ -53,3 +53,6 @@
 [submodule "modules/content-serp-flow"]
 	path = modules/content-serp-flow
 	url = git@github.com:PrestoWorld/Content-SERP-Flow-Module.git
+[submodule "modules/GraphQL"]
+	path = modules/GraphQL
+	url = git@github.com:PrestoWorld/graphql-module.git
