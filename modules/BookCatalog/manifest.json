@@ -1,4 +1,5 @@
 {
+    "$schema": "https://prestoworld.pages.dev/schemas/module-manifest/v1.json",
     "name": "book-catalog",
     "version": "1.0.0",
     "description": "Book Catalog - 4-level hierarchy: Master (ISBN/legal), Variant (edition), Option (physical), Channel (distribution)",
@@ -26,5 +27,8 @@
         "providers": {
             "book-catalog": "PrestoWorld\\Modules\\BookCatalog\\Headless\\BookCatalogProvider"
         }
+    },
+    "screens": {
+        "books": "bookcatalog-screens"
     }
 }

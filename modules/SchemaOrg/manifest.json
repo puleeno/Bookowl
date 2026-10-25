@@ -1,4 +1,5 @@
 {
+    "$schema": "https://prestoworld.pages.dev/schemas/module-manifest/v1.json",
     "name": "schema-org",
     "version": "1.0.0",
     "description": "Schema.org structured data for SEO and Core Web Vitals integration",

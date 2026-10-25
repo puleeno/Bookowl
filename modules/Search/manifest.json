@@ -1,4 +1,5 @@
 {
+    "$schema": "https://prestoworld.pages.dev/schemas/module-manifest/v1.json",
     "name": "search",
     "version": "1.0.0",
     "description": "Search module — PW_Query integration, helpers, container registration",

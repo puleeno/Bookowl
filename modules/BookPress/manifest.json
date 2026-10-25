@@ -1,7 +1,8 @@
 {
+    "$schema": "https://prestoworld.pages.dev/schemas/module-manifest/v1.json",
     "name": "bookpress",
     "version": "1.0.0",
-    "description": "BookPress \u2014 Multi-tenant sub-site module for book stores. Sellers can create branded storefront sub-sites from their product catalog, served under /bookpress/<site_id> and reverse-proxied to custom domains.",
+    "description": "BookPress — Multi-tenant sub-site module for book stores. Sellers can create branded storefront sub-sites from their product catalog, served under /bookpress/<site_id> and reverse-proxied to custom domains.",
     "author": "BookOwl Team",
     "namespace": "PrestoWorld\\Modules\\BookPress",
     "providers": [

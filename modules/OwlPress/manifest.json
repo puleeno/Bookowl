@@ -1,4 +1,5 @@
 {
+    "$schema": "https://prestoworld.pages.dev/schemas/module-manifest/v1.json",
     "name": "owlpress",
     "version": "1.0.0",
     "description": "OwlPress — single-instance distribution platform owned by root only (1 OwlPress duy nhất, chỉ root role thao tác).",
