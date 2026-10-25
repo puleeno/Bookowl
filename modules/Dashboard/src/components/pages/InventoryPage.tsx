@@ -321,6 +321,80 @@ const INITIAL_SYNC_LOGS: ApiSyncLog[] = [
   },
 ];
 
+// Movements data (moved from /dashboard/inventory-movements — Phiếu Nhập/Xuất Kho)
+const MOVEMENT_TYPE_LABELS: Record<number, string> = { 1: 'Nhập từ NCC', 2: 'Xuất cho NCC', 3: 'Nhập khác', 4: 'Xuất khác' };
+const MOVEMENT_STATUS_LABELS: Record<number, string> = { 0: 'Đã xóa', 1: 'Mới', 2: 'Đã duyệt', 3: 'Hoàn tất' };
+
+interface InventoryMovementRow {
+  id: string;
+  code: string;
+  type: number;
+  supplierName: string;
+  depotName: string;
+  totalQuantity: number;
+  totalAmount: number;
+  status: number;
+  createdAt: string;
+}
+
+const MOVEMENTS_DATA: InventoryMovementRow[] = [
+  {
+    id: 'mov-1',
+    code: 'PNK-2026-10-042',
+    type: 1,
+    supplierName: 'Nhà Xuất Bản Kim Đồng',
+    depotName: 'Kho Tổng TP.HCM',
+    totalQuantity: 150,
+    totalAmount: 16800000,
+    status: 3,
+    createdAt: '05/10/2026 09:30',
+  },
+  {
+    id: 'mov-2',
+    code: 'PNK-2026-10-043',
+    type: 1,
+    supplierName: 'Công Ty CP Phát Hành Sách Fahasa',
+    depotName: 'Kho Sách Bán Lẻ',
+    totalQuantity: 90,
+    totalAmount: 12050000,
+    status: 1,
+    createdAt: '06/10/2026 08:15',
+  },
+  {
+    id: 'mov-3',
+    code: 'PXK-2026-10-011',
+    type: 2,
+    supplierName: 'Cổ Phần Phân Hối Sách',
+    depotName: 'Kho Tổng TP.HCM',
+    totalQuantity: 40,
+    totalAmount: 6800000,
+    status: 3,
+    createdAt: '04/10/2026 16:30',
+  },
+  {
+    id: 'mov-4',
+    code: 'PNK-2026-10-040',
+    type: 3,
+    supplierName: 'Đơn Vị Thu Gom Sách Cũ',
+    depotName: 'Kho Sách Cũ',
+    totalQuantity: 12,
+    totalAmount: 8400000,
+    status: 3,
+    createdAt: '02/10/2026 14:00',
+  },
+  {
+    id: 'mov-5',
+    code: 'PXK-2026-10-009',
+    type: 4,
+    supplierName: 'Khách lẻ',
+    depotName: 'Kho Tổng TP.HCM',
+    totalQuantity: 5,
+    totalAmount: 425000,
+    status: 2,
+    createdAt: '01/10/2026 10:45',
+  },
+];
+
 export const WarehouseInventoryManager: React.FC<WarehouseInventoryManagerProps> = ({
   inventoryList,
   onUpdateInventory,
@@ -328,7 +402,15 @@ export const WarehouseInventoryManager: React.FC<WarehouseInventoryManagerProps>
   initialTab,
 }) => {
   // Navigation Tabs: 'retail' (Tồn kho bán lẻ) | 'inbound' (Phiếu Nhập Kho) | 'api_sync' (Đồng bộ API ERP) | 'stock_card' (Thẻ kho)
-  const [activeTab, setActiveTab] = useState<'retail' | 'inbound' | 'api_sync' | 'stock_card'>(initialTab || 'retail');
+  const [activeTab, setActiveTab] = useState<'retail' | 'inbound' | 'api_sync' | 'stock_card'>(() => {
+    if (initialTab) return initialTab;
+    if (typeof window !== 'undefined' && window.location.search) {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get('tab') as 'retail' | 'inbound' | 'api_sync' | 'stock_card' | null;
+      if (tab) return tab;
+    }
+    return 'retail';
+  });
 
   // Search & Filters for Retail
   const [searchQuery, setSearchQuery] = useState('');
@@ -1501,6 +1583,71 @@ export const WarehouseInventoryManager: React.FC<WarehouseInventoryManagerProps>
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =========================================================================
+          TAB 2 (CONT): PHIẾU NHẬP KHO - BẢNG BIẾN ĐỘNG TỒN KHO (moved from /dashboard/inventory-movements)
+         ========================================================================= */}
+      {activeTab === 'inbound' && (
+        <div className="space-y-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+            <div className="p-3.5 border-b border-slate-100 flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <History className="w-4 h-4 text-blue-600" />
+                <h4 className="font-bold text-sm text-slate-900">Phiếu Nhập Kho — Biến động tồn kho</h4>
+              </div>
+              <span className="text-[10px] text-slate-400 font-medium">Nhập / Xuất kho theo phiếu</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
+                  <tr>
+                    <th className="p-3">Mã Phiếu</th>
+                    <th className="p-3">Loại</th>
+                    <th className="p-3">Nhà Cung Cấp</th>
+                    <th className="p-3 text-center">Kho</th>
+                    <th className="p-3 text-center">Số Lượng</th>
+                    <th className="p-3 text-center">Thành Tiền</th>
+                    <th className="p-3 text-center">Trạng Thái</th>
+                    <th className="p-3 text-center">Ngày Tạo</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {MOVEMENTS_DATA.map((m) => (
+                    <tr key={m.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="p-3 font-mono font-bold text-slate-800 text-xs">{m.code}</td>
+                      <td className="p-3">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium ${
+                          m.type === 1 ? 'bg-blue-50 text-blue-700 border border-blue-200' :
+                          m.type === 2 ? 'bg-rose-50 text-rose-700 border border-rose-200' :
+                          m.type === 3 ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+                          'bg-slate-50 text-slate-700 border border-slate-200'
+                        }`}>
+                          {MOVEMENT_TYPE_LABELS[m.type] || m.type}
+                        </span>
+                      </td>
+                      <td className="p-3 text-slate-700">{m.supplierName}</td>
+                      <td className="p-3 text-center text-slate-600">{m.depotName}</td>
+                      <td className="p-3 text-center font-mono font-bold text-slate-900">{m.totalQuantity} cuốn</td>
+                      <td className="p-3 text-center font-mono font-bold text-emerald-700">{m.totalAmount.toLocaleString('vi-VN')}đ</td>
+                      <td className="p-3 text-center">
+                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-bold ${
+                          m.status === 3 ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
+                          m.status === 2 ? 'bg-blue-100 text-blue-800 border border-blue-200' :
+                          m.status === 1 ? 'bg-amber-100 text-amber-800 border border-amber-200' :
+                          'bg-rose-100 text-rose-800 border border-rose-200'
+                        }`}>
+                          {MOVEMENT_STATUS_LABELS[m.status] || m.status}
+                        </span>
+                      </td>
+                      <td className="p-3 font-mono text-slate-500 text-[11px]">{m.createdAt}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

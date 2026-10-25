@@ -26,6 +26,7 @@
       "PrestoWorld\\": "framework/presto/",
       "PrestoWorld\\AccessControl\\": "framework/presto/AccessControl/",
       "PrestoWorld\\Core\\": "app/src/Core/",
+      "PrestoWorld\\Core\\SyncCore\\": "framework/presto/SyncCore/",
       "PrestoWorld\\Modules\\": "modules/",
       "PrestoWorld\\Modules\\BookRental\\": "modules/BookRental/",
       "PrestoWorld\\Modules\\HeadlessCMS\\": "modules/HeadlessCms/",

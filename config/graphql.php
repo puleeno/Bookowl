@@ -1,8 +1,6 @@
 <?php
 
 return [
-    'providers' => [
-        \PrestoWorld\Modules\GraphQL\Providers\FeedProvider::class,
-    ],
+    'providers' => [],
     'endpoint' => '/graphql',
 ];

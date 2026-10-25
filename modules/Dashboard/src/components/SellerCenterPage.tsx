@@ -122,6 +122,15 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
   }, [initialState]);
 
   const navigateTo = (tabId: string) => {
+    // inventory-movements moved into the inventory screen's PNK tab
+    if (tabId === 'inventory-movements') {
+      setActiveTab('inventory');
+      const url = '/dashboard/inventory?tab=pnk';
+      if (window.location.pathname + window.location.search !== url) {
+        window.history.pushState(null, '', url);
+      }
+      return;
+    }
     if (!isKnownScreen(tabId, knownScreens)) {
       setActiveTab('overview');
       replaceScreen('overview');
@@ -153,6 +162,19 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
     if (screenId !== null && !isKnownScreen(screenId, knownScreens)) {
       setActiveTab('overview');
       replaceScreen('overview');
+    }
+  }, [knownScreens]);
+
+  // Redirect direct loads of /dashboard/inventory-movements into the inventory screen's PNK tab
+  useEffect(() => {
+    const screenId = screenFromPath(window.location.pathname);
+    if (screenId === 'inventory-movements') {
+      const url = '/dashboard/inventory?tab=pnk';
+      if (window.location.pathname + window.location.search !== url) {
+        replaceScreen('inventory');
+        window.history.replaceState(null, '', url);
+      }
+      setActiveTab('inventory');
     }
   }, [knownScreens]);
 
