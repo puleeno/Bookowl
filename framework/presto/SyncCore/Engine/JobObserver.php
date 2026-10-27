@@ -6,6 +6,7 @@ namespace PrestoWorld\Core\SyncCore\Engine;
 
 use PrestoWorld\Core\SyncCore\Domain\Contracts\PlatformConnectorInterface;
 use PrestoWorld\Core\SyncCore\Domain\Contracts\SyncObserverInterface;
+use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
 use PrestoWorld\Core\SyncCore\Domain\Enums\RecordStatus;
 use PrestoWorld\Core\SyncCore\Storage\SyncJobRepository;
 use PrestoWorld\Core\SyncCore\Storage\SyncMappingRepository;
@@ -37,6 +38,7 @@ final class JobObserver implements SyncObserverInterface
         private string $resource,
         private string $direction,
         private string $businessId = '',
+        private ?SyncScope $scope = null,
     ) {
     }
 
@@ -109,6 +111,7 @@ final class JobObserver implements SyncObserverInterface
             $localId,
             $this->businessId,
             $meta,
+            $this->scope,
         );
     }
 

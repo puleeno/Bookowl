@@ -22,13 +22,17 @@
         "book-catalog": "^1.0.0",
         "ecommerce": "^1.0.0",
         "context-builder": "^1.0.0",
-        "headless-cms": "^1.0.0"
+        "headless-cms": "^1.0.0",
+        "nhanh-data-connector": "^1.0.0"
     },
     "provides": [
         "bookpress.storage",
         "bookpress.headless",
         "bookpress.routing"
     ],
+    "screens": {
+        "bookpress-nhanh": "bookpress-nhanh-screens"
+    },
     "headless": {
         "providers": {
             "bookpress": "PrestoWorld\\Modules\\BookPress\\Headless\\BookPressProvider"
