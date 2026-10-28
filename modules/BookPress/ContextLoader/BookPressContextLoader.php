@@ -51,13 +51,7 @@ final class BookPressContextLoader
         $this->baseLoader->setThemeDir($themeDir);
 
         $theme = isset($data['theme']) && is_string($data['theme']) ? $data['theme'] : 'amber';
-        $contextTypeName = 'bookpress_' . $pageType;
-
-        $contextType = new ContextType(
-            $contextTypeName,
-            'BookPress ' . ucfirst($pageType),
-            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
-        );
+        $contextType = $this->contextType($subsiteId, $pageType);
 
         // 1. Try storage/user-edited layout first, then theme default.
         $layout = $this->baseLoader->loadLayout($contextType);
@@ -135,7 +129,7 @@ final class BookPressContextLoader
     {
         $themeDir = $this->resolveThemeDir($subsiteId);
 
-        $storagePath = $this->baseLoader->getStorageDir() . '/bookpress_' . $pageType . '/layout.html';
+        $storagePath = $this->baseLoader->getStorageDir() . '/bookpress_' . $subsiteId . '_' . $pageType . '/layout.html';
         if (is_file($storagePath)) {
             return $storagePath;
         }
@@ -227,15 +221,25 @@ final class BookPressContextLoader
      *
      * @param array<string, array<array<string, mixed>>> $layout
      */
-    public function saveLayout(string $subsiteId, string $pageType, array $layout): bool
+    /**
+     * Build a subsite-scoped ContextType so each sub-site keeps its own
+     * layout in storage ({subsiteId}/{pageType}/layout.html) instead of a
+     * single global path shared by every sub-site.
+     */
+    private function contextType(string $subsiteId, string $pageType): ContextType
     {
-        $contextType = new ContextType(
-            'bookpress_' . $pageType,
+        $name = 'bookpress_' . ($subsiteId !== '' ? $subsiteId . '_' : '') . $pageType;
+
+        return new ContextType(
+            $name,
             'BookPress ' . ucfirst($pageType),
             ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
         );
+    }
 
-        return $this->baseLoader->saveLayout($contextType, $layout);
+    public function saveLayout(string $subsiteId, string $pageType, array $layout): bool
+    {
+        return $this->baseLoader->saveLayout($this->contextType($subsiteId, $pageType), $layout);
     }
 
     /**
@@ -249,13 +253,7 @@ final class BookPressContextLoader
         $themeDir = $this->resolveThemeDir($subsiteId);
         $this->baseLoader->setThemeDir($themeDir);
 
-        $contextType = new ContextType(
-            'bookpress_' . $pageType,
-            'BookPress ' . ucfirst($pageType),
-            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
-        );
-
-        return $this->baseLoader->loadLayout($contextType);
+        return $this->baseLoader->loadLayout($this->contextType($subsiteId, $pageType));
     }
 
     public function resolveThemeDirForSubsite(string $subsiteId): string

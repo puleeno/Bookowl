@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PrestoWorld\Modules\BookPress\Controllers\Http;
+
+use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use Witals\Framework\Contracts\Auth\AuthContextInterface;
+use Witals\Framework\Http\Request;
+use Witals\Framework\Http\Response;
+
+/**
+ * Serve the BookPress sub-site dashboard SPA shell at
+ * /bookpress/{siteId}/dashboard.
+ *
+ * It reuses the SAME dashboard SPA bundle as /dashboard (so there is no
+ * front-end fragmentation) but injects a BookPress site context
+ * (window.__BOOKPRESS_SITE__) so the React app loads only the sub-site's
+ * screens. Authorization is enforced here in the backend: the requester must
+ * be logged in AND be the sub-site's store owner.
+ */
+final class SiteDashboardController
+{
+    public function __construct(
+        private SiteContextResolver $sites,
+        private ?AuthContextInterface $auth = null,
+    ) {
+    }
+
+    public function __invoke(Request $request, string $siteId): Response
+    {
+        $userId = $this->userId();
+        if ($userId === '') {
+            $redirect = urlencode($request->uri());
+            return Response::html('', 302, ['Location' => '/login?redirect=' . $redirect]);
+        }
+
+        $context = $this->sites->resolve($siteId);
+        if ($context === null) {
+            return Response::json(['error' => 'Subsite not found'], 404);
+        }
+
+        if ($context['owner_id'] !== $userId) {
+            return Response::html('<!DOCTYPE html><html><body><h1>403 — Forbidden</h1><p>Bạn không có quyền truy cập dashboard của sub-site này.</p></body></html>', 403);
+        }
+
+        return Response::html($this->shell($request, $context), 200, ['Cache-Control' => 'no-cache']);
+    }
+
+    private function userId(): string
+    {
+        $token = $this->auth?->getToken();
+        $payload = $token?->getPayload();
+        if (!is_array($payload)) {
+            return '';
+        }
+
+        return trim((string) ($payload['user_id'] ?? ''));
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function shell(Request $request, array $context): string
+    {
+        $dashboardDir = base_path('public/assets/dashboard');
+        [$cssFiles, $jsFiles] = $this->collectAssets($dashboardDir);
+
+        $subsite = $context['subsite'];
+        $store = $context['store'];
+
+        $siteState = [
+            'siteId' => (string) ($subsite['subsite_id'] ?? ''),
+            'apiUrl' => '/bookpress/api/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
+            'store' => [
+                'name' => (string) ($store['store_name'] ?? ''),
+                'theme' => (string) ($store['theme'] ?? 'amber'),
+                'logo' => (string) ($store['logo'] ?? ''),
+            ],
+            'subsite' => [
+                'title' => (string) ($subsite['title'] ?? ''),
+                'theme' => (string) ($subsite['theme'] ?? 'amber'),
+                'layout' => (string) ($subsite['layout'] ?? 'default'),
+                'isActive' => (bool) ($subsite['is_active'] ?? false),
+            ],
+            'storefrontUrl' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
+        ];
+
+        $initialState = [
+            'context' => 'bookpress',
+            'user' => ['name' => $this->displayName(), 'role' => 'seller', 'avatar' => null],
+            'page' => [
+                'path' => $request->path(),
+                'title' => 'BookPress — ' . (string) ($subsite['title'] ?? $store['store_name'] ?? ''),
+                'screenId' => 'bookpress-site-overview',
+            ],
+        ];
+
+        $html = '<!DOCTYPE html>' . "\n";
+        $html .= '<html lang="vi">' . "\n";
+        $html .= '<head>' . "\n";
+        $html .= '  <meta charset="UTF-8" />' . "\n";
+        $html .= '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />' . "\n";
+        $html .= '  <title>BookPress — ' . htmlspecialchars((string) ($subsite['title'] ?? 'Dashboard'), ENT_QUOTES) . '</title>' . "\n";
+
+        foreach ($cssFiles as $cssFile) {
+            $html .= '  <link rel="stylesheet" href="' . htmlspecialchars($cssFile, ENT_QUOTES) . '" />' . "\n";
+        }
+
+        $html .= '</head>' . "\n";
+        $html .= '<body data-bookpress-site="' . htmlspecialchars((string) ($subsite['subsite_id'] ?? ''), ENT_QUOTES) . '">' . "\n";
+        $html .= '  <div id="root"></div>' . "\n";
+        $html .= '  <script>window.__BOOKPRESS_SITE__ = ' . json_encode($siteState, JSON_UNESCAPED_UNICODE) . ';</script>' . "\n";
+        $html .= '  <script>window.__INITIAL_DASHBOARD_STATE__ = ' . json_encode($initialState, JSON_UNESCAPED_UNICODE) . ';</script>' . "\n";
+
+        foreach ($jsFiles as $jsFile) {
+            $html .= '  <script src="' . htmlspecialchars($jsFile, ENT_QUOTES) . '" type="module" defer></script>' . "\n";
+        }
+
+        $html .= '</body>' . "\n";
+        $html .= '</html>';
+
+        return $html;
+    }
+
+    private function displayName(): string
+    {
+        $token = $this->auth?->getToken();
+        $payload = $token?->getPayload();
+        if (is_array($payload)) {
+            foreach (['name', 'full_name', 'email'] as $key) {
+                if (!empty($payload[$key]) && is_string($payload[$key])) {
+                    return $payload[$key];
+                }
+            }
+        }
+
+        return 'Cửa hàng';
+    }
+
+    /**
+     * Resolve dashboard SPA assets from the Vite manifest (entry + CSS only),
+     * mirroring SpaController::serveNewDashboard so both dashboards load the
+     * exact same bundle.
+     *
+     * @return array{0: list<string>, 1: list<string>}
+     */
+    private function collectAssets(string $dashboardDir): array
+    {
+        $manifestPath = $dashboardDir . '/.vite/manifest.json';
+        if (is_file($manifestPath)) {
+            $manifest = json_decode((string) file_get_contents($manifestPath), true);
+
+            if (is_array($manifest)) {
+                foreach ($manifest as $node) {
+                    if (is_array($node) && ($node['isEntry'] ?? false) === true) {
+                        $cssFiles = [];
+                        $jsFiles = [];
+
+                        foreach ((array) ($node['css'] ?? []) as $css) {
+                            $absolute = $dashboardDir . '/' . ltrim((string) $css, '/');
+                            if (is_file($absolute)) {
+                                $cssFiles[] = '/assets/dashboard/' . ltrim((string) $css, '/') . '?v=' . filemtime($absolute);
+                            }
+                        }
+
+                        $entryAbsolute = $dashboardDir . '/' . ltrim((string) ($node['file'] ?? ''), '/');
+                        if (($node['file'] ?? '') !== '' && is_file($entryAbsolute)) {
+                            $jsFiles[] = '/assets/dashboard/' . ltrim((string) $node['file'], '/') . '?v=' . filemtime($entryAbsolute);
+                        }
+
+                        if ($jsFiles !== []) {
+                            return [$cssFiles, $jsFiles];
+                        }
+                    }
+                }
+            }
+        }
+
+        return [[], []];
+    }
+}

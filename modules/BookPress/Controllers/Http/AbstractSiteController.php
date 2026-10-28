@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PrestoWorld\Modules\BookPress\Controllers\Http;
+
+use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use Witals\Framework\Http\Request;
+use Witals\Framework\Http\Response;
+
+/**
+ * Shared base for owner-scoped BookPress site APIs.
+ *
+ * Every request must be (a) authenticated, (b) target a resolvable sub-site,
+ * and (c) be made by that sub-site's store owner (stores.owner_id === auth
+ * token user_id). The business/ownership boundary lives here — subclasses
+ * only implement the actual endpoints.
+ */
+abstract class AbstractSiteController
+{
+    /** @var array<string, mixed>|null */
+    protected ?array $context = null;
+
+    protected string $userId = '';
+
+    public function __construct(
+        protected SiteContextResolver $sites,
+    ) {
+    }
+
+    /**
+     * Gate the request: auth → site resolution → ownership. Returns an error
+     * Response on failure, or null when the request may proceed.
+     */
+    protected function authorize(Request $request, string $siteId): ?Response
+    {
+        $user = function_exists('auth_user') ? auth_user() : null;
+        $userId = is_array($user) ? trim((string) ($user['user_id'] ?? '')) : '';
+
+        if ($userId === '') {
+            return $this->error('Vui lòng đăng nhập để quản lý sub-site BookPress.', 401);
+        }
+
+        $context = $this->sites->resolve($siteId);
+        if ($context === null) {
+            return $this->error('Sub-site không tồn tại.', 404);
+        }
+
+        if ($context['owner_id'] !== $userId) {
+            return $this->error('Bạn không có quyền quản lý sub-site này.', 403);
+        }
+
+        $this->context = $context;
+        $this->userId = $userId;
+
+        return null;
+    }
+
+    protected function businessId(): string
+    {
+        return (string) ($this->context['business_id'] ?? '');
+    }
+
+    protected function storeId(): string
+    {
+        return (string) ($this->context['store_id'] ?? '');
+    }
+
+    protected function subsiteId(): string
+    {
+        return (string) ($this->context['subsite']['subsite_id'] ?? '');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function body(Request $request): array
+    {
+        $body = $request->getJson() ?? $request->post();
+
+        return is_array($body) ? $body : [];
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    protected function ok(array $data, int $status = 200): Response
+    {
+        return Response::json(['success' => true, 'data' => $data], $status);
+    }
+
+    protected function error(string $message, int $status = 400): Response
+    {
+        return Response::json(['success' => false, 'error' => $message], $status);
+    }
+}

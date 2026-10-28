@@ -10,22 +10,34 @@ use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenRegistryInterface;
 use PrestoWorld\Contracts\Admin\Menu\MenuContextRepository;
 use PrestoWorld\Foundation\Admin\DashboardSubsystem;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
-use PrestoWorld\Gutenberg\GutenbergIntegration;
+use PrestoWorld\Modules\ContextBuilder\Gutenberg\GutenbergIntegration;
 use PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader;
+use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\DomainRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
 use PrestoWorld\Modules\BookPress\Contracts\StoreRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\TagRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\VoucherRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Controllers\Http\BookPressController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\NhanhAccountController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\SiteCatalogController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\SiteDashboardController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\SiteLayoutController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\SiteSettingsController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SubsiteController;
 use PrestoWorld\Modules\BookPress\Headless\BookPressProvider;
+use PrestoWorld\Modules\BookPress\Service\CatalogImportService;
+use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\DomainRepository;
+use PrestoWorld\Modules\BookPress\Storage\BookPress\ProductRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\RouteResolverRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\StoreRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\SubsiteRepository;
+use PrestoWorld\Modules\BookPress\Storage\BookPress\TagRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\ThemeRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\VoucherRepository;
 use PrestoWorld\Modules\ContextBuilder\BlockRegistry;
@@ -104,7 +116,7 @@ class Module extends WitalsModule
                 ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
             );
 
-            return new BookPressContextLoader($blockRegistry, $baseLoader, $contextType);
+            return new BookPressContextLoader($blockRegistry, $baseLoader, $contextType, $this->resolve($app, ThemeRepositoryInterface::class));
         });
     }
 
@@ -263,10 +275,23 @@ class Module extends WitalsModule
         // routes would otherwise swallow /bookpress/api/nhanh/… paths.
         $this->registerNhanhRoutes($registry);
 
+        // Owner-scoped sub-site APIs + dashboard. These must be registered
+        // before the /bookpress/{siteId}/{pageType}… catch-alls so paths like
+        // /bookpress/{siteId}/dashboard or /bookpress/api/{siteId}/catalog/…
+        // resolve to their dedicated controllers (not the storefront renderer).
+        $this->registerSiteRoutes($registry);
+
         $registry->addRoute(
             'GET',
             '/bookpress',
-            BookPressController::class,
+            [BookPressController::class, 'index'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+
+        $registry->addRoute(
+            'GET',
+            '/bookpress/assets/{path}',
+            [SubsiteController::class, 'asset'],
             RouteRegistryInterface::PRIORITY_MODULE,
         );
 
@@ -348,6 +373,61 @@ class Module extends WitalsModule
         }
     }
 
+    /**
+     * Owner-scoped sub-site APIs + the sub-site dashboard SPA shell.
+     *
+     * /bookpress/{siteId}/dashboard  — shared dashboard SPA (owner-gated)
+     * /bookpress/api/{siteId}/…      — catalog / site / vouchers / layout
+     */
+    private function registerSiteRoutes(RouteRegistryInterface $registry): void
+    {
+        $prefix = rtrim((string) $this->app->config('bookpress.route_prefix', '/bookpress'), '/');
+
+        // Sub-site dashboard SPA shell (serves the same bundle as /dashboard).
+        $registry->addRoute(
+            'GET',
+            $prefix . '/{siteId}/dashboard',
+            [SiteDashboardController::class, '__invoke'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+
+        $api = $prefix . '/api/{siteId}';
+
+        $routes = [
+            ['GET', $api . '/catalog/products', [SiteCatalogController::class, 'handle']],
+            ['POST', $api . '/catalog/products', [SiteCatalogController::class, 'handle']],
+            ['GET', $api . '/catalog/products/{id}', [SiteCatalogController::class, 'handle']],
+            ['PUT', $api . '/catalog/products/{id}', [SiteCatalogController::class, 'handle']],
+            ['DELETE', $api . '/catalog/products/{id}', [SiteCatalogController::class, 'handle']],
+            ['GET', $api . '/catalog/categories', [SiteCatalogController::class, 'handle']],
+            ['GET', $api . '/catalog/categories/tree', [SiteCatalogController::class, 'handle']],
+            ['POST', $api . '/catalog/categories', [SiteCatalogController::class, 'handle']],
+            ['PUT', $api . '/catalog/categories/{id}', [SiteCatalogController::class, 'handle']],
+            ['DELETE', $api . '/catalog/categories/{id}', [SiteCatalogController::class, 'handle']],
+            ['GET', $api . '/catalog/tags', [SiteCatalogController::class, 'handle']],
+            ['POST', $api . '/catalog/tags', [SiteCatalogController::class, 'handle']],
+            ['PUT', $api . '/catalog/tags/{id}', [SiteCatalogController::class, 'handle']],
+            ['DELETE', $api . '/catalog/tags/{id}', [SiteCatalogController::class, 'handle']],
+            ['POST', $api . '/catalog/import', [SiteCatalogController::class, 'handle']],
+
+            ['GET', $api . '/site', [SiteSettingsController::class, 'handle']],
+            ['PUT', $api . '/site', [SiteSettingsController::class, 'handle']],
+            ['GET', $api . '/vouchers', [SiteSettingsController::class, 'handle']],
+            ['POST', $api . '/vouchers', [SiteSettingsController::class, 'handle']],
+            ['GET', $api . '/vouchers/{id}', [SiteSettingsController::class, 'handle']],
+            ['PUT', $api . '/vouchers/{id}', [SiteSettingsController::class, 'handle']],
+            ['DELETE', $api . '/vouchers/{id}', [SiteSettingsController::class, 'handle']],
+
+            ['GET', $api . '/layout/{pageType}', [SiteLayoutController::class, 'handle']],
+            ['PUT', $api . '/layout/{pageType}', [SiteLayoutController::class, 'handle']],
+            ['POST', $api . '/layout/{pageType}', [SiteLayoutController::class, 'handle']],
+        ];
+
+        foreach ($routes as [$method, $path, $action]) {
+            $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
+        }
+    }
+
     private function bindRepositories(): void
     {
         $prefix = fn (Application $app): string => (string) ($app->config('bookpress.table_prefix', 'pw_') ?: 'pw_');
@@ -359,11 +439,33 @@ class Module extends WitalsModule
             DomainRepositoryInterface::class => DomainRepository::class,
             VoucherRepositoryInterface::class => VoucherRepository::class,
             ThemeRepositoryInterface::class => ThemeRepository::class,
+            ProductRepositoryInterface::class => ProductRepository::class,
+            CategoryRepositoryInterface::class => CategoryRepository::class,
+            TagRepositoryInterface::class => TagRepository::class,
         ];
 
         foreach ($bindings as $abstract => $concrete) {
             $this->app->singleton($abstract, fn (Application $app) => new $concrete($db($app), $prefix($app)));
         }
+
+        // Site context resolver: single place that resolves a sub-site + store
+        // and exposes the owner id for authorization.
+        $this->app->singleton(SiteContextResolver::class, function (Application $app) {
+            return new SiteContextResolver(
+                $app,
+                $this->resolve($app, RouteResolverInterface::class),
+                $this->resolveDatabase($app),
+            );
+        });
+
+        // Nhanh.vn → BookPress catalog importer (writes into pw_bookpress_products).
+        $this->app->singleton(CatalogImportService::class, function (Application $app) {
+            return new CatalogImportService(
+                $this->resolve($app, \PrestoWorld\Modules\Ecommerce\Services\NhanhClient::class),
+                $this->resolve($app, ProductRepositoryInterface::class),
+                $app,
+            );
+        });
     }
 
     private function headlessBusinessId(Application $app): string

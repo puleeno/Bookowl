@@ -36,3 +36,19 @@ $router->get('/install/', [App\Http\Controllers\InstallController::class, 'show'
 $router->get('/install/{any}', [App\Http\Controllers\InstallController::class, 'asset']);
 
 // Routes are dynamically injected by modules and service providers.
+
+// Agents API
+$router->get('/api/agents/overview', [App\Http\Controllers\Api\AgentsController::class, 'overview']);
+$router->get('/api/agents/hosting', [App\Http\Controllers\Api\AgentsController::class, 'listHosting']);
+$router->post('/api/agents/hosting/provision', [App\Http\Controllers\Api\AgentsController::class, 'provisionHosting']);
+$router->get('/api/agents/crawlers', [App\Http\Controllers\Api\AgentsController::class, 'listCrawlers']);
+$router->get('/api/agents/bloggers', [App\Http\Controllers\Api\AgentsController::class, 'listBloggers']);
+$router->get('/api/agents/backups', [App\Http\Controllers\Api\AgentsController::class, 'listBackups']);
+$router->post('/api/agents/backups/start', [App\Http\Controllers\Api\AgentsController::class, 'startBackup']);
+$router->get('/api/agents/system', [App\Http\Controllers\Api\AgentsController::class, 'systemStatus']);
+$router->get('/api/agents/resources', [App\Http\Controllers\Api\AgentsController::class, 'listResources']);
+$router->get('/api/agents/apps', [App\Http\Controllers\Api\AgentsController::class, 'listApps']);
+$router->get('/api/agents/services', [App\Http\Controllers\Api\AgentsController::class, 'listServices']);
+$router->get('/api/agents/processes', [App\Http\Controllers\Api\AgentsController::class, 'listProcesses']);
+$router->get('/api/agents/cron', [App\Http\Controllers\Api\AgentsController::class, 'listCron']);
+$router->get('/api/agents/logs', [App\Http\Controllers\Api\AgentsController::class, 'listLogs']);

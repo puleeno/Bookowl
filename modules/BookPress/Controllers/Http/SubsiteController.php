@@ -47,6 +47,28 @@ final class SubsiteController
         return Response::html($html);
     }
 
+    /**
+     * Serve static sub-site assets referenced by rendered pages
+     * (/bookpress/assets/index.js|css from modules/BookPress/public).
+     */
+    public function asset(Request $request, string $path): Response
+    {
+        // Reject path traversal — only basename files under public/.
+        $safe = basename($path);
+        $file = dirname(__DIR__, 2) . '/public/' . $safe;
+
+        if ($safe === '' || !is_file($file)) {
+            return Response::json(['error' => 'Asset not found'], 404);
+        }
+
+        $type = str_ends_with($safe, '.css') ? 'text/css' : (str_ends_with($safe, '.js') ? 'application/javascript' : 'application/octet-stream');
+
+        return Response::html((string) file_get_contents($file), 200, [
+            'Content-Type' => $type,
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+
     private function resolveSubsite(string $siteId): ?array
     {
         $resolver = $this->app->make(\PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface::class);
