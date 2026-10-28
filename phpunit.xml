@@ -19,6 +19,12 @@
         <testsuite name="HeadlessCMS">
             <directory suffix="Test.php">./modules/HeadlessCms/tests</directory>
         </testsuite>
+        <testsuite name="NhanhDataConnector">
+            <directory suffix="Test.php">./modules/NhanhDataConnector/tests</directory>
+        </testsuite>
+        <testsuite name="BookPress">
+            <directory suffix="Test.php">./modules/BookPress/tests</directory>
+        </testsuite>
     </testsuites>
     <php>
         <env name="APP_ENV" value="testing"/>

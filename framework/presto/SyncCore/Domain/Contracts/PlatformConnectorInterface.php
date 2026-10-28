@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PrestoWorld\Core\SyncCore\Domain\Contracts;
 
 use PrestoWorld\Core\SyncCore\Domain\Dto\ResourceDefinition;
+use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
 use PrestoWorld\Core\SyncCore\Domain\Dto\SyncSettings;
 use PrestoWorld\Core\SyncCore\Domain\Enums\SyncDirection;
 
@@ -65,8 +66,10 @@ interface PlatformConnectorInterface
      * Resolve the local (Bookowl) record id after an inbound item is stored.
      *
      * @param array<string, mixed> $item
+     * @param SyncScope|null $scope scope of the running job, so an account
+     *        scoped run resolves ids inside its own data partition only
      */
-    public function resolveLocalId(string $resource, array $item): ?string;
+    public function resolveLocalId(string $resource, array $item, ?SyncScope $scope = null): ?string;
 
     /**
      * Validate and normalize settings coming from the UI.

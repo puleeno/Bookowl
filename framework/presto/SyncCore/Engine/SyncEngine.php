@@ -6,6 +6,7 @@ namespace PrestoWorld\Core\SyncCore\Engine;
 
 use PrestoWorld\Core\SyncCore\Domain\Contracts\ConnectorRegistryInterface;
 use PrestoWorld\Core\SyncCore\Domain\Dto\SyncJob;
+use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
 use PrestoWorld\Core\SyncCore\Domain\Enums\SyncDirection;
 use PrestoWorld\Core\SyncCore\Domain\Enums\SyncStatus;
 use PrestoWorld\Core\SyncCore\Domain\Enums\SyncTrigger;
@@ -38,7 +39,10 @@ final class SyncEngine
         string $resource,
         SyncTrigger $trigger = SyncTrigger::MANUAL,
         array $options = [],
+        ?SyncScope $scope = null,
     ): SyncJob {
+        $scope ??= SyncScope::global();
+
         $connector = $this->connectors->get($platform);
         if ($connector === null) {
             throw new \InvalidArgumentException("Unknown sync platform: {$platform}");
@@ -57,7 +61,7 @@ final class SyncEngine
 
         $settings = $this->settings->get($platform, [
             'settings' => $connector->defaultSettings(),
-        ]);
+        ], $scope);
         if ($direction === SyncDirection::INBOUND && !$settings->inboundEnabled) {
             throw new \InvalidArgumentException('Inbound sync is disabled for this platform.');
         }
@@ -65,7 +69,13 @@ final class SyncEngine
             throw new \InvalidArgumentException('Outbound sync is disabled for this platform.');
         }
 
-        $id = $this->jobs->create($platform, $direction, $resource, $trigger, $options);
+        // Account-scoped runs must never fall back to site-wide credentials:
+        // the connector module validates this when it resolves its settings.
+        if ($scope->isAccount()) {
+            $options['scope'] = $scope->toArray();
+        }
+
+        $id = $this->jobs->create($platform, $direction, $resource, $trigger, $options, 0, $scope);
         $job = $this->jobs->find($id);
         if ($job === null) {
             throw new \RuntimeException('Could not create sync job.');
@@ -159,9 +169,22 @@ final class SyncEngine
         }
 
         $direction = SyncDirection::from($job->direction);
+        $scope = $job->scope();
         $settings = $this->settings->get($job->platform, [
             'settings' => $connector->defaultSettings(),
-        ]);
+        ], $scope);
+
+        // The queue payload only carries the job id; rehydrate the scope into
+        // the options bag so connectors/pullers can read it from there too.
+        $options = $job->options;
+        $options['scope'] = $scope->toArray();
+
+        // Partition key: an account-scoped job can pin its own business id in
+        // options, otherwise it comes from the scoped settings.
+        $businessId = (string) ($options['business_id'] ?? '');
+        if ($businessId === '') {
+            $businessId = $settings->credential('business_id');
+        }
 
         $observer = new JobObserver(
             $this->jobs,
@@ -172,15 +195,16 @@ final class SyncEngine
             $job->platform,
             $job->resource,
             $job->direction,
-            $settings->credential('business_id'),
+            $businessId,
+            $scope,
         );
 
         $this->jobs->markRunning($jobId);
 
         try {
             $count = $direction === SyncDirection::INBOUND
-                ? $connector->runInbound($job->resource, $job->options, $settings, $observer)
-                : $connector->runOutbound($job->resource, $job->options, $settings, $observer);
+                ? $connector->runInbound($job->resource, $options, $settings, $observer)
+                : $connector->runOutbound($job->resource, $options, $settings, $observer);
 
             $observer->flush(true);
             $totals = $observer->totals();

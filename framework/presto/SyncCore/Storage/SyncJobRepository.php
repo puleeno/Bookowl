@@ -6,6 +6,7 @@ namespace PrestoWorld\Core\SyncCore\Storage;
 
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Core\SyncCore\Domain\Dto\SyncJob;
+use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
 use PrestoWorld\Core\SyncCore\Domain\Enums\SyncDirection;
 use PrestoWorld\Core\SyncCore\Domain\Enums\SyncStatus;
 use PrestoWorld\Core\SyncCore\Domain\Enums\SyncTrigger;
@@ -28,7 +29,9 @@ final class SyncJobRepository
         SyncTrigger $trigger,
         array $options = [],
         int $total = 0,
+        ?SyncScope $scope = null,
     ): int {
+        $scope ??= SyncScope::global();
         $now = time();
 
         return (int) $this->db->insert($this->table('sync_jobs'))->values([
@@ -38,6 +41,8 @@ final class SyncJobRepository
             'trigger_type' => $trigger->value,
             'status' => SyncStatus::QUEUED->value,
             'total' => max(0, $total),
+            'scope_type' => $scope->type->value,
+            'scope_id' => $scope->id,
             'options' => json_encode($options, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'created_at' => $now,
             'updated_at' => $now,
@@ -58,7 +63,7 @@ final class SyncJobRepository
      *
      * @return array{items: list<SyncJob>, total: int}
      */
-    public function paginate(array $filters, int $page, int $perPage): array
+    public function paginate(array $filters, int $page, int $perPage, ?SyncScope $scope = null): array
     {
         $query = $this->db->select('*')->from($this->table('sync_jobs'));
         $count = $this->db->select('*')->from($this->table('sync_jobs'));
@@ -70,6 +75,9 @@ final class SyncJobRepository
                 $count->where($column, $value);
             }
         }
+
+        $this->applyScope($query, $scope);
+        $this->applyScope($count, $scope);
 
         $rows = $query->orderBy('id', 'DESC')
             ->offset(max(0, ($page - 1) * $perPage))
@@ -138,34 +146,61 @@ final class SyncJobRepository
         return $row !== false && ((array) $row)['status'] === SyncStatus::CANCELLED->value;
     }
 
-    public function hasRunning(string $platform, string $resource): bool
+    public function hasRunning(string $platform, string $resource, ?SyncScope $scope = null): bool
     {
-        $count = $this->db->select('*')->from($this->table('sync_jobs'))
+        $query = $this->db->select('*')->from($this->table('sync_jobs'))
             ->where('platform', $platform)
             ->where('resource', $resource)
-            ->where('status', SyncStatus::RUNNING->value)
-            ->count();
+            ->where('status', SyncStatus::RUNNING->value);
 
-        return (int) $count > 0;
+        $this->applyScope($query, $scope);
+
+        return (int) $query->count() > 0;
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function stats(string $platform): array
+    public function stats(string $platform, ?SyncScope $scope = null): array
     {
-        $last = $this->db->select('*')->from($this->table('sync_jobs'))
+        $lastQuery = $this->db->select('*')->from($this->table('sync_jobs'))
+            ->where('platform', $platform);
+        $this->applyScope($lastQuery, $scope);
+        $last = $lastQuery->orderBy('id', 'DESC')->limit(1)->run()->fetch();
+
+        $totalQuery = $this->db->select('*')->from($this->table('sync_jobs'))->where('platform', $platform);
+        $this->applyScope($totalQuery, $scope);
+
+        $failedQuery = $this->db->select('*')->from($this->table('sync_jobs'))
             ->where('platform', $platform)
-            ->orderBy('id', 'DESC')
-            ->limit(1)
-            ->run()->fetch();
+            ->where('status', SyncStatus::FAILED->value);
+        $this->applyScope($failedQuery, $scope);
+
+        $runningQuery = $this->db->select('*')->from($this->table('sync_jobs'))
+            ->where('platform', $platform)
+            ->where('status', SyncStatus::RUNNING->value);
+        $this->applyScope($runningQuery, $scope);
 
         return [
-            'total' => (int) $this->db->select('*')->from($this->table('sync_jobs'))->where('platform', $platform)->count(),
-            'running' => (int) $this->db->select('*')->from($this->table('sync_jobs'))->where('platform', $platform)->where('status', SyncStatus::RUNNING->value)->count(),
-            'failed' => (int) $this->db->select('*')->from($this->table('sync_jobs'))->where('platform', $platform)->where('status', SyncStatus::FAILED->value)->count(),
+            'total' => (int) $totalQuery->count(),
+            'running' => (int) $runningQuery->count(),
+            'failed' => (int) $failedQuery->count(),
             'last' => $last === false ? null : SyncJob::fromRow((array) $last)->toArray(),
         ];
+    }
+
+    /**
+     * Restrict a query to one scope. Null means the site-wide global scope,
+     * so admin/CLI callers keep their current behaviour without changes.
+     *
+     * @param \Cycle\Database\Query\SelectQuery $query
+     */
+    private function applyScope($query, ?SyncScope $scope): void
+    {
+        $scope ??= SyncScope::global();
+        $query
+            ->where('scope_type', $scope->type->value)
+            ->where('scope_id', $scope->id);
     }
 
     private function table(string $name): string

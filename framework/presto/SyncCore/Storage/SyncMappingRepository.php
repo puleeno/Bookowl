@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PrestoWorld\Core\SyncCore\Storage;
 
 use Cycle\Database\DatabaseInterface;
+use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
 
 final class SyncMappingRepository
 {
@@ -24,22 +25,28 @@ final class SyncMappingRepository
         string $localId,
         string $businessId = '',
         array $meta = [],
+        ?SyncScope $scope = null,
     ): void {
         if ($externalId === '' || $localId === '') {
             return;
         }
 
+        $scope ??= SyncScope::global();
         $now = time();
         $table = $this->table('sync_mappings');
         $existing = $this->db->select('id')->from($table)
             ->where('platform', $platform)
             ->where('resource', $resource)
             ->where('external_id', $externalId)
+            ->where('scope_type', $scope->type->value)
+            ->where('scope_id', $scope->id)
             ->run()->fetch();
 
         $values = [
             'platform' => $platform,
             'resource' => $resource,
+            'scope_type' => $scope->type->value,
+            'scope_id' => $scope->id,
             'business_id' => $businessId,
             'external_id' => substr($externalId, 0, 96),
             'local_id' => substr($localId, 0, 96),
@@ -57,12 +64,16 @@ final class SyncMappingRepository
         $this->db->update($table, $values, ['id' => (int) ((array) $existing)['id']])->run();
     }
 
-    public function find(string $platform, string $resource, string $externalId): ?array
+    public function find(string $platform, string $resource, string $externalId, ?SyncScope $scope = null): ?array
     {
+        $scope ??= SyncScope::global();
+
         $row = $this->db->select('*')->from($this->table('sync_mappings'))
             ->where('platform', $platform)
             ->where('resource', $resource)
             ->where('external_id', $externalId)
+            ->where('scope_type', $scope->type->value)
+            ->where('scope_id', $scope->id)
             ->run()->fetch();
 
         return $row === false ? null : $this->decode((array) $row);
@@ -73,8 +84,10 @@ final class SyncMappingRepository
      *
      * @return array{items: list<array<string, mixed>>, total: int}
      */
-    public function paginate(array $filters, int $page, int $perPage): array
+    public function paginate(array $filters, int $page, int $perPage, ?SyncScope $scope = null): array
     {
+        $scope ??= SyncScope::global();
+
         $query = $this->db->select('*')->from($this->table('sync_mappings'));
         $count = $this->db->select('*')->from($this->table('sync_mappings'));
 
@@ -85,6 +98,9 @@ final class SyncMappingRepository
                 $count->where($column, $value);
             }
         }
+
+        $query->where('scope_type', $scope->type->value)->where('scope_id', $scope->id);
+        $count->where('scope_type', $scope->type->value)->where('scope_id', $scope->id);
 
         $keyword = trim((string) ($filters['q'] ?? ''));
         if ($keyword !== '') {

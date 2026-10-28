@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Core\SyncCore\Domain\Dto;
 
+use PrestoWorld\Core\SyncCore\Domain\Enums\ScopeType;
+
 final class SyncJob
 {
     /**
@@ -27,7 +29,22 @@ final class SyncJob
         public readonly int $startedAt,
         public readonly int $finishedAt,
         public readonly int $createdAt,
+        public readonly string $scopeType = 'global',
+        public readonly string $scopeId = '',
     ) {
+    }
+
+    /**
+     * The scope this job belongs to. The job row is the source of truth —
+     * options only carry a copy injected at run time by SyncEngine.
+     */
+    public function scope(): SyncScope
+    {
+        if ($this->scopeType === ScopeType::ACCOUNT->value && $this->scopeId !== '') {
+            return SyncScope::account($this->scopeId);
+        }
+
+        return SyncScope::global();
     }
 
     /**
@@ -55,6 +72,8 @@ final class SyncJob
             startedAt: (int) ($row['started_at'] ?? 0),
             finishedAt: (int) ($row['finished_at'] ?? 0),
             createdAt: (int) ($row['created_at'] ?? 0),
+            scopeType: (string) ($row['scope_type'] ?? 'global'),
+            scopeId: (string) ($row['scope_id'] ?? ''),
         );
     }
 
@@ -84,6 +103,8 @@ final class SyncJob
             'started_at' => $this->startedAt,
             'finished_at' => $this->finishedAt,
             'created_at' => $this->createdAt,
+            'scope_type' => $this->scopeType,
+            'scope_id' => $this->scopeId,
         ];
     }
 }

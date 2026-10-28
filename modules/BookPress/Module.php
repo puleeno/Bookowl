@@ -6,6 +6,8 @@ namespace PrestoWorld\Modules\BookPress;
 
 use App\Http\Routing\Contracts\RouteRegistryInterface;
 use Cycle\Database\DatabaseInterface;
+use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenRegistryInterface;
+use PrestoWorld\Contracts\Admin\Menu\MenuContextRepository;
 use PrestoWorld\Foundation\Admin\DashboardSubsystem;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
 use PrestoWorld\Gutenberg\GutenbergIntegration;
@@ -17,6 +19,7 @@ use PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\VoucherRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Controllers\Http\BookPressController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\NhanhAccountController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SubsiteController;
 use PrestoWorld\Modules\BookPress\Headless\BookPressProvider;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\DomainRepository;
@@ -192,6 +195,50 @@ class Module extends WitalsModule
             'Globe',
             60,
         );
+
+        $this->registerNhanhScreen();
+    }
+
+    /**
+     * Dashboard screen + menu entry for the per-account Nhanh.vn connection.
+     * The screen id must match the "screens" key in manifest.json so the SPA
+     * resolves the bundle from /assets/modules/BookPress/.
+     */
+    private function registerNhanhScreen(): void
+    {
+        if (
+            $this->app->has(DashboardScreenRegistryInterface::class)
+            && class_exists(\PrestoWorld\Admin\Screen\Screen::class)
+        ) {
+            $registry = $this->app->make(DashboardScreenRegistryInterface::class);
+            if ($registry instanceof DashboardScreenRegistryInterface && $registry->getScreen('bookpress-nhanh') === null) {
+                $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(
+                    id: 'bookpress-nhanh',
+                    title: 'Kết nối Nhanh.vn',
+                    icon: 'RefreshCw',
+                    position: 61,
+                    component: null,
+                    source: 'module',
+                ));
+            }
+        }
+
+        if (!$this->app->has(MenuContextRepository::class)) {
+            return;
+        }
+
+        $menu = $this->app->make(MenuContextRepository::class);
+        if ($menu instanceof MenuContextRepository) {
+            $menu->registerItem(
+                'marketing',
+                'Kết nối Nhanh.vn',
+                '#/bookpress-nhanh',
+                icon: 'RefreshCw',
+                priority: 40,
+                id: 'bookpress-nhanh',
+                screenId: 'bookpress-nhanh',
+            );
+        }
     }
 
     public function getName(): string
@@ -211,6 +258,10 @@ class Module extends WitalsModule
         }
 
         $registry = $this->app->make(RouteRegistryInterface::class);
+
+        // Account-scoped Nhanh.vn API first: the generic /bookpress/{siteId}/…
+        // routes would otherwise swallow /bookpress/api/nhanh/… paths.
+        $this->registerNhanhRoutes($registry);
 
         $registry->addRoute(
             'GET',
@@ -265,6 +316,34 @@ class Module extends WitalsModule
         ];
 
         foreach ($routes as [$method, $path, $action]) {
+            $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
+        }
+    }
+
+    /**
+     * Per-account Nhanh.vn endpoints (connection CRUD, test, sync, jobs).
+     * Auth + scope come from the request's auth token inside the controller.
+     */
+    private function registerNhanhRoutes(RouteRegistryInterface $registry): void
+    {
+        $prefix = rtrim((string) $this->app->config('bookpress.route_prefix', '/bookpress'), '/');
+        $base = $prefix . '/api/nhanh';
+        $action = [NhanhAccountController::class, 'handle'];
+
+        $routes = [
+            ['GET', $base . '/connection'],
+            ['POST', $base . '/connection'],
+            ['PUT', $base . '/connection'],
+            ['DELETE', $base . '/connection'],
+            ['POST', $base . '/connection/test'],
+            ['GET', $base . '/resources'],
+            ['POST', $base . '/sync'],
+            ['GET', $base . '/jobs'],
+            ['GET', $base . '/jobs/{job}'],
+            ['POST', $base . '/jobs/{job}/cancel'],
+        ];
+
+        foreach ($routes as [$method, $path]) {
             $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
         }
     }
