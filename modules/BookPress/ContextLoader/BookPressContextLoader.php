@@ -204,6 +204,8 @@ final class BookPressContextLoader
             $themeDir . '/templates/bookpress_' . $pageType . '/render.php',
             $themeDir . '/templates/bookpress/' . $pageType . '.html',
             $themeDir . '/templates/bookpress_' . $pageType . '.html',
+            $themeDir . '/templates/' . $pageType . '.html',
+            $themeDir . '/templates/index.html',
         ];
 
         foreach ($candidates as $path) {
