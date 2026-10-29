@@ -27,11 +27,58 @@ final class SiteDashboardController
     ) {
     }
 
+    private function mainDomain(): string
+    {
+        $url = getenv('APP_URL') ?: getenv('BOOKOWL_MAIN_DOMAIN') ?: 'https://bookowl.org';
+        $host = parse_url($url, PHP_URL_HOST);
+        if (is_string($host) && $host !== '') {
+            return $host;
+        }
+        if (is_string($url) && $url !== '') {
+            $clean = preg_replace('#^https?://#i', '', $url);
+            if (is_string($clean) && str_contains($clean, ':')) {
+                $clean = explode(':', $clean)[0];
+            }
+            return $clean ?: 'bookowl.org';
+        }
+        return 'bookowl.org';
+    }
+
+    private function ssoRedirect(Request $request, string $returnTo): Response
+    {
+        $main = $this->mainDomain();
+        $scheme = 'https';
+        $scheme = 'https';
+        $init = $scheme . '://' . $main . '/sso/init?return_to=' . urlencode($returnTo);
+        return Response::html('', 302, ['Location' => $init]);
+    }
+
     public function __invoke(Request $request, string $siteId): Response
     {
         $userId = $this->userId();
         if ($userId === '') {
-            $redirect = urlencode($request->uri());
+            $returnTo = $request->uri() ?: ('/bookpress/' . $siteId . '/dashboard');
+            $host = (string) ($request->header('Host') ?? $request->server('HTTP_HOST') ?? '');
+            if (str_contains($host, ':')) {
+                $host = explode(':', $host)[0];
+            }
+            $main = $this->mainDomain();
+            if ($host !== '' && $host !== $main && $host !== 'localhost') {
+                $scheme = 'https';
+                try {
+                    if (method_exists($request, 'scheme')) {
+                        $s = $request->scheme();
+                        if (is_string($s) && $s !== '') {
+                            $scheme = $s;
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    $scheme = 'https';
+                }
+                $fullReturn = $scheme . '://' . $host . $returnTo;
+                return $this->ssoRedirect($request, $fullReturn);
+            }
+            $redirect = urlencode($returnTo);
             return Response::html('', 302, ['Location' => '/login?redirect=' . $redirect]);
         }
 

@@ -28,6 +28,30 @@ abstract class AbstractSiteController
     ) {
     }
 
+    private function mainDomain(): string
+    {
+        $url = getenv('APP_URL') ?: getenv('BOOKOWL_MAIN_DOMAIN') ?: 'https://bookowl.org';
+        $host = parse_url($url, PHP_URL_HOST);
+        if (is_string($host) && $host !== '') {
+            return $host;
+        }
+        if (is_string($url) && $url !== '') {
+            $clean = preg_replace('#^https?://#i', '', $url);
+            if (is_string($clean) && str_contains($clean, ':')) {
+                $clean = explode(':', $clean)[0];
+            }
+            return $clean ?: 'bookowl.org';
+        }
+        return 'bookowl.org';
+    }
+
+    private function ssoRedirect(Request $request, string $returnTo): Response
+    {
+        $main = $this->mainDomain();
+        $init = 'https://' . $main . '/sso/init?return_to=' . urlencode($returnTo);
+        return Response::html('', 302, ['Location' => $init]);
+    }
+
     /**
      * Gate the request: auth → site resolution → ownership. Returns an error
      * Response on failure, or null when the request may proceed.
@@ -38,6 +62,31 @@ abstract class AbstractSiteController
         $userId = is_array($user) ? trim((string) ($user['user_id'] ?? '')) : '';
 
         if ($userId === '') {
+            $returnTo = $request->uri() ?: ('/bookpress/' . $siteId);
+            $host = (string) ($request->header('Host') ?? $request->server('HTTP_HOST') ?? '');
+            if (str_contains($host, ':')) {
+                $host = explode(':', $host)[0];
+            }
+            $main = $this->mainDomain();
+            if ($host !== '' && $host !== $main && $host !== 'localhost') {
+                $scheme = 'https';
+                try {
+                    if (method_exists($request, 'scheme')) {
+                        $s = $request->scheme();
+                        if (is_string($s) && $s !== '') {
+                            $scheme = $s;
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    $scheme = 'https';
+                }
+                $fullReturn = $scheme . '://' . $host . $returnTo;
+                return $this->ssoRedirect($request, $fullReturn);
+            }
+            if ($request->method() === 'GET') {
+                $redirect = urlencode($returnTo);
+                return Response::html('', 302, ['Location' => '/login?redirect=' . $redirect]);
+            }
             return $this->error('Vui lòng đăng nhập để quản lý sub-site BookPress.', 401);
         }
 
