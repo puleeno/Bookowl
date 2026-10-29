@@ -56,3 +56,6 @@
 [submodule "modules/GraphQL"]
 	path = modules/GraphQL
 	url = git@github.com:PrestoWorld/graphql-module.git
+[submodule "modules/modules/BookAuction"]
+	path = modules/modules/BookAuction
+	url = git@github.com:BookowlNest/book-auction-prestoworld-module.git
