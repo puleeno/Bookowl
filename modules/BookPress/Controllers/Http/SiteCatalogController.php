@@ -59,6 +59,18 @@ final class SiteCatalogController extends AbstractSiteController
             $tail = substr($path, strlen($base));
             $tail = $tail === false ? '' : trim($tail, '/');
 
+            // Strip the "/catalog" segment so the resource router sees
+            // "products", "categories", "tags" or "import".
+            if ($tail !== '' && str_starts_with($tail, 'catalog')) {
+                $tail = ltrim(substr($tail, strlen('catalog')), '/');
+            }
+
+            if ($tail === 'import') {
+                return $method === 'POST'
+                    ? $this->import($request)
+                    : $this->error('Method not allowed', 405);
+            }
+
             if ($tail === 'products' || str_starts_with($tail, 'products/')) {
                 return $this->products($request, $method, $tail);
             }
@@ -75,12 +87,6 @@ final class SiteCatalogController extends AbstractSiteController
 
             if ($tail === 'tags' || str_starts_with($tail, 'tags/')) {
                 return $this->tags($request, $method, $tail);
-            }
-
-            if ($tail === 'import') {
-                return $method === 'POST'
-                    ? $this->import($request)
-                    : $this->error('Method not allowed', 405);
             }
 
             return $this->error('Not found', 404);

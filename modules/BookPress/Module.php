@@ -209,6 +209,90 @@ class Module extends WitalsModule
         );
 
         $this->registerNhanhScreen();
+        $this->registerSiteScreens();
+    }
+
+    /**
+     * Register the BookPress site-dashboard screens (catalog, layout, settings)
+     * into the marketing subsystem menu. They reuse the same dashboard SPA
+     * bundle; the React app decides which screen to render from
+     * window.__BOOKPRESS_SITE__ / the route.
+     */
+    private function registerSiteScreens(): void
+    {
+        if (
+            !$this->app->has(DashboardScreenRegistryInterface::class)
+            || !class_exists(\PrestoWorld\Admin\Screen\Screen::class)
+        ) {
+            return;
+        }
+
+        $registry = $this->app->make(DashboardScreenRegistryInterface::class);
+
+        $screens = [
+            [
+                'id' => 'bookpress-site-dashboard',
+                'title' => 'Tổng quan sub-site',
+                'icon' => 'Layout',
+                'position' => 62,
+                'url' => '#/bookpress-site-dashboard',
+            ],
+            [
+                'id' => 'bookpress-catalog',
+                'title' => 'Sản phẩm & Danh mục',
+                'icon' => 'Package',
+                'position' => 63,
+                'url' => '#/bookpress-catalog',
+            ],
+            [
+                'id' => 'bookpress-layout',
+                'title' => 'Giao diện & Trình chỉnh sửa',
+                'icon' => 'Edit',
+                'position' => 64,
+                'url' => '#/bookpress-layout',
+            ],
+            [
+                'id' => 'bookpress-settings',
+                'title' => 'Thông tin cửa hàng & Voucher',
+                'icon' => 'Settings',
+                'position' => 65,
+                'url' => '#/bookpress-settings',
+            ],
+        ];
+
+        foreach ($screens as $spec) {
+            if ($registry->getScreen($spec['id']) === null) {
+                $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(
+                    id: $spec['id'],
+                    title: $spec['title'],
+                    icon: $spec['icon'],
+                    position: $spec['position'],
+                    component: null,
+                    source: 'module',
+                ));
+            }
+        }
+
+        if (!$this->app->has(MenuContextRepository::class)) {
+            return;
+        }
+
+        $menu = $this->app->make(MenuContextRepository::class);
+        if (!$menu instanceof MenuContextRepository) {
+            return;
+        }
+
+        foreach ($screens as $spec) {
+            $menu->registerItem(
+                'marketing',
+                $spec['title'],
+                $spec['url'],
+                icon: $spec['icon'],
+                priority: $spec['position'],
+                id: $spec['id'],
+                screenId: $spec['id'],
+            );
+        }
     }
 
     /**
@@ -275,23 +359,35 @@ class Module extends WitalsModule
         // routes would otherwise swallow /bookpress/api/nhanh/… paths.
         $this->registerNhanhRoutes($registry);
 
-        // Owner-scoped sub-site APIs + dashboard. These must be registered
-        // before the /bookpress/{siteId}/{pageType}… catch-alls so paths like
-        // /bookpress/{siteId}/dashboard or /bookpress/api/{siteId}/catalog/…
-        // resolve to their dedicated controllers (not the storefront renderer).
-        $this->registerSiteRoutes($registry);
+        // Per-subsite BookPress site dashboard + owner-scoped APIs. These must
+        // be registered BEFORE the /bookpress/{siteId} catch-all routes below.
+        $this->registerSiteApiRoutes($registry);
 
         $registry->addRoute(
             'GET',
-            '/bookpress',
-            [BookPressController::class, 'index'],
+            '/bookpress/{siteId}/dashboard',
+            [SiteDashboardController::class, '__invoke'],
             RouteRegistryInterface::PRIORITY_MODULE,
         );
 
         $registry->addRoute(
             'GET',
-            '/bookpress/assets/{path}',
-            [SubsiteController::class, 'asset'],
+            '/bookpress/{siteId}/layout/{pageType}',
+            [SiteLayoutController::class, 'handle'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+
+        $registry->addRoute(
+            'PUT',
+            '/bookpress/{siteId}/layout/{pageType}',
+            [SiteLayoutController::class, 'handle'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+
+        $registry->addRoute(
+            'POST',
+            '/bookpress/{siteId}/layout/{pageType}',
+            [SiteLayoutController::class, 'handle'],
             RouteRegistryInterface::PRIORITY_MODULE,
         );
 
@@ -324,6 +420,46 @@ class Module extends WitalsModule
         );
 
         $this->registerApiRoutes($registry);
+    }
+
+    /**
+     * Owner-scoped site APIs for a BookPress sub-site: dashboard, layout,
+     * catalog (products/categories/tags) and site settings.
+     *
+     * All paths are under {prefix}/api/{siteId}/… so they never collide with
+     * the Nhanh.vn account API ({prefix}/api/nhanh/…) which is registered
+     * first — that one is static (no path params) and wins anyway.
+     */
+    private function registerSiteApiRoutes(RouteRegistryInterface $registry): void
+    {
+        $prefix = rtrim((string) $this->app->config('bookpress.route_prefix', '/bookpress'), '/');
+        $base = $prefix . '/api';
+
+        $siteCatalog = [SiteCatalogController::class, 'handle'];
+        $siteSettings = [SiteSettingsController::class, 'handle'];
+
+        $registry->addRoute('GET', $base . '/{siteId}', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('PUT', $base . '/{siteId}', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+
+        $registry->addRoute('GET', $base . '/{siteId}/catalog/products', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}/catalog/products', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $base . '/{siteId}/catalog/products/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('PUT', $base . '/{siteId}/catalog/products/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('DELETE', $base . '/{siteId}/catalog/products/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+
+        $registry->addRoute('GET', $base . '/{siteId}/catalog/categories', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $base . '/{siteId}/catalog/categories/tree', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}/catalog/categories', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('PUT', $base . '/{siteId}/catalog/categories/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('DELETE', $base . '/{siteId}/catalog/categories/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+
+        $registry->addRoute('GET', $base . '/{siteId}/catalog/tags', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}/catalog/tags', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('PUT', $base . '/{siteId}/catalog/tags/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('DELETE', $base . '/{siteId}/catalog/tags/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+
+        $registry->addRoute('POST', $base . '/{siteId}/catalog/import', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
     }
 
     private function registerApiRoutes(RouteRegistryInterface $registry): void
@@ -373,61 +509,6 @@ class Module extends WitalsModule
         }
     }
 
-    /**
-     * Owner-scoped sub-site APIs + the sub-site dashboard SPA shell.
-     *
-     * /bookpress/{siteId}/dashboard  — shared dashboard SPA (owner-gated)
-     * /bookpress/api/{siteId}/…      — catalog / site / vouchers / layout
-     */
-    private function registerSiteRoutes(RouteRegistryInterface $registry): void
-    {
-        $prefix = rtrim((string) $this->app->config('bookpress.route_prefix', '/bookpress'), '/');
-
-        // Sub-site dashboard SPA shell (serves the same bundle as /dashboard).
-        $registry->addRoute(
-            'GET',
-            $prefix . '/{siteId}/dashboard',
-            [SiteDashboardController::class, '__invoke'],
-            RouteRegistryInterface::PRIORITY_MODULE,
-        );
-
-        $api = $prefix . '/api/{siteId}';
-
-        $routes = [
-            ['GET', $api . '/catalog/products', [SiteCatalogController::class, 'handle']],
-            ['POST', $api . '/catalog/products', [SiteCatalogController::class, 'handle']],
-            ['GET', $api . '/catalog/products/{id}', [SiteCatalogController::class, 'handle']],
-            ['PUT', $api . '/catalog/products/{id}', [SiteCatalogController::class, 'handle']],
-            ['DELETE', $api . '/catalog/products/{id}', [SiteCatalogController::class, 'handle']],
-            ['GET', $api . '/catalog/categories', [SiteCatalogController::class, 'handle']],
-            ['GET', $api . '/catalog/categories/tree', [SiteCatalogController::class, 'handle']],
-            ['POST', $api . '/catalog/categories', [SiteCatalogController::class, 'handle']],
-            ['PUT', $api . '/catalog/categories/{id}', [SiteCatalogController::class, 'handle']],
-            ['DELETE', $api . '/catalog/categories/{id}', [SiteCatalogController::class, 'handle']],
-            ['GET', $api . '/catalog/tags', [SiteCatalogController::class, 'handle']],
-            ['POST', $api . '/catalog/tags', [SiteCatalogController::class, 'handle']],
-            ['PUT', $api . '/catalog/tags/{id}', [SiteCatalogController::class, 'handle']],
-            ['DELETE', $api . '/catalog/tags/{id}', [SiteCatalogController::class, 'handle']],
-            ['POST', $api . '/catalog/import', [SiteCatalogController::class, 'handle']],
-
-            ['GET', $api . '/site', [SiteSettingsController::class, 'handle']],
-            ['PUT', $api . '/site', [SiteSettingsController::class, 'handle']],
-            ['GET', $api . '/vouchers', [SiteSettingsController::class, 'handle']],
-            ['POST', $api . '/vouchers', [SiteSettingsController::class, 'handle']],
-            ['GET', $api . '/vouchers/{id}', [SiteSettingsController::class, 'handle']],
-            ['PUT', $api . '/vouchers/{id}', [SiteSettingsController::class, 'handle']],
-            ['DELETE', $api . '/vouchers/{id}', [SiteSettingsController::class, 'handle']],
-
-            ['GET', $api . '/layout/{pageType}', [SiteLayoutController::class, 'handle']],
-            ['PUT', $api . '/layout/{pageType}', [SiteLayoutController::class, 'handle']],
-            ['POST', $api . '/layout/{pageType}', [SiteLayoutController::class, 'handle']],
-        ];
-
-        foreach ($routes as [$method, $path, $action]) {
-            $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
-        }
-    }
-
     private function bindRepositories(): void
     {
         $prefix = fn (Application $app): string => (string) ($app->config('bookpress.table_prefix', 'pw_') ?: 'pw_');
@@ -461,7 +542,9 @@ class Module extends WitalsModule
         // Nhanh.vn → BookPress catalog importer (writes into pw_bookpress_products).
         $this->app->singleton(CatalogImportService::class, function (Application $app) {
             return new CatalogImportService(
-                $this->resolve($app, \PrestoWorld\Modules\Ecommerce\Services\NhanhClient::class),
+                new \PrestoWorld\Modules\BookPress\Service\EcommerceNhanhProductSource(
+                    $this->resolve($app, \PrestoWorld\Modules\Ecommerce\Services\NhanhClient::class)
+                ),
                 $this->resolve($app, ProductRepositoryInterface::class),
                 $app,
             );

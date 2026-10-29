@@ -16,8 +16,7 @@
         "Migrations/002_bookpress_subsites.php",
         "Migrations/003_bookpress_store_domains.php",
         "Migrations/004_bookpress_vouchers.php",
-        "Migrations/005_bookpress_themes.php",
-        "Migrations/006_bookpress_catalog.php"
+        "Migrations/005_bookpress_themes.php"
     ],
     "dependencies": {
         "book-catalog": "^1.0.0",
@@ -33,11 +32,10 @@
     ],
     "screens": {
         "bookpress-nhanh": "bookpress-nhanh-screens",
-        "bookpress-site-overview": "bookpress-screens",
-        "bookpress-site-catalog": "bookpress-screens",
-        "bookpress-site-editor": "bookpress-screens",
-        "bookpress-site-settings": "bookpress-screens",
-        "bookpress-site-vouchers": "bookpress-screens"
+        "bookpress-site-dashboard": "bookpress-nhanh-screens",
+        "bookpress-catalog": "bookpress-nhanh-screens",
+        "bookpress-layout": "bookpress-nhanh-screens",
+        "bookpress-settings": "bookpress-nhanh-screens"
     },
     "headless": {
         "providers": {

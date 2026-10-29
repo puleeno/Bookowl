@@ -93,4 +93,49 @@ abstract class AbstractRepository
 
         return is_array($d) ? $d : [];
     }
+
+    /**
+     * Build a URL-friendly slug from a free-form name. Falls back to a
+     * default slug when the name has no transliteratable characters.
+     *
+     * @param non-empty-string $value
+     */
+    protected function slugify(string $value): string
+    {
+        $slug = strtolower(trim((string) $this->transliterate($value), '-'));
+        $slug = preg_replace('/[^a-z0-9]+/', '-', $slug);
+        $slug = trim($slug, '-');
+
+        return $slug === '' ? 'item' : $slug;
+    }
+
+    /**
+     * Basic Vietnamese (and Latin) diacritics transliteration. Intentionally
+     * dependency-free (no intl extension required).
+     */
+    protected function transliterate(string $value): string
+    {
+        $from = [
+            'à','á','ạ','ả','ã','â','ầ','ấ','ậ','ẩ','ẫ','ă','ằ','ắ','ặ','ẳ','ẵ',
+            'đ','è','é','ẹ','ẻ','ẽ','ê','ề','ế','ệ','ể','ễ','ì','í','ị','ỉ','ĩ',
+            'ò','ó','ọ','ỏ','õ','ô','ồ','ố','ộ','ổ','ỗ','ơ','ờ','ớ','ợ','ở','ỡ',
+            'ù','ú','ụ','ủ','ũ','ư','ừ','ứ','ự','ử','ữ','ỳ','ý','ỵ','ỷ','ỹ',
+            'À','Á','Ạ','Ả','Ã','Â','Ầ','Ấ','Ậ','Ẩ','Ẫ','Ă','Ằ','Ắ','Ặ','Ẳ','Ẵ',
+            'Đ','È','É','Ẹ','Ẻ','Ẽ','Ê','Ề','Ế','Ệ','Ể','Ễ','Ì','Í','Ị','Ỉ','Ĩ',
+            'Ò','Ó','Ọ','Ỏ','Õ','Ô','Ồ','Ố','Ộ','Ổ','Ỗ','Ơ','Ờ','Ớ','Ợ','Ở','Ỡ',
+            'Ù','Ú','Ụ','Ủ','Ũ','Ư','Ừ','Ứ','Ự','Ử','Ữ','Ỳ','Ý','Ỵ','Ỷ','Ỹ',
+        ];
+        $to = [
+            'a','a','a','a','a','a','a','a','a','a','a','a','a','a','a','a','a',
+            'd','e','e','e','e','e','e','e','e','e','e','e','i','i','i','i','i',
+            'o','o','o','o','o','o','o','o','o','o','o','o','o','o','o','o','o',
+            'u','u','u','u','u','u','u','u','u','u','u','y','y','y','y','y',
+            'a','a','a','a','a','a','a','a','a','a','a','a','a','a','a','a','a',
+            'd','e','e','e','e','e','e','e','e','e','e','e','i','i','i','i','i',
+            'o','o','o','o','o','o','o','o','o','o','o','o','o','o','o','o','o',
+            'u','u','u','u','u','u','u','u','u','u','u','y','y','y','y','y',
+        ];
+
+        return str_replace($from, $to, $value);
+    }
 }

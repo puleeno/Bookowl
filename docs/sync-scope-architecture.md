@@ -166,8 +166,77 @@ Response shape: `{ success: true, data: … }` / `{ success: false, error: "…"
    `JobObserver` partition mapping đúng ngay cả khi settings đổi sau đó.
 5. Bảng mới muốn scoping → tự thêm cột + unique widen trong migration của module.
 
+## 8. BookPress sub-site system (kết thúc phase BookPress)
+
+BookPress là hệ thống sub-site cho cửa hàng sách: mỗi cửa hàng đăng ký tài khoản, tạo sub-site
+(`/bookpress/<site_id>`), cấu hình Nhanh.vn và quản lý catalog/giao diện qua dashboard tại
+`/bookpress/<site_id>/dashboard`.
+
+### 8.1 Mô hình dữ liệu (migration `006_bookpress_catalog`)
+
+BookPress có catalog SỰ RIÊNG, 100% độc lập với modules/Ecommerce (`pw_products`) và BookCatalog
+(`pw_product_masters`):
+
+- `pw_bookpress_products`: source `manual`|`nhanh`, `external_ref` (id Nhanh.vn khi import), `owner_id`/`store_id`/`subsite_id` cho phân vùng.
+- `pw_bookpress_categories`: danh mục tự do, `system_category_id` nullable để liên kết hệ thống sau.
+- `pw_bookpress_tags`: tag tự do, `system_tag_id` nullable.
+- `pw_bookpress_product_categories`, `pw_bookpress_product_tags`: pivot many-to-many.
+
+Mỗi hàng mang `business_id` (tenant) + `subsite_id` (sub-site) — truy vấn đều được scope rigid
+theo cặp này, không bao giờ lẫn giữa các cửa hàng.
+
+### 8.2 Import Nhanh.vn → catalog BookPress
+
+`CatalogImportService` pull products từ Nhanh.vn bằng **credential của chủ cửa hàng**
+(`NhanhSettings::forScope(account(user_id))` — fail-fast nếu chưa kết nối, không fallback site-wide)
+và ghi thẳng vào `pw_bookpress_products` với `source='nhanh'`, `external_ref` = id Nhanh.vn.
+Re-import upsert theo `external_ref` (không trùng dữ liệu).
+
+### 8.3 Site dashboard `/bookpress/{siteId}/dashboard`
+
+- Dùng **cùng SPA bundle** với `/dashboard` (`public/assets/dashboard`) — không phân mảnh front-end.
+- Controller `SiteDashboardController` render shell HTML như `SpaController::serveNewDashboard`,
+  inject `window.__BOOKPRESS_SITE__` (siteId, apiUrl, store, subsite, storefrontUrl) +
+  `window.__INITIAL_DASHBOARD_STATE__` (context = `bookpress`).
+- **Phân quyền hoàn toàn ở backend**: phải đăng nhập (401 nếu không), phải là `stores.owner_id`
+  của sub-site (403 nếu không), sub-site tồn tại (404 nếu không).
+
+### 8.4 Owner-scoped APIs (tất cả backend logic)
+
+Route `{prefix}/api/{siteId}/…` đăng ký TRƯỚC catch-all `/bookpress/{siteId}` (mà Nhanh API
+`/bookpress/api/nhanh/*` đăng ký trước cả 두). Mọi endpoint kiểm tra auth → resolve sub-site
+→ so sánh `stores.owner_id === auth user_id` qua `AbstractSiteController::authorize()`:
+
+| Controller | Endpoints |
+|---|---|
+| `SiteCatalogController` | products CRUD, categories (flat + tree), tags, import Nhanh |
+| `SiteSettingsController` | site info (GET/PUT), vouchers CRUD |
+| `SiteLayoutController` | GET/PUT layout per `{pageType}` (home/catalog/vouchers/about) |
+| `NhanhAccountController` | connection CRUD/test, resources, sync, jobs (per-account) |
+
+Response shape: `{success: true, data: …}` / `{success: false, error: …}`. Lỗi: 401/400/403/404/405/409/500.
+`access_token` **không bao giờ** được trả về client.
+
+### 8.5 Gutenberg site editor per sub-site
+
+- `BookPressContextLoader` inject `ThemeRepositoryInterface` và build `ContextType` bao gồm
+  `$subsiteId` (ví dụ `bookpress_demo-bookpress_home`) → layout lưu tại
+  `storage/contexts/bookpress_{subsiteId}_{pageType}/layout.html` (per-subsite, không global).
+- `SiteLayoutController` đọc/ghi layout Gutenberg (regions of blocks) cho một sub-site + page type.
+- Front-end: màn hình `bookpress-layout` trong dashboard SPA, tái dùng block editor của
+  `vendor/prestoworld/gutenberg-core` qua `PrestoWorld\Modules\ContextBuilder\Gutenberg\GutenbergIntegration`.
+- Import đã sửa: `PrestoWorld\Modules\ContextBuilder\Gutenberg\GutenbergIntegration` (không phải
+  `PrestoWorld\Gutenberg\GutenbergIntegration` không tồn tại).
+
+### 8.6 Known bugs fixed (phase BookPress)
+
+- `GET /bookpress` class-string action without `__invoke` → route bị xóa (không còn emit FQCN as HTML).
+- `BookPressRouteRegistrar` (asset route `/bookpress/assets/{path}`) vẫn là dead code — không đăng ký, assets được phục vụ bởi nginx / static handler.
+- `SubsiteController::fetchCatalogProducts` `owner_id` filter bây giờ được ghi vào catalog riêng (`pw_bookpress_products` có `owner_id` cột thật) thay vì đọc BookCatalog qua cột không tồn tại.
+
 ---
 
 Xem thêm:
 - `modules/NhanhDataConnector/MODULE_USAGE.md` — cách dùng service/puller/adapter.
+- `modules/BookPress/MODULE_USAGE.md` — cách dùng BookPress catalog/dashboard/editor.
 - `docs/module-guide.md` — quy ước module chung.

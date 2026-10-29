@@ -44,13 +44,14 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             $filters
         )->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
 
-        $total = $this->applyFilters(
+        $totalRow = $this->applyFilters(
             $this->db->select('COUNT(*)')->from($this->table('bookpress_products')),
             $businessId,
             $filters
-        )->run()->fetchSingle();
+        )->run()->fetch();
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        return ['items' => $this->rows($items), 'total' => $total];
     }
 
     public function save(string $businessId, array $data): array
@@ -164,30 +165,78 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
     public function categoriesOf(string $businessId, string $productId): array
     {
-        $rows = $this->db->select('c.*')
-            ->from($this->table('bookpress_categories'), 'c')
-            ->join($this->table('bookpress_product_categories'), 'pc')
-            ->on('pc.category_id', 'c.external_id')
-            ->where('pc.business_id', $businessId)
-            ->where('pc.product_id', $productId)
+        $categoryIds = $this->categoryIdsOf($businessId, $productId);
+        if ($categoryIds === []) {
+            return [];
+        }
+
+        $rows = $this->db->select('*')
+            ->from($this->table('bookpress_categories'))
+            ->where('business_id', $businessId)
+            ->where('subsite_id', $this->subsiteOfProduct($businessId, $productId))
             ->run()
             ->fetchAll();
 
-        return $this->rows($rows);
+        return array_values(array_filter(
+            $this->rows($rows),
+            fn (array $c): bool => in_array($c['external_id'], $categoryIds, true)
+        ));
     }
 
     public function tagsOf(string $businessId, string $productId): array
     {
-        $rows = $this->db->select('t.*')
-            ->from($this->table('bookpress_tags'), 't')
-            ->join($this->table('bookpress_product_tags'), 'pt')
-            ->on('pt.tag_id', 't.external_id')
-            ->where('pt.business_id', $businessId)
-            ->where('pt.product_id', $productId)
+        $tagIds = $this->tagIdsOf($businessId, $productId);
+        if ($tagIds === []) {
+            return [];
+        }
+
+        $rows = $this->db->select('*')
+            ->from($this->table('bookpress_tags'))
+            ->where('business_id', $businessId)
+            ->where('subsite_id', $this->subsiteOfProduct($businessId, $productId))
             ->run()
             ->fetchAll();
 
-        return $this->rows($rows);
+        return array_values(array_filter(
+            $this->rows($rows),
+            fn (array $t): bool => in_array($t['external_id'], $tagIds, true)
+        ));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function categoryIdsOf(string $businessId, string $productId): array
+    {
+        $rows = $this->db->select('category_id')
+            ->from($this->table('bookpress_product_categories'))
+            ->where('business_id', $businessId)
+            ->where('product_id', $productId)
+            ->run()
+            ->fetchAll();
+
+        return array_column((array) $rows, 'category_id');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function tagIdsOf(string $businessId, string $productId): array
+    {
+        $rows = $this->db->select('tag_id')
+            ->from($this->table('bookpress_product_tags'))
+            ->where('business_id', $businessId)
+            ->where('product_id', $productId)
+            ->run()
+            ->fetchAll();
+
+        return array_column((array) $rows, 'tag_id');
+    }
+
+    private function subsiteOfProduct(string $businessId, string $productId): string
+    {
+        $product = $this->findById($businessId, $productId);
+        return (string) ($product['subsite_id'] ?? '');
     }
 
     private function applyFilters($query, string $businessId, array $filters): mixed
@@ -261,12 +310,5 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         }
 
         return [$column, $direction];
-    }
-
-    private function slugify(string $value): string
-    {
-        $slug = strtolower(trim((string) preg_replace('/[^a-z0-9]+/i', '-', $value), '-'));
-
-        return $slug === '' ? 'san-pham' : $slug;
     }
 }
