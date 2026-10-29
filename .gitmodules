@@ -65,3 +65,6 @@
 [submodule "modules/SocialFeed"]
 	path = modules/SocialFeed
 	url = git@github.com:PrestoWorld/social-feed-module.git
+[submodule "modules/UserFollows"]
+	path = modules/UserFollows
+	url = git@github.com:PrestoWorld/user-follows-module.git
