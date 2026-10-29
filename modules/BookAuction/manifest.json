@@ -1,0 +1,33 @@
+{
+    "$schema": "https://prestoworld.pages.dev/schemas/module-manifest/v1.json",
+    "name": "book-auction",
+    "version": "1.0.0",
+    "description": "Book Auction module: đấu giá sách (gộp vào social_posts, bids là comments)",
+    "author": "BookOwl Team",
+    "namespace": "PrestoWorld\\Modules\\BookAuction",
+    "providers": [
+        "PrestoWorld\\Modules\\BookAuction\\Module"
+    ],
+    "config": [
+        "config/book-auction.php"
+    ],
+    "dependencies": {
+        "social-feed": "^1.0.0",
+        "user-follows": "^1.0.0",
+        "headless-cms": "^1.0.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "PrestoWorld\\Modules\\BookAuction\\": "."
+        }
+    },
+    "headless": {
+        "providers": {
+            "book-auction": "PrestoWorld\\Modules\\BookAuction\\Headless\\BookAuctionProvider"
+        }
+    },
+    "screens": {
+        "book-auction": "bookauction-screens",
+        "book-auction-bids": "bookauction-screens"
+    }
+}

@@ -123,6 +123,13 @@ class SiteCatalogControllerTest extends TestCase
         $this->assertSame(403, $response->getStatusCode());
     }
 
+    public function test_root_user_can_access_another_users_site(): void
+    {
+        $this->loginAs('root-user', 'root');
+        $response = $this->handle('GET', '/bookpress/api/demo-bookpress/catalog/products');
+        $this->assertSame(200, $response->getStatusCode());
+    }
+
     public function test_unknown_site_gets_404(): void
     {
         $response = $this->handle('GET', '/bookpress/api/no-such-site/catalog/products');
@@ -305,12 +312,12 @@ class SiteCatalogControllerTest extends TestCase
         ])->run();
     }
 
-    private function loginAs(string $userId): void
+    private function loginAs(string $userId, string $role = 'user'): void
     {
-        $this->auth->token = new class($userId) implements TokenInterface {
-            public function __construct(private string $userId) {}
+        $this->auth->token = new class($userId, $role) implements TokenInterface {
+            public function __construct(private string $userId, private string $role) {}
             public function getID(): string { return 'tok-' . $this->userId; }
-            public function getPayload(): array { return ['user_id' => $this->userId]; }
+            public function getPayload(): array { return ['user_id' => $this->userId, 'role' => $this->role]; }
             public function getExpiresAt(): ?\DateTimeInterface { return null; }
         };
     }

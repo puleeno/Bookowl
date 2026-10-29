@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
@@ -17,7 +18,7 @@ use Witals\Framework\Http\Response;
  * front-end fragmentation) but injects a BookPress site context
  * (window.__BOOKPRESS_SITE__) so the React app loads only the sub-site's
  * screens. Authorization is enforced here in the backend: the requester must
- * be logged in AND be the sub-site's store owner.
+ * be logged in AND be the sub-site's store owner or a root user.
  */
 final class SiteDashboardController
 {
@@ -55,7 +56,9 @@ final class SiteDashboardController
 
     public function __invoke(Request $request, string $siteId): Response
     {
-        $userId = $this->userId();
+        $payload = $this->auth?->getToken()?->getPayload();
+        $payload = is_array($payload) ? $payload : [];
+        $userId = trim((string) ($payload['user_id'] ?? ''));
         if ($userId === '') {
             $returnTo = $request->uri() ?: ('/bookpress/' . $siteId . '/dashboard');
             $host = (string) ($request->header('Host') ?? $request->server('HTTP_HOST') ?? '');
@@ -87,22 +90,11 @@ final class SiteDashboardController
             return Response::json(['error' => 'Subsite not found'], 404);
         }
 
-        if ($context['owner_id'] !== $userId) {
+        if ($context['owner_id'] !== $userId && !BookPressAccess::isRootUser($payload)) {
             return Response::html('<!DOCTYPE html><html><body><h1>403 — Forbidden</h1><p>Bạn không có quyền truy cập dashboard của sub-site này.</p></body></html>', 403);
         }
 
         return Response::html($this->shell($request, $context), 200, ['Cache-Control' => 'no-cache']);
-    }
-
-    private function userId(): string
-    {
-        $token = $this->auth?->getToken();
-        $payload = $token?->getPayload();
-        if (!is_array($payload)) {
-            return '';
-        }
-
-        return trim((string) ($payload['user_id'] ?? ''));
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -13,8 +14,8 @@ use Witals\Framework\Http\Response;
  *
  * Every request must be (a) authenticated, (b) target a resolvable sub-site,
  * and (c) be made by that sub-site's store owner (stores.owner_id === auth
- * token user_id). The business/ownership boundary lives here — subclasses
- * only implement the actual endpoints.
+ * token user_id) or a root user. The business/ownership boundary lives here —
+ * subclasses only implement the actual endpoints.
  */
 abstract class AbstractSiteController
 {
@@ -95,7 +96,7 @@ abstract class AbstractSiteController
             return $this->error('Sub-site không tồn tại.', 404);
         }
 
-        if ($context['owner_id'] !== $userId) {
+        if ($context['owner_id'] !== $userId && !BookPressAccess::isRootUser($user)) {
             return $this->error('Bạn không có quyền quản lý sub-site này.', 403);
         }
 
