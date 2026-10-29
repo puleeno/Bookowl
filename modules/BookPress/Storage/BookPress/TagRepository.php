@@ -44,13 +44,14 @@ final class TagRepository extends AbstractRepository implements TagRepositoryInt
             $filters
         )->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
 
-        $total = $this->applyFilters(
+        $totalRow = $this->applyFilters(
             $this->db->select('COUNT(*)')->from($this->table('bookpress_tags')),
             $businessId,
             $filters
-        )->run()->fetchSingle();
+        )->run()->fetch();
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        return ['items' => $this->rows($items), 'total' => $total];
     }
 
     public function save(string $businessId, array $data): array
@@ -145,12 +146,5 @@ final class TagRepository extends AbstractRepository implements TagRepositoryInt
         }
 
         return [$column, $direction];
-    }
-
-    private function slugify(string $value): string
-    {
-        $slug = strtolower(trim((string) preg_replace('/[^a-z0-9]+/i', '-', $value), '-'));
-
-        return $slug === '' ? 'tag' : $slug;
     }
 }

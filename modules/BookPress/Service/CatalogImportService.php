@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace PrestoWorld\Modules\BookPress\Service;
 
 use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
+use PrestoWorld\Modules\BookPress\Contracts\NhanhProductSourceInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\NhanhSync\Nhanh\NhanhSettings;
-use PrestoWorld\Modules\Ecommerce\Services\NhanhClient;
 use Witals\Framework\Application;
 
 /**
@@ -23,7 +23,7 @@ use Witals\Framework\Application;
 final class CatalogImportService
 {
     public function __construct(
-        private NhanhClient $client,
+        private NhanhProductSourceInterface $source,
         private ProductRepositoryInterface $products,
         private Application $app,
     ) {
@@ -67,10 +67,10 @@ final class CatalogImportService
                 'accessToken' => $credentials['accessToken'],
                 'page' => $page,
                 'pageSize' => $pageSize,
+                'filters' => $filters,
             ];
 
-            $result = $this->client->post('pos', '/v3.0/product/list', $query, ['filters' => $filters]);
-            $body = $result['body'];
+            $body = $this->source->fetchProducts($query);
 
             if (($body['code'] ?? 0) !== 1) {
                 $message = $body['messages'] ?? $body['message'] ?? 'Nhanh API returned an error.';

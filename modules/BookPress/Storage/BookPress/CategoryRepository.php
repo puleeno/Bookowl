@@ -44,13 +44,14 @@ final class CategoryRepository extends AbstractRepository implements CategoryRep
             $filters
         )->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
 
-        $total = $this->applyFilters(
+        $totalRow = $this->applyFilters(
             $this->db->select('COUNT(*)')->from($this->table('bookpress_categories')),
             $businessId,
             $filters
-        )->run()->fetchSingle();
+        )->run()->fetch();
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        return ['items' => $this->rows($items), 'total' => $total];
     }
 
     /**
@@ -208,12 +209,5 @@ final class CategoryRepository extends AbstractRepository implements CategoryRep
         }
 
         return [$column, $direction];
-    }
-
-    private function slugify(string $value): string
-    {
-        $slug = strtolower(trim((string) preg_replace('/[^a-z0-9]+/i', '-', $value), '-'));
-
-        return $slug === '' ? 'danh-muc' : $slug;
     }
 }
