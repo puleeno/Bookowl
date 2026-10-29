@@ -13,18 +13,18 @@ class DatabaseAccessControlRepository implements AccessControlRepositoryInterfac
 
     /** @var array<string, non-empty-string> Table names */
     protected array $tables = [
-        'permissions' => 'pw_acl_permissions',
-        'roles' => 'pw_acl_roles',
-        'role_permissions' => 'pw_acl_role_permissions',
-        'subject_roles' => 'pw_acl_subject_roles',
-        'data_resources' => 'pw_acl_data_resources',
-        'data_features' => 'pw_acl_data_features',
-        'module_permissions' => 'pw_acl_module_permissions',
-        'user_groups' => 'pw_acl_user_groups',
-        'group_roles' => 'pw_acl_group_roles',
-        'subject_groups' => 'pw_acl_subject_groups',
-        'module_roles' => 'pw_acl_module_roles',
-        'module_features' => 'pw_acl_module_features',
+        'permissions' => 'acl_permissions',
+        'roles' => 'acl_roles',
+        'role_permissions' => 'acl_role_permissions',
+        'subject_roles' => 'acl_subject_roles',
+        'data_resources' => 'acl_data_resources',
+        'data_features' => 'acl_data_features',
+        'module_permissions' => 'acl_module_permissions',
+        'user_groups' => 'acl_user_groups',
+        'group_roles' => 'acl_group_roles',
+        'subject_groups' => 'acl_subject_groups',
+        'module_roles' => 'acl_module_roles',
+        'module_features' => 'acl_module_features',
     ];
 
     /**
