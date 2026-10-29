@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress\Support;
 
+use PrestoWorld\AccessControl\AccessControlManager;
+use Witals\Framework\Container\Container;
+
 final class BookPressAccess
 {
     /**
@@ -11,23 +14,16 @@ final class BookPressAccess
      */
     public static function isRootUser(array $payload): bool
     {
-        foreach (['role', 'roles'] as $key) {
-            $roles = $payload[$key] ?? [];
-            if (is_string($roles)) {
-                $roles = [$roles];
-            }
+        $subject = trim((string) ($payload['user_id'] ?? ''));
+        $container = Container::getInstance();
 
-            if (!is_array($roles)) {
-                continue;
-            }
-
-            foreach ($roles as $role) {
-                if (is_string($role) && strtolower($role) === 'root') {
-                    return true;
-                }
-            }
+        if ($subject === '' || $container === null || !$container->has(AccessControlManager::class)) {
+            return false;
         }
 
-        return false;
+        /** @var AccessControlManager $access */
+        $access = $container->make(AccessControlManager::class);
+
+        return $access->hasRole($subject, 'root');
     }
 }

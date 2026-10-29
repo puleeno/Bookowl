@@ -1,69 +1,60 @@
-# Tạo tài khoản root cho BookPress
+# Gán role root cho tài khoản BookPress
 
-BookOwl xác thực tài khoản native từ bảng `pw_users` (hoặc bảng
-`<PW_TABLE_PREFIX>users` nếu cấu hình prefix khác). Hiện tại dự án chưa có lệnh
-CLI riêng để tạo user; không cần cài WordPress hay dùng WP-CLI.
+Role `root` thuộc Access Control, được lưu trong `acl_roles` và gán cho tài
+khoản qua `acl_subject_roles`. Không dùng `pw_users.role` để cấp quyền root.
 
-User có `role = 'root'` được phép truy cập dashboard và API của mọi BookPress
-site, không phụ thuộc vào chủ sở hữu site.
+Khi core Access Control khởi động, hệ thống tự tạo role `root` nếu chưa có,
+với quyền `*`. Trong lần cài đặt đầu tiên, user đầu tiên trong `<prefix>users`
+được tự động gán role `root`. Nếu dùng lệnh seed để tạo user đầu tiên, lệnh
+cũng tự gán role này.
 
-## Tạo tài khoản
+Để cấp quyền cho một tài khoản hiện có, lấy `id` của tài khoản trong
+`<prefix>users` rồi gán role đó làm subject trong ACL. Subject phải khớp với
+`user_id` trong token đăng nhập.
 
-1. Tạo password hash bằng PHP CLI trên máy tin cậy. Lệnh đọc mật khẩu từ stdin,
-   không đưa mật khẩu vào command arguments:
+## Gán role root
 
-   ```bash
-   php -r '$password = rtrim(stream_get_contents(STDIN), "\r\n"); echo password_hash($password, PASSWORD_DEFAULT), PHP_EOL;'
-   ```
+Nên thực hiện qua Access Control API trong code ứng dụng:
 
-   Nhập mật khẩu mạnh rồi nhấn `Ctrl-D` (macOS/Linux). Sao chép hash được in ra;
-   không lưu mật khẩu rõ trong database.
-
-2. Dùng công cụ quản trị database của BookOwl để chạy SQL dưới đây. Thay
-   `<PASSWORD_HASH>` bằng hash vừa tạo. Nếu `PW_TABLE_PREFIX` không phải `pw_`,
-   đổi tên bảng cho khớp prefix:
-
-   ```sql
-   INSERT INTO pw_users
-       (username, email, display_name, role, status, password_hash, created_at, updated_at)
-   VALUES
-       ('bookowl-root', 'root@example.com', 'BookOwl Root', 'root', 'active',
-        '<PASSWORD_HASH>', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
-   ```
-
-   `username` và `email` phải chưa được dùng. Bảng này có unique constraint cho
-   email và username.
-
-## Cấp role root cho user hiện có
-
-Nếu user đã tồn tại trong `pw_users`, không tạo bản ghi trùng; chỉ cập nhật role:
-
-```sql
-UPDATE pw_users
-SET role = 'root', updated_at = CURRENT_TIMESTAMP
-WHERE email = 'root@example.com';
+```php
+access()->assignRole((string) $userId, 'root');
 ```
 
-Nếu prefix bảng đã được tùy chỉnh, thay `pw_users` bằng tên bảng tương ứng.
+Trong đó `$userId` là giá trị `id` của bản ghi trong `pw_users`. Việc gán qua
+API sẽ lưu vào `acl_subject_roles`.
 
-## Xác minh
-
-Kiểm tra role trong database:
+Có thể kiểm tra bằng SQL:
 
 ```sql
-SELECT username, email, role, status
-FROM pw_users
-WHERE email = 'root@example.com';
+SELECT subject, role, created_at
+FROM acl_subject_roles
+WHERE subject = '<USER_ID>' AND role = 'root';
 ```
 
-Kết quả cần có `role = root` và `status = active`. Sau đó đăng nhập tại `/login`
-bằng email và mật khẩu vừa đặt, rồi mở dashboard của một BookPress site mà user
-không sở hữu.
+Hoặc gán trực tiếp trong SQL nếu cần:
 
-## Lưu ý bảo mật
+```sql
+INSERT INTO acl_subject_roles (subject, role, created_at)
+SELECT CAST(users.id AS CHAR), 'root', CURRENT_TIMESTAMP
+FROM pw_users AS users
+WHERE users.email = 'root@example.com'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM acl_subject_roles
+      WHERE subject = CAST(users.id AS CHAR)
+        AND role = 'root'
+  );
+```
 
-- Chỉ cấp role `root` cho tài khoản vận hành đáng tin cậy; role này bỏ qua kiểm
-  tra ownership trên các dashboard/API BookPress site.
-- Không đặt mật khẩu dạng plaintext vào SQL hoặc commit mật khẩu/hash vào source
-  control.
-- Tạo backup database trước khi sửa trực tiếp dữ liệu production.
+Nếu cấu hình `PW_TABLE_PREFIX` khác `pw_`, thay `pw_users` bằng tên bảng user
+tương ứng. Bảng ACL dùng tên `acl_subject_roles` theo schema của Access Control.
+
+## Xác minh quyền BookPress
+
+Sau khi gán role, đăng nhập bằng tài khoản đó và truy cập dashboard hoặc API
+của BookPress site mà user không sở hữu. BookPress kiểm tra role `root` từ
+Access Control theo subject `user_id`; role claim trong token hoặc giá trị
+`pw_users.role` không tự cấp quyền này.
+
+Chỉ gán `root` cho tài khoản vận hành đáng tin cậy vì role này có quyền `*`
+trong Access Control và bỏ qua kiểm tra ownership của BookPress site.
