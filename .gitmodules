@@ -59,3 +59,6 @@
 [submodule "modules/modules/BookAuction"]
 	path = modules/modules/BookAuction
 	url = git@github.com:BookowlNest/book-auction-prestoworld-module.git
+[submodule "modules/BookSocial"]
+	path = modules/BookSocial
+	url = git@github.com:BookowlNest/book-social-prestoworld-module.git
