@@ -18,6 +18,7 @@ See [docs/quick-start.md](docs/quick-start.md) for detailed setup.
 |----------|---------|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Namespace ownership, directory structure, dependency flow |
 | [docs/quick-start.md](docs/quick-start.md) | Local dev setup, common commands |
+| [docs/root-user.md](docs/root-user.md) | Create and secure a root user |
 | [docs/module-guide.md](docs/module-guide.md) | Module conventions, manifest.json spec |
 | [docs/queue.md](docs/queue.md) | Queue system: drivers, registry, worker, jobs |
 | [framework/presto/README.md](framework/presto/README.md) | Business logic structure |
@@ -42,4 +43,3 @@ docs/                 → Developer guides
 - Cycle ORM / Database
 - Spiral Stempler (views)
 - RoadRunner / Swoole / FPM (runtimes)
-

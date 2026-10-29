@@ -11,15 +11,23 @@ final class BookPressAccess
      */
     public static function isRootUser(array $payload): bool
     {
-        $roles = $payload['roles'] ?? $payload['role'] ?? [];
-        if (is_string($roles)) {
-            $roles = [$roles];
+        foreach (['role', 'roles'] as $key) {
+            $roles = $payload[$key] ?? [];
+            if (is_string($roles)) {
+                $roles = [$roles];
+            }
+
+            if (!is_array($roles)) {
+                continue;
+            }
+
+            foreach ($roles as $role) {
+                if (is_string($role) && strtolower($role) === 'root') {
+                    return true;
+                }
+            }
         }
 
-        return is_array($roles)
-            && in_array('root', array_map(
-                static fn (mixed $role): string => is_string($role) ? strtolower($role) : '',
-                $roles,
-            ), true);
+        return false;
     }
 }
