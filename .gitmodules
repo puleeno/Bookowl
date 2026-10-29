@@ -62,3 +62,6 @@
 [submodule "modules/BookSocial"]
 	path = modules/BookSocial
 	url = git@github.com:BookowlNest/book-social-prestoworld-module.git
+[submodule "modules/SocialFeed"]
+	path = modules/SocialFeed
+	url = git@github.com:PrestoWorld/social-feed-module.git
