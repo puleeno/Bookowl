@@ -9,6 +9,7 @@ use Cycle\Database\Config\SQLiteDriverConfig;
 use Cycle\Database\DatabaseInterface;
 use Cycle\Database\DatabaseManager;
 use PHPUnit\Framework\TestCase;
+use PrestoWorld\AccessControl\AccessControlManager;
 use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
 use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
@@ -52,6 +53,9 @@ class SiteCatalogControllerTest extends TestCase
         $this->db = (new DatabaseManager($config))->database('default');
 
         $root = dirname(__DIR__, 5);
+        if (!function_exists('auth_user')) {
+            require $root . '/app/Support/helpers.php';
+        }
         foreach (['001_bookpress_stores', '002_bookpress_subsites'] as $name) {
             $migration = require $root . '/modules/BookPress/Migrations/' . $name . '.php';
             $migration->up($this->db, self::PREFIX);
@@ -125,9 +129,25 @@ class SiteCatalogControllerTest extends TestCase
 
     public function test_root_user_can_access_another_users_site(): void
     {
-        $this->loginAs('root-user', 'root');
+        $this->app->instance(
+            AccessControlManager::class,
+            new class($this->app) extends AccessControlManager {
+                public function hasRole(string $subject, string $roleSlug): bool
+                {
+                    return $subject === 'root-user' && $roleSlug === 'root';
+                }
+            },
+        );
+        $this->loginAs('root-user');
         $response = $this->handle('GET', '/bookpress/api/demo-bookpress/catalog/products');
         $this->assertSame(200, $response->getStatusCode());
+    }
+
+    public function test_root_role_claim_does_not_grant_access_without_acl_assignment(): void
+    {
+        $this->loginAs('user-other', 'root');
+        $response = $this->handle('GET', '/bookpress/api/demo-bookpress/catalog/products');
+        $this->assertSame(403, $response->getStatusCode());
     }
 
     public function test_unknown_site_gets_404(): void
