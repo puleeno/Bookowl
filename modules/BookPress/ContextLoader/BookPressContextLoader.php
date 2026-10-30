@@ -261,18 +261,28 @@ final class BookPressContextLoader
      * must be rendered here to be visible on /bookpress/<site>/ pages.
      */
     /**
-     * Build the admin-bar "Context Builder" target for a BookPress page.
+     * Build the admin-bar "Context Builder" href for a BookPress page.
      *
      * The SiteEditorController resolves its context type from the URL path
      * (/bookpress/<siteId>/site-editor/<contextType>), so the bar item must
      * carry the current page type as the target context — editing the home
      * page must open the home context, not the global default.
+     *
+     * The href is built bare (/bookpress/<siteId>/site-editor/<pageType>) to
+     * match the other bar items (/, /post-new) and the router's own
+     * /bookpress/{siteId}/site-editor route; LocaleMiddleware re-applies the
+     * locale on the next request from the cookie / Accept-Language.
      */
-    private function resolveEditorTargetContext(string $subsiteId, string $pageType): string
+    private function buildEditorHref(string $subsiteId, string $pageType): string
     {
+        $siteId = trim($subsiteId);
         $pageType = trim($pageType);
 
-        return $pageType !== '' ? $pageType : 'home';
+        if ($siteId === '') {
+            return '/site-editor';
+        }
+
+        return '/bookpress/' . $siteId . '/site-editor/' . ($pageType !== '' ? $pageType : 'home');
     }
 
     private function renderAdminBar(string $subsiteId, string $pageType): string
@@ -302,11 +312,18 @@ final class BookPressContextLoader
 
         // On a BookPress subsite page the "Context Builder" item must point at
         // /bookpress/<siteId>/site-editor/<pageType> so editing targets the
-        // current page's context (not the global site editor).
-        $requestPath = (string) ($_SERVER['REQUEST_URI'] ?? '');
-        $targetContext = $this->resolveEditorTargetContext($subsiteId, $pageType);
+        // current page's context (not the global site editor). Build the href
+        // directly — the loader knows the site id and page type, and the URL
+        // must carry the app's locale prefix (/en/..., /vi/...) and any query
+        // string, which parsing $_SERVER['REQUEST_URI'] alone cannot do.
+        $contextBuilderHref = $this->buildEditorHref($subsiteId, $pageType);
 
-        $bar = $renderer->render($user, $requestPath, $targetContext);
+        $bar = $renderer->render(
+            $user,
+            null,
+            null,
+            $contextBuilderHref,
+        );
 
         return '<style>body{padding-top:32px}</style>'
             . '<style id="presto-admin-bar-css">'
