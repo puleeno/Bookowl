@@ -341,3 +341,56 @@ substitution.
 ### Files changed (Phase 3)
 - `modules/BookPress/ContextLoader/BookPressContextLoader.php` — `wrapWithCanvas()`
   + branch-2 call.
+
+---
+
+## Phase 4 — Emit theme CSS + admin bar in the BookPress template canvas
+
+### Symptom
+After Phase 3 the page rendered inside a proper `<!DOCTYPE html><head><body>`
+shell, but the shell was **empty** — no `<style>`, no admin bar. Logged-in
+users visiting `/bookpress/<site>` saw no admin bar even though
+`/bookpress/<site>/dashboard` worked.
+
+### Root cause
+The canvas `<head>` only fired `wp_head()`, which is a no-op outside WordPress.
+Two things that the normal `PageService` path injects were therefore missing on
+BookPress pages:
+
+1. **Theme CSS** — `ContentRenderer::collectStyles()` reads
+   `$kernel->themeCss()` (theme.json + base styles) and queued
+   `wp_enqueue_style` assets, but `ContentRenderer` is not on the BookPress
+   path (`SubsiteController` → `renderSubsite()` bypasses `PageService`).
+2. **Admin bar** — `ContentRenderer::injectAdminBar()` renders
+   `AdminBarRenderer` for logged-in users, but again that runs only on the
+   `PageService` path.
+
+### Changes
+- `modules/BookPress/Views/Routes/template-canvas.php` — read `$BP_HEAD_CSS`
+  (emitted in `<head>`) and `$BP_ADMIN_BAR` (emitted right after `<body>` open).
+- `modules/BookPress/ContextLoader/BookPressContextLoader.php`:
+  - `collectHeadCss()` — mirrors `ContentRenderer::collectStyles()`: kernel
+    `themeCss()` + `AssetManager::queuedStyles()` (inline or `<link>`).
+  - `renderAdminBar()` — mirrors `ContentRenderer::injectAdminBar()`: reads the
+    `token` cookie → `TokenStorageInterface` → `AdminBarRenderer::render()`
+    with the `AdminBarContext` from the container. Returns `''` when absent.
+  - Both exposed as `$BP_HEAD_CSS` / `$BP_ADMIN_BAR` in `wrapWithCanvas()`
+    (branch 2) and branch 3's canvas include, so all three branches share the
+    same shell.
+- `modules/BookPress/Module.php` — pass the Application (`Container`) into the
+  `BookPressContextLoader` constructor so it can resolve `AdminBarContext` +
+  `TokenStorage`.
+
+### Verification
+- `php -l` clean on all three files.
+- `./vendor/bin/phpunit --testsuite BookPress` — 58 tests, 213 assertions,
+  1 failure (`SiteCatalogControllerTest::test_unauthenticated_gets_401`,
+  302 vs 401). Proven pre-existing by stashing. No new failures.
+
+### Files changed (Phase 4)
+- `modules/BookPress/Views/Routes/template-canvas.php` — `$BP_HEAD_CSS`,
+  `$BP_ADMIN_BAR` slots.
+- `modules/BookPress/ContextLoader/BookPressContextLoader.php` —
+  `collectHeadCss()`, `renderAdminBar()`, `Container` injection, canvas
+  exposure.
+- `modules/BookPress/Module.php` — wire `Container` into the loader DI.
