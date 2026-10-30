@@ -87,7 +87,7 @@ final class BookPressContextLoader
                 // renderTemplate() returns the raw block HTML — wrap it in the
                 // theme's template-canvas.php shell (html/head/body) so the
                 // output is a complete document like branches 1 and 3.
-                $html = $this->wrapWithCanvas($html, $subsiteId, $data);
+                $html = $this->wrapWithCanvas($html, $subsiteId, $pageType, $data);
             } else {
                 // 3. Final fallback: legacy canvas include.
                 $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
@@ -198,7 +198,7 @@ final class BookPressContextLoader
      * renderSubsite() must wrap it explicitly — branches 1 and 3 already
      * include the canvas themselves.
      */
-    private function wrapWithCanvas(string $html, string $subsiteId, array $data): string
+    private function wrapWithCanvas(string $html, string $subsiteId, string $pageType, array $data): string
     {
         $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
 
