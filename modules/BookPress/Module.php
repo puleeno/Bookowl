@@ -388,6 +388,29 @@ class Module extends WitalsModule
             RouteRegistryInterface::PRIORITY_MODULE,
         );
 
+        // BookPress subsite site editor — must be registered BEFORE the generic
+        // /bookpress/{siteId}/{pageType}/{slug} catch-all, otherwise
+        // /bookpress/<siteId>/site-editor/<pageType> is captured as
+        // pageType=site-editor and the editor never opens.
+        $registry->addRoute(
+            'GET',
+            '/bookpress/{siteId}/site-editor',
+            [\App\Http\Controllers\SiteEditorController::class, 'show'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+        $registry->addRoute(
+            'GET',
+            '/bookpress/{siteId}/site-editor/{contextType::[a-z0-9_\-]+}',
+            [\App\Http\Controllers\SiteEditorController::class, 'show'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+        $registry->addRoute(
+            'GET',
+            '/bookpress/{siteId}/site-editor/assets/{path::.*}',
+            [\App\Http\Controllers\SiteEditorController::class, 'asset'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+
         $registry->addRoute(
             'GET',
             '/bookpress/{siteId}/layout/{pageType}',

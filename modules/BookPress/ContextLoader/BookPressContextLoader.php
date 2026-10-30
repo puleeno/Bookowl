@@ -93,7 +93,7 @@ final class BookPressContextLoader
                 $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
                 ob_start();
                 $BP_HEAD_CSS = $this->collectHeadCss();
-                $BP_ADMIN_BAR = $this->renderAdminBar();
+                $BP_ADMIN_BAR = $this->renderAdminBar($subsiteId, $pageType);
                 include $canvasPath;
                 $html = (string) ob_get_clean();
             }
@@ -209,7 +209,7 @@ final class BookPressContextLoader
         ob_start();
         $BP_CONTENT = $html;
         $BP_HEAD_CSS = $this->collectHeadCss();
-        $BP_ADMIN_BAR = $this->renderAdminBar();
+        $BP_ADMIN_BAR = $this->renderAdminBar($subsiteId, $pageType);
         /** @psalm-suppress MixedArgument */
         include $canvasPath;
 
@@ -260,7 +260,22 @@ final class BookPressContextLoader
      * path. BookPress subsite routes bypass PageService entirely, so the bar
      * must be rendered here to be visible on /bookpress/<site>/ pages.
      */
-    private function renderAdminBar(): string
+    /**
+     * Build the admin-bar "Context Builder" target for a BookPress page.
+     *
+     * The SiteEditorController resolves its context type from the URL path
+     * (/bookpress/<siteId>/site-editor/<contextType>), so the bar item must
+     * carry the current page type as the target context — editing the home
+     * page must open the home context, not the global default.
+     */
+    private function resolveEditorTargetContext(string $subsiteId, string $pageType): string
+    {
+        $pageType = trim($pageType);
+
+        return $pageType !== '' ? $pageType : 'home';
+    }
+
+    private function renderAdminBar(string $subsiteId, string $pageType): string
     {
         if ($this->container === null) {
             return '';
@@ -285,7 +300,13 @@ final class BookPressContextLoader
             $this->container->make($contextClass),
         );
 
-        $bar = $renderer->render($user);
+        // On a BookPress subsite page the "Context Builder" item must point at
+        // /bookpress/<siteId>/site-editor/<pageType> so editing targets the
+        // current page's context (not the global site editor).
+        $requestPath = (string) ($_SERVER['REQUEST_URI'] ?? '');
+        $targetContext = $this->resolveEditorTargetContext($subsiteId, $pageType);
+
+        $bar = $renderer->render($user, $requestPath, $targetContext);
 
         return '<style>body{padding-top:32px}</style>'
             . '<style id="presto-admin-bar-css">'
