@@ -154,20 +154,13 @@ SpaController sẽ lọc bỏ widget/màn hình mà user không có quyền khi 
 
 ## 5. Schema cơ sở dữ liệu
 
-Các bảng mới (xem đầy đủ tại `framework/presto/AccessControl/schema.json`):
+Core hiện chỉ tạo bốn bảng RBAC: `acl_permissions`, `acl_roles`,
+`acl_role_permissions` và `acl_subject_roles`. Các API mở rộng trong tài liệu
+này cho module, feature và group chưa được provision bởi schema mặc định; cần
+thiết kế/bật lại schema riêng trước khi sử dụng chúng trong môi trường mới.
 
-| Bảng | Mô tả |
-|------|-------|
-| `pw_acl_data_resources` | Tài nguyên dữ liệu của module |
-| `pw_acl_data_features` | Tính năng dữ liệu (view, edit, delete…) |
-| `pw_acl_module_permissions` | Quyền cấp phát của module (`module:feature`) |
-| `pw_acl_user_groups` | Nhóm người dùng |
-| `pw_acl_group_roles` | Group → Role |
-| `pw_acl_subject_groups` | Subject → Group |
-| `pw_acl_module_roles` | Module → Role |
-| `pw_acl_module_features` | Module → Feature |
-
-Các bảng RBAC hiện có (`pw_acl_permissions`, `pw_acl_roles`, ...) đã được bổ sung cột `module` để gắn quyền với module sở hữu.
+Database đã được khởi động với schema cũ có thể còn các bảng mở rộng legacy.
+Schema sync chỉ tạo/cập nhật bảng, không tự xóa bảng hoặc dữ liệu hiện có.
 
 ## 6. Ví dụ hoàn chỉnh: Module "Đơn Hàng"
 
