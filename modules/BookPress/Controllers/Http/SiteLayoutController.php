@@ -50,8 +50,36 @@ final class SiteLayoutController extends AbstractSiteController
             }
 
             if ($method === 'PUT' || $method === 'POST') {
-                $body = $this->body($request);
+                $rawBody = method_exists($request, 'body') ? $request->body() : null;
+                if (is_string($rawBody) && $rawBody !== '') {
+                    $contentLength = (int) ($request->header('Content-Length') ?? $request->server('CONTENT_LENGTH') ?? 0);
+                    if ($contentLength > 0 && strlen($rawBody) < $contentLength) {
+                        return $this->error('Request body bị cắt ngắn (truncated). Vui lòng thử lại hoặc giảm kích thước layout.', 413);
+                    }
+                    $decoded = json_decode($rawBody, true);
+                    if (json_last_error() !== JSON_ERROR_NONE) {
+                        return $this->error('JSON không hợp lệ: ' . json_last_error_msg(), 400);
+                    }
+                    if (is_array($decoded)) {
+                        $body = $decoded;
+                    } else {
+                        $body = $this->body($request);
+                    }
+                } else {
+                    $body = $this->body($request);
+                }
+
                 $regions = is_array($body['regions'] ?? null) ? $body['regions'] : $body;
+
+                // If editor sends HTML block markup (string content), try to normalize
+                if (is_array($regions)) {
+                    // Check if it's actually HTML string wrapped differently
+                    foreach ($regions as $k => $v) {
+                        if (is_string($v) && (str_contains($v, '<!-- wp:') || str_contains($v, '<div') || str_contains($v, '<p'))) {
+                            // keep as-is; base loader will handle if it's in expected format
+                        }
+                    }
+                }
 
                 $saved = $this->loader->saveLayout($this->subsiteId(), $pageType, $regions);
 

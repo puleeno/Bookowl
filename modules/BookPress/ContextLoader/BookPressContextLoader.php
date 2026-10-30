@@ -221,7 +221,7 @@ final class BookPressContextLoader
      * Save layout (layout.html) for a sub-site page type to STORAGE.
      * Used by gutenberg editor full-site-edit.
      *
-     * @param array<string, array<array<string, mixed>>> $layout
+     * @param array<string, array<array<string, mixed>>>|mixed $layout
      */
     /**
      * Build a subsite-scoped ContextType so each sub-site keeps its own
@@ -239,9 +239,50 @@ final class BookPressContextLoader
         );
     }
 
-    public function saveLayout(string $subsiteId, string $pageType, array $layout): bool
+    public function saveLayout(string $subsiteId, string $pageType, $layout): bool
     {
-        return $this->baseLoader->saveLayout($this->contextType($subsiteId, $pageType), $layout);
+        if (is_string($layout)) {
+            // Gutenberg HTML block markup — wrap as content region
+            $layout = ['content' => $layout];
+        }
+
+        if (is_array($layout) && array_key_exists('content') && is_string($layout['content']) && (str_contains($layout['content'], '<!-- wp:') || str_contains($layout['content'], '<div') || str_contains($layout['content'], '<p'))) {
+            // If content is a raw HTML string of blocks, store as-is in content region
+            // Base loader expects array of block configs; but keep flexible
+        }
+
+        if (!is_array($layout)) {
+            return false;
+        }
+
+        // Ensure regions are arrays where expected
+        $normalized = $layout;
+        foreach ($normalized as $region => $value) {
+            if (is_string($value)) {
+                // Convert HTML string to a single block entry if it contains block markup
+                if (str_contains($value, '<!-- wp:')) {
+                    $normalized[$region] = [
+                        [
+                            'type' => 'core/html',
+                            'attributes' => [],
+                            'content' => $value,
+                        ],
+                    ];
+                } elseif ($value !== '') {
+                    $normalized[$region] = [
+                        [
+                            'type' => 'core/html',
+                            'attributes' => [],
+                            'content' => $value,
+                        ],
+                    ];
+                } else {
+                    $normalized[$region] = [];
+                }
+            }
+        }
+
+        return $this->baseLoader->saveLayout($this->contextType($subsiteId, $pageType), $normalized);
     }
 
     /**
