@@ -394,3 +394,66 @@ BookPress pages:
   `collectHeadCss()`, `renderAdminBar()`, `Container` injection, canvas
   exposure.
 - `modules/BookPress/Module.php` — wire `Container` into the loader DI.
+
+---
+
+## Phase 5 — Admin-bar "Context Builder" link targets the BookPress subsite + page context
+
+### Symptom
+From `/bookpress/demo-bookpress` the admin bar's "Context Builder" item linked to
+the **global** `/site-editor`, so editing opened the wrong template. The link
+also didn't carry the current page type — editing the home page should target
+the home context, not the global default.
+
+### Root cause
+`PrestoWorld\Admin\Module::registerDefaultAdminBarItems()` registered the
+`context-builder` item with a **static** `href: '/site-editor'` at boot. The
+`AdminBarRenderer` had no knowledge of the request path or the current page
+context, so it could never rewrite the link per subsite.
+
+### Changes
+- `framework/presto/Admin/AdminBar/AdminBarRenderer.php` — `render()` now
+  accepts optional `?string $requestPath` and `?string $targetContext`.
+  `rewriteContextBuilderLink()` rewrites the `context-builder` item's href to
+  `/bookpress/<siteId>/site-editor/<pageType>` when the request path is a
+  BookPress subsite page; non-BookPress paths keep the default.
+- `framework/presto/Contracts/Admin/AdminBar/AdminBarItem.php` +
+  `framework/presto/Admin/AdminBar/AdminBarItem.php` — added `setHref()`.
+- `modules/BookPress/ContextLoader/BookPressContextLoader.php` —
+  `renderAdminBar()` now takes `$subsiteId` + `$pageType`, builds the request
+  path from `$_SERVER['REQUEST_URI']` and the target context via
+  `resolveEditorTargetContext()`, and passes both to the renderer.
+- `app/Http/Controllers/SiteEditorController.php` — `show()` maps the raw page
+  type (`home`/`catalog`/`vouchers`/`about`) onto the matching BookPress
+  context name (`bookpress_home`/`bookpress_catalog`/`bookpress_vouchers`/
+  `bookpress_about`) via `mapBookPressPageType()`, so editing targets the right
+  template.
+- `modules/BookPress/Module.php` — `registerRoutes()` now registers
+  `/bookpress/{siteId}/site-editor[/{contextType}][/assets/{path}]` **before**
+  the generic `/bookpress/{siteId}/{pageType}/{slug}` catch-all.
+- `app/Http/Middleware/AdminAuthMiddleware.php` — protects
+  `/bookpress/<siteId>/site-editor` paths.
+
+### Verification
+- `php -l` clean on all seven files.
+- `--testsuite BookPress` — 58 tests, 1 failure (pre-existing
+  `SiteCatalogControllerTest::test_unauthenticated_gets_401`, 302 vs 401).
+- `tests/Unit` — 260 tests, 75 errors, 2 failures, 1 skipped. Identical with
+  the change stashed (pre-existing). No new failures.
+- **Admin-bar link proof** (self-contained, `php`, cleaned up): for request
+  paths `/bookpress/demo-bookpress/home`, `.../catalog`, `.../about` the
+  rendered bar contains `/bookpress/demo-bookpress/site-editor/<pageType>`; for
+  `/` and for a BookPress path with no target context the href stays at the
+  default `/site-editor`. Snippet deleted after running.
+
+### Files changed (Phase 5)
+- `framework/presto/Admin/AdminBar/AdminBarRenderer.php` — request-aware
+  `render()`, `rewriteContextBuilderLink()`.
+- `framework/presto/Contracts/Admin/AdminBar/AdminBarItem.php` — `setHref()`.
+- `framework/presto/Admin/AdminBar/AdminBarItem.php` — `setHref()`.
+- `modules/BookPress/ContextLoader/BookPressContextLoader.php` —
+  `renderAdminBar()` + `resolveEditorTargetContext()` pass request path +
+  page type to the renderer.
+- `app/Http/Controllers/SiteEditorController.php` — `mapBookPressPageType()`.
+- `modules/BookPress/Module.php` — BookPress site-editor routes.
+- `app/Http/Middleware/AdminAuthMiddleware.php` — protect BookPress editor.
