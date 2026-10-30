@@ -56,7 +56,8 @@ class ContextBuilder
 
         // BookPress context names are prefixed (bookpress_home) while the
         // theme templates use the raw page type (home). Strip the prefix so
-        // bookpress_home → templates/home.html.
+        // bookpress_home → templates/home.html. Also handle the subsite-scoped
+        // form bookpress_<siteId>_home → templates/home.html.
         $templateName = $this->stripBookPressPrefix($name);
 
         $candidates = [
@@ -80,6 +81,21 @@ class ContextBuilder
 
         $parserClass = \PrestoWorld\Module\ContextBuilder\Parser\BlockParser::class;
 
+        // The optimized classmap sometimes fails to autoload this class in
+        // long-running / test contexts, so require the file explicitly from
+        // this file's own directory (Builder/Parser/BlockParser.php) before
+        // the static call. If the class still isn't loadable, skip the seed —
+        // isolation (per-subsite layout paths) is the real fix, and the seed
+        // is only a nicety that prevents "item doesn't exist" in the editor.
+        $parserFile = __DIR__ . '/Parser/BlockParser.php';
+        if (is_file($parserFile)) {
+            require_once $parserFile;
+        }
+
+        if (!class_exists($parserClass, false)) {
+            return [];
+        }
+
         try {
             $blocks = $parserClass::parseFile($templatePath);
         } catch (\Throwable $e) {
@@ -101,15 +117,48 @@ class ContextBuilder
     }
 
     /**
-     * Strip a BookPress context-name prefix (bookpress_) so the theme
-     * template lookup uses the raw page type: bookpress_home → home,
-     * bookpress_catalog → catalog.
+     * Strip a BookPress context-name prefix so the theme template lookup uses
+     * the raw page type.
+     *
+     * Handles both the base form (bookpress_home → home) and the subsite-scoped
+     * form (bookpress_<siteId>_home → home) so the seed finds
+     * templates/home.html regardless of which context name is passed.
      */
     protected function stripBookPressPrefix(string $name): string
     {
         $prefix = 'bookpress_';
 
-        return str_starts_with($name, $prefix) ? substr($name, strlen($prefix)) : $name;
+        if (!str_starts_with($name, $prefix)) {
+            return $name;
+        }
+
+        $rest = substr($name, strlen($prefix));
+
+        // Base form: bookpress_home → home
+        if (strpos($rest, '_') === false) {
+            return $rest;
+        }
+
+        // Subsite-scoped form: bookpress_<siteId>_home → home.
+        // Match the longest registered base suffix (bookpress_home, ...).
+        foreach ($this->contexts->all() as $baseName => $type) {
+            if (!str_starts_with($baseName, $prefix)) {
+                continue;
+            }
+
+            $baseSuffix = substr($baseName, strlen($prefix));
+            if ($baseSuffix !== '' && str_ends_with($rest, '_' . $baseSuffix)) {
+                return $baseSuffix;
+            }
+        }
+
+        // Fallback: last segment after the final underscore.
+        $lastUnderscore = strrpos($rest, '_');
+        if ($lastUnderscore !== false) {
+            return substr($rest, $lastUnderscore + 1);
+        }
+
+        return $rest;
     }
 
     /**
@@ -122,24 +171,98 @@ class ContextBuilder
     public function getLayout(string $contextType): array
     {
         $context = $this->contexts->get($contextType);
+
+        // BookPress namespaces context types per subsite (bookpress_<siteId>_<pageType>)
+        // but only registers the base type (bookpress_home, bookpress_catalog, ...).
+        // Resolve the base type for layout/regions, then re-key the ContextType's
+        // name to the subsite-scoped one so storage isolation is preserved
+        // (storage/contexts/bookpress_<siteId>_<pageType>/layout.html).
+        $namespacedName = $contextType;
+        if ($context === null && str_starts_with($contextType, 'bookpress_')) {
+            $baseType = $this->resolveBaseBookPressContextType($contextType);
+            if ($baseType !== null) {
+                $context = $baseType;
+                $namespacedName = $contextType;
+            }
+        }
+
         if ($context === null) {
             return [];
         }
 
-        $layout = $this->loader->loadLayout($context);
+        $layout = $this->loader->loadLayout($this->namespaced($context, $namespacedName));
 
         // No layout file yet (never edited, and no theme default) — seed one
         // from the theme's templates/{name}.html so the Site Editor has
         // something to open instead of showing "item doesn't exist".
-        // e.g. bookpress_home → content/themes/timeless/templates/home.html.
+        // e.g. bookpress_<siteId>_home → content/themes/timeless/templates/home.html.
         if ($layout === []) {
-            $seeded = $this->seedLayoutFromTemplate($context);
+            $seeded = $this->seedLayoutFromTemplate($this->namespaced($context, $namespacedName));
             if ($seeded !== []) {
                 $layout = $seeded;
             }
         }
 
         return $layout;
+    }
+
+    /**
+     * Resolve a subsite-scoped BookPress context type name to its base type.
+     *
+     * bookpress_<siteId>_home → bookpress_home (the registered base type).
+     * Returns null when no base type matches.
+     */
+    protected function resolveBaseBookPressContextType(string $contextType): ?ContextType
+    {
+        if (!str_starts_with($contextType, 'bookpress_')) {
+            return null;
+        }
+
+        $suffix = substr($contextType, strlen('bookpress_'));
+
+        foreach ($this->contexts->all() as $name => $type) {
+            if (!str_starts_with($name, 'bookpress_')) {
+                continue;
+            }
+
+            // Match the longest registered base name that is a suffix of the
+            // subsite-scoped name: bookpress_<siteId>_home ends with _home, and
+            // bookpress_home ends with bookpress_home — so check both the full
+            // base name and the page-type suffix.
+            if ($name === $contextType) {
+                return $type;
+            }
+
+            $baseSuffix = substr($name, strlen('bookpress_'));
+            if ($baseSuffix !== '' && str_ends_with($suffix, '_' . $baseSuffix)) {
+                return $type;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Return a ContextType whose name is re-keyed to the subsite-scoped name
+     * while preserving the base type's regions/render mode. This keeps the
+     * storage path isolated per subsite (storage/contexts/<namespacedName>/)
+     * while the layout/regions come from the base type.
+     */
+    protected function namespaced(ContextType $base, string $namespacedName): ContextType
+    {
+        if ($base->getName() === $namespacedName) {
+            return $base;
+        }
+
+        return new ContextType(
+            $namespacedName,
+            $base->getLabel(),
+            array_merge(
+                ['regions' => $base->getRegions()],
+                ['render_mode' => $base->getRenderMode()],
+                ['template' => $base->getTemplate()],
+            ),
+        );
     }
 
     /**
@@ -150,6 +273,16 @@ class ContextBuilder
     public function saveLayout(string $contextType, array $layout): bool
     {
         $context = $this->contexts->get($contextType);
+        if ($context === null) {
+            // BookPress subsite-scoped context type (bookpress_<siteId>_<pageType>)
+            // — resolve the base type and re-key its name so the layout saves to
+            // the subsite-scoped storage path.
+            $base = $this->resolveBaseBookPressContextType($contextType);
+            if ($base !== null) {
+                $context = $this->namespaced($base, $contextType);
+            }
+        }
+
         if ($context === null) {
             return false;
         }
