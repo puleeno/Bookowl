@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress\ContextLoader;
 
+use PrestoWorld\Core\AssetManager;
+use PrestoWorld\Gutenberg\Gutenberg;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\ContextBuilder\BlockRegistry;
@@ -88,6 +90,7 @@ final class BookPressContextLoader
                 // 3. Final fallback: legacy canvas include.
                 $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
                 ob_start();
+                $BP_HEAD_CSS = $this->collectHeadCss();
                 include $canvasPath;
                 $html = (string) ob_get_clean();
             }
@@ -202,10 +205,49 @@ final class BookPressContextLoader
 
         ob_start();
         $BP_CONTENT = $html;
+        $BP_HEAD_CSS = $this->collectHeadCss();
         /** @psalm-suppress MixedArgument */
         include $canvasPath;
 
         return (string) ob_get_clean();
+    }
+
+    /**
+     * Collect the theme's compiled CSS (theme.json + base styles + queued
+     * wp_enqueue_style assets) for inclusion in the canvas <head>.
+     *
+     * The kernel's themeCss() is keyed to its themeDir, so it must be read
+     * AFTER the per-subsite re-key in renderSubsite() — which is why this is
+     * called from the canvas include, not eagerly at the top of renderSubsite().
+     */
+    private function collectHeadCss(): string
+    {
+        $css = '';
+
+        $kernel = Gutenberg::kernel();
+        if ($kernel !== null) {
+            $css .= '<style id="gutenberg-theme-css">' . "\n"
+                . $kernel->themeCss() . "\n</style>\n";
+        }
+
+        foreach (AssetManager::queuedStyles() as $handle => $asset) {
+            $src = (string) ($asset['src'] ?? '');
+            $inline = $asset['inline'] ?? null;
+
+            if (is_string($inline) && $inline !== '') {
+                $css .= '<style id="' . htmlspecialchars($handle, ENT_QUOTES) . '-inline-css">' . "\n"
+                    . $inline . "\n</style>\n";
+                continue;
+            }
+
+            if ($src !== '') {
+                $css .= '<link rel="stylesheet" id="'
+                    . htmlspecialchars($handle, ENT_QUOTES)
+                    . '-css" href="' . htmlspecialchars($src, ENT_QUOTES) . '" />\n';
+            }
+        }
+
+        return $css;
     }
 
     /**

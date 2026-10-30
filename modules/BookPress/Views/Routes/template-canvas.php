@@ -14,11 +14,13 @@ if (isset($regions) && is_array($regions) && isset($regions['content'])) {
 } elseif (isset($BP_CONTENT)) {
     $content = (string) $BP_CONTENT;
 }
+$headCss = (string) ($BP_HEAD_CSS ?? '');
 ?><!DOCTYPE html>
 <html <?php if (function_exists('language_attributes')) { language_attributes(); } ?>>
 <head>
     <meta charset="<?php echo function_exists('bloginfo') ? bloginfo('charset') : 'UTF-8'; ?>" />
     <?php if (function_exists('wp_head')) { wp_head(); } ?>
+    <?php echo $headCss; ?>
 </head>
 <body <?php if (function_exists('body_class')) { body_class(); } ?>>
 <?php if (function_exists('wp_body_open')) { wp_body_open(); } ?>
