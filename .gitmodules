@@ -4,9 +4,6 @@
 [submodule "content/themes/twentytwentyfive"]
 	path = content/themes/twentytwentyfive
 	url = git@github.com:WordPress/twentytwentyfive.git
-[submodule "modules/Headless-CMS"]
-	path = modules/Headless-CMS
-	url = git@github.com:PrestoWorld/Headless-CMS-Module.git
 [submodule "modules/Ecommerce"]
 	path = modules/Ecommerce
 	url = git@github.com:PrestoWorld/Ecommerce-Module.git
