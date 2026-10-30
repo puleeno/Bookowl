@@ -126,6 +126,7 @@ class Module extends WitalsModule
                 $contextType,
                 $this->resolve($app, ThemeRepositoryInterface::class),
                 $kernel,
+                $app,
             );
         });
     }

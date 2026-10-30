@@ -24,6 +24,7 @@ $headCss = (string) ($BP_HEAD_CSS ?? '');
 </head>
 <body <?php if (function_exists('body_class')) { body_class(); } ?>>
 <?php if (function_exists('wp_body_open')) { wp_body_open(); } ?>
+<?php echo $BP_ADMIN_BAR; ?>
 <?php echo $content; ?>
 <?php if (function_exists('wp_footer')) { wp_footer(); } ?>
 </body>

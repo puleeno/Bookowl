@@ -7,6 +7,7 @@ namespace PrestoWorld\Modules\BookPress\ContextLoader;
 use PrestoWorld\Core\AssetManager;
 use PrestoWorld\Gutenberg\Gutenberg;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
+use Witals\Framework\Contracts\Container;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\ContextBuilder\BlockRegistry;
 use PrestoWorld\Modules\ContextBuilder\ContextLoader as BaseContextLoader;
@@ -34,6 +35,7 @@ final class BookPressContextLoader
         private ContextType $bookPressContextType,
         private ?ThemeRepositoryInterface $themeRepository = null,
         private ?Kernel $kernel = null,
+        private ?Container $container = null,
     ) {}
 
     /**
@@ -91,6 +93,7 @@ final class BookPressContextLoader
                 $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
                 ob_start();
                 $BP_HEAD_CSS = $this->collectHeadCss();
+                $BP_ADMIN_BAR = $this->renderAdminBar();
                 include $canvasPath;
                 $html = (string) ob_get_clean();
             }
@@ -206,6 +209,7 @@ final class BookPressContextLoader
         ob_start();
         $BP_CONTENT = $html;
         $BP_HEAD_CSS = $this->collectHeadCss();
+        $BP_ADMIN_BAR = $this->renderAdminBar();
         /** @psalm-suppress MixedArgument */
         include $canvasPath;
 
@@ -248,6 +252,80 @@ final class BookPressContextLoader
         }
 
         return $css;
+    }
+
+    /**
+     * Front-end admin bar (logged-in users) injected into the canvas <body>,
+     * mirroring ContentRenderer::injectAdminBar() which runs on the PageService
+     * path. BookPress subsite routes bypass PageService entirely, so the bar
+     * must be rendered here to be visible on /bookpress/<site>/ pages.
+     */
+    private function renderAdminBar(): string
+    {
+        if ($this->container === null) {
+            return '';
+        }
+
+        $rendererClass = \PrestoWorld\Admin\AdminBar\AdminBarRenderer::class;
+        if (!class_exists($rendererClass)) {
+            return '';
+        }
+
+        $user = $this->currentAdminBarUser();
+        if ($user === null) {
+            return '';
+        }
+
+        $contextClass = \PrestoWorld\Contracts\Admin\AdminBar\AdminBarContext::class;
+        if (!$this->container->has($contextClass)) {
+            return '';
+        }
+
+        $renderer = new $rendererClass(
+            $this->container->make($contextClass),
+        );
+
+        $bar = $renderer->render($user);
+
+        return '<style>body{padding-top:32px}</style>'
+            . '<style id="presto-admin-bar-css">'
+            . '#presto-adminbar{position:fixed;top:0;left:0;right:0;height:32px;z-index:99999;background:#1d2327;color:#f0f0f1;font:13px/32px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.2)}'
+            . '#presto-adminbar .presto-admin-bar-inner{display:flex;justify-content:space-between;align-items:center;height:32px;padding:0 12px}'
+            . '#presto-adminbar ul{display:flex;align-items:center;gap:2px;margin:0;padding:0;list-style:none}'
+            . '#presto-adminbar .presto-admin-bar-item{display:flex}'
+            . '#presto-adminbar .presto-admin-bar-link{display:flex;align-items:center;gap:6px;color:#f0f0f1;text-decoration:none;padding:0 10px;height:32px;border-radius:0;white-space:nowrap}'
+            . '#presto-adminbar .presto-admin-bar-link:hover{background:#2c3338;color:#72aee6}'
+            . '#presto-adminbar .presto-admin-bar-username{opacity:.9}'
+            . '#presto-adminbar .presto-admin-bar-avatar{width:20px;height:20px;border-radius:50%}'
+            . '</style>'
+            . $bar;
+    }
+
+    /**
+     * Current admin-bar user from the auth token cookie ('token') + TokenStorage.
+     */
+    private function currentAdminBarUser(): ?array
+    {
+        $tokenId = $_COOKIE['token'] ?? null;
+        if (!is_string($tokenId) || $tokenId === '') {
+            return null;
+        }
+
+        $storageClass = \Witals\Framework\Contracts\Auth\TokenStorageInterface::class;
+        if ($this->container === null || !$this->container->has($storageClass)) {
+            return null;
+        }
+
+        $token = $this->container->make($storageClass)->load($tokenId);
+        if ($token === null) {
+            return null;
+        }
+
+        $payload = $token->getPayload();
+
+        return [
+            'name' => $payload['name'] ?? ($payload['email'] ?? 'Admin'),
+        ];
     }
 
     /**
