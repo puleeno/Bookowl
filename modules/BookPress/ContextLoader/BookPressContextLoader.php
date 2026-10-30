@@ -79,6 +79,11 @@ final class BookPressContextLoader
                 $html = $this->baseLoader->renderTemplate($templatePath, array_merge($data, [
                     'theme' => $theme,
                 ]));
+
+                // renderTemplate() returns the raw block HTML — wrap it in the
+                // theme's template-canvas.php shell (html/head/body) so the
+                // output is a complete document like branches 1 and 3.
+                $html = $this->wrapWithCanvas($html, $subsiteId, $data);
             } else {
                 // 3. Final fallback: legacy canvas include.
                 $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
@@ -175,6 +180,32 @@ final class BookPressContextLoader
         }
 
         return __DIR__ . '/../Views/Routes/template-canvas.php';
+    }
+
+    /**
+     * Wrap rendered block HTML in the sub-site's template-canvas.php shell.
+     *
+     * template-canvas.php is the WordPress-style HTML wrapper
+     * (<!DOCTYPE html><html><head><body>...) and expects the page content
+     * exposed as $BP_CONTENT (or $regions['content'] / $data['content']).
+     * renderTemplate() returns only the inner block markup, so branch 2 of
+     * renderSubsite() must wrap it explicitly — branches 1 and 3 already
+     * include the canvas themselves.
+     */
+    private function wrapWithCanvas(string $html, string $subsiteId, array $data): string
+    {
+        $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
+
+        if ($canvasPath === null || !is_file($canvasPath)) {
+            return $html;
+        }
+
+        ob_start();
+        $BP_CONTENT = $html;
+        /** @psalm-suppress MixedArgument */
+        include $canvasPath;
+
+        return (string) ob_get_clean();
     }
 
     /**
