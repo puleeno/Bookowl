@@ -44,6 +44,10 @@ class MemoryAccessControlRepository implements AccessControlRepositoryInterface
     /** @return array<int, array{subject: string, role: string}> */
     public function loadSubjectRoles(string $subject): array
     {
+        if ($subject === '__all__') {
+            return $this->subjectRoles;
+        }
+
         return array_values(array_filter($this->subjectRoles, fn($r) => $r['subject'] === $subject));
     }
 
@@ -300,6 +304,19 @@ class RbacStrategyTest extends TestCase
         $this->assertSame(['author', 'editor'], $this->rbac->getSubjectRoles('user-4'));
         $this->assertTrue($this->rbac->hasRole('user-4', 'author'));
         $this->assertFalse($this->rbac->hasRole('user-4', 'administrator'));
+    }
+
+    public function test_initialize_loads_groups_for_numeric_subject_ids(): void
+    {
+        $this->repo->subjectRoles[] = ['subject' => '1', 'role' => 'member'];
+        $this->repo->subjectGroups[] = ['subject' => '1', 'group' => 'operators'];
+        $this->repo->groupRoles[] = ['group' => 'operators', 'role' => 'root'];
+
+        $rbac = new RbacStrategy();
+        $rbac->setRepository($this->repo);
+        $rbac->initialize();
+
+        $this->assertTrue($rbac->hasRole('1', 'root'));
     }
 
     public function test_unassign_role_removes_it(): void

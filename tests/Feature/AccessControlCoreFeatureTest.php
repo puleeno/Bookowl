@@ -113,6 +113,10 @@ class AccessControlCoreFeatureTest extends TestCase
         $manager = $app->make(AccessControlManager::class);
         $manager->assignRole('user-123', 'root');
         $this->assertTrue($manager->hasRole('user-123', 'root'));
+        $this->assertTrue(
+            (new AccessControlManager($app))->hasRole('user-123', 'root'),
+            'Persisted role assignments must be loaded by a fresh AccessControlManager.',
+        );
         $this->assertSame(
             'root',
             $db->select('role')->from($rolePermissionsTable)->where('subject', 'user-123')->fetchAll()[0]['role'],
