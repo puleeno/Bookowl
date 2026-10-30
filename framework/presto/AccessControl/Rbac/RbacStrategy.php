@@ -174,7 +174,7 @@ class RbacStrategy implements AccessControlStrategyInterface
         foreach ($this->subjectRoles as $subject => $roles) {
             if (!isset($seen[$subject])) {
                 $seen[$subject] = true;
-                $subjects[] = $subject;
+                $subjects[] = (string) $subject;
             }
         }
 
@@ -182,7 +182,7 @@ class RbacStrategy implements AccessControlStrategyInterface
         foreach ($this->subjectGroups as $subject => $groups) {
             if (!isset($seen[$subject])) {
                 $seen[$subject] = true;
-                $subjects[] = $subject;
+                $subjects[] = (string) $subject;
             }
         }
 

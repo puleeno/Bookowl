@@ -10,7 +10,11 @@ namespace PrestoWorld\AccessControl\Contracts;
  */
 interface AccessControlRepositoryInterface
 {
-    /** @return array<int, array{subject: string, role: string}> */
+    /**
+     * Load role assignments for a subject, or all assignments when $subject is "__all__".
+     *
+     * @return array<int, array{subject: string, role: string}>
+     */
     public function loadSubjectRoles(string $subject): array;
 
     /** @return array<int, array{role: string, permission: string}> */

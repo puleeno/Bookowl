@@ -47,11 +47,12 @@ class DatabaseAccessControlRepository implements AccessControlRepositoryInterfac
             return [];
         }
 
-        $rows = $this->db->select('subject, role')
-            ->from($this->tables['subject_roles'])
-            ->where('subject', $subject)
-            ->run()
-            ->fetchAll();
+        $query = $this->db->select('subject, role')
+            ->from($this->tables['subject_roles']);
+        if ($subject !== '__all__') {
+            $query->where('subject', $subject);
+        }
+        $rows = $query->run()->fetchAll();
 
         $result = [];
         foreach ($rows as $row) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
+use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenRegistryInterface;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
@@ -25,6 +26,7 @@ final class SiteDashboardController
     public function __construct(
         private SiteContextResolver $sites,
         private ?AuthContextInterface $auth = null,
+        private ?DashboardScreenRegistryInterface $screenRegistry = null,
     ) {
     }
 
@@ -107,6 +109,18 @@ final class SiteDashboardController
 
         $subsite = $context['subsite'];
         $store = $context['store'];
+        $screens = $this->siteScreens();
+        $menuItems = array_map(
+            static fn(array $screen): array => [
+                'id' => $screen['id'],
+                'label' => $screen['title'],
+                'url' => '#/' . $screen['id'],
+                'priority' => $screen['position'],
+                'icon' => $screen['icon'],
+                'screenId' => $screen['id'],
+            ],
+            $screens,
+        );
 
         $siteState = [
             'siteId' => (string) ($subsite['subsite_id'] ?? ''),
@@ -127,11 +141,27 @@ final class SiteDashboardController
 
         $initialState = [
             'context' => 'bookpress',
-            'user' => ['name' => $this->displayName(), 'role' => 'seller', 'avatar' => null],
+            'user' => [
+                'id' => (string) ($this->auth?->getToken()?->getPayload()['user_id'] ?? ''),
+                'name' => $this->displayName(),
+                'role' => 'seller',
+                'avatar' => null,
+            ],
+            'screens' => $screens,
+            'menuSections' => $menuItems === [] ? [] : [[
+                'id' => 'bookpress-sites',
+                'title' => 'Quản lý sub-site',
+                'priority' => 62,
+                'icon' => 'Globe',
+                'items' => $menuItems,
+            ]],
+            'widgets' => [],
+            'screenOptions' => [],
+            'adminBar' => ['items' => []],
             'page' => [
                 'path' => $request->path(),
                 'title' => 'BookPress — ' . (string) ($subsite['title'] ?? $store['store_name'] ?? ''),
-                'screenId' => 'bookpress-site-overview',
+                'screenId' => 'bookpress-site-dashboard',
             ],
         ];
 
@@ -175,6 +205,56 @@ final class SiteDashboardController
         }
 
         return 'Cửa hàng';
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function siteScreens(): array
+    {
+        if ($this->screenRegistry === null) {
+            return [];
+        }
+
+        $bundleUrl = $this->bookPressBundleUrl();
+        $screens = [];
+        foreach ($this->screenRegistry->getScreens() as $screen) {
+            if (!str_starts_with($screen->getId(), 'bookpress-')) {
+                continue;
+            }
+
+            $data = $screen->toArray();
+            $data['componentUrl'] = $bundleUrl;
+            $screens[] = $data;
+        }
+
+        return $screens;
+    }
+
+    private function bookPressBundleUrl(): ?string
+    {
+        $manifestPath = base_path('public/assets/modules/BookPress/.vite/manifest.json');
+        if (!is_file($manifestPath)) {
+            return null;
+        }
+
+        $manifest = json_decode((string) file_get_contents($manifestPath), true);
+        if (!is_array($manifest)) {
+            return null;
+        }
+
+        foreach ($manifest as $node) {
+            if (!is_array($node) || ($node['isEntry'] ?? false) !== true || !is_string($node['file'] ?? null)) {
+                continue;
+            }
+
+            $assetPath = base_path('public/assets/modules/BookPress/' . ltrim($node['file'], '/'));
+            if (is_file($assetPath)) {
+                return '/assets/modules/BookPress/' . ltrim($node['file'], '/');
+            }
+        }
+
+        return null;
     }
 
     /**
