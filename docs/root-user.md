@@ -1,7 +1,9 @@
 # Gán role root cho tài khoản BookPress
 
-Role `root` thuộc Access Control, được lưu trong `acl_roles` và gán cho tài
-khoản qua `acl_subject_roles`. Không dùng `pw_users.role` để cấp quyền root.
+Role `root` thuộc Access Control, được lưu trong
+`<PW_TABLE_PREFIX>acl_roles` và gán cho tài khoản qua
+`<PW_TABLE_PREFIX>acl_subject_roles`. Không dùng `pw_users.role` để cấp quyền
+root.
 
 Khi core Access Control khởi động, hệ thống tự tạo role `root` nếu chưa có,
 với quyền `*`. Trong lần cài đặt đầu tiên, user đầu tiên trong `<prefix>users`
@@ -21,33 +23,34 @@ access()->assignRole((string) $userId, 'root');
 ```
 
 Trong đó `$userId` là giá trị `id` của bản ghi trong `pw_users`. Việc gán qua
-API sẽ lưu vào `acl_subject_roles`.
+API sẽ lưu vào `<PW_TABLE_PREFIX>acl_subject_roles`.
 
 Có thể kiểm tra bằng SQL:
 
 ```sql
 SELECT subject, role, created_at
-FROM acl_subject_roles
+FROM pw_acl_subject_roles
 WHERE subject = '<USER_ID>' AND role = 'root';
 ```
 
 Hoặc gán trực tiếp trong SQL nếu cần:
 
 ```sql
-INSERT INTO acl_subject_roles (subject, role, created_at)
+INSERT INTO pw_acl_subject_roles (subject, role, created_at)
 SELECT CAST(users.id AS CHAR), 'root', CURRENT_TIMESTAMP
 FROM pw_users AS users
 WHERE users.email = 'root@example.com'
   AND NOT EXISTS (
       SELECT 1
-      FROM acl_subject_roles
+      FROM pw_acl_subject_roles
       WHERE subject = CAST(users.id AS CHAR)
         AND role = 'root'
   );
 ```
 
-Nếu cấu hình `PW_TABLE_PREFIX` khác `pw_`, thay `pw_users` bằng tên bảng user
-tương ứng. Bảng ACL dùng tên `acl_subject_roles` theo schema của Access Control.
+Nếu cấu hình `PW_TABLE_PREFIX` khác `pw_`, thay `pw_users` và
+`pw_acl_subject_roles` bằng tên bảng tương ứng. Core tự thêm prefix vào tên các
+bảng ACL theo `PW_TABLE_PREFIX`.
 
 ## Xác minh quyền BookPress
 

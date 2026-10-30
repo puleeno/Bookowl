@@ -154,8 +154,9 @@ SpaController sẽ lọc bỏ widget/màn hình mà user không có quyền khi 
 
 ## 5. Schema cơ sở dữ liệu
 
-Core hiện chỉ tạo bốn bảng RBAC: `acl_permissions`, `acl_roles`,
-`acl_role_permissions` và `acl_subject_roles`. Các API mở rộng trong tài liệu
+Core hiện chỉ tạo bốn bảng RBAC theo `PW_TABLE_PREFIX` (mặc định `pw_`):
+`pw_acl_permissions`, `pw_acl_roles`, `pw_acl_role_permissions` và
+`pw_acl_subject_roles`. Các API mở rộng trong tài liệu
 này cho module, feature và group chưa được provision bởi schema mặc định; cần
 thiết kế/bật lại schema riêng trước khi sử dụng chúng trong môi trường mới.
 
