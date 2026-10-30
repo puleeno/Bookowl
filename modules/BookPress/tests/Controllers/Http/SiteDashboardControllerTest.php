@@ -110,6 +110,13 @@ class SiteDashboardControllerTest extends TestCase
                 position: 62,
                 source: 'module',
             ),
+            new Screen(
+                id: 'bookpress-catalog',
+                title: 'Sản phẩm & Danh mục',
+                icon: 'Package',
+                position: 63,
+                source: 'module',
+            ),
         ]);
         $auth = new class implements AuthContextInterface {
             public function start(TokenInterface $token, ?object $actor = null): void {}
@@ -142,11 +149,28 @@ class SiteDashboardControllerTest extends TestCase
         $state = json_decode($matches[1] ?? '', true);
 
         $this->assertIsArray($state);
-        $this->assertSame(['bookpress-site-dashboard'], array_column($state['screens'], 'id'));
+        $this->assertSame(['bookpress-site-dashboard', 'bookpress-catalog'], array_column($state['screens'], 'id'));
         $this->assertSame('bookpress-site-dashboard', $state['page']['screenId']);
+        $this->assertSame(
+            '/bookpress/demo-bookpress/dashboard/bookpress-catalog',
+            $state['menuSections'][0]['items'][1]['url'],
+        );
         $this->assertSame([], $state['widgets']);
         $this->assertSame([], $state['screenOptions']);
         $this->assertSame(['items' => []], $state['adminBar']);
         $this->assertSame('1', $state['user']['id']);
+
+        $catalogResponse = $controller(
+            new Request('GET', '/bookpress/demo-bookpress/dashboard/bookpress-catalog'),
+            'demo-bookpress',
+            'bookpress-catalog',
+        );
+        preg_match(
+            '/window\.__INITIAL_DASHBOARD_STATE__ = (.+);<\/script>/',
+            $catalogResponse->getContent(),
+            $catalogMatches,
+        );
+        $catalogState = json_decode($catalogMatches[1] ?? '', true);
+        $this->assertSame('bookpress-catalog', $catalogState['page']['screenId']);
     }
 }

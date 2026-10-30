@@ -4,14 +4,20 @@ const MARKETING_SUB_TABS = ['marketing', 'bookpress', 'promotions', 'events'];
 
 const SCREEN_SEGMENT = /^[a-z0-9-]+$/i;
 
+function dashboardBaseForPath(pathname: string): string {
+  const siteDashboard = pathname.match(/^(\/bookpress\/[^/]+\/dashboard)(?:\/|$)/);
+  return siteDashboard?.[1] ?? DASHBOARD_BASE;
+}
+
 /** Extract the screen id from a dashboard path (`/dashboard/orders` → `orders`). */
 export function screenFromPath(pathname: string): string | null {
   const path = pathname.replace(/\/+$/, '') || '/';
-  if (path === DASHBOARD_BASE) {
-    return null;
+  const base = dashboardBaseForPath(path);
+  if (path === base) {
+    return base === DASHBOARD_BASE ? null : 'bookpress-site-dashboard';
   }
 
-  const prefix = DASHBOARD_BASE + '/';
+  const prefix = base + '/';
   if (!path.startsWith(prefix)) {
     return null;
   }
@@ -22,10 +28,12 @@ export function screenFromPath(pathname: string): string | null {
 
 /** Path for a screen id (`overview` maps to the bare `/dashboard`). */
 export function pathForScreen(screenId: string): string {
-  if (screenId === '' || screenId === 'overview') {
-    return DASHBOARD_BASE;
+  const currentPath = typeof window === 'undefined' ? DASHBOARD_BASE : window.location.pathname;
+  const base = dashboardBaseForPath(currentPath);
+  if (screenId === '' || screenId === 'overview' || (base !== DASHBOARD_BASE && screenId === 'bookpress-site-dashboard')) {
+    return base;
   }
-  return `${DASHBOARD_BASE}/${screenId}`;
+  return `${base}/${screenId}`;
 }
 
 /** True when the id corresponds to a route the dashboard can render. */

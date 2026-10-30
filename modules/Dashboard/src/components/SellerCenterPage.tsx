@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback, lazy, Suspense } from
 import type { ComponentType } from 'react';
 import type { InitialState, SubsystemNavItem } from '../types';
 import { resolveSubsystemIcon } from '../nav/subsystemIcons';
-import { screenFromPath, pushScreen, replaceScreen, isKnownScreen } from '../router';
+import { screenFromPath, pathForScreen, pushScreen, replaceScreen, isKnownScreen } from '../router';
 import { SellerCenterHeader } from './SellerCenterHeader';
 import { SellerCenterSidebar } from './SellerCenterSidebar';
 import { getScreenComponent, GenericScreen } from '../screens';
@@ -125,7 +125,7 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
     // inventory-movements moved into the inventory screen's PNK tab
     if (tabId === 'inventory-movements') {
       setActiveTab('inventory');
-      const url = '/dashboard/inventory?tab=pnk';
+      const url = `${pathForScreen('inventory')}?tab=pnk`;
       if (window.location.pathname + window.location.search !== url) {
         window.history.pushState(null, '', url);
       }
@@ -169,7 +169,7 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
   useEffect(() => {
     const screenId = screenFromPath(window.location.pathname);
     if (screenId === 'inventory-movements') {
-      const url = '/dashboard/inventory?tab=pnk';
+      const url = `${pathForScreen('inventory')}?tab=pnk`;
       if (window.location.pathname + window.location.search !== url) {
         replaceScreen('inventory');
         window.history.replaceState(null, '', url);

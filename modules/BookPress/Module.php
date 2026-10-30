@@ -372,6 +372,13 @@ class Module extends WitalsModule
 
         $registry->addRoute(
             'GET',
+            '/bookpress/{siteId}/dashboard/{screenId::[a-z0-9\\-]+}',
+            [SiteDashboardController::class, '__invoke'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+
+        $registry->addRoute(
+            'GET',
             '/bookpress/{siteId}/layout/{pageType}',
             [SiteLayoutController::class, 'handle'],
             RouteRegistryInterface::PRIORITY_MODULE,

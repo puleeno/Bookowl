@@ -56,7 +56,7 @@ final class SiteDashboardController
         return Response::html('', 302, ['Location' => $init]);
     }
 
-    public function __invoke(Request $request, string $siteId): Response
+    public function __invoke(Request $request, string $siteId, ?string $screenId = null): Response
     {
         $payload = $this->auth?->getToken()?->getPayload();
         $payload = is_array($payload) ? $payload : [];
@@ -96,13 +96,13 @@ final class SiteDashboardController
             return Response::html('<!DOCTYPE html><html><body><h1>403 — Forbidden</h1><p>Bạn không có quyền truy cập dashboard của sub-site này.</p></body></html>', 403);
         }
 
-        return Response::html($this->shell($request, $context), 200, ['Cache-Control' => 'no-cache']);
+        return Response::html($this->shell($request, $context, $screenId), 200, ['Cache-Control' => 'no-cache']);
     }
 
     /**
      * @param array<string, mixed> $context
      */
-    private function shell(Request $request, array $context): string
+    private function shell(Request $request, array $context, ?string $screenId = null): string
     {
         $dashboardDir = base_path('public/assets/dashboard');
         [$cssFiles, $jsFiles] = $this->collectAssets($dashboardDir);
@@ -110,11 +110,17 @@ final class SiteDashboardController
         $subsite = $context['subsite'];
         $store = $context['store'];
         $screens = $this->siteScreens();
+        $defaultScreenId = 'bookpress-site-dashboard';
+        $activeScreenId = $screenId !== null
+            && in_array($screenId, array_column($screens, 'id'), true)
+                ? $screenId
+                : $defaultScreenId;
+        $dashboardUrl = '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')) . '/dashboard';
         $menuItems = array_map(
             static fn(array $screen): array => [
                 'id' => $screen['id'],
                 'label' => $screen['title'],
-                'url' => '#/' . $screen['id'],
+                'url' => $dashboardUrl . ($screen['id'] === $defaultScreenId ? '' : '/' . rawurlencode($screen['id'])),
                 'priority' => $screen['position'],
                 'icon' => $screen['icon'],
                 'screenId' => $screen['id'],
@@ -161,7 +167,7 @@ final class SiteDashboardController
             'page' => [
                 'path' => $request->path(),
                 'title' => 'BookPress — ' . (string) ($subsite['title'] ?? $store['store_name'] ?? ''),
-                'screenId' => 'bookpress-site-dashboard',
+                'screenId' => $activeScreenId,
             ],
         ];
 
