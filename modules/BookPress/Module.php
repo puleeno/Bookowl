@@ -116,7 +116,17 @@ class Module extends WitalsModule
                 ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
             );
 
-            return new BookPressContextLoader($blockRegistry, $baseLoader, $contextType, $this->resolve($app, ThemeRepositoryInterface::class));
+            // Resolve the gutenberg kernel (bound by context-builder) so the
+            // loader can re-key its template/pattern sources per subsite.
+            $kernel = $this->app->has(Kernel::class) ? $this->resolve($app, Kernel::class) : null;
+
+            return new BookPressContextLoader(
+                $blockRegistry,
+                $baseLoader,
+                $contextType,
+                $this->resolve($app, ThemeRepositoryInterface::class),
+                $kernel,
+            );
         });
     }
 

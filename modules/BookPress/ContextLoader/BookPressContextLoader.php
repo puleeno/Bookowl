@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress\ContextLoader;
 
+use PrestoWorld\Gutenberg\Kernel\Kernel;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\ContextBuilder\BlockRegistry;
 use PrestoWorld\Modules\ContextBuilder\ContextLoader as BaseContextLoader;
@@ -30,6 +31,7 @@ final class BookPressContextLoader
         private BaseContextLoader $baseLoader,
         private ContextType $bookPressContextType,
         private ?ThemeRepositoryInterface $themeRepository = null,
+        private ?Kernel $kernel = null,
     ) {}
 
     /**
@@ -49,6 +51,15 @@ final class BookPressContextLoader
 
         // Switch theme dir cho subsite này (per-subsite theme).
         $this->baseLoader->setThemeDir($themeDir);
+
+        // Re-key the gutenberg kernel's TemplateRepository/PatternRegistry to
+        // the same theme dir. The kernel is a singleton booted once with a
+        // fixed themeDir, so without this the kernel's sources stay pointed at
+        // the boot-time theme and template-part/pattern blocks resolve to
+        // nothing (the observed blank page).
+        if ($this->kernel !== null) {
+            $this->kernel->setThemeDir($themeDir);
+        }
 
         $theme = isset($data['theme']) && is_string($data['theme']) ? $data['theme'] : 'amber';
         $contextType = $this->contextType($subsiteId, $pageType);
