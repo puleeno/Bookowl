@@ -25,7 +25,7 @@ class SiteEditorController
     ) {
     }
 
-    public function show(Request $request, ?string $contextType = null): Response
+    public function show(Request $request, ?string $siteId = null, ?string $contextType = null): Response
     {
         // Safety net: middleware cũng đã chặn, nhưng không tin admin SPA.
         if ($this->auth?->getToken() === null) {
@@ -38,9 +38,15 @@ class SiteEditorController
         // BookPress subsite editor: the URL is
         // /bookpress/<siteId>/site-editor/<pageType> and <pageType> is the
         // raw page type (home/catalog/about/...), not a ContextBuilder
-        // context name. Map it onto the matching BookPress context type so
-        // editing targets the right template.
-        if ($contextType !== null && !isset($contextTypes[$contextType])) {
+        // context name. The BookPressContextLoader namespaces context types
+        // per subsite (bookpress_<siteId>_<pageType>), so the editor must
+        // resolve the subsite-scoped context type instead of the global one —
+        // otherwise editing writes to the global context and the subsite page
+        // keeps reading the (shared) global layout.
+        $bookPressContext = $this->resolveBookPressContextType($siteId, $contextType);
+        if ($bookPressContext !== null && isset($contextTypes[$bookPressContext])) {
+            $contextType = $bookPressContext;
+        } elseif ($contextType !== null && !isset($contextTypes[$contextType])) {
             $mapped = $this->mapBookPressPageType($contextType);
             if ($mapped !== null && isset($contextTypes[$mapped])) {
                 $contextType = $mapped;
@@ -98,6 +104,26 @@ class SiteEditorController
      * matching ContextBuilder context name registered by the BookPress
      * module (bookpress_home / bookpress_catalog / ...).
      */
+    /**
+     * Resolve the subsite-scoped BookPress context type for a BookPress
+     * site-editor URL (/bookpress/<siteId>/site-editor/<pageType>).
+     *
+     * The BookPressContextLoader namespaces context types per subsite as
+     * bookpress_<siteId>_<pageType>, so the editor must edit THAT context type
+     * — not the global one — otherwise edits land in the shared global
+     * layout and the subsite page keeps reading the global layout.
+     */
+    protected function resolveBookPressContextType(?string $siteId, ?string $pageType): ?string
+    {
+        if ($siteId === null || $siteId === '') {
+            return null;
+        }
+
+        $pageType = $pageType !== null && $pageType !== '' ? $pageType : 'home';
+
+        return 'bookpress_' . $siteId . '_' . $pageType;
+    }
+
     protected function mapBookPressPageType(string $pageType): ?string
     {
         $map = [

@@ -71,6 +71,18 @@ class Module extends WitalsModule
 
     public function register(): void
     {
+        // Framework-level multi-site isolation. The Site value object +
+        // SiteContext live in framework/presto/Site; bind them here (the
+        // SiteModule is not in an auto-discovered path) so every layer that
+        // needs to scope data by site can resolve it from the container.
+        if (!$this->app->has(\PrestoWorld\Site\Contracts\SiteContextInterface::class)) {
+            $this->app->singleton(
+                \PrestoWorld\Site\Contracts\SiteContextInterface::class,
+                fn () => new \PrestoWorld\Site\NullSiteContext(),
+            );
+            $this->app->alias(\PrestoWorld\Site\Contracts\SiteContextInterface::class, 'site.context');
+        }
+
         $this->bindRepositories();
 
         $this->app->singleton(BookPressProvider::class, function (Application $app): BookPressProvider {
@@ -391,7 +403,9 @@ class Module extends WitalsModule
         // BookPress subsite site editor — must be registered BEFORE the generic
         // /bookpress/{siteId}/{pageType}/{slug} catch-all, otherwise
         // /bookpress/<siteId>/site-editor/<pageType> is captured as
-        // pageType=site-editor and the editor never opens.
+        // pageType=site-editor and the editor never opens. The controller
+        // needs the siteId too, so it can resolve the subsite-scoped context
+        // type (bookpress_<siteId>_<pageType>) instead of the global one.
         $registry->addRoute(
             'GET',
             '/bookpress/{siteId}/site-editor',

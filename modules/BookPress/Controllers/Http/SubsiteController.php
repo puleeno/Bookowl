@@ -24,6 +24,11 @@ final class SubsiteController
 
     public function handle(Request $request, string $siteId, string $pageType = 'home', string $slug = ''): Response
     {
+        // Set the framework-level multi-site context for this request so every
+        // layer that scopes data by site (layouts, caches, context names) can
+        // resolve it from the container instead of reaching into BookPress.
+        $this->setSiteContext($siteId);
+
         $subsite = $this->resolveSubsite($siteId);
 
         if ($subsite === null) {
@@ -67,6 +72,22 @@ final class SubsiteController
             'Content-Type' => $type,
             'Cache-Control' => 'public, max-age=86400',
         ]);
+    }
+
+private function setSiteContext(string $siteId): void
+    {
+        if ($siteId === '') {
+            return;
+        }
+
+        $contextClass = \PrestoWorld\Site\Contracts\SiteContextInterface::class;
+        if (!$this->app->has($contextClass)) {
+            return;
+        }
+
+        /** @var \PrestoWorld\Site\Contracts\SiteContextInterface $ctx */
+        $ctx = $this->app->make($contextClass);
+        $ctx->set(new \PrestoWorld\Site\Site(0, $siteId, (string) ($this->app->config('bookpress.headless.business_id', ''))));
     }
 
     private function resolveSubsite(string $siteId): ?array
