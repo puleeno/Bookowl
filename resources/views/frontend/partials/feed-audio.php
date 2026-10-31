@@ -12,8 +12,9 @@ $payload  = is_array($post['payload']  ?? null) ? $post['payload']  : [];
 $bookCard = is_array($post['bookCard'] ?? null) ? $post['bookCard'] : null;
 $isLiked  = !empty($stats['isLiked']);
 $mediaUrl = (string) ($post['media_url'] ?? '');
-$title    = (string) ($payload['title'] ?? ($post['content'] ?? ''));
+$title    = (string) ($payload['audio_title'] ?? ($payload['title'] ?? ($post['content'] ?? '')));
 $desc     = (string) ($payload['description'] ?? '');
+$duration = (string) ($payload['duration'] ?? '45:00');
 $initProgress = max(0, min(100, (int) ($payload['progress'] ?? 0)));
 ?>
 <article class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-3.5">
@@ -72,7 +73,7 @@ $initProgress = max(0, min(100, (int) ($payload['progress'] ?? 0)));
 
         <div class="flex items-center space-x-1.5 text-xs text-slate-500 font-mono font-medium flex-shrink-0">
             <span class="inline-flex"><?= $view->icon('Volume2', 'w-4 h-4 text-slate-400') ?></span>
-            <span data-audio-time>00:00 / 45:00</span>
+            <span data-audio-time>00:00 / <?= $view->e($duration) ?></span>
         </div>
     </div>
 

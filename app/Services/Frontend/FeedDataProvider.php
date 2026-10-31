@@ -66,6 +66,7 @@ final class FeedDataProvider
 
         $stats = $this->queryStats($currentUser['id'], $prefix);
         $stories = $this->queryFollowedStories($currentUser['id'], $prefix);
+        $featuredBooks = $this->queryFeaturedBooks($prefix);
 
         return [
             'greeting' => $currentUser['name'] !== ''
@@ -77,7 +78,7 @@ final class FeedDataProvider
             'stories' => $stories,
             'hotBooks' => $hotBooks !== [] ? $hotBooks : $demo['hotBooks'],
             'events' => $events !== [] ? $events : $demo['events'],
-            'featuredBooks' => $demo['featuredBooks'],
+            'featuredBooks' => $featuredBooks !== [] ? $featuredBooks : $demo['featuredBooks'],
             'posts' => $this->feed(8),
             'notificationCount' => $notificationCount,
             'cartCount' => $cartCount,
@@ -750,6 +751,7 @@ final class FeedDataProvider
             $query = $this->db->select(
                 'pm.id',
                 'pm.title',
+                'pm.authors',
                 'pm.cover_image',
                 'cp.sale_price',
             )
@@ -801,6 +803,101 @@ final class FeedDataProvider
         }
     }
 
+    /**
+     * Query featured books from bow_social_posts (payload.books) or product tables.
+     *
+     * @return list<array{title: string, author: string, price: int, image: string, id?: string}>
+     */
+    private function queryFeaturedBooks(string $prefix): array
+    {
+        if ($this->db === null) {
+            return [];
+        }
+
+        try {
+            // 1. Try finding books payload from bow_social_posts (e.g. social-books-1)
+            $socialTable = $prefix . 'social_posts';
+            if ($this->db->hasTable($socialTable)) {
+                $row = $this->db->select('payload', 'content')
+                    ->from($socialTable)
+                    ->where('external_id', 'social-books-1')
+                    ->where('status', 'published')
+                    ->limit(1)
+                    ->fetch();
+
+                if ($row && !empty($row['payload'])) {
+                    $payload = is_string($row['payload']) ? json_decode($row['payload'], true) : $row['payload'];
+                    if (is_array($payload) && !empty($payload['books']) && is_array($payload['books'])) {
+                        return $payload['books'];
+                    }
+                }
+            }
+
+            // 2. Query product_masters + channel_products if tables exist and have rows
+            $mastersTable = $prefix . 'product_masters';
+            $channelTable = $prefix . 'channel_products';
+
+            if ($this->db->hasTable($mastersTable)) {
+                $query = $this->db->select(
+                    'pm.id',
+                    'pm.title',
+                    'pm.authors',
+                    'pm.cover_image',
+                    'cp.sale_price',
+                )
+                    ->from($mastersTable . ' as pm')
+                    ->leftJoin($channelTable . ' as cp', 'cp.master_id', 'pm.id')
+                    ->where('pm.status', 'publish')
+                    ->orderBy('pm.created_at', 'DESC')
+                    ->limit(3);
+
+                if ($this->db->hasTable($channelTable)) {
+                    $query->where('cp.status', 'publish');
+                }
+
+                $rows = $query->fetchAll();
+                if (!empty($rows)) {
+                    $books = [];
+                    foreach ($rows as $row) {
+                        $authors = (string) ($row['authors'] ?? '');
+                        $author = 'Tác giả';
+                        if ($authors !== '') {
+                            $decoded = json_decode($authors, true);
+                            if (is_array($decoded) && isset($decoded[0])) {
+                                $author = (string) $decoded[0];
+                            }
+                        }
+
+                        $price = (int) ($row['sale_price'] ?? 0);
+                        if ($price === 0) {
+                            $price = 169000;
+                        }
+
+                        $image = (string) ($row['cover_image'] ?? '');
+                        if ($image === '') {
+                            $image = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400';
+                        }
+
+                        $books[] = [
+                            'id' => 'bk-' . (string) ($row['id'] ?? count($books)),
+                            'title' => (string) ($row['title'] ?? 'Sách mới'),
+                            'author' => $author,
+                            'price' => $price,
+                            'image' => $image,
+                        ];
+                    }
+                    if ($books !== []) {
+                        return $books;
+                    }
+                }
+            }
+
+            return [];
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
     private function socialFeedPosts(int $limit): array
     {
         if ($this->db === null) {
@@ -817,10 +914,16 @@ final class FeedDataProvider
                 ->where('status', 'published')
                 ->where('business_id', '')
                 ->orderBy('created_at', 'DESC')
-                ->limit($limit)
+                ->limit($limit * 2)
                 ->fetchAll();
         } catch (\Throwable) {
             return [];
+        }
+
+        // Demo posts map for fallback author / content
+        $demoMap = [];
+        foreach ($this->demoPosts() as $dp) {
+            $demoMap[(string) $dp['id']] = $dp;
         }
 
         $posts = [];
@@ -828,8 +931,9 @@ final class FeedDataProvider
             if (!is_array($row)) {
                 continue;
             }
-            $content = (string) ($row['content'] ?? '');
-            $contentClean = strip_tags($content);
+            $extId = (string) ($row['external_id'] ?? '');
+            $rawContent = (string) ($row['content'] ?? '');
+            $content = $rawContent;
             $payload = is_string($row['payload'] ?? null) ? json_decode((string) $row['payload'], true) : ($row['payload'] ?? null);
             if (!is_array($payload)) {
                 $payload = [];
@@ -838,6 +942,7 @@ final class FeedDataProvider
             if (!is_array($images)) {
                 $images = [];
             }
+
             $bookCard = null;
             if (!empty($payload['book_title'])) {
                 $bookCard = [
@@ -847,22 +952,73 @@ final class FeedDataProvider
                     'image' => (string) ($images[0] ?? ($payload['book_image'] ?? 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400')),
                 ];
             }
+
+            // Fallback for empty stub rows
+            $demoFallback = $demoMap[$extId] ?? null;
+            if ($content === '' && $demoFallback !== null) {
+                $content = (string) ($demoFallback['content'] ?? '');
+                if ($bookCard === null && !empty($demoFallback['bookCard'])) {
+                    $bookCard = $demoFallback['bookCard'];
+                }
+            }
+
+            if ($content === '' && $bookCard !== null) {
+                $content = 'Review & chia sẻ cảm nhận cuốn sách "' . $bookCard['title'] . '" của tác giả ' . $bookCard['author'] . ' 📖✨';
+            }
+
+            $hasBooks = !empty($payload['books']) || $extId === 'social-books-1';
+            $hasAudio = !empty($payload['audio_title']) || $extId === 'social-audio-1';
+            $hasQuote = !empty($payload['quote_author']) || $extId === 'social-quote-1';
+            $hasVideo = ($row['type'] ?? '') === 'video' || !empty($payload['subtitle']) || $extId === 'social-video-1';
+
+            // Skip stub rows with no meaningful display data
+            if ($content === '' && $bookCard === null && !$hasBooks && !$hasAudio && !$hasQuote && !$hasVideo) {
+                continue;
+            }
+
+            $postType = (string) ($row['type'] ?? 'status');
+            if ($hasBooks) {
+                $postType = 'books';
+            } elseif ($hasAudio) {
+                $postType = 'audio';
+            } elseif ($hasQuote) {
+                $postType = 'quote';
+            } elseif ($hasVideo) {
+                $postType = 'video';
+            }
+
+            $userName = (string) ($row['user_name'] ?? '');
+            $userAvatar = (string) ($row['user_avatar'] ?? '');
+            if ($userName === '' && $demoFallback !== null && isset($demoFallback['author']['name'])) {
+                $userName = $demoFallback['author']['name'];
+                $userAvatar = $demoFallback['author']['avatar'] ?? $userAvatar;
+            }
+            if ($userName === '') {
+                $userName = 'Độc giả BookOwl';
+            }
+            if ($userAvatar === '') {
+                $userAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150';
+            }
+
             $createdAt = $row['created_at'] ?? null;
             if (is_numeric($createdAt)) {
                 $createdAt = date('c', (int) $createdAt);
             }
+
             $posts[] = [
-                'id' => (string) ($row['external_id'] ?? ('sp-' . ($row['id'] ?? count($posts)))),
-                'type' => (string) ($row['type'] ?? 'status'),
+                'id' => $extId !== '' ? $extId : ('sp-' . ($row['id'] ?? count($posts))),
+                'type' => $postType,
                 'author' => [
-                    'name' => (string) ($row['user_name'] ?? 'Độc giả BookOwl'),
-                    'avatar' => (string) ($row['user_avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'),
-                    'verified' => in_array((string) ($row['user_name'] ?? ''), ['Sách & Cuộc Sống', 'CLB Đọc Sách Nhã Nam', 'Quán Sách Tri Thức', 'BookOwl'], true),
-                    'badge' => $payload['badge'] ?? '',
+                    'name' => $userName,
+                    'avatar' => $userAvatar,
+                    'verified' => in_array($userName, ['Sách & Cuộc Sống', 'CLB Đọc Sách Nhã Nam', 'Quán Sách Tri Thức', 'BookOwl'], true),
+                    'badge' => $payload['badge'] ?? ($demoFallback['author']['badge'] ?? ''),
                 ],
                 'timeAgo' => $this->timeAgo((string) $createdAt),
                 'content' => $content,
-                'rawContent' => $row['content'] ?? $content,
+                'rawContent' => $rawContent !== '' ? $rawContent : $content,
+                'title' => (string) ($row['content'] ?? ($hasBooks ? 'Sách Mới & Nổi Bật' : '')),
+                'books' => $payload['books'] ?? [],
                 'bookCard' => $bookCard,
                 'images' => $images,
                 'media_url' => $row['media_url'] ?? null,
@@ -870,13 +1026,17 @@ final class FeedDataProvider
                 'thumbnail_url' => $row['thumbnail_url'] ?? ($images[0] ?? null),
                 'payload' => $payload,
                 'stats' => [
-                    'likes' => (int) ($row['like_count'] ?? 0),
-                    'commentsCount' => (int) ($row['comment_count'] ?? 0),
-                    'shares' => (int) ($row['share_count'] ?? 0),
-                    'isLiked' => false,
-                    'isSaved' => false,
+                    'likes' => (int) ($row['like_count'] ?? ($demoFallback['stats']['likes'] ?? 0)),
+                    'commentsCount' => (int) ($row['comment_count'] ?? ($demoFallback['stats']['commentsCount'] ?? 0)),
+                    'shares' => (int) ($row['share_count'] ?? ($demoFallback['stats']['shares'] ?? 0)),
+                    'isLiked' => (bool) ($demoFallback['stats']['isLiked'] ?? false),
+                    'isSaved' => (bool) ($demoFallback['stats']['isSaved'] ?? false),
                 ],
             ];
+
+            if (count($posts) >= $limit) {
+                break;
+            }
         }
         return $posts;
     }

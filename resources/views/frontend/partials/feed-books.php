@@ -5,11 +5,12 @@
  * @var \App\Services\Frontend\BookowlView $view
  * @var array<string, mixed> $home
  */
-$books = $home['featuredBooks'];
+$books = $books ?? ($home['featuredBooks'] ?? ($post['books'] ?? []));
 $stars = [1, 2, 3, 4, 5];
+$title = $title ?? ($post['title'] ?? ($post['content'] ?? 'Sách Mới & Nổi Bật'));
 ?>
 <div class="space-y-3 pt-1">
-    <h2 class="text-lg font-black text-slate-900 tracking-tight">Sách Mới &amp; Nổi Bật</h2>
+    <h2 class="text-lg font-black text-slate-900 tracking-tight"><?= $view->e($title) ?></h2>
 
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-3.5">
         <?php foreach ($books as $book): ?>
