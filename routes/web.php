@@ -39,6 +39,9 @@ $router->get('/install', [App\Http\Controllers\InstallController::class, 'show']
 $router->get('/install/', [App\Http\Controllers\InstallController::class, 'show']);
 $router->get('/install/{any}', [App\Http\Controllers\InstallController::class, 'asset']);
 
+// Frontend — Status detail
+$router->get('/status/{id::[A-Za-z0-9_\-]+}', [\App\Http\Controllers\StatusController::class, 'show']);
+
 // Routes are dynamically injected by modules and service providers.
 
 // Agents API

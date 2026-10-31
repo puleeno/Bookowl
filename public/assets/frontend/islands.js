@@ -13,6 +13,7 @@
  *   audio-player                       — simulated audio playback progress
  *   subscribe                          — video channel subscribe toggle
  *   search                             — empty-query guard on GET form
+ *   status-comments / status-detail    — status comments & details via GraphQL (/graphql)
  */
 (function () {
     'use strict';
@@ -93,6 +94,18 @@
 
     function pad2(n) {
         return (n < 10 ? '0' : '') + n;
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        var div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function escapeAttr(text) {
+        if (!text) return '';
+        return String(text).replace(/"/g, '&quot;');
     }
 
     /* ---------------------------------------------------------------- toast */
@@ -503,6 +516,155 @@
         });
     }
 
+    /* ---------------------------------------------------------------- graphql */
+
+    function fetchGraphQL(query, variables) {
+        return fetch('/graphql', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({
+                query: query,
+                variables: variables || {}
+            })
+        }).then(function (res) {
+            if (!res.ok) {
+                throw new Error('Lỗi kết nối GraphQL HTTP ' + res.status);
+            }
+            return res.json();
+        });
+    }
+
+    /* -------------------------------------------------------- status-comments */
+
+    function initStatusComments() {
+        document.querySelectorAll('[data-island="status-comments"]').forEach(function (container) {
+            var statusId = container.getAttribute('data-status-id');
+            if (!statusId) return;
+
+            var form = container.querySelector('[data-status-form="comment"]');
+            var list = container.querySelector('[data-status-comment-list]');
+            var badge = container.querySelector('[data-status-comment-badge]');
+            var metricCount = document.querySelector('[data-status-comment-count]');
+            var reloadBtn = container.querySelector('[data-status-action="reload"]');
+
+            function updateCommentCount(count) {
+                if (badge) badge.textContent = String(count);
+                if (metricCount) metricCount.textContent = String(count);
+            }
+
+            function renderComments(comments) {
+                if (!list) return;
+                if (!comments || comments.length === 0) {
+                    list.innerHTML = '<div class="text-center py-6 text-slate-400 text-xs sm:text-sm" data-status-empty>Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ cảm nghĩ!</div>';
+                    updateCommentCount(0);
+                    return;
+                }
+
+                var html = comments.map(function (cmt) {
+                    var author = cmt.author || {};
+                    var name = author.name || 'Bạn đọc';
+                    var avatar = author.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150';
+                    var timeAgo = cmt.timeAgo || 'Vừa xong';
+                    var content = cmt.content || '';
+
+                    return [
+                        '<div class="flex items-start space-x-3 p-3 rounded-xl bg-slate-50/70 border border-slate-100">',
+                        '<img src="' + escapeAttr(avatar) + '" alt="' + escapeHtml(name) + '" class="w-8 h-8 rounded-full object-cover border border-slate-200 flex-shrink-0">',
+                        '<div class="flex-1 min-w-0">',
+                        '<div class="flex items-center justify-between mb-1">',
+                        '<h5 class="font-bold text-xs text-slate-900 truncate">' + escapeHtml(name) + '</h5>',
+                        '<span class="text-[10px] text-slate-400">' + escapeHtml(timeAgo) + '</span>',
+                        '</div>',
+                        '<p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">' + escapeHtml(content) + '</p>',
+                        '</div>',
+                        '</div>'
+                    ].join('');
+                }).join('');
+
+                list.innerHTML = html;
+                updateCommentCount(comments.length);
+            }
+
+            if (form) {
+                form.addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    var textarea = form.querySelector('textarea[name="comment"]');
+                    if (!textarea) return;
+                    var val = textarea.value.trim();
+                    if (!val) return;
+
+                    var emptyEl = list.querySelector('[data-status-empty]');
+                    if (emptyEl) emptyEl.remove();
+
+                    var newCommentEl = document.createElement('div');
+                    newCommentEl.className = 'flex items-start space-x-3 p-3 rounded-xl bg-blue-50/50 border border-blue-100 animate-in fade-in duration-300';
+                    newCommentEl.innerHTML = [
+                        '<img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150" alt="Bạn" class="w-8 h-8 rounded-full object-cover border border-slate-200 flex-shrink-0">',
+                        '<div class="flex-1 min-w-0">',
+                        '<div class="flex items-center justify-between mb-1">',
+                        '<h5 class="font-bold text-xs text-slate-900 truncate">Bạn</h5>',
+                        '<span class="text-[10px] text-slate-400">Vừa xong</span>',
+                        '</div>',
+                        '<p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">' + escapeHtml(val) + '</p>',
+                        '</div>'
+                    ].join('');
+
+                    list.insertBefore(newCommentEl, list.firstChild);
+                    textarea.value = '';
+
+                    var currentTotal = list.children.length;
+                    updateCommentCount(currentTotal);
+                    showToast('Đã đăng bình luận thành công!');
+                });
+            }
+
+            if (reloadBtn) {
+                reloadBtn.addEventListener('click', function () {
+                    reloadBtn.classList.add('opacity-50', 'pointer-events-none');
+                    showToast('Đang tải bình luận qua GraphQL...');
+
+                    fetchGraphQL(
+                        'query GetStatusComments($postId: ID!) { comments(postId: $postId) { id content timeAgo createdAt author { name avatar } } }',
+                        { postId: statusId }
+                    ).then(function (result) {
+                        reloadBtn.classList.remove('opacity-50', 'pointer-events-none');
+                        if (result && result.data && Array.isArray(result.data.comments)) {
+                            renderComments(result.data.comments);
+                            showToast('Đã cập nhật bình luận mới nhất!');
+                        } else {
+                            showToast('Không có dữ liệu phản hồi từ GraphQL.');
+                        }
+                    }).catch(function (err) {
+                        reloadBtn.classList.remove('opacity-50', 'pointer-events-none');
+                        showToast('Lỗi khi tải GraphQL: ' + err.message);
+                    });
+                });
+            }
+        });
+    }
+
+    /* ---------------------------------------------------------- status-detail */
+
+    function initStatusDetail() {
+        document.querySelectorAll('[data-island="status-detail"]').forEach(function (container) {
+            var statusId = container.getAttribute('data-status-id');
+            if (!statusId) return;
+
+            // Global exposure for debugging / scripting
+            window.bookowl = window.bookowl || {};
+            window.bookowl.fetchGraphQL = fetchGraphQL;
+            window.bookowl.reloadStatus = function () {
+                return fetchGraphQL(
+                    'query GetStatus($id: ID!) { status(id: $id) { id type content stats { likes commentsCount shares } } }',
+                    { id: statusId }
+                );
+            };
+        });
+    }
+
     /* ----------------------------------------------------------------- boot */
 
     document.addEventListener('click', function (e) {
@@ -521,4 +683,6 @@
     initAudioPlayers();
     initSubscribes();
     initSearchForms();
+    initStatusComments();
+    initStatusDetail();
 })();
