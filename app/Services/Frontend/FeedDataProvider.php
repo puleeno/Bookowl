@@ -152,6 +152,238 @@ final class FeedDataProvider
     }
 
     /**
+     * Find a single status post by its ID.
+     * Checks the DB social_posts table first, then falls back to demo posts.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findStatus(string $id): ?array
+    {
+        // 1. Try database social_posts
+        if ($this->db !== null) {
+            $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+            $table  = $prefix . 'social_posts';
+            try {
+                if ($this->db->hasTable($table)) {
+                    // Try external_id first, then numeric primary key
+                    $row = $this->db->select('*')
+                        ->from($table)
+                        ->where('external_id', $id)
+                        ->run()
+                        ->fetch();
+
+                    if (!is_array($row) || empty($row)) {
+                        // Fallback: numeric id column
+                        if (is_numeric($id)) {
+                            $row = $this->db->select('*')
+                                ->from($table)
+                                ->where('id', (int) $id)
+                                ->run()
+                                ->fetch();
+                        }
+                    }
+
+                    if (is_array($row) && !empty($row)) {
+                        return $this->mapSocialPostRow($row);
+                    }
+                }
+            } catch (\Throwable) {
+                // fall through to demo
+            }
+        }
+
+        // 2. Fall back to demo posts
+        foreach ($this->demoPosts() as $post) {
+            if (isset($post['id']) && (string) $post['id'] === $id) {
+                return $post;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Fetch comments for a given status post ID.
+     * Returns DB comments when available, otherwise returns demo comments.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function commentsForStatus(string $id): array
+    {
+        if ($this->db !== null) {
+            $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+            $table  = $prefix . 'social_comments';
+            try {
+                if ($this->db->hasTable($table)) {
+                    $rows = $this->db->select('*')
+                        ->from($table)
+                        ->where('post_id', $id)
+                        ->where('status', 'approved')
+                        ->orderBy('created_at', 'ASC')
+                        ->limit(50)
+                        ->fetchAll();
+
+                    $comments = [];
+                    foreach ($rows as $row) {
+                        if (!is_array($row)) {
+                            continue;
+                        }
+                        $createdAt = $row['created_at'] ?? null;
+                        if (is_numeric($createdAt)) {
+                            $createdAt = date('c', (int) $createdAt);
+                        }
+                        $comments[] = [
+                            'id'      => (string) ($row['id'] ?? count($comments)),
+                            'content' => (string) ($row['content'] ?? ''),
+                            'timeAgo' => $this->timeAgo((string) $createdAt),
+                            'author'  => [
+                                'name'   => (string) ($row['user_name'] ?? 'Bạn đọc'),
+                                'avatar' => (string) ($row['user_avatar'] ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150'),
+                            ],
+                        ];
+                    }
+
+                    if ($comments !== []) {
+                        return $comments;
+                    }
+                }
+            } catch (\Throwable) {
+                // fall through to demo
+            }
+        }
+
+        // Demo comments — only returned when the ID matches a demo post
+        if (in_array($id, ['post-1', 'post-2', 'post-3'], true)) {
+            return $this->demoComments($id);
+        }
+
+        return [];
+    }
+
+    /**
+     * Map a single bow_social_posts DB row to the feed post shape.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function mapSocialPostRow(array $row): array
+    {
+        $content = (string) ($row['content'] ?? '');
+        $payload = is_string($row['payload'] ?? null) ? json_decode((string) $row['payload'], true) : ($row['payload'] ?? null);
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+        $images = is_string($row['images'] ?? null) ? json_decode((string) $row['images'], true) : ($row['images'] ?? null);
+        if (!is_array($images)) {
+            $images = [];
+        }
+        $bookCard = null;
+        if (!empty($payload['book_title'])) {
+            $bookCard = [
+                'title'  => (string) ($payload['book_title'] ?? ''),
+                'author' => (string) ($payload['book_author'] ?? ''),
+                'price'  => (int) ($payload['book_price'] ?? 0),
+                'image'  => (string) ($images[0] ?? ($payload['book_image'] ?? 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400')),
+            ];
+        }
+        $createdAt = $row['created_at'] ?? null;
+        if (is_numeric($createdAt)) {
+            $createdAt = date('c', (int) $createdAt);
+        }
+
+        return [
+            'id'          => (string) ($row['external_id'] ?? ('sp-' . ($row['id'] ?? '0'))),
+            'type'        => (string) ($row['type'] ?? 'status'),
+            'author'      => [
+                'name'     => (string) ($row['user_name'] ?? 'Độc giả BookOwl'),
+                'avatar'   => (string) ($row['user_avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'),
+                'verified' => in_array((string) ($row['user_name'] ?? ''), ['Sách & Cuộc Sống', 'CLB Đọc Sách Nhã Nam', 'Quán Sách Tri Thức', 'BookOwl'], true),
+                'badge'    => $payload['badge'] ?? '',
+            ],
+            'timeAgo'     => $this->timeAgo((string) $createdAt),
+            'content'     => $content,
+            'rawContent'  => $row['content'] ?? $content,
+            'bookCard'    => $bookCard,
+            'images'      => $images,
+            'media_url'   => $row['media_url'] ?? null,
+            'embed_url'   => $row['embed_url'] ?? null,
+            'thumbnail_url' => $row['thumbnail_url'] ?? ($images[0] ?? null),
+            'payload'     => $payload,
+            'stats'       => [
+                'likes'         => (int) ($row['like_count'] ?? 0),
+                'commentsCount' => (int) ($row['comment_count'] ?? 0),
+                'shares'        => (int) ($row['share_count'] ?? 0),
+                'isLiked'       => false,
+                'isSaved'       => false,
+            ],
+        ];
+    }
+
+    /**
+     * Demo comments for seeded demo posts.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function demoComments(string $postId): array
+    {
+        $bank = [
+            'post-1' => [
+                [
+                    'id'      => 'c-1-1',
+                    'content' => 'Cuốn này mình đọc xong thật sự bị ám ảnh. Đặng Hoàng Giang viết rất sâu sắc và đầy thấu cảm.',
+                    'timeAgo' => '15 phút trước',
+                    'author'  => [
+                        'name'   => 'Minh Anh',
+                        'avatar' => 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=150',
+                    ],
+                ],
+                [
+                    'id'      => 'c-1-2',
+                    'content' => 'Mình cũng đã đọc và chia sẻ với nhiều bạn bè. Rất đáng đọc cho ai đang trải qua giai đoạn khó khăn.',
+                    'timeAgo' => '8 phút trước',
+                    'author'  => [
+                        'name'   => 'Thanh Hương',
+                        'avatar' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150',
+                    ],
+                ],
+            ],
+            'post-2' => [
+                [
+                    'id'      => 'c-2-1',
+                    'content' => 'Bộ HP bìa cứng Minh Long đẹp lắm! Giá bao nhiêu vậy shop?',
+                    'timeAgo' => '50 phút trước',
+                    'author'  => [
+                        'name'   => 'Hoàng Nam',
+                        'avatar' => 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150',
+                    ],
+                ],
+            ],
+            'post-3' => [
+                [
+                    'id'      => 'c-3-1',
+                    'content' => 'Thầy Minh Niệm viết hay lắm. Mình đã đọc và thực hành được nhiều điều.',
+                    'timeAgo' => '1 giờ trước',
+                    'author'  => [
+                        'name'   => 'Lan Anh',
+                        'avatar' => 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=150',
+                    ],
+                ],
+                [
+                    'id'      => 'c-3-2',
+                    'content' => 'CLB có thể cho mình xin link đăng ký tham gia buổi giao lưu không ạ?',
+                    'timeAgo' => '45 phút trước',
+                    'author'  => [
+                        'name'   => 'Văn Đức',
+                        'avatar' => 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=150',
+                    ],
+                ],
+            ],
+        ];
+
+        return $bank[$postId] ?? [];
+    }
+
+    /**
      * Fetch published posts from the database.
      *
      * @return list<array<string, mixed>>

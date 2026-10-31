@@ -13,14 +13,14 @@ $isSaved = !empty($stats['isSaved']);
 ?>
 <article class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-4">
     <div class="flex items-center justify-between">
-        <div class="flex items-center space-x-3">
+        <a href="/status/<?= $view->e((string) ($post['id'] ?? '')) ?>" class="flex items-center space-x-3 group min-w-0">
             <img src="<?= $view->e($author['avatar'] ?? '') ?>" alt="<?= $view->e($author['name'] ?? '') ?>" loading="lazy"
-                 class="w-10 h-10 rounded-full object-cover border border-slate-200">
-            <div>
-                <h4 class="font-bold text-sm text-slate-900 leading-tight"><?= $view->e($author['name'] ?? '') ?></h4>
+                 class="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0">
+            <div class="min-w-0">
+                <h4 class="font-bold text-sm text-slate-900 leading-tight group-hover:text-blue-600 transition-colors truncate"><?= $view->e($author['name'] ?? '') ?></h4>
                 <p class="text-[11px] text-slate-400 mt-0.5"><?= $view->e($post['timeAgo'] ?? '') ?></p>
             </div>
-        </div>
+        </a>
 
         <button type="button" data-island="save" data-saved="<?= $isSaved ? 'true' : 'false' ?>"
                 class="text-slate-400 hover:text-slate-700 p-1 cursor-pointer transition-colors" aria-label="Lưu bài viết">
@@ -59,11 +59,12 @@ $isSaved = !empty($stats['isSaved']);
                 <span data-like-count><?= (int) ($stats['likes'] ?? 0) ?></span>
             </button>
 
-            <button type="button" data-island="toast" data-toast="<?= (int) ($stats['commentsCount'] ?? 0) ?> bình luận — đang phát triển"
-                    class="flex items-center space-x-1.5 hover:text-blue-600 cursor-pointer transition-colors">
+            <a href="/status/<?= $view->e((string) ($post['id'] ?? '')) ?>"
+               class="flex items-center space-x-1.5 hover:text-blue-600 cursor-pointer transition-colors"
+               title="Xem bình luận">
                 <span class="inline-flex"><?= $view->icon('MessageCircle', 'w-4 h-4') ?></span>
                 <span><?= (int) ($stats['commentsCount'] ?? 0) ?></span>
-            </button>
+            </a>
 
             <button type="button" data-island="share" data-toast="Đã sao chép liên kết bài viết!"
                     class="flex items-center space-x-1.5 hover:text-blue-600 cursor-pointer transition-colors">
