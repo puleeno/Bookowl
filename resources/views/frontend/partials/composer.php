@@ -3,7 +3,14 @@
  * Post creation box from HomeView.tsx.
  *
  * @var \App\Services\Frontend\BookowlView $view
+ * @var array<string, mixed> $currentUser
  */
+$currentUser = $currentUser ?? ['id' => '', 'name' => 'Bạn', 'avatar' => ''];
+$composerAvatar = (string) ($currentUser['avatar'] ?? '');
+if ($composerAvatar === '') {
+    $composerAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120';
+}
+$composerName = (string) ($currentUser['name'] ?? 'Bạn');
 $actions = [
     ['icon' => 'Plus', 'label' => 'Thêm ảnh', 'iconClass' => 'text-blue-600'],
     ['icon' => 'Quote', 'label' => 'Quote', 'iconClass' => 'text-amber-500'],
@@ -13,8 +20,8 @@ $actions = [
 ?>
 <div class="bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-2xs space-y-2.5 sm:space-y-3">
     <div class="flex items-center space-x-2.5 sm:space-x-3">
-        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&amp;fit=crop&amp;q=80&amp;w=120"
-             alt="Minh Anh"
+        <img src="<?= $view->e($composerAvatar) ?>"
+             alt="<?= $view->e($composerName) ?>"
              class="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-cover flex-shrink-0">
         <button type="button" data-island="toast" data-toast="Soạn bài viết mới — đang phát triển"
                 class="flex-1 text-left px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full bg-slate-100/80 hover:bg-slate-200/70 text-xs text-slate-400 font-medium transition-colors cursor-pointer truncate">

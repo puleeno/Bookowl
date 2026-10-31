@@ -43,7 +43,19 @@ $events = $home['events'];
             <span class="flex items-center gap-1.5">
                 <?= $view->icon('Clock', 'w-3.5 h-3.5 text-slate-400') ?> Hôm nay
             </span>
-            <span class="font-bold text-slate-800">2 giờ 30 phút</span>
+            <?php
+            // Calculate reading time from stats if available
+            $readingValue = '';
+            foreach (($home['stats'] ?? []) as $stat) {
+                if (isset($stat['label']) && $stat['label'] === 'Đang đọc') {
+                    $readingValue = (string) ($stat['value'] ?? '');
+                    break;
+                }
+            }
+            ?>
+            <span class="font-bold text-slate-800">
+                <?= $readingValue !== '' ? $view->e($readingValue) : '—' ?>
+            </span>
         </div>
     </div>
 

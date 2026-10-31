@@ -30,7 +30,8 @@ final class FeedDataProvider
     public function __construct(
         private readonly ?PostRepository $posts = null,
         private readonly ?DatabaseInterface $db = null,
-    ) {}
+    ) {
+    }
 
     /**
      * Home page feed data.
@@ -68,7 +69,7 @@ final class FeedDataProvider
 
         return [
             'greeting' => $currentUser['name'] !== ''
-                ? 'Chào buổi sáng, ' . $currentUser['name'] . '!'
+                ? $this->greetingByTime() . ', ' . $currentUser['name'] . '!'
                 : $demo['greeting'],
             'stats' => $stats,
             'categories' => $categories !== [] ? $categories : $demo['categories'],
@@ -77,7 +78,7 @@ final class FeedDataProvider
             'hotBooks' => $hotBooks !== [] ? $hotBooks : $demo['hotBooks'],
             'events' => $events !== [] ? $events : $demo['events'],
             'featuredBooks' => $demo['featuredBooks'],
-            'posts' => $this->feed(3),
+            'posts' => $this->feed(8),
             'notificationCount' => $notificationCount,
             'cartCount' => $cartCount,
             'currentUser' => $currentUser,
@@ -162,7 +163,7 @@ final class FeedDataProvider
         // 1. Try database social_posts
         if ($this->db !== null) {
             $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
-            $table  = $prefix . 'social_posts';
+            $table = $prefix . 'social_posts';
             try {
                 if ($this->db->hasTable($table)) {
                     // Try external_id first, then numeric primary key
@@ -212,7 +213,7 @@ final class FeedDataProvider
     {
         if ($this->db !== null) {
             $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
-            $table  = $prefix . 'social_comments';
+            $table = $prefix . 'social_comments';
             try {
                 if ($this->db->hasTable($table)) {
                     $rows = $this->db->select('*')
@@ -233,11 +234,11 @@ final class FeedDataProvider
                             $createdAt = date('c', (int) $createdAt);
                         }
                         $comments[] = [
-                            'id'      => (string) ($row['id'] ?? count($comments)),
+                            'id' => (string) ($row['id'] ?? count($comments)),
                             'content' => (string) ($row['content'] ?? ''),
                             'timeAgo' => $this->timeAgo((string) $createdAt),
-                            'author'  => [
-                                'name'   => (string) ($row['user_name'] ?? 'Bạn đọc'),
+                            'author' => [
+                                'name' => (string) ($row['user_name'] ?? 'Bạn đọc'),
                                 'avatar' => (string) ($row['user_avatar'] ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150'),
                             ],
                         ];
@@ -280,10 +281,10 @@ final class FeedDataProvider
         $bookCard = null;
         if (!empty($payload['book_title'])) {
             $bookCard = [
-                'title'  => (string) ($payload['book_title'] ?? ''),
+                'title' => (string) ($payload['book_title'] ?? ''),
                 'author' => (string) ($payload['book_author'] ?? ''),
-                'price'  => (int) ($payload['book_price'] ?? 0),
-                'image'  => (string) ($images[0] ?? ($payload['book_image'] ?? 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400')),
+                'price' => (int) ($payload['book_price'] ?? 0),
+                'image' => (string) ($images[0] ?? ($payload['book_image'] ?? 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400')),
             ];
         }
         $createdAt = $row['created_at'] ?? null;
@@ -292,29 +293,29 @@ final class FeedDataProvider
         }
 
         return [
-            'id'          => (string) ($row['external_id'] ?? ('sp-' . ($row['id'] ?? '0'))),
-            'type'        => (string) ($row['type'] ?? 'status'),
-            'author'      => [
-                'name'     => (string) ($row['user_name'] ?? 'Độc giả BookOwl'),
-                'avatar'   => (string) ($row['user_avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'),
+            'id' => (string) ($row['external_id'] ?? ('sp-' . ($row['id'] ?? '0'))),
+            'type' => (string) ($row['type'] ?? 'status'),
+            'author' => [
+                'name' => (string) ($row['user_name'] ?? 'Độc giả BookOwl'),
+                'avatar' => (string) ($row['user_avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'),
                 'verified' => in_array((string) ($row['user_name'] ?? ''), ['Sách & Cuộc Sống', 'CLB Đọc Sách Nhã Nam', 'Quán Sách Tri Thức', 'BookOwl'], true),
-                'badge'    => $payload['badge'] ?? '',
+                'badge' => $payload['badge'] ?? '',
             ],
-            'timeAgo'     => $this->timeAgo((string) $createdAt),
-            'content'     => $content,
-            'rawContent'  => $row['content'] ?? $content,
-            'bookCard'    => $bookCard,
-            'images'      => $images,
-            'media_url'   => $row['media_url'] ?? null,
-            'embed_url'   => $row['embed_url'] ?? null,
+            'timeAgo' => $this->timeAgo((string) $createdAt),
+            'content' => $content,
+            'rawContent' => $row['content'] ?? $content,
+            'bookCard' => $bookCard,
+            'images' => $images,
+            'media_url' => $row['media_url'] ?? null,
+            'embed_url' => $row['embed_url'] ?? null,
             'thumbnail_url' => $row['thumbnail_url'] ?? ($images[0] ?? null),
-            'payload'     => $payload,
-            'stats'       => [
-                'likes'         => (int) ($row['like_count'] ?? 0),
+            'payload' => $payload,
+            'stats' => [
+                'likes' => (int) ($row['like_count'] ?? 0),
                 'commentsCount' => (int) ($row['comment_count'] ?? 0),
-                'shares'        => (int) ($row['share_count'] ?? 0),
-                'isLiked'       => false,
-                'isSaved'       => false,
+                'shares' => (int) ($row['share_count'] ?? 0),
+                'isLiked' => false,
+                'isSaved' => false,
             ],
         ];
     }
@@ -329,51 +330,51 @@ final class FeedDataProvider
         $bank = [
             'post-1' => [
                 [
-                    'id'      => 'c-1-1',
+                    'id' => 'c-1-1',
                     'content' => 'Cuốn này mình đọc xong thật sự bị ám ảnh. Đặng Hoàng Giang viết rất sâu sắc và đầy thấu cảm.',
                     'timeAgo' => '15 phút trước',
-                    'author'  => [
-                        'name'   => 'Minh Anh',
+                    'author' => [
+                        'name' => 'Minh Anh',
                         'avatar' => 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&q=80&w=150',
                     ],
                 ],
                 [
-                    'id'      => 'c-1-2',
+                    'id' => 'c-1-2',
                     'content' => 'Mình cũng đã đọc và chia sẻ với nhiều bạn bè. Rất đáng đọc cho ai đang trải qua giai đoạn khó khăn.',
                     'timeAgo' => '8 phút trước',
-                    'author'  => [
-                        'name'   => 'Thanh Hương',
+                    'author' => [
+                        'name' => 'Thanh Hương',
                         'avatar' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150',
                     ],
                 ],
             ],
             'post-2' => [
                 [
-                    'id'      => 'c-2-1',
+                    'id' => 'c-2-1',
                     'content' => 'Bộ HP bìa cứng Minh Long đẹp lắm! Giá bao nhiêu vậy shop?',
                     'timeAgo' => '50 phút trước',
-                    'author'  => [
-                        'name'   => 'Hoàng Nam',
+                    'author' => [
+                        'name' => 'Hoàng Nam',
                         'avatar' => 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150',
                     ],
                 ],
             ],
             'post-3' => [
                 [
-                    'id'      => 'c-3-1',
+                    'id' => 'c-3-1',
                     'content' => 'Thầy Minh Niệm viết hay lắm. Mình đã đọc và thực hành được nhiều điều.',
                     'timeAgo' => '1 giờ trước',
-                    'author'  => [
-                        'name'   => 'Lan Anh',
+                    'author' => [
+                        'name' => 'Lan Anh',
                         'avatar' => 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=150',
                     ],
                 ],
                 [
-                    'id'      => 'c-3-2',
+                    'id' => 'c-3-2',
                     'content' => 'CLB có thể cho mình xin link đăng ký tham gia buổi giao lưu không ạ?',
                     'timeAgo' => '45 phút trước',
-                    'author'  => [
-                        'name'   => 'Văn Đức',
+                    'author' => [
+                        'name' => 'Văn Đức',
                         'avatar' => 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=150',
                     ],
                 ],
@@ -534,6 +535,45 @@ final class FeedDataProvider
         ];
     }
 
+    /**
+     * Return a time-aware greeting in Vietnamese.
+     * Buckets: 05-11 sáng, 11-13 trưa, 13-18 chiều, 18-05 tối.
+     */
+    private function greetingByTime(): string
+    {
+        $hour = (int) date('G');
+
+        if ($hour >= 5 && $hour < 11) {
+            return 'Chào buổi sáng';
+        }
+        if ($hour >= 11 && $hour < 13) {
+            return 'Chào buổi trưa';
+        }
+        if ($hour >= 13 && $hour < 18) {
+            return 'Chào buổi chiều';
+        }
+
+        return 'Chào buổi tối';
+    }
+
+    /**
+     * Format a future date $daysFromNow days ahead as a short Vietnamese date string.
+     * e.g. "3 Th11, 2026"
+     */
+    private function upcomingDate(int $daysFromNow): string
+    {
+        $ts = strtotime('+' . $daysFromNow . ' days');
+        if ($ts === false) {
+            return 'Sắp diễn ra';
+        }
+
+        $day = (int) date('j', $ts);
+        $month = (int) date('n', $ts);
+        $year = (int) date('Y', $ts);
+
+        return $day . ' Th' . $month . ', ' . $year;
+    }
+
     private function timeAgo(string $createdAt): string
     {
         if ($createdAt === '') {
@@ -567,7 +607,7 @@ final class FeedDataProvider
     private function demoHome(): array
     {
         return [
-            'greeting' => 'Chào buổi sáng, Minh Anh!',
+            'greeting' => $this->greetingByTime() . ', độc giả BookOwl!',
             'stats' => [
                 ['icon' => 'Library', 'label' => 'Tủ sách', 'value' => '15 cuốn', 'href' => '#'],
                 ['icon' => 'Star', 'label' => 'Đánh giá', 'value' => '3 mới', 'href' => '#'],
@@ -592,26 +632,26 @@ final class FeedDataProvider
                 '#KyNangSong',
             ],
             'stories' => [
-                ['id' => 'u1', 'name' => 'User 1', 'avatar' => 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u2', 'name' => 'User 2', 'avatar' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u3', 'name' => 'User 3', 'avatar' => 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u4', 'name' => 'User 4', 'avatar' => 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u5', 'name' => 'User 5', 'avatar' => 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u6', 'name' => 'User 6', 'avatar' => 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u7', 'name' => 'User 7', 'avatar' => 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=150'],
-                ['id' => 'u8', 'name' => 'User 8', 'avatar' => 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u1', 'name' => 'Minh Anh', 'avatar' => 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u2', 'name' => 'Thanh Hương', 'avatar' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u3', 'name' => 'Hoàng Nam', 'avatar' => 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u4', 'name' => 'Lan Anh', 'avatar' => 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u5', 'name' => 'Văn Đức', 'avatar' => 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u6', 'name' => 'Thu Thảo', 'avatar' => 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u7', 'name' => 'Quang Minh', 'avatar' => 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&q=80&w=150'],
+                ['id' => 'u8', 'name' => 'Ngọc Hà', 'avatar' => 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=150'],
             ],
             'hotBooks' => [
-                ['id' => 'hot-1', 'title' => 'Sách hot 1', 'author' => 'Tác giả 1', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300'],
-                ['id' => 'hot-2', 'title' => 'Sách hot 2', 'author' => 'Tác giả 2', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=300'],
-                ['id' => 'hot-3', 'title' => 'Sách hot 3', 'author' => 'Tác giả 3', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1509021436665-8f07dbf5bf1d?auto=format&fit=crop&q=80&w=300'],
-                ['id' => 'hot-4', 'title' => 'Sách hot 4', 'author' => 'Tác giả 4', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=300'],
-                ['id' => 'hot-5', 'title' => 'Sách hot 5', 'author' => 'Tác giả 5', 'price' => 199000, 'image' => 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=300'],
+                ['id' => 'hot-1', 'title' => 'Đắc Nhân Tâm', 'author' => 'Dale Carnegie', 'price' => 169000, 'image' => 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300'],
+                ['id' => 'hot-2', 'title' => 'Nhà Giả Kim', 'author' => 'Paulo Coelho', 'price' => 89000, 'image' => 'https://images.unsplash.com/photo-1543002588-bfa74002ed7e?auto=format&fit=crop&q=80&w=300'],
+                ['id' => 'hot-3', 'title' => 'Tư Duy Nhanh Và Chậm', 'author' => 'Daniel Kahneman', 'price' => 215000, 'image' => 'https://images.unsplash.com/photo-1509021436665-8f07dbf5bf1d?auto=format&fit=crop&q=80&w=300'],
+                ['id' => 'hot-4', 'title' => 'Người Giàu Có Nhất Thành Babylon', 'author' => 'George S. Clason', 'price' => 149000, 'image' => 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=300'],
+                ['id' => 'hot-5', 'title' => 'Hiểu Về Trái Tim', 'author' => 'Thầy Minh Niệm', 'price' => 110000, 'image' => 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=300'],
             ],
             'events' => [
-                ['id' => 'ev-1', 'title' => 'Ra mắt sách "Khởi nghiệp 4.0"', 'date' => '28 Th2, 2024'],
-                ['id' => 'ev-2', 'title' => 'Gặp gỡ tác giả Nguyễn Nhật Ánh', 'date' => '28 Th2, 2024'],
-                ['id' => 'ev-3', 'title' => 'Workshop đọc sách hiệu quả', 'date' => '28 Th2, 2024'],
+                ['id' => 'ev-1', 'title' => 'Ra mắt sách "Nghệ Thuật Tinh Tế"', 'date' => $this->upcomingDate(3)],
+                ['id' => 'ev-2', 'title' => 'Gặp gỡ tác giả Nguyễn Nhật Ánh', 'date' => $this->upcomingDate(7)],
+                ['id' => 'ev-3', 'title' => 'Workshop đọc sách hiệu quả', 'date' => $this->upcomingDate(14)],
             ],
             'featuredBooks' => [
                 ['title' => 'Đắc Nhân Tâm', 'author' => 'Dale Carnegie', 'price' => 169000, 'image' => 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400'],

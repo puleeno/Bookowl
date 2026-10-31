@@ -47,10 +47,38 @@ $posts = $home['posts'];
             <?= $view->partial('stories', ['home' => $home]) ?>
 
             <!-- Post Creation Box (SSR) -->
-            <?= $view->partial('composer') ?>
+            <?= $view->partial('composer', ['currentUser' => $home['currentUser']]) ?>
 
-            <!-- CSR Feed Content — SolidJS hydrates #csr-app -->
+            <!-- SSR Feed Posts — renders real data from FeedDataProvider -->
+            <?php foreach ($posts as $post):
+                $postType = (string) ($post['type'] ?? 'status');
+                $hasMediaUrl = !empty($post['media_url']);
+                $hasEmbedUrl = !empty($post['embed_url']);
+            ?>
+                <?php if ($postType === 'audio' || ($hasMediaUrl && !$hasEmbedUrl)): ?>
+                    <?= $view->partial('feed-audio', ['post' => $post]) ?>
+                <?php elseif ($postType === 'video' || $hasEmbedUrl): ?>
+                    <?= $view->partial('feed-video', ['post' => $post]) ?>
+                <?php else: ?>
+                    <?= $view->partial('post-card', ['post' => $post]) ?>
+                <?php endif; ?>
+            <?php endforeach; ?>
+
+            <?php if (empty($posts)): ?>
+                <div class="bg-white rounded-2xl border border-slate-200/80 p-8 shadow-2xs text-center space-y-3">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                        <?= $view->icon('BookOpen', 'w-6 h-6') ?>
+                    </div>
+                    <p class="font-bold text-sm text-slate-900">Chưa có bài viết nào</p>
+                    <p class="text-xs text-slate-500">Hãy là người đầu tiên chia sẻ bài viết trong cộng đồng!</p>
+                </div>
+            <?php endif; ?>
+
+            <!-- CSR mount point — islands.js / future SolidJS can hydrate this -->
             <div id="csr-app"></div>
+
+            <!-- Featured Books Section -->
+            <?= $view->partial('feed-books', ['home' => $home]) ?>
         </main>
 
         <!-- RIGHT COLUMN -->

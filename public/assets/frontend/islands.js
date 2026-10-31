@@ -596,16 +596,23 @@
                     var val = textarea.value.trim();
                     if (!val) return;
 
+                    // Resolve current-user avatar & name from the SSR-rendered form img
+                    var formImg = form.querySelector('img');
+                    var currentUserAvatar = formImg
+                        ? formImg.src
+                        : 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150';
+                    var currentUserName = formImg ? (formImg.alt || 'Bạn') : 'Bạn';
+
                     var emptyEl = list.querySelector('[data-status-empty]');
                     if (emptyEl) emptyEl.remove();
 
                     var newCommentEl = document.createElement('div');
                     newCommentEl.className = 'flex items-start space-x-3 p-3 rounded-xl bg-blue-50/50 border border-blue-100 animate-in fade-in duration-300';
                     newCommentEl.innerHTML = [
-                        '<img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150" alt="Bạn" class="w-8 h-8 rounded-full object-cover border border-slate-200 flex-shrink-0">',
+                        '<img src="' + escapeAttr(currentUserAvatar) + '" alt="Bạn" class="w-8 h-8 rounded-full object-cover border border-slate-200 flex-shrink-0">',
                         '<div class="flex-1 min-w-0">',
                         '<div class="flex items-center justify-between mb-1">',
-                        '<h5 class="font-bold text-xs text-slate-900 truncate">Bạn</h5>',
+                        '<h5 class="font-bold text-xs text-slate-900 truncate">' + escapeHtml(currentUserName) + '</h5>',
                         '<span class="text-[10px] text-slate-400">Vừa xong</span>',
                         '</div>',
                         '<p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">' + escapeHtml(val) + '</p>',
