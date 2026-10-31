@@ -217,6 +217,23 @@ class SiteEditorController
             '__experimentalDashboardLink' => (string) ($state['dashboardUrl'] ?? '/dashboard'),
             '__experimentalDashboardLinkText' => 'Dashboard',
             'isBlockTheme' => (bool) ($state['isBlockTheme'] ?? true),
+            // Gutenberg's store selectors read settings.styles / settings.color
+            // unconditionally (e.g. use-site-editor-settings, style-book,
+            // filters-panel). Without these keys the editor crashes:
+            //   TypeError: can't access property "styles", e is undefined
+            //   TypeError: can't access property "length", e.color.duotone is undefined
+            'styles' => [],
+            'color' => [
+                'custom' => [],
+                'customDuotone' => [],
+                'customGradient' => [],
+                'defaultPalette' => false,
+                'defaultDuotone' => false,
+                'defaultGradients' => false,
+                'duotone' => [],
+                'palette' => [],
+                'gradients' => [],
+            ],
             'presto' => [
                 'apiBase' => '/api/admin/context',
                 'contextType' => (string) ($state['contextType'] ?? 'post'),
