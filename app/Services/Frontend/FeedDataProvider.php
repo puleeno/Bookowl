@@ -167,19 +167,31 @@ final class FeedDataProvider
             $table = $prefix . 'social_posts';
             try {
                 if ($this->db->hasTable($table)) {
-                    // Try external_id first, then numeric primary key
-                    $row = $this->db->select('*')
-                        ->from($table)
-                        ->where('external_id', $id)
-                        ->run()
-                        ->fetch();
+                    // Ưu tiên UUID PK, fallback external_id, rồi legacy numeric id
+                    $row = false;
+
+                    if (\PrestoWorld\Core\Uuid::is($id)) {
+                        $row = $this->db->select('*')
+                            ->from($table)
+                            ->where('id', $id)
+                            ->run()
+                            ->fetch();
+                    }
 
                     if (!is_array($row) || empty($row)) {
-                        // Fallback: numeric id column
+                        $row = $this->db->select('*')
+                            ->from($table)
+                            ->where('external_id', $id)
+                            ->run()
+                            ->fetch();
+                    }
+
+                    if (!is_array($row) || empty($row)) {
+                        // Fallback: legacy numeric id column
                         if (is_numeric($id)) {
                             $row = $this->db->select('*')
                                 ->from($table)
-                                ->where('id', (int) $id)
+                                ->where('id', $id)
                                 ->run()
                                 ->fetch();
                         }
@@ -217,10 +229,18 @@ final class FeedDataProvider
             $table = $prefix . 'social_comments';
             try {
                 if ($this->db->hasTable($table)) {
+                    // comments lưu theo post_external_id — resolve external_id từ UUID PK trước.
+                    $postExternalIds = [$id];
+                    $post = $this->findStatus($id);
+                    if ($post !== null && isset($post['external_id']) && $post['external_id'] !== '') {
+                        $postExternalIds[] = (string) $post['external_id'];
+                    }
+                    $postExternalIds = array_values(array_unique($postExternalIds));
+
                     $rows = $this->db->select('*')
                         ->from($table)
-                        ->where('post_id', $id)
-                        ->where('status', 'approved')
+                        ->where('post_external_id', 'IN', $postExternalIds)
+                        ->where('status', 'published')
                         ->orderBy('created_at', 'ASC')
                         ->limit(50)
                         ->fetchAll();
@@ -235,7 +255,7 @@ final class FeedDataProvider
                             $createdAt = date('c', (int) $createdAt);
                         }
                         $comments[] = [
-                            'id' => (string) ($row['id'] ?? count($comments)),
+                            'id' => (string) ($row['id'] ?? ('c-' . count($comments))),
                             'content' => (string) ($row['content'] ?? ''),
                             'timeAgo' => $this->timeAgo((string) $createdAt),
                             'author' => [
@@ -298,7 +318,8 @@ final class FeedDataProvider
         $bookId = !empty($row['book_id']) ? (string) $row['book_id'] : '';
 
         return [
-            'id' => (string) ($row['id'] ?? ''),
+            'id' => $this->feedPostId($row),
+            'external_id' => (string) ($row['external_id'] ?? ''),
             'type' => (string) ($row['type'] ?? 'status'),
             'book_id' => $bookId !== '' ? $bookId : null,
             'book' => $this->resolveBook($bookId, $payload, $images),
@@ -355,6 +376,31 @@ final class FeedDataProvider
         }
 
         return $this->extractBookReference($payload, $images, $prefix);
+    }
+
+    /**
+     * Feed post ID: Ưu tiên UUID PK. Không bao giờ lộ integer nội bộ —
+     * bản ghi legacy (id numeric) fallback sang external_id (business key),
+     * thiếu external_id thì derive UUID v5 ổn định từ id cũ.
+     */
+    private function feedPostId(array $row): string
+    {
+        $id = (string) ($row['id'] ?? '');
+        if ($id !== '' && !is_numeric($id)) {
+            // Đã là UUID (PK mới) — dùng luôn.
+            return $id;
+        }
+
+        $externalId = (string) ($row['external_id'] ?? '');
+        if ($externalId !== '') {
+            return $externalId;
+        }
+
+        // Legacy integer id, không external_id: derive UUID v5 ổn định.
+        return \PrestoWorld\Core\Uuid::v5(
+            \PrestoWorld\Core\Uuid::NS_URL,
+            'bow_social_posts:' . ($id !== '' ? $id : '0'),
+        );
     }
 
     /**
@@ -1115,7 +1161,7 @@ final class FeedDataProvider
             }
             $extId = (string) ($row['external_id'] ?? '');
             $rawContent = (string) ($row['content'] ?? '');
-            $content = $rawContent;
+            $content = strip_tags($rawContent);
             $payload = is_string($row['payload'] ?? null) ? json_decode((string) $row['payload'], true) : ($row['payload'] ?? null);
             if (!is_array($payload)) {
                 $payload = [];
@@ -1125,7 +1171,8 @@ final class FeedDataProvider
                 $images = [];
             }
 
-            $bookRef = $this->extractBookReference($payload, $images, $prefix);
+            $rowBookId = !empty($row['book_id']) ? (string) $row['book_id'] : '';
+            $bookRef = $this->resolveBook($rowBookId, $payload, $images);
             $bookCard = $bookRef;
             if ($bookCard === null && !empty($payload['book_title'])) {
                 $bookCard = [
@@ -1190,8 +1237,9 @@ final class FeedDataProvider
             }
 
             $posts[] = [
-                'id' => $extId !== '' ? $extId : ('sp-' . ($row['id'] ?? count($posts))),
+                'id' => $this->feedPostId($row),
                 'type' => $postType,
+                'book_id' => $rowBookId !== '' ? $rowBookId : null,
                 'author' => [
                     'name' => $userName,
                     'avatar' => $userAvatar,

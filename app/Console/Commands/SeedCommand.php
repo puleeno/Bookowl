@@ -474,12 +474,19 @@ class SeedCommand extends Command
                 if ($existing) {
                     continue;
                 }
+                // PK là UUID string (không còn auto-increment). Dùng UUID v5
+                // deterministic theo external_id để re-run không tạo trùng.
+                $uuid = \PrestoWorld\Core\Uuid::v5(
+                    \PrestoWorld\Core\Uuid::NS_URL,
+                    'bow_social_posts:' . $sp['external_id'],
+                );
                 $db->insert($socialPostsTable)->values(array_merge($sp, [
+                    'id' => $uuid,
                     'business_id' => '',
                     'created_at' => $sp['created_at'],
                     'updated_at' => $sp['updated_at'],
                 ]))->run();
-                $this->line("  - {$sp['external_id']}: created.");
+                $this->line("  - {$sp['external_id']} ({$uuid}): created.");
             }
             $this->line('  - Social feed posts seeded.');
         } else {
