@@ -16,6 +16,9 @@
         <testsuite name="Ecommerce">
             <directory suffix="Test.php">./modules/Ecommerce/tests</directory>
         </testsuite>
+        <testsuite name="WarehousePricing">
+            <directory suffix="Test.php">./modules/WarehousePricing/tests</directory>
+        </testsuite>
         <testsuite name="HeadlessCMS">
             <directory suffix="Test.php">./modules/HeadlessCms/tests</directory>
         </testsuite>
