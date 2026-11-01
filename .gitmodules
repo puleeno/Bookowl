@@ -64,3 +64,6 @@
 [submodule "modules/UserFollows"]
 	path = modules/UserFollows
 	url = git@github.com:PrestoWorld/user-follows-module.git
+[submodule "modules/WarehousePricing"]
+	path = modules/WarehousePricing
+	url = https://github.com/BookowlNest/warehouse-pricing-prestoworld-module.git
