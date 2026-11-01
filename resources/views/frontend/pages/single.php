@@ -64,6 +64,39 @@ $statusId        = (string) ($post['id'] ?? '');
                 <?php endif; ?>
             </div>
 
+            <?php
+            $referencedBook = $post['book'] ?? ($post['bookCard'] ?? null);
+            if ($referencedBook !== null && !empty($referencedBook['title'])):
+            ?>
+                <!-- Embedded Referenced Book Card -->
+                <div class="bg-slate-50/80 rounded-2xl border border-slate-200/80 p-4 flex items-center space-x-4">
+                    <img src="<?= $view->e($referencedBook['image'] ?? '') ?>"
+                         alt="<?= $view->e($referencedBook['title'] ?? '') ?>"
+                         loading="lazy"
+                         class="w-16 h-20 sm:w-20 sm:h-24 object-cover rounded-xl shadow-2xs flex-shrink-0 border border-slate-200">
+                    <div class="space-y-1.5 flex-1 min-w-0">
+                        <div class="flex items-center gap-1.5 text-xs text-blue-600 font-bold uppercase tracking-wider">
+                            <?= $view->icon('BookOpen', 'w-3.5 h-3.5') ?>
+                            <span>Tác phẩm liên quan</span>
+                            <?php if (!empty($referencedBook['page'])): ?>
+                                <span class="text-slate-400 font-mono text-[11px] font-normal">• <?= $view->e($referencedBook['page']) ?></span>
+                            <?php endif; ?>
+                        </div>
+                        <h4 class="font-bold text-base text-slate-900 leading-snug truncate"><?= $view->e($referencedBook['title'] ?? '') ?></h4>
+                        <p class="text-xs text-slate-500 font-medium"><?= $view->e($referencedBook['author'] ?? '') ?></p>
+                        <?php if (!empty($referencedBook['price'])): ?>
+                            <div class="flex items-center justify-between pt-1">
+                                <span class="font-bold text-rose-600 text-sm tabular-nums"><?= number_format((int) $referencedBook['price'], 0, ',', '.') ?>đ</span>
+                                <button type="button" data-island="toast" data-toast="Mua ngay: <?= $view->e($referencedBook['title'] ?? '') ?>"
+                                        class="px-3 py-1 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-lg transition-all cursor-pointer">
+                                    Mua Ngay
+                                </button>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+
             <!-- Interaction Bar -->
             <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-semibold">
                 <div class="flex items-center space-x-6">

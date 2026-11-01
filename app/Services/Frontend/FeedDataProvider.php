@@ -279,8 +279,10 @@ final class FeedDataProvider
         if (!is_array($images)) {
             $images = [];
         }
-        $bookCard = null;
-        if (!empty($payload['book_title'])) {
+        $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+        $bookRef = $this->extractBookReference($payload, $images, $prefix);
+        $bookCard = $bookRef;
+        if ($bookCard === null && !empty($payload['book_title'])) {
             $bookCard = [
                 'title' => (string) ($payload['book_title'] ?? ''),
                 'author' => (string) ($payload['book_author'] ?? ''),
@@ -293,9 +295,13 @@ final class FeedDataProvider
             $createdAt = date('c', (int) $createdAt);
         }
 
+        $bookId = !empty($row['book_id']) ? (string) $row['book_id'] : '';
+
         return [
-            'id' => (string) ($row['external_id'] ?? ('sp-' . ($row['id'] ?? '0'))),
+            'id' => (string) ($row['id'] ?? ''),
             'type' => (string) ($row['type'] ?? 'status'),
+            'book_id' => $bookId !== '' ? $bookId : null,
+            'book' => $this->resolveBook($bookId, $payload, $images),
             'author' => [
                 'name' => (string) ($row['user_name'] ?? 'Độc giả BookOwl'),
                 'avatar' => (string) ($row['user_avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'),
@@ -305,7 +311,9 @@ final class FeedDataProvider
             'timeAgo' => $this->timeAgo((string) $createdAt),
             'content' => $content,
             'rawContent' => $row['content'] ?? $content,
+            'book' => $bookRef,
             'bookCard' => $bookCard,
+            'quote_author' => (string) ($payload['quote_author'] ?? ''),
             'images' => $images,
             'media_url' => $row['media_url'] ?? null,
             'embed_url' => $row['embed_url'] ?? null,
@@ -319,6 +327,34 @@ final class FeedDataProvider
                 'isSaved' => false,
             ],
         ];
+    }
+
+    /**
+     * Resolve book cho một post: ưu tiên reference thật từ cột book_id (DB),
+     * fallback sang payload (book object / book_id / book_title inline).
+     *
+     * @param array<string, mixed> $payload
+     * @param list<string> $images
+     * @return array{id: string, title: string, author: string, image: string, price: int, page: ?string, url: string}|null
+     */
+    private function resolveBook(string $bookId, array $payload, array $images): ?array
+    {
+        $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+
+        if ($bookId !== '') {
+            $dbBook = $this->queryBookById($bookId, $prefix);
+            if ($dbBook !== null) {
+                if (isset($payload['book_page'])) {
+                    $dbBook['page'] = (string) $payload['book_page'];
+                } elseif (isset($payload['page'])) {
+                    $dbBook['page'] = (string) $payload['page'];
+                }
+
+                return $dbBook;
+            }
+        }
+
+        return $this->extractBookReference($payload, $images, $prefix);
     }
 
     /**
@@ -898,6 +934,153 @@ final class FeedDataProvider
         }
     }
 
+    /**
+     * Extract or query referenced book data (nullable).
+     * Supports:
+     * - $payload['book']: explicit book object {id, title, author, image, price, page, url}
+     * - $payload['book_id']: query from product_masters / channel_products
+     * - $payload['book_title']: inline book details
+     *
+     * @param array<string, mixed> $payload
+     * @param list<string> $images
+     * @return array{id: string, title: string, author: string, image: string, price: int, page: ?string, url: string}|null
+     */
+    private function extractBookReference(array $payload, array $images = [], string $prefix = 'bow_'): ?array
+    {
+        // 1. Explicit book object in payload
+        if (!empty($payload['book']) && is_array($payload['book'])) {
+            $book = $payload['book'];
+            $id = (string) ($book['id'] ?? ($payload['book_id'] ?? ''));
+            return [
+                'id' => $id,
+                'title' => (string) ($book['title'] ?? ''),
+                'author' => (string) ($book['author'] ?? ($payload['quote_author'] ?? '')),
+                'image' => (string) ($book['image'] ?? ($book['cover_image'] ?? ($images[0] ?? 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400'))),
+                'price' => (int) ($book['price'] ?? ($book['sale_price'] ?? 0)),
+                'page' => isset($book['page']) ? (string) $book['page'] : (isset($payload['book_page']) ? (string) $payload['book_page'] : (isset($payload['page']) ? (string) $payload['page'] : null)),
+                'url' => (string) ($book['url'] ?? ($id !== '' ? '/book/' . $id : '')),
+            ];
+        }
+
+        // 2. Referenced by book_id in database
+        if (!empty($payload['book_id'])) {
+            $bookId = (string) $payload['book_id'];
+            $dbBook = $this->queryBookById($bookId, $prefix);
+            if ($dbBook !== null) {
+                if (isset($payload['book_page'])) {
+                    $dbBook['page'] = (string) $payload['book_page'];
+                } elseif (isset($payload['page'])) {
+                    $dbBook['page'] = (string) $payload['page'];
+                }
+                return $dbBook;
+            }
+        }
+
+        // 3. Inline book fields
+        if (!empty($payload['book_title'])) {
+            $id = (string) ($payload['book_id'] ?? '');
+            return [
+                'id' => $id,
+                'title' => (string) $payload['book_title'],
+                'author' => (string) ($payload['book_author'] ?? ($payload['quote_author'] ?? '')),
+                'image' => (string) ($images[0] ?? ($payload['book_image'] ?? 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400')),
+                'price' => (int) ($payload['book_price'] ?? 0),
+                'page' => isset($payload['book_page']) ? (string) $payload['book_page'] : (isset($payload['page']) ? (string) $payload['page'] : null),
+                'url' => $id !== '' ? '/book/' . $id : '',
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * Query a single book by ID from product_masters / channel_products.
+     *
+     * @return array{id: string, title: string, author: string, image: string, price: int, page: ?string, url: string}|null
+     */
+    private function queryBookById(string $bookId, string $prefix): ?array
+    {
+        if ($this->db === null) {
+            return null;
+        }
+
+        try {
+            $mastersTable = $prefix . 'product_masters';
+            $channelTable = $prefix . 'channel_products';
+
+            if ($this->db->hasTable($mastersTable)) {
+                $query = $this->db->select(
+                    'pm.id',
+                    'pm.title',
+                    'pm.authors',
+                    'pm.cover_image',
+                    'cp.sale_price',
+                )
+                    ->from($mastersTable . ' as pm')
+                    ->leftJoin($channelTable . ' as cp', 'cp.master_id', 'pm.id')
+                    ->where('pm.id', $bookId);
+
+                if ($this->db->hasTable($channelTable)) {
+                    $query->where('cp.status', 'publish');
+                }
+
+                $row = $query->limit(1)->fetch();
+                if ($row && !empty($row['title'])) {
+                    $authors = (string) ($row['authors'] ?? '');
+                    $author = 'Tác giả';
+                    if ($authors !== '') {
+                        $decoded = json_decode($authors, true);
+                        if (is_array($decoded) && isset($decoded[0])) {
+                            $author = (string) $decoded[0];
+                        }
+                    }
+
+                    $image = (string) ($row['cover_image'] ?? '');
+                    if ($image === '') {
+                        $image = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400';
+                    }
+
+                    return [
+                        'id' => (string) ($row['id'] ?? $bookId),
+                        'title' => (string) $row['title'],
+                        'author' => $author,
+                        'image' => $image,
+                        'price' => (int) ($row['sale_price'] ?? 0),
+                        'page' => null,
+                        'url' => '/book/' . $bookId,
+                    ];
+                }
+            }
+
+            // Check bow_posts if product_masters didn't have it
+            $postsTable = $prefix . 'posts';
+            if ($this->db->hasTable($postsTable)) {
+                $row = $this->db->select('id', 'title')
+                    ->from($postsTable)
+                    ->where('id', $bookId)
+                    ->where('status', 'publish')
+                    ->limit(1)
+                    ->fetch();
+
+                if ($row && !empty($row['title'])) {
+                    return [
+                        'id' => (string) $row['id'],
+                        'title' => (string) $row['title'],
+                        'author' => 'Tác giả',
+                        'image' => 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400',
+                        'price' => 0,
+                        'page' => null,
+                        'url' => '/book/' . $bookId,
+                    ];
+                }
+            }
+
+            return null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     private function socialFeedPosts(int $limit): array
     {
         if ($this->db === null) {
@@ -919,7 +1102,6 @@ final class FeedDataProvider
         } catch (\Throwable) {
             return [];
         }
-
         // Demo posts map for fallback author / content
         $demoMap = [];
         foreach ($this->demoPosts() as $dp) {
@@ -943,8 +1125,9 @@ final class FeedDataProvider
                 $images = [];
             }
 
-            $bookCard = null;
-            if (!empty($payload['book_title'])) {
+            $bookRef = $this->extractBookReference($payload, $images, $prefix);
+            $bookCard = $bookRef;
+            if ($bookCard === null && !empty($payload['book_title'])) {
                 $bookCard = [
                     'title' => (string) ($payload['book_title'] ?? ''),
                     'author' => (string) ($payload['book_author'] ?? ''),
@@ -959,6 +1142,7 @@ final class FeedDataProvider
                 $content = (string) ($demoFallback['content'] ?? '');
                 if ($bookCard === null && !empty($demoFallback['bookCard'])) {
                     $bookCard = $demoFallback['bookCard'];
+                    $bookRef = $bookRef ?? $demoFallback['bookCard'];
                 }
             }
 
@@ -968,7 +1152,7 @@ final class FeedDataProvider
 
             $hasBooks = !empty($payload['books']) || $extId === 'social-books-1';
             $hasAudio = !empty($payload['audio_title']) || $extId === 'social-audio-1';
-            $hasQuote = !empty($payload['quote_author']) || $extId === 'social-quote-1';
+            $hasQuote = ($row['type'] ?? '') === 'quote' || !empty($payload['quote_author']) || $extId === 'social-quote-1';
             $hasVideo = ($row['type'] ?? '') === 'video' || !empty($payload['subtitle']) || $extId === 'social-video-1';
 
             // Skip stub rows with no meaningful display data
@@ -1019,7 +1203,9 @@ final class FeedDataProvider
                 'rawContent' => $rawContent !== '' ? $rawContent : $content,
                 'title' => (string) ($row['content'] ?? ($hasBooks ? 'Sách Mới & Nổi Bật' : '')),
                 'books' => $payload['books'] ?? [],
+                'book' => $bookRef,
                 'bookCard' => $bookCard,
+                'quote_author' => (string) ($payload['quote_author'] ?? ''),
                 'images' => $images,
                 'media_url' => $row['media_url'] ?? null,
                 'embed_url' => $row['embed_url'] ?? null,
