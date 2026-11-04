@@ -323,21 +323,22 @@ class Module extends WitalsModule
         $this->registerNhanhRoutes($registry);
         $this->registerSiteApiRoutes($registry);
 
-        $registry->addRoute('GET', '/owlpress/{siteId}/dashboard', [SiteDashboardController::class, '__invoke'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', '/owlpress/{siteId}/dashboard/{screenId::[a-z0-9\\-]+}', [SiteDashboardController::class, '__invoke'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', '/owlpress/{siteId}/site-editor', [\App\Http\Controllers\SiteEditorController::class, 'show'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', '/owlpress/{siteId}/site-editor/{contextType::[a-z0-9_\-]+}', [\App\Http\Controllers\SiteEditorController::class, 'show'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', '/owlpress/{siteId}/site-editor/assets/{path::.*}', [\App\Http\Controllers\SiteEditorController::class, 'asset'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', '/owlpress/{siteId}/layout/{pageType}', [SiteLayoutController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('PUT', '/owlpress/{siteId}/layout/{pageType}', [SiteLayoutController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('OPTIONS', '/owlpress/{siteId}/layout/{pageType}', [SiteLayoutController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', '/owlpress/dashboard', [SiteDashboardController::class, '__invoke'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', '/owlpress/dashboard/{screenId::[a-z0-9\\-]+}', [SiteDashboardController::class, '__invoke'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', '/owlpress/site-editor', [\App\Http\Controllers\SiteEditorController::class, 'show'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', '/owlpress/site-editor/{contextType::[a-z0-9_\-]+}', [\App\Http\Controllers\SiteEditorController::class, 'show'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', '/owlpress/site-editor/assets/{path::.*}', [\App\Http\Controllers\SiteEditorController::class, 'asset'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', '/owlpress/layout/{pageType}', [SiteLayoutController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('PUT', '/owlpress/layout/{pageType}', [SiteLayoutController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('OPTIONS', '/owlpress/layout/{pageType}', [SiteLayoutController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         $prefix = rtrim((string) $this->app->config('owlpress.route_prefix', '/owlpress'), '/');
         $routes = [
-            ['GET', $prefix . '/{siteId}', [SubsiteController::class, 'handle']],
-            ['GET', $prefix . '/{siteId}/{pageType}', [SubsiteController::class, 'handle']],
-            ['GET', $prefix . '/{siteId}/{pageType}/{slug}', [SubsiteController::class, 'handle']],
-            ['GET', $prefix . '/{siteId}/product/{sku}', [SubsiteController::class, 'handle'], ['page_type' => 'product']],
+            ['GET', $prefix, [SubsiteController::class, 'handle']],
+            ['GET', $prefix . '/', [SubsiteController::class, 'handle']],
+            ['GET', $prefix . '/{pageType}', [SubsiteController::class, 'handle']],
+            ['GET', $prefix . '/{pageType}/{slug}', [SubsiteController::class, 'handle']],
+            ['GET', $prefix . '/product/{sku}', [SubsiteController::class, 'handle'], ['page_type' => 'product']],
         ];
 
         foreach ($routes as $route) {

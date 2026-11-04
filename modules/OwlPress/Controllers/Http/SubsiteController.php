@@ -22,32 +22,54 @@ final class SubsiteController
         private Application $app,
     ) {}
 
-    public function handle(Request $request, string $siteId, string $pageType = 'home', string $slug = ''): Response
+    public function handle(Request $request, string $pageType = 'home', string $slug = ''): Response
     {
-        // Set the framework-level multi-site context for this request so every
-        // layer that scopes data by site (layouts, caches, context names) can
-        // resolve it from the container instead of reaching into OwlPress.
+        // Single-instance OwlPress - root owned
+        $siteId = 'owlpress';
+
+        // Set the framework-level multi-site context for this request
         $this->setSiteContext($siteId);
 
         $subsite = $this->resolveSubsite($siteId);
 
         if ($subsite === null) {
-            return Response::json(['error' => 'Subsite not found'], 404);
+            // Try to create/get default subsite
+            $subsite = [
+                'subsite_id' => 'owlpress',
+                'business_id' => (string) $this->app->config('owlpress.headless.business_id', ''),
+                'store_id' => '',
+                'custom_domain' => null,
+                'ssl_status' => 'none',
+            ];
         }
 
         $store = $this->resolveStore($siteId, $subsite);
 
         if ($store === null) {
-            return Response::json(['error' => 'Store not found'], 404);
+            $businessId = (string) $this->app->config('owlpress.headless.business_id', '');
+            if ($businessId === '') {
+                $businessId = (string) $this->app->config('book-catalog.headless.business_id', '');
+            }
+            $store = [
+                'id' => 'default',
+                'store_id' => 'default',
+                'owner_id' => '',
+                'business_id' => $businessId,
+                'store_name' => 'OwlPress',
+                'slogan' => 'Phân phối đa kênh',
+                'theme' => $this->app->config('owlpress.theme.default', 'timeless'),
+                'logo' => '',
+                'banner' => '',
+            ];
         }
 
         $pageData = $this->buildPageData($subsite, $store, $pageType, $slug);
 
-        if ($pageType === 'catalog') {
+        if ($pageType === 'catalog' || $pageType === '' || $pageType === 'home') {
             $pageData['products'] = $this->fetchCatalogProducts($store);
         }
 
-        $html = $this->renderPage($request, $subsite, $store, $pageType, $pageData);
+        $html = $this->renderPage($request, $subsite, $store, $pageType === '' ? 'home' : $pageType, $pageData);
 
         return Response::html($html);
     }
