@@ -1,60 +1,36 @@
-<!DOCTYPE html>
-<html lang="vi">
+<?php
+/**
+ * Minimal template canvas — loads theme like WordPress loads Gutenberg:
+ * a thin HTML shell around the rendered block template (wp_head / body / footer).
+ *
+ * @package BookPress
+ */
+
+$content = '';
+if (isset($regions) && is_array($regions) && isset($regions['content'])) {
+    $content = (string) $regions['content'];
+} elseif (isset($data) && is_array($data) && isset($data['content'])) {
+    $content = (string) $data['content'];
+} elseif (isset($BP_CONTENT)) {
+    $content = (string) $BP_CONTENT;
+}
+$headCss = (string) ($BP_HEAD_CSS ?? '');
+?><!DOCTYPE html>
+<html lang="vi" <?php if (function_exists('language_attributes')) { language_attributes(); } ?>>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ STORE_NAME }} — {{ PAGE_TITLE }}</title>
-    <meta name="description" content="{{ STORE_SLOGAN }}">
+    <meta charset="<?php echo function_exists('bloginfo') ? bloginfo('charset') : 'UTF-8'; ?>" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="/owlpress/assets/index.js" defer></script>
-    <link rel="stylesheet" href="/owlpress/assets/index.css">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/content/themes/timeless/assets/css/dist/tailwind.css">
+    <?php if (function_exists('wp_head')) { wp_head(); } ?>
+    <?php echo $headCss; ?>
 </head>
-<body>
-    <!-- OwlPress Platform Header -->
-    <div class="op-platform-bar">
-        <span class="op-platform-logo">OwlPress</span>
-        <span class="op-domain-pill">
-            <span class="op-domain-text">{{ STORE_DOMAIN }}</span>
-        </span>
-    </div>
-
-    <!-- Hero Banner -->
-    <div class="op-hero" style="background-image: url('{{ STORE_BANNER }}')">
-        <div class="op-hero-overlay"></div>
-        <div class="op-store-profile">
-            <img src="{{ STORE_LOGO }}" alt="{{ STORE_NAME }}" class="op-store-logo">
-            <div class="op-store-info">
-                <h1 class="op-store-name">{{ STORE_NAME }}</h1>
-                <p class="op-store-slogan">"{{ STORE_SLOGAN }}"</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- Navigation -->
-    <nav class="op-nav">
-        <div class="op-nav-container">
-            <button class="op-nav-item {{ HOME_ACTIVE }}" data-tab="home">Trang Chủ</button>
-            <button class="op-nav-item {{ CATALOG_ACTIVE }}" data-tab="catalog">Danh Mục Sách</button>
-            <button class="op-nav-item {{ ABOUT_ACTIVE }}" data-tab="about">Giới Thiệu</button>
-        </div>
-    </nav>
-
-    <!-- Main Content -->
-    <main class="op-main">
-        {{ OP_CONTENT }}
-    </main>
-
-    <!-- Footer -->
-    <footer class="op-footer">
-        <div class="op-footer-bottom">
-            <span>© {{ CURRENT_YEAR }} {{ STORE_NAME }} — Powered by OwlPress</span>
-        </div>
-    </footer>
-
-    <script>
-        // OwlPress frontend bridge
-    </script>
+<body <?php if (function_exists('body_class')) { body_class(); } ?>>
+<?php if (function_exists('wp_body_open')) { wp_body_open(); } ?>
+<?php echo $BP_ADMIN_BAR; ?>
+<?php echo $content; ?>
+<?php if (function_exists('wp_footer')) { wp_footer(); } ?>
 </body>
 </html>

@@ -1,0 +1,222 @@
+/*====================================================================================
+  OwlPress Storefront — Theme Stylesheet
+  OwlPress multi-tenant storefront styles
+=====================================================================================*/
+
+.bp-app {
+  --bp-primary: #3b82f6;
+  --bp-primary-hover: #2563eb;
+  --bp-accent: #f59e0b;
+  --bp-bg: #0f172a;
+  --bp-bg-card: #ffffff;
+  --bp-text: #1e293b;
+  --bp-text-muted: #64748b;
+  --bp-border: #e2e8f0;
+  --bp-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.bp-app.theme-amber {
+  --bp-primary: #f59e0b;
+  --bp-primary-hover: #d97706;
+  --bp-accent: #3b82f6;
+}
+
+.bp-app.theme-emerald {
+  --bp-primary: #10b981;
+  --bp-primary-hover: #059669;
+}
+
+.bp-app.theme-rose {
+  --bp-primary: #f43f5e;
+  --bp-primary-hover: #e11d48;
+}
+
+.bp-app.theme-dark {
+  --bp-bg: #020617;
+  --bp-bg-card: #0f172a;
+  --bp-text: #f1f5f9;
+  --bp-border: #1e293a;
+}
+
+.bp-platform-bar {
+  background: #1e293b;
+  color: #cbd5e1;
+  padding: 6px 12px;
+  font-size: 11px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bp-platform-logo {
+  font-weight: 900;
+  background: linear-gradient(135deg, #60a5fa, #8b5cf6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.bp-domain-pill {
+  background: #334159;
+  border-radius: 9999px;
+  padding: 4px 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: monospace;
+  font-size: 11px;
+}
+
+.bp-hero {
+  position: relative;
+  height: 180px;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  align-items: flex-end;
+  padding: 12px;
+}
+
+.bp-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent);
+}
+
+.bp-store-profile {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  width: 100%;
+  z-index: 1;
+}
+
+.bp-store-logo {
+  width: 72px;
+  height: 72px;
+  border-radius: 16px;
+  object-fit: cover;
+  border: 3px solid white;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.bp-store-name {
+  font-size: 20px;
+  font-weight: 900;
+  color: white;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  margin: 0;
+}
+
+.bp-nav {
+  background: white;
+  border-bottom: 1px solid var(--bp-border);
+  padding: 8px 12px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.bp-nav-container {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+}
+
+.bp-nav-item {
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  background: white;
+  border: 1px solid var(--bp-border);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.bp-nav-item:hover {
+  background: var(--bp-primary);
+  color: white;
+}
+
+.bp-nav-item.active {
+  background: var(--bp-bg);
+  color: white;
+}
+
+.bp-main {
+  padding: 16px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.bp-store-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.bp-book-card {
+  border: 1px solid var(--bp-border);
+  border-radius: 16px;
+  overflow: hidden;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.bp-book-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--bp-shadow);
+}
+
+.bp-book-cover {
+  width: 100%;
+  height: 180px;
+  object-fit: contain;
+  padding: 8px;
+}
+
+.bp-book-info {
+  padding: 8px 12px;
+}
+
+.bp-book-title {
+  font-size: 12px;
+  font-weight: 700;
+  margin: 0 0 4px;
+  color: var(--bp-text);
+}
+
+.bp-book-author {
+  font-size: 10px;
+  color: var(--bp-text-muted);
+  margin-bottom: 8px;
+}
+
+.bp-book-price {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--bp-primary);
+}
+
+.bp-footer {
+  background: var(--bp-bg);
+  color: #94a3b8;
+  padding: 24px 16px;
+  margin-top: 32px;
+  font-size: 12px;
+}
+
+.bp-footer-bottom {
+  border-top: 1px solid var(--bp-border);
+  margin-top: 16px;
+  padding-top: 12px;
+  text-align: center;
+  color: #64748b;
+  font-size: 11px;
+}

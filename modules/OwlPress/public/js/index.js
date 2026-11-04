@@ -1,0 +1,80 @@
+/**
+ * OwlPress Storefront JavaScript
+ * Multi-tenant storefront interactivity
+ */
+
+(function() {
+    'use strict';
+
+    window.OwlPress = window.OwlPress || {
+        init: function(config) {
+            this.config = config || {};
+            this.initTabs();
+            this.initActions();
+        },
+
+        initTabs: function() {
+            var tabs = document.querySelectorAll('[data-bp-tab]');
+            tabs.forEach(function(tab) {
+                tab.addEventListener('click', function(e) {
+                    var tabName = tab.getAttribute('data-bp-tab');
+                    window.OwlPress.switchTab(tabName);
+                });
+            });
+        },
+
+        switchTab: function(tabName) {
+            var pages = document.querySelectorAll('[data-bp-page]');
+            pages.forEach(function(page) {
+                page.style.display = 'none';
+            });
+
+            var target = document.querySelector('[data-bp-page="' + tabName + '"]');
+            if (target) {
+                target.style.display = 'block';
+            }
+
+            history.pushState({}, '', '/owlpress/' + (this.config.subsiteId || '') + '/' + tabName);
+        },
+
+        initActions: function() {
+            var buyButtons = document.querySelectorAll('[data-bp-buy]');
+            buyButtons.forEach(function(btn) {
+                btn.addEventListener('click', function(e) {
+                    var bookId = btn.getAttribute('data-bp-buy');
+                    window.OwlPress.handleBuy(bookId);
+                });
+            });
+        },
+
+        handleBuy: function(bookId) {
+            console.log('Buy book:', bookId);
+            if (this.config.onBuy) {
+                this.config.onBuy(bookId);
+            }
+        },
+
+        copyDomain: function(domain) {
+            navigator.clipboard.writeText(domain);
+            var btn = document.querySelector('[data-bp-copy-btn]');
+            if (btn) {
+                btn.textContent = '✓ Copied';
+                setTimeout(function() {
+                    btn.textContent = 'Copy';
+                }, 2000);
+            }
+        }
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function() {
+            if (window.bookPressConfig) {
+                window.OwlPress.init(window.bookPressConfig);
+            }
+        });
+    } else {
+        if (window.bookPressConfig) {
+            window.OwlPress.init(window.bookPressConfig);
+        }
+    }
+})();

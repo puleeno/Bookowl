@@ -1,24 +1,17 @@
 {
   "name": "owlpress",
   "version": "1.0.0",
-  "description": "OwlPress — single-instance distribution platform owned by root only (1 OwlPress duy nhất, chỉ root role thao tác).",
+  "description": "OwlPress — single-instance distribution platform owned by root only.",
   "type": "feature",
   "priority": 21,
   "enabled": true,
   "namespace": "PrestoWorld\\Modules\\OwlPress",
   "entry": "Module.php",
-  "requires": {
-    "php": ">=8.1"
-  },
-  "dependencies": {
-    "bookpress": "^1.0.0",
-    "context-builder": "^1.0.0"
-  },
-  "provides": ["owlpress.distribution", "owlpress.theme", "owlpress.layout"],
+  "requires": {"php": ">=8.1"},
+  "dependencies": {"book-catalog": "^1.0.0", "ecommerce": "^1.0.0", "context-builder": "^1.0.0", "headless-cms": "^1.0.0", "nhanh-data-connector": "^1.0.0", "warehouse-pricing": "^1.0.0"},
+  "provides": ["owlpress.storage", "owlpress.headless", "owlpress.routing"],
   "providers": ["PrestoWorld\\Modules\\OwlPress\\Module"],
-  "autoload": {
-    "psr-4": {
-      "PrestoWorld\\Modules\\OwlPress\\": "."
-    }
-  }
+  "route_prefix": "/owlpress",
+  "headless": {"providers": {"owlpress": "PrestoWorld\\Modules\\OwlPress\\Headless\\OwlPressProvider"}},
+  "autoload": {"psr-4": {"PrestoWorld\\Modules\\OwlPress\\": "."}}
 }

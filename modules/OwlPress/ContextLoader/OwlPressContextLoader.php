@@ -4,138 +4,408 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\OwlPress\ContextLoader;
 
+use PrestoWorld\Core\AssetManager;
+use PrestoWorld\Gutenberg\Gutenberg;
+use PrestoWorld\Gutenberg\Kernel\Kernel;
+use Witals\Framework\Contracts\Container;
+use PrestoWorld\Modules\OwlPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\ContextBuilder\BlockRegistry;
 use PrestoWorld\Modules\ContextBuilder\ContextLoader as BaseContextLoader;
 use PrestoWorld\Modules\ContextBuilder\ContextType;
 
 /**
- * OwlPressContextLoader — renders the single OwlPress distribution page using
- * the gutenberg-core context loader architecture (shared with BookPress).
+ * OwlPressContextLoader — renders OwlPress sub-site pages using the
+ * gutenberg-core context loader architecture.
  *
- * SINGLE-INSTANCE: Chỉ có duy nhất 1 OwlPress cho toàn hệ thống, thuộc sở
- * hữu của `root`. Không có khái niệm subsite/multi-tenant như BookPress.
+ * MULTI-TENANCY: 1 store owner có nhiều OwlPress subsites. Mỗi subsite
+ * (được định danh bởi $subsiteId) thuộc về 1 store owner và có theme
+ * WordPress riêng, layout riêng (STORAGE → THEME → fallback).
  *
  * Layout được load/save qua flat file .html (STORAGE → THEME → fallback),
  * render đi qua BlockRenderer/BlockParser của vendor/prestoworld/gutenberg-core.
  *
- * Chỉ cho phép `root` role thao tác (edit/save layout, chọn theme).
+ * Mỗi subsite có thể chọn theme WordPress riêng (qua ThemeRepository),
+ * theme directory được set động qua setThemeDir() trước khi render.
  */
 final class OwlPressContextLoader
 {
     public function __construct(
         private BlockRegistry $registry,
         private BaseContextLoader $baseLoader,
-        private ContextType $owlPressContextType,
+        private ContextType $bookPressContextType,
+        private ?ThemeRepositoryInterface $themeRepository = null,
+        private ?Kernel $kernel = null,
+        private ?Container $container = null,
     ) {}
 
     /**
-     * Render the single OwlPress page with theme/layout from storage.
+     * Render a OwlPress sub-site page with theme/layout from storage.
      *
-     * @param string $pageType Context page type (home, catalog, about, distribution)
+     * Resolve order: storage/user-edited layout → theme default → fallback canvas.
+     * Render engine: gutenberg-core BlockRenderer + BlockParser.
+     *
+     * @param string $subsiteId OwlPress subsite id (định danh 1 subsite của 1 store owner)
+     * @param string $pageType Context page type (home, catalog, vouchers, about)
      * @param array<string, mixed> $data
      * @return string
      */
-    public function renderPage(string $pageType, array $data = []): string
+    public function renderSubsite(string $subsiteId, string $pageType, array $data = []): string
     {
-        $themeDir = getenv('PW_THEME_DIR');
-        if (!is_string($themeDir) || $themeDir === '' || !is_dir($themeDir)) {
-            $themeDir = dirname(__DIR__, 3) . '/content/themes/' . ($data['theme'] ?? 'amber');
-        }
+        $themeDir = $this->resolveThemeDir($subsiteId);
 
-        // Switch theme dir cho OwlPress site duy nhất này.
+        // Switch theme dir cho subsite này (per-subsite theme).
         $this->baseLoader->setThemeDir($themeDir);
 
-        $theme = isset($data['theme']) && is_string($data['theme']) ? $data['theme'] : 'timeless';
-        $contextTypeName = 'owlpress_' . $pageType;
+        // Re-key the gutenberg kernel's TemplateRepository/PatternRegistry to
+        // the same theme dir. The kernel is a singleton booted once with a
+        // fixed themeDir, so without this the kernel's sources stay pointed at
+        // the boot-time theme and template-part/pattern blocks resolve to
+        // nothing (the observed blank page).
+        if ($this->kernel !== null) {
+            $this->kernel->setThemeDir($themeDir);
+        }
 
-        $contextType = new ContextType(
-            $contextTypeName,
-            'OwlPress ' . ucfirst($pageType),
-            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
-        );
+        $theme = isset($data['theme']) && is_string($data['theme']) ? $data['theme'] : 'amber';
+        $contextType = $this->contextType($subsiteId, $pageType);
 
+        // 1. Try storage/user-edited layout first, then theme default.
         $layout = $this->baseLoader->loadLayout($contextType);
 
         if ($layout !== []) {
-            return $this->baseLoader->render($contextType, array_merge($data, [
+            $html = $this->baseLoader->render($contextType, array_merge($data, [
                 'theme' => $theme,
                 'regions' => $layout,
             ]));
+        } else {
+            // 2. Fallback: render template file via gutenberg-core.
+            $templatePath = $this->resolveTemplatePath($pageType, $themeDir);
+            if ($templatePath !== null) {
+                $html = $this->baseLoader->renderTemplate($templatePath, array_merge($data, [
+                    'theme' => $theme,
+                ]));
+
+                // renderTemplate() returns the raw block HTML — wrap it in the
+                // theme's template-canvas.php shell (html/head/body) so the
+                // output is a complete document like branches 1 and 3.
+                $html = $this->wrapWithCanvas($html, $subsiteId, $pageType, $data);
+            } else {
+                // 3. Final fallback: legacy canvas include.
+                $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
+                ob_start();
+                $BP_HEAD_CSS = $this->collectHeadCss();
+                $BP_ADMIN_BAR = $this->renderAdminBar($subsiteId, $pageType);
+                include $canvasPath;
+                $html = (string) ob_get_clean();
+            }
         }
 
-        $templatePath = $this->resolveTemplatePath($pageType, $themeDir);
-        if ($templatePath !== null) {
-            return $this->baseLoader->renderTemplate($templatePath, array_merge($data, [
-                'theme' => $theme,
-            ]));
-        }
-
-        $canvasPath = $this->resolveCanvasPath($themeDir);
-        ob_start();
-        include $canvasPath;
-        $html = (string) ob_get_clean();
-
+        // Always substitute {{ VAR }} placeholders and apply theme styles.
+        $html = $this->substitutePlaceholders($html, $data);
         $this->applyThemeStyles($html, $theme);
 
         return $html;
     }
 
-    /**
-     * Save layout (layout.html) cho OwlPress page type vào STORAGE.
-     * Chỉ gọi được khi user có role `root`.
-     *
-     * @param array<string, array<array<string, mixed>>> $layout
-     */
-    public function saveLayout(string $pageType, array $layout): bool
+    private function substitutePlaceholders(string $html, array $data): string
     {
-        $contextType = new ContextType(
-            'owlpress_' . $pageType,
-            'OwlPress ' . ucfirst($pageType),
-            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
-        );
+        $replacements = [];
 
-        return $this->baseLoader->saveLayout($contextType, $layout);
-    }
-
-    /**
-     * Load layout (layout.html) cho OwlPress page type.
-     *
-     * @return array<string, array<array<string, mixed>>>
-     */
-    public function getLayout(string $pageType): array
-    {
-        $contextType = new ContextType(
-            'owlpress_' . $pageType,
-            'OwlPress ' . ucfirst($pageType),
-            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
-        );
-
-        return $this->baseLoader->loadLayout($contextType);
-    }
-
-    /**
-     * Kiểm tra xem current user có phải `root` không (chỉ root được thao tác OwlPress).
-     */
-    public static function isRoot(): bool
-    {
-        if (!function_exists('wp_get_current_user')) {
-            return false;
+        foreach ($data as $key => $value) {
+            if (is_string($value) || is_int($value) || is_float($value)) {
+                $replacements['{{ ' . $key . ' }}'] = (string) $value;
+            } elseif (is_array($value)) {
+                foreach ($value as $subKey => $subValue) {
+                    if (is_string($subValue) || is_int($subValue) || is_float($subValue)) {
+                        $replacements['{{ ' . $key . '.' . $subKey . ' }}'] = (string) $subValue;
+                    }
+                }
+            }
         }
 
-        $user = wp_get_current_user();
-        if ($user->ID === 0) {
-            return false;
+        // Add common convenience aliases
+        $replacements['{{ STORE_NAME }}'] = (string) ($data['store_name'] ?? '');
+        $replacements['{{ STORE_SLOGAN }}'] = (string) ($data['store_slogan'] ?? '');
+        $replacements['{{ STORE_DOMAIN }}'] = (string) ($data['store_domain'] ?? '');
+        $replacements['{{ STORE_BANNER }}'] = (string) ($data['store_banner'] ?? '');
+        $replacements['{{ STORE_LOGO }}'] = (string) ($data['store_logo'] ?? '');
+        $replacements['{{ PAGE_TITLE }}'] = (string) ($data['page_type'] ?? 'home');
+        $replacements['{{ SSL_BADGE }}'] = '';
+
+        foreach ($replacements as $placeholder => $replacement) {
+            $html = str_replace($placeholder, $replacement, $html);
         }
 
-        return in_array('root', (array) $user->roles, true) || (string) ($user->user_login ?? '') === 'root';
+        // Remove any remaining unreplaced {{ VAR }} placeholders
+        $html = preg_replace('/\{\{[^}]+\}\}/', '', $html);
+
+        return $html;
     }
 
+    /**
+     * Resolve layout path for a specific sub-site and page type.
+     * Priority: storage/user-edited → theme default → fallback.
+     *
+     * @return string|null
+     */
+    public function resolveSubsiteLayout(string $subsiteId, string $pageType): ?string
+    {
+        $themeDir = $this->resolveThemeDir($subsiteId);
+
+        $storagePath = $this->baseLoader->getStorageDir() . '/owlpress_' . $subsiteId . '_' . $pageType . '/layout.html';
+        if (is_file($storagePath)) {
+            return $storagePath;
+        }
+
+        $themePath = $themeDir . '/templates/owlpress_' . $pageType . '/layout.html';
+        if (is_file($themePath)) {
+            return $themePath;
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolve canvas template for a sub-site.
+     *
+     * @return string
+     */
+    public function resolveSubsiteCanvas(string $subsiteId): string
+    {
+        $themeDir = $this->resolveThemeDir($subsiteId);
+
+        $paths = [
+            $themeDir . '/templates/owlpress/template-canvas.php',
+            $themeDir . '/templates/template-canvas.php',
+            __DIR__ . '/../Views/Routes/template-canvas.php',
+        ];
+
+        foreach ($paths as $path) {
+            if ($path !== null && is_file($path)) {
+                return $path;
+            }
+        }
+
+        return __DIR__ . '/../Views/Routes/template-canvas.php';
+    }
+
+    /**
+     * Wrap rendered block HTML in the sub-site's template-canvas.php shell.
+     *
+     * template-canvas.php is the WordPress-style HTML wrapper
+     * (<!DOCTYPE html><html><head><body>...) and expects the page content
+     * exposed as $BP_CONTENT (or $regions['content'] / $data['content']).
+     * renderTemplate() returns only the inner block markup, so branch 2 of
+     * renderSubsite() must wrap it explicitly — branches 1 and 3 already
+     * include the canvas themselves.
+     */
+    private function wrapWithCanvas(string $html, string $subsiteId, string $pageType, array $data): string
+    {
+        $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
+
+        if ($canvasPath === null || !is_file($canvasPath)) {
+            return $html;
+        }
+
+        ob_start();
+        $BP_CONTENT = $html;
+        $BP_HEAD_CSS = $this->collectHeadCss();
+        $BP_ADMIN_BAR = $this->renderAdminBar($subsiteId, $pageType);
+        /** @psalm-suppress MixedArgument */
+        include $canvasPath;
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * Collect the theme's compiled CSS (theme.json + base styles + queued
+     * wp_enqueue_style assets) for inclusion in the canvas <head>.
+     *
+     * The kernel's themeCss() is keyed to its themeDir, so it must be read
+     * AFTER the per-subsite re-key in renderSubsite() — which is why this is
+     * called from the canvas include, not eagerly at the top of renderSubsite().
+     */
+    private function collectHeadCss(): string
+    {
+        $css = '';
+
+        $kernel = Gutenberg::kernel();
+        if ($kernel !== null) {
+            $css .= '<style id="gutenberg-theme-css">' . "\n"
+                . $kernel->themeCss() . "\n</style>\n";
+        }
+
+        foreach (AssetManager::queuedStyles() as $handle => $asset) {
+            $src = (string) ($asset['src'] ?? '');
+            $inline = $asset['inline'] ?? null;
+
+            if (is_string($inline) && $inline !== '') {
+                $css .= '<style id="' . htmlspecialchars($handle, ENT_QUOTES) . '-inline-css">' . "\n"
+                    . $inline . "\n</style>\n";
+                continue;
+            }
+
+            if ($src !== '') {
+                $css .= '<link rel="stylesheet" id="'
+                    . htmlspecialchars($handle, ENT_QUOTES)
+                    . '-css" href="' . htmlspecialchars($src, ENT_QUOTES) . '" />\n';
+            }
+        }
+
+        return $css;
+    }
+
+    /**
+     * Front-end admin bar (logged-in users) injected into the canvas <body>,
+     * mirroring ContentRenderer::injectAdminBar() which runs on the PageService
+     * path. OwlPress subsite routes bypass PageService entirely, so the bar
+     * must be rendered here to be visible on /owlpress/<site>/ pages.
+     */
+    /**
+     * Build the admin-bar "Context Builder" href for a OwlPress page.
+     *
+     * The SiteEditorController resolves its context type from the URL path
+     * (/owlpress/<siteId>/site-editor/<contextType>), so the bar item must
+     * carry the current page type as the target context — editing the home
+     * page must open the home context, not the global default.
+     *
+     * The href is built bare (/owlpress/<siteId>/site-editor/<pageType>) to
+     * match the other bar items (/, /post-new) and the router's own
+     * /owlpress/{siteId}/site-editor route; LocaleMiddleware re-applies the
+     * locale on the next request from the cookie / Accept-Language.
+     */
+    private function buildEditorHref(string $subsiteId, string $pageType): string
+    {
+        $siteId = trim($subsiteId);
+        $pageType = trim($pageType);
+
+        if ($siteId === '') {
+            return '/site-editor';
+        }
+
+        return '/owlpress/' . $siteId . '/site-editor/' . ($pageType !== '' ? $pageType : 'home');
+    }
+
+    private function renderAdminBar(string $subsiteId, string $pageType): string
+    {
+        if ($this->container === null) {
+            return '';
+        }
+
+        $rendererClass = \PrestoWorld\Admin\AdminBar\AdminBarRenderer::class;
+        if (!class_exists($rendererClass)) {
+            return '';
+        }
+
+        $user = $this->currentAdminBarUser();
+        if ($user === null) {
+            return '';
+        }
+
+        $contextClass = \PrestoWorld\Contracts\Admin\AdminBar\AdminBarContext::class;
+        if (!$this->container->has($contextClass)) {
+            return '';
+        }
+
+        $renderer = new $rendererClass(
+            $this->container->make($contextClass),
+        );
+
+        // On a OwlPress subsite page the "Context Builder" item must point at
+        // /owlpress/<siteId>/site-editor/<pageType> so editing targets the
+        // current page's context (not the global site editor). Build the href
+        // directly — the loader knows the site id and page type, and the URL
+        // must carry the app's locale prefix (/en/..., /vi/...) and any query
+        // string, which parsing $_SERVER['REQUEST_URI'] alone cannot do.
+        $contextBuilderHref = $this->buildEditorHref($subsiteId, $pageType);
+
+        $bar = $renderer->render(
+            $user,
+            null,
+            null,
+            $contextBuilderHref,
+        );
+
+        return '<style>body{padding-top:32px}</style>'
+            . '<style id="presto-admin-bar-css">'
+            . '#presto-adminbar{position:fixed;top:0;left:0;right:0;height:32px;z-index:99999;background:#1d2327;color:#f0f0f1;font:13px/32px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.2)}'
+            . '#presto-adminbar .presto-admin-bar-inner{display:flex;justify-content:space-between;align-items:center;height:32px;padding:0 12px}'
+            . '#presto-adminbar ul{display:flex;align-items:center;gap:2px;margin:0;padding:0;list-style:none}'
+            . '#presto-adminbar .presto-admin-bar-item{display:flex}'
+            . '#presto-adminbar .presto-admin-bar-link{display:flex;align-items:center;gap:6px;color:#f0f0f1;text-decoration:none;padding:0 10px;height:32px;border-radius:0;white-space:nowrap}'
+            . '#presto-adminbar .presto-admin-bar-link:hover{background:#2c3338;color:#72aee6}'
+            . '#presto-adminbar .presto-admin-bar-username{opacity:.9}'
+            . '#presto-adminbar .presto-admin-bar-avatar{width:20px;height:20px;border-radius:50%}'
+            . '</style>'
+            . $bar;
+    }
+
+    /**
+     * Current admin-bar user from the auth token cookie ('token') + TokenStorage.
+     */
+    private function currentAdminBarUser(): ?array
+    {
+        $tokenId = $_COOKIE['token'] ?? null;
+        if (!is_string($tokenId) || $tokenId === '') {
+            return null;
+        }
+
+        $storageClass = \Witals\Framework\Contracts\Auth\TokenStorageInterface::class;
+        if ($this->container === null || !$this->container->has($storageClass)) {
+            return null;
+        }
+
+        $token = $this->container->make($storageClass)->load($tokenId);
+        if ($token === null) {
+            return null;
+        }
+
+        $payload = $token->getPayload();
+
+        return [
+            'name' => $payload['name'] ?? ($payload['email'] ?? 'Admin'),
+        ];
+    }
+
+    /**
+     * Resolve theme directory for a sub-site.
+     * Reads theme from ThemeRepository (subsite's selected WordPress theme)
+     * or falls back to PW_THEME_DIR env / content/themes/owlpress.
+     */
+    public function resolveThemeDir(string $subsiteId): string
+    {
+        $envThemeDir = getenv('PW_THEME_DIR');
+        if ($envThemeDir && is_dir($envThemeDir)) {
+            return $envThemeDir;
+        }
+
+        if ($this->themeRepository !== null) {
+            // Try to find subsite's theme from repository.
+            // subsiteId is used as store_id lookup.
+            $theme = $this->themeRepository->findByStore('', $subsiteId);
+            if ($theme !== null && isset($theme['slug']) && $theme['slug'] !== '') {
+                $candidate = dirname(__DIR__, 3) . '/content/themes/' . $theme['slug'];
+                if (is_dir($candidate)) {
+                    return $candidate;
+                }
+            }
+        }
+
+        $basePath = dirname(__DIR__, 3);
+
+        return $basePath . '/content/themes/timeless';
+    }
+
+    /**
+     * Resolve template file path for a page type within a theme.
+     */
     protected function resolveTemplatePath(string $pageType, string $themeDir): ?string
     {
         $candidates = [
             $themeDir . '/templates/owlpress_' . $pageType . '/render.php',
             $themeDir . '/templates/owlpress/' . $pageType . '.html',
             $themeDir . '/templates/owlpress_' . $pageType . '.html',
+            $themeDir . '/templates/' . $pageType . '.html',
+            $themeDir . '/templates/index.html',
         ];
 
         foreach ($candidates as $path) {
@@ -147,26 +417,97 @@ final class OwlPressContextLoader
         return null;
     }
 
-    protected function resolveCanvasPath(string $themeDir): string
+    /**
+     * Save layout (layout.html) for a sub-site page type to STORAGE.
+     * Used by gutenberg editor full-site-edit.
+     *
+     * @param array<string, array<array<string, mixed>>>|mixed $layout
+     */
+    /**
+     * Build a subsite-scoped ContextType so each sub-site keeps its own
+     * layout in storage ({subsiteId}/{pageType}/layout.html) instead of a
+     * single global path shared by every sub-site.
+     */
+    private function contextType(string $subsiteId, string $pageType): ContextType
     {
-        $paths = [
-            $themeDir . '/templates/owlpress/template-canvas.php',
-            $themeDir . '/templates/template-canvas.php',
-            __DIR__ . '/../Views/Routes/template-canvas.php',
-        ];
+        $name = 'owlpress_' . ($subsiteId !== '' ? $subsiteId . '_' : '') . $pageType;
 
-        foreach ($paths as $path) {
-            if (is_file($path)) {
-                return $path;
+        return new ContextType(
+            $name,
+            'OwlPress ' . ucfirst($pageType),
+            ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+        );
+    }
+
+    public function saveLayout(string $subsiteId, string $pageType, $layout): bool
+    {
+        if (is_string($layout)) {
+            // Gutenberg HTML block markup — wrap as content region
+            $layout = ['content' => $layout];
+        }
+
+        if (is_array($layout) && array_key_exists('content') && is_string($layout['content']) && (str_contains($layout['content'], '<!-- wp:') || str_contains($layout['content'], '<div') || str_contains($layout['content'], '<p'))) {
+            // If content is a raw HTML string of blocks, store as-is in content region
+            // Base loader expects array of block configs; but keep flexible
+        }
+
+        if (!is_array($layout)) {
+            return false;
+        }
+
+        // Ensure regions are arrays where expected
+        $normalized = $layout;
+        foreach ($normalized as $region => $value) {
+            if (is_string($value)) {
+                // Convert HTML string to a single block entry if it contains block markup
+                if (str_contains($value, '<!-- wp:')) {
+                    $normalized[$region] = [
+                        [
+                            'type' => 'core/html',
+                            'attributes' => [],
+                            'content' => $value,
+                        ],
+                    ];
+                } elseif ($value !== '') {
+                    $normalized[$region] = [
+                        [
+                            'type' => 'core/html',
+                            'attributes' => [],
+                            'content' => $value,
+                        ],
+                    ];
+                } else {
+                    $normalized[$region] = [];
+                }
             }
         }
 
-        return __DIR__ . '/../Views/Routes/template-canvas.php';
+        return $this->baseLoader->saveLayout($this->contextType($subsiteId, $pageType), $normalized);
+    }
+
+    /**
+     * Load layout (layout.html) for a sub-site page type.
+     * Used by gutenberg editor full-site-edit.
+     *
+     * @return array<string, array<array<string, mixed>>>
+     */
+    public function getLayout(string $subsiteId, string $pageType): array
+    {
+        $themeDir = $this->resolveThemeDir($subsiteId);
+        $this->baseLoader->setThemeDir($themeDir);
+
+        return $this->baseLoader->loadLayout($this->contextType($subsiteId, $pageType));
+    }
+
+    public function resolveThemeDirForSubsite(string $subsiteId): string
+    {
+        return $this->resolveThemeDir($subsiteId);
     }
 
     private function applyThemeStyles(string &$html, string $theme): void
     {
         $themeClasses = [
+            'timeless' => 'theme-timeless',
             'amber' => 'theme-amber',
             'blue' => 'theme-blue',
             'emerald' => 'theme-emerald',
