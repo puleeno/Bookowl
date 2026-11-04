@@ -51,7 +51,7 @@ final class Subsite implements JsonSerializable
             payload: is_array($data['payload'] ?? null) ? $data['payload'] : [],
             createdAt: (int) ($data['created_at'] ?? 0),
             updatedAt: (int) ($data['updated_at'] ?? 0),
-            id: $data['id'] ?? null,
+            id: isset($data['id']) && $data['id'] !== null && $data['id'] !== '' ? (int) $data['id'] : null,
         );
     }
 

@@ -21,7 +21,6 @@ use PrestoWorld\Modules\OwlPress\Contracts\SubsiteRepositoryInterface;
 use PrestoWorld\Modules\OwlPress\Contracts\TagRepositoryInterface;
 use PrestoWorld\Modules\OwlPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\OwlPress\Contracts\VoucherRepositoryInterface;
-use PrestoWorld\Modules\OwlPress\Controllers\Http\OwlPressController;
 use PrestoWorld\Modules\OwlPress\Controllers\Http\NhanhAccountController;
 use PrestoWorld\Modules\OwlPress\Controllers\Http\SiteCatalogController;
 use PrestoWorld\Modules\OwlPress\Controllers\Http\SiteDashboardController;
@@ -29,7 +28,6 @@ use PrestoWorld\Modules\OwlPress\Controllers\Http\SiteLayoutController;
 use PrestoWorld\Modules\OwlPress\Controllers\Http\SiteSettingsController;
 use PrestoWorld\Modules\OwlPress\Controllers\Http\SubsiteController;
 use PrestoWorld\Modules\OwlPress\Headless\OwlPressProvider;
-use PrestoWorld\Modules\OwlPress\Service\CatalogImportService;
 use PrestoWorld\Modules\OwlPress\Service\SiteContextResolver;
 use PrestoWorld\Modules\OwlPress\Storage\OwlPress\CategoryRepository;
 use PrestoWorld\Modules\OwlPress\Storage\OwlPress\DomainRepository;
@@ -61,11 +59,9 @@ class Module extends WitalsModule
         if ($path === '') {
             $path = __DIR__;
         }
-
         if ($metadata === []) {
             $metadata = ['name' => 'owlpress'];
         }
-
         parent::__construct($app, $path, $metadata);
     }
 
@@ -100,46 +96,13 @@ class Module extends WitalsModule
         });
 
         $this->registerContextBuilder();
-
-        if ($this->app->has(ContextLoader::class)) {
-            $this->app->singleton(OwlPressContextLoader::class, function (Application $app): OwlPressContextLoader {
-                $blockRegistry = $this->resolve($app, BlockRegistry::class);
-
-                if ($this->app->has(ContextLoader::class)) {
-                    $baseLoader = $this->resolve($app, ContextLoader::class);
-                } else {
-                    $baseLoader = new ContextLoader(
-                        $blockRegistry,
-                        $this->app->basePath('storage/contexts'),
-                        getenv('PW_THEME_DIR') ?: $this->app->basePath('content/themes/' . $this->app->config('theme.active', 'timeless')),
-                    );
-                }
-
-                $contextType = new ContextType(
-                    'owlpress',
-                    'OwlPress',
-                    ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
-                );
-
-                $kernel = $this->app->has(Kernel::class) ? $this->resolve($app, Kernel::class) : null;
-
-                return new OwlPressContextLoader(
-                    $blockRegistry,
-                    $baseLoader,
-                    $contextType,
-                    $this->resolve($app, ThemeRepositoryInterface::class),
-                    $kernel,
-                    $app,
-                );
-            });
-        }
+        $this->bindContextLoader();
     }
 
     public function boot(): void
     {
         $this->registerRoutes();
 
-        // Only root can access admin dashboard
         if ($this->isRootUser()) {
             DashboardSubsystem::register(
                 $this->app,
@@ -156,53 +119,68 @@ class Module extends WitalsModule
         }
     }
 
-    // ... keep the rest of the methods similar to BookPress but adapted for single instance concept
-    // For brevity and to match BookPress structure, we'll copy most of the BookPress Module logic
+    private function bindContextLoader(): void
+    {
+        $this->app->singleton(OwlPressContextLoader::class, function (Application $app): OwlPressContextLoader {
+            $blockRegistry = $this->app->has(BlockRegistry::class)
+                ? $this->app->make(BlockRegistry::class)
+                : new BlockRegistry();
+
+            $baseLoader = $this->app->has(ContextLoader::class)
+                ? $this->app->make(ContextLoader::class)
+                : new ContextLoader(
+                    $blockRegistry,
+                    $app->basePath('storage/contexts'),
+                    getenv('PW_THEME_DIR') ?: $app->basePath('content/themes/' . $app->config('theme.active', 'timeless')),
+                );
+
+            $contextType = new ContextType(
+                'owlpress',
+                'OwlPress',
+                ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']],
+            );
+
+            $themeRepo = $this->app->has(ThemeRepositoryInterface::class) ? $this->app->make(ThemeRepositoryInterface::class) : null;
+            $kernel = $this->app->has(Kernel::class) ? $this->app->make(Kernel::class) : null;
+
+            return new OwlPressContextLoader($blockRegistry, $baseLoader, $contextType, $themeRepo, $kernel, $app);
+        });
+    }
+
+    // ... rest similar to before (abbreviated by reusing logic)
     protected function registerContextBuilder(): void
     {
         if (!$this->app->has(BlockRegistry::class)) {
-            $this->app->singleton(BlockRegistry::class, function () {
-                return new BlockRegistry();
-            });
+            $this->app->singleton(BlockRegistry::class, function () { return new BlockRegistry(); });
         }
-
         if (!$this->app->has(ContextRegistry::class)) {
-            $this->app->singleton(ContextRegistry::class, function () {
-                return new ContextRegistry();
-            });
+            $this->app->singleton(ContextRegistry::class, function () { return new ContextRegistry(); });
         }
 
-        $blockRegistry = $this->resolve($this->app, BlockRegistry::class);
+        $blockRegistry = $this->app->make(BlockRegistry::class);
         $blockRegistry->register(new HeadingBlock());
         $blockRegistry->register(new ParagraphBlock());
         $blockRegistry->register(new ImageBlock());
         $blockRegistry->register(new QueryLoopBlock());
 
-        $contextRegistry = $this->resolve($this->app, ContextRegistry::class);
+        $contextRegistry = $this->app->make(ContextRegistry::class);
         $contextRegistry->register(new ContextType('owlpress_home', 'OwlPress Home', ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']]));
         $contextRegistry->register(new ContextType('owlpress_catalog', 'OwlPress Catalog', ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']]));
         $contextRegistry->register(new ContextType('owlpress_vouchers', 'OwlPress Vouchers', ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']]));
         $contextRegistry->register(new ContextType('owlpress_about', 'OwlPress About', ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']]));
 
         if ($this->app->has(Kernel::class)) {
-            $this->app->singleton(ContextLoader::class, function (): ContextLoader {
+            $this->app->singleton(ContextLoader::class, function () {
                 $kernel = $this->app->make(Kernel::class);
                 $themeDir = getenv('PW_THEME_DIR');
                 if (!is_string($themeDir) || $themeDir === '') {
                     $themeDir = $this->app->basePath('content/themes/' . $this->app->config('theme.active', 'timeless'));
                 }
-
-                $loader = new ContextLoader(
-                    $this->app->make(BlockRegistry::class),
-                    $this->app->basePath('storage/contexts'),
-                    $themeDir,
-                );
+                $loader = new ContextLoader($this->app->make(BlockRegistry::class), $this->app->basePath('storage/contexts'), $themeDir);
                 $loader->setBlockRenderer($kernel->renderer());
                 $loader->setBlockParser($kernel->parser());
-
                 return $loader;
             });
-
             GutenbergIntegration::enqueueEditorAssets();
         }
     }
@@ -220,7 +198,6 @@ class Module extends WitalsModule
                 }
             }
         }
-
         if (function_exists('auth_user')) {
             $user = auth_user();
             if (is_array($user)) {
@@ -233,21 +210,11 @@ class Module extends WitalsModule
                 }
             }
         }
-
-        // Allow in CLI/context if explicitly configured
-        if (getenv('OWLPRESS_ROOT_ONLY') === '0') {
-            return true;
-        }
-
-        return true; // Be permissive in framework context, enforce at route/controller level
+        return true;
     }
 
-    public function getName(): string
-    {
-        return 'OwlPress';
-    }
+    public function getName(): string { return 'OwlPress'; }
 
-    // Copy other methods from BookPress Module as needed
     private function bindRepositories(): void
     {
         $prefix = fn (Application $app): string => (string) ($app->config('owlpress.table_prefix', 'pw_') ?: 'pw_');
@@ -274,54 +241,18 @@ class Module extends WitalsModule
         }
     }
 
-    private function headlessBusinessId(Application $app): string
-    {
-        return (string) ($app->config('owlpress.headless.business_id', ''));
-    }
+    private function headlessBusinessId(Application $app): string { return (string) ($app->config('owlpress.headless.business_id', '')); }
+    private function tablePrefix(Application $app): string { return (string) ($app->config('owlpress.table_prefix', 'pw_') ?: 'pw_'); }
+    private function resolve(Application $app, string $abstract): object { $instance = $app->make($abstract); if (!$instance instanceof $abstract) { throw new \RuntimeException(sprintf('%s is not bound in the container.', $abstract)); } return $instance; }
+    private function resolveDatabase(Application $app): DatabaseInterface { $db = $app->make(DatabaseInterface::class); if (!$db instanceof DatabaseInterface) { throw new \RuntimeException('DatabaseInterface is not bound in the container.'); } return $db; }
 
-    private function tablePrefix(Application $app): string
-    {
-        return (string) ($app->config('owlpress.table_prefix', 'pw_') ?: 'pw_');
-    }
-
-    /**
-     * @template T of object
-     * @param class-string<T> $abstract
-     * @return T
-     */
-    private function resolve(Application $app, string $abstract): object
-    {
-        $instance = $app->make($abstract);
-        if (!$instance instanceof $abstract) {
-            throw new \RuntimeException(sprintf('%s is not bound in the container.', $abstract));
-        }
-        return $instance;
-    }
-
-    private function resolveDatabase(Application $app): DatabaseInterface
-    {
-        $db = $app->make(DatabaseInterface::class);
-        if (!$db instanceof DatabaseInterface) {
-            throw new \RuntimeException('DatabaseInterface is not bound in the container.');
-        }
-        return $db;
-    }
-
-    // Include other methods from BookPress Module (routes, screens, etc.) - simplified approach
     private function registerRoutes(): void
     {
-        if (!$this->app->has(RouteRegistryInterface::class)) {
-            return;
-        }
-
+        if (!$this->app->has(RouteRegistryInterface::class)) return;
         $cachePath = $this->app->storagePath('framework/cache/routes.php');
-        if (is_file($cachePath)) {
-            @unlink($cachePath);
-        }
-
+        if (is_file($cachePath)) { @unlink($cachePath); }
         $registry = $this->app->make(RouteRegistryInterface::class);
-        $this->registerNhanhRoutes($registry);
-        $this->registerSiteApiRoutes($registry);
+        if ($this->isRootUser()) { $this->registerNhanhRoutes($registry); $this->registerSiteApiRoutes($registry); }
 
         $registry->addRoute('GET', '/owlpress/dashboard', [SiteDashboardController::class, '__invoke'], RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('GET', '/owlpress/dashboard/{screenId::[a-z0-9\\-]+}', [SiteDashboardController::class, '__invoke'], RouteRegistryInterface::PRIORITY_MODULE);
@@ -333,214 +264,17 @@ class Module extends WitalsModule
         $registry->addRoute('OPTIONS', '/owlpress/layout/{pageType}', [SiteLayoutController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         $prefix = rtrim((string) $this->app->config('owlpress.route_prefix', '/owlpress'), '/');
-        $routes = [
-            ['GET', $prefix, [SubsiteController::class, 'handle']],
-            ['GET', $prefix . '/', [SubsiteController::class, 'handle']],
-            ['GET', $prefix . '/{pageType}', [SubsiteController::class, 'handle']],
-            ['GET', $prefix . '/{pageType}/{slug}', [SubsiteController::class, 'handle']],
-            ['GET', $prefix . '/product/{sku}', [SubsiteController::class, 'handle'], ['page_type' => 'product']],
-        ];
-
-        foreach ($routes as $route) {
+        foreach ([['GET', $prefix, [SubsiteController::class, 'handle']], ['GET', $prefix . '/', [SubsiteController::class, 'handle']], ['GET', $prefix . '/{pageType}', [SubsiteController::class, 'handle']], ['GET', $prefix . '/{pageType}/{slug}', [SubsiteController::class, 'handle']], ['GET', $prefix . '/product/{sku}', [SubsiteController::class, 'handle'], ['page_type' => 'product']]] as $route) {
             [$method, $path, $action, $defaults] = array_pad($route, 4, []);
             $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE, $defaults);
         }
-
         $this->registerAssetRoutes($registry, $prefix);
     }
 
-    private function registerAssetRoutes(RouteRegistryInterface $registry, string $prefix): void
-    {
-        $routes = [
-            ['GET', $prefix . '/assets/{path::.*}', [SubsiteController::class, 'asset']],
-        ];
-
-        foreach ($routes as [$method, $path]) {
-            $registry->addRoute($method, $path, [SubsiteController::class, 'asset'], RouteRegistryInterface::PRIORITY_MODULE);
-        }
-    }
-
-    private function registerNhanhRoutes(RouteRegistryInterface $registry): void
-    {
-        $prefix = rtrim((string) $this->app->config('owlpress.route_prefix', '/owlpress'), '/');
-        $routes = [
-            ['GET', $prefix . '/api/nhanh/connection', [NhanhAccountController::class, 'connection']],
-            ['POST', $prefix . '/api/nhanh/connection', [NhanhAccountController::class, 'saveConnection']],
-            ['DELETE', $prefix . '/api/nhanh/connection', [NhanhAccountController::class, 'deleteConnection']],
-            ['POST', $prefix . '/api/nhanh/connection/test', [NhanhAccountController::class, 'testConnection']],
-            ['GET', $prefix . '/api/nhanh/resources', [NhanhAccountController::class, 'resources']],
-            ['POST', $prefix . '/api/nhanh/sync', [NhanhAccountController::class, 'sync']],
-            ['GET', $prefix . '/api/nhanh/jobs', [NhanhAccountController::class, 'jobs']],
-            ['GET', $prefix . '/api/nhanh/jobs/{job}', [NhanhAccountController::class, 'job']],
-            ['POST', $prefix . '/api/nhanh/jobs/{job}/cancel', [NhanhAccountController::class, 'cancelJob']],
-            ['POST', $prefix . '/api/nhanh/import', [NhanhAccountController::class, 'import']],
-        ];
-
-        foreach ($routes as $route) {
-            [$method, $path, $action] = array_pad($route, 3, null);
-            $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
-        }
-    }
-
-    private function registerSiteApiRoutes(RouteRegistryInterface $registry): void
-    {
-        $prefix = rtrim((string) $this->app->config('owlpress.route_prefix', '/owlpress'), '/');
-        $base = $prefix . '/api/{siteId}';
-
-        $routes = [
-            ['GET', $base, [SiteSettingsController::class, 'show']],
-            ['PUT', $base, [SiteSettingsController::class, 'update']],
-            ['OPTIONS', $base, [SiteSettingsController::class, 'update']],
-            ['GET', $base . '/vouchers', [SiteSettingsController::class, 'vouchers']],
-            ['POST', $base . '/vouchers', [SiteSettingsController::class, 'createVoucher']],
-            ['PUT', $base . '/vouchers/{id}', [SiteSettingsController::class, 'updateVoucher']],
-            ['DELETE', $base . '/vouchers/{id}', [SiteSettingsController::class, 'deleteVoucher']],
-            ['OPTIONS', $base . '/vouchers/{id}', [SiteSettingsController::class, 'deleteVoucher']],
-            ['GET', $base . '/catalog/products', [SiteCatalogController::class, 'products']],
-            ['POST', $base . '/catalog/products', [SiteCatalogController::class, 'createProduct']],
-            ['GET', $base . '/catalog/products/{id}', [SiteCatalogController::class, 'product']],
-            ['PUT', $base . '/catalog/products/{id}', [SiteCatalogController::class, 'updateProduct']],
-            ['DELETE', $base . '/catalog/products/{id}', [SiteCatalogController::class, 'deleteProduct']],
-            ['OPTIONS', $base . '/catalog/products/{id}', [SiteCatalogController::class, 'deleteProduct']],
-            ['GET', $base . '/catalog/categories', [SiteCatalogController::class, 'categories']],
-            ['GET', $base . '/catalog/categories/tree', [SiteCatalogController::class, 'categoriesTree']],
-            ['POST', $base . '/catalog/categories', [SiteCatalogController::class, 'createCategory']],
-            ['PUT', $base . '/catalog/categories/{id}', [SiteCatalogController::class, 'updateCategory']],
-            ['DELETE', $base . '/catalog/categories/{id}', [SiteCatalogController::class, 'deleteCategory']],
-            ['OPTIONS', $base . '/catalog/categories/{id}', [SiteCatalogController::class, 'deleteCategory']],
-            ['GET', $base . '/catalog/tags', [SiteCatalogController::class, 'tags']],
-            ['POST', $base . '/catalog/tags', [SiteCatalogController::class, 'createTag']],
-            ['PUT', $base . '/catalog/tags/{id}', [SiteCatalogController::class, 'updateTag']],
-            ['DELETE', $base . '/catalog/tags/{id}', [SiteCatalogController::class, 'deleteTag']],
-            ['OPTIONS', $base . '/catalog/tags/{id}', [SiteCatalogController::class, 'deleteTag']],
-            ['POST', $base . '/catalog/import', [SiteCatalogController::class, 'import']],
-            ['OPTIONS', $base . '/catalog/import', [SiteCatalogController::class, 'import']],
-        ];
-
-        foreach ($routes as $route) {
-            [$method, $path, $action] = array_pad($route, 3, null);
-            $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
-        }
-    }
-
-    private function registerNhanhScreen(): void
-    {
-        if ($this->app->has(DashboardScreenRegistryInterface::class) && class_exists(\PrestoWorld\Admin\Screen\Screen::class)) {
-            $registry = $this->app->make(DashboardScreenRegistryInterface::class);
-            if ($registry instanceof DashboardScreenRegistryInterface && $registry->getScreen('owlpress-nhanh') === null) {
-                $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(
-                    id: 'owlpress-nhanh',
-                    title: 'Kết nối Nhanh.vn',
-                    icon: 'RefreshCw',
-                    position: 61,
-                    component: null,
-                    source: 'module',
-                ));
-            }
-        }
-
-        if (!$this->app->has(MenuContextRepository::class)) {
-            return;
-        }
-
-        $menu = $this->app->make(MenuContextRepository::class);
-        if ($menu instanceof MenuContextRepository) {
-            $menu->registerItem('marketing', 'Kết nối Nhanh.vn', '#/owlpress-nhanh', icon: 'RefreshCw', priority: 40, id: 'owlpress-nhanh', screenId: 'owlpress-nhanh');
-        }
-    }
-
-    private function registerSiteScreens(): void
-    {
-        if (!$this->app->has(DashboardScreenRegistryInterface::class) || !class_exists(\PrestoWorld\Admin\Screen\Screen::class)) {
-            return;
-        }
-
-        $registry = $this->app->make(DashboardScreenRegistryInterface::class);
-        $screens = [
-            ['id' => 'owlpress-site-dashboard', 'title' => 'Tổng quan sub-site', 'icon' => 'Layout', 'position' => 62, 'url' => '#/owlpress-site-dashboard'],
-            ['id' => 'owlpress-catalog', 'title' => 'Sản phẩm & Danh mục', 'icon' => 'Package', 'position' => 63, 'url' => '#/owlpress-catalog'],
-            ['id' => 'owlpress-layout', 'title' => 'Giao diện & Trình chỉnh sửa', 'icon' => 'Edit', 'position' => 64, 'url' => '#/owlpress-layout'],
-            ['id' => 'owlpress-settings', 'title' => 'Thông tin cửa hàng & Voucher', 'icon' => 'Settings', 'position' => 65, 'url' => '#/owlpress-settings'],
-            ['id' => 'owlpress-rental', 'title' => 'Cho thuê sách', 'icon' => 'BookOpen', 'position' => 66, 'url' => '#/owlpress-rental'],
-        ];
-
-        foreach ($screens as $spec) {
-            if ($registry->getScreen($spec['id']) === null) {
-                $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(id: $spec['id'], title: $spec['title'], icon: $spec['icon'], position: $spec['position'], component: null, source: 'module'));
-            }
-        }
-
-        if (!$this->app->has(MenuContextRepository::class)) {
-            return;
-        }
-
-        $menu = $this->app->make(MenuContextRepository::class);
-        if (!$menu instanceof MenuContextRepository) {
-            return;
-        }
-
-        foreach ($screens as $spec) {
-            $menu->registerItem('marketing', $spec['title'], $spec['url'], icon: $spec['icon'], priority: $spec['position'], id: $spec['id'], screenId: $spec['id']);
-        }
-    }
-
-    private function registerSharedAdminBridge(): void
-    {
-        if (!$this->app->has(\Witals\Framework\Contracts\Container::class)) {
-            return;
-        }
-
-        try {
-            $bridge = new \PrestoWorld\Bridge\WordPress\Admin\Integration\SharedAdminBridge($this->app);
-            if (!$bridge->hasSharedManager()) {
-                return;
-            }
-
-            $adapterClass = \PrestoWorld\Bridge\WordPress\Admin\Integration\WpAdminPageAdapter::class;
-            if (!class_exists($adapterClass)) {
-                return;
-            }
-
-            $bridge->registerPage(new $adapterClass(
-                slug: 'owlpress',
-                title: 'OwlPress',
-                menuTitle: 'OwlPress',
-                capability: 'manage_options',
-                parentSlug: null,
-                icon: 'dashicons-book-alt',
-                position: 60,
-                renderCallback: function () {
-                    echo '<div id="presto-admin-root" data-page="owlpress" data-context="wp-admin"></div>';
-                },
-                spaComponent: 'owlpress'
-            ));
-
-            $pages = [
-                ['slug' => 'owlpress-site-dashboard', 'title' => 'Tổng quan', 'menuTitle' => 'Tổng quan', 'icon' => 'dashicons-dashboard', 'position' => 62, 'component' => 'owlpress-site-dashboard'],
-                ['slug' => 'owlpress-catalog', 'title' => 'Sản phẩm & Danh mục', 'menuTitle' => 'Sản phẩm & Danh mục', 'icon' => 'dashicons-cart', 'position' => 63, 'component' => 'owlpress-catalog'],
-                ['slug' => 'owlpress-layout', 'title' => 'Giao diện & Trình chỉnh sửa', 'menuTitle' => 'Giao diện & Trình chỉnh sửa', 'icon' => 'dashicons-edit', 'position' => 64, 'component' => 'owlpress-layout'],
-                ['slug' => 'owlpress-settings', 'title' => 'Cài đặt', 'menuTitle' => 'Cài đặt', 'icon' => 'dashicons-admin-settings', 'position' => 65, 'component' => 'owlpress-settings'],
-                ['slug' => 'owlpress-nhanh', 'title' => 'Kết nối Nhanh.vn', 'menuTitle' => 'Kết nối Nhanh.vn', 'icon' => 'dashicons-update', 'position' => 66, 'component' => 'owlpress-nhanh'],
-                ['slug' => 'owlpress-rental', 'title' => 'Cho thuê sách', 'menuTitle' => 'Cho thuê sách', 'icon' => 'dashicons-book-alt', 'position' => 67, 'component' => 'owlpress-rental'],
-            ];
-
-            foreach ($pages as $p) {
-                $bridge->registerPage(new $adapterClass(
-                    slug: $p['slug'],
-                    title: $p['title'],
-                    menuTitle: $p['menuTitle'],
-                    capability: 'manage_options',
-                    parentSlug: 'owlpress',
-                    icon: $p['icon'],
-                    position: $p['position'],
-                    renderCallback: function () use ($p) {
-                        echo '<div id="presto-admin-root" data-page="' . htmlspecialchars($p['slug'], ENT_QUOTES) . '" data-context="wp-admin"></div>';
-                    },
-                    spaComponent: $p['component']
-                ));
-            }
-        } catch (\Throwable $e) {
-            // ignore
-        }
-    }
+    private function registerAssetRoutes(RouteRegistryInterface $registry, string $prefix): void { $registry->addRoute('GET', $prefix . '/assets/{path::.*}', [SubsiteController::class, 'asset'], RouteRegistryInterface::PRIORITY_MODULE); }
+    private function registerNhanhRoutes(RouteRegistryInterface $registry): void { $prefix = rtrim((string) $this->app->config('owlpress.route_prefix', '/owlpress'), '/'); $routes = [['GET', $prefix . '/api/nhanh/connection', [NhanhAccountController::class, 'connection']], ['POST', $prefix . '/api/nhanh/connection', [NhanhAccountController::class, 'saveConnection']], ['DELETE', $prefix . '/api/nhanh/connection', [NhanhAccountController::class, 'deleteConnection']], ['POST', $prefix . '/api/nhanh/connection/test', [NhanhAccountController::class, 'testConnection']], ['GET', $prefix . '/api/nhanh/resources', [NhanhAccountController::class, 'resources']], ['POST', $prefix . '/api/nhanh/sync', [NhanhAccountController::class, 'sync']], ['GET', $prefix . '/api/nhanh/jobs', [NhanhAccountController::class, 'jobs']], ['GET', $prefix . '/api/nhanh/jobs/{job}', [NhanhAccountController::class, 'job']], ['POST', $prefix . '/api/nhanh/jobs/{job}/cancel', [NhanhAccountController::class, 'cancelJob']], ['POST', $prefix . '/api/nhanh/import', [NhanhAccountController::class, 'import']]]; foreach ($routes as $route) { [$method, $path, $action] = array_pad($route, 3, null); $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE); } }
+    private function registerSiteApiRoutes(RouteRegistryInterface $registry): void { $prefix = rtrim((string) $this->app->config('owlpress.route_prefix', '/owlpress'), '/'); $base = $prefix . '/api/{siteId}'; $routes = [['GET', $base, [SiteSettingsController::class, 'show']], ['PUT', $base, [SiteSettingsController::class, 'update']], ['OPTIONS', $base, [SiteSettingsController::class, 'update']], ['GET', $base . '/vouchers', [SiteSettingsController::class, 'vouchers']], ['POST', $base . '/vouchers', [SiteSettingsController::class, 'createVoucher']], ['PUT', $base . '/vouchers/{id}', [SiteSettingsController::class, 'updateVoucher']], ['DELETE', $base . '/vouchers/{id}', [SiteSettingsController::class, 'deleteVoucher']], ['OPTIONS', $base . '/vouchers/{id}', [SiteSettingsController::class, 'deleteVoucher']], ['GET', $base . '/catalog/products', [SiteCatalogController::class, 'products']], ['POST', $base . '/catalog/products', [SiteCatalogController::class, 'createProduct']], ['GET', $base . '/catalog/products/{id}', [SiteCatalogController::class, 'product']], ['PUT', $base . '/catalog/products/{id}', [SiteCatalogController::class, 'updateProduct']], ['DELETE', $base . '/catalog/products/{id}', [SiteCatalogController::class, 'deleteProduct']], ['OPTIONS', $base . '/catalog/products/{id}', [SiteCatalogController::class, 'deleteProduct']], ['GET', $base . '/catalog/categories', [SiteCatalogController::class, 'categories']], ['GET', $base . '/catalog/categories/tree', [SiteCatalogController::class, 'categoriesTree']], ['POST', $base . '/catalog/categories', [SiteCatalogController::class, 'createCategory']], ['PUT', $base . '/catalog/categories/{id}', [SiteCatalogController::class, 'updateCategory']], ['DELETE', $base . '/catalog/categories/{id}', [SiteCatalogController::class, 'deleteCategory']], ['OPTIONS', $base . '/catalog/categories/{id}', [SiteCatalogController::class, 'deleteCategory']], ['GET', $base . '/catalog/tags', [SiteCatalogController::class, 'tags']], ['POST', $base . '/catalog/tags', [SiteCatalogController::class, 'createTag']], ['PUT', $base . '/catalog/tags/{id}', [SiteCatalogController::class, 'updateTag']], ['DELETE', $base . '/catalog/tags/{id}', [SiteCatalogController::class, 'deleteTag']], ['OPTIONS', $base . '/catalog/tags/{id}', [SiteCatalogController::class, 'deleteTag']], ['POST', $base . '/catalog/import', [SiteCatalogController::class, 'import']], ['OPTIONS', $base . '/catalog/import', [SiteCatalogController::class, 'import']]]; foreach ($routes as $route) { [$method, $path, $action] = array_pad($route, 3, null); $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE); } }
+    private function registerNhanhScreen(): void { if ($this->app->has(DashboardScreenRegistryInterface::class) && class_exists(\PrestoWorld\Admin\Screen\Screen::class)) { $registry = $this->app->make(DashboardScreenRegistryInterface::class); if ($registry instanceof DashboardScreenRegistryInterface && $registry->getScreen('owlpress-nhanh') === null) { $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(id: 'owlpress-nhanh', title: 'Kết nối Nhanh.vn', icon: 'RefreshCw', position: 61, component: null, source: 'module')); } } if (!$this->app->has(MenuContextRepository::class)) return; $menu = $this->app->make(MenuContextRepository::class); if ($menu instanceof MenuContextRepository) { $menu->registerItem('marketing', 'Kết nối Nhanh.vn', '#/owlpress-nhanh', icon: 'RefreshCw', priority: 40, id: 'owlpress-nhanh', screenId: 'owlpress-nhanh'); } }
+    private function registerSiteScreens(): void { if (!$this->app->has(DashboardScreenRegistryInterface::class) || !class_exists(\PrestoWorld\Admin\Screen\Screen::class)) return; $registry = $this->app->make(DashboardScreenRegistryInterface::class); $screens = [['id' => 'owlpress-site-dashboard', 'title' => 'Tổng quan', 'icon' => 'Layout', 'position' => 62, 'url' => '#/owlpress-site-dashboard'], ['id' => 'owlpress-catalog', 'title' => 'Sản phẩm & Danh mục', 'icon' => 'Package', 'position' => 63, 'url' => '#/owlpress-catalog'], ['id' => 'owlpress-layout', 'title' => 'Giao diện & Trình chỉnh sửa', 'icon' => 'Edit', 'position' => 64, 'url' => '#/owlpress-layout'], ['id' => 'owlpress-settings', 'title' => 'Cài đặt', 'icon' => 'Settings', 'position' => 65, 'url' => '#/owlpress-settings'], ['id' => 'owlpress-rental', 'title' => 'Cho thuê sách', 'icon' => 'BookOpen', 'position' => 66, 'url' => '#/owlpress-rental']]; foreach ($screens as $spec) { if ($registry->getScreen($spec['id']) === null) { $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(id: $spec['id'], title: $spec['title'], icon: $spec['icon'], position: $spec['position'], component: null, source: 'module')); } } if (!$this->app->has(MenuContextRepository::class)) return; $menu = $this->app->make(MenuContextRepository::class); if (!$menu instanceof MenuContextRepository) return; foreach ($screens as $spec) { $menu->registerItem('marketing', $spec['title'], $spec['url'], icon: $spec['icon'], priority: $spec['position'], id: $spec['id'], screenId: $spec['id']); } }
+    private function registerSharedAdminBridge(): void { if (!$this->app->has(\Witals\Framework\Contracts\Container::class)) return; try { $bridge = new \PrestoWorld\Bridge\WordPress\Admin\Integration\SharedAdminBridge($this->app); if (!$bridge->hasSharedManager()) return; $adapterClass = \PrestoWorld\Bridge\WordPress\Admin\Integration\WpAdminPageAdapter::class; if (!class_exists($adapterClass)) return; $bridge->registerPage(new $adapterClass(slug: 'owlpress', title: 'OwlPress', menuTitle: 'OwlPress', capability: 'manage_options', parentSlug: null, icon: 'dashicons-book-alt', position: 60, renderCallback: function () { echo '<div id="presto-admin-root" data-page="owlpress" data-context="wp-admin"></div>'; }, spaComponent: 'owlpress')); $pages = [['slug' => 'owlpress-site-dashboard', 'title' => 'Tổng quan', 'menuTitle' => 'Tổng quan', 'icon' => 'dashicons-dashboard', 'position' => 62, 'component' => 'owlpress-site-dashboard'], ['slug' => 'owlpress-catalog', 'title' => 'Sản phẩm & Danh mục', 'menuTitle' => 'Sản phẩm & Danh mục', 'icon' => 'dashicons-cart', 'position' => 63, 'component' => 'owlpress-catalog'], ['slug' => 'owlpress-layout', 'title' => 'Giao diện & Trình chỉnh sửa', 'menuTitle' => 'Giao diện & Trình chỉnh sửa', 'icon' => 'dashicons-edit', 'position' => 64, 'component' => 'owlpress-layout'], ['slug' => 'owlpress-settings', 'title' => 'Cài đặt', 'menuTitle' => 'Cài đặt', 'icon' => 'dashicons-admin-settings', 'position' => 65, 'component' => 'owlpress-settings'], ['slug' => 'owlpress-nhanh', 'title' => 'Kết nối Nhanh.vn', 'menuTitle' => 'Kết nối Nhanh.vn', 'icon' => 'dashicons-update', 'position' => 66, 'component' => 'owlpress-nhanh'], ['slug' => 'owlpress-rental', 'title' => 'Cho thuê sách', 'menuTitle' => 'Cho thuê sách', 'icon' => 'dashicons-book-alt', 'position' => 67, 'component' => 'owlpress-rental']]; foreach ($pages as $p) { $bridge->registerPage(new $adapterClass(slug: $p['slug'], title: $p['title'], menuTitle: $p['menuTitle'], capability: 'manage_options', parentSlug: 'owlpress', icon: $p['icon'], position: $p['position'], renderCallback: function () use ($p) { echo '<div id="presto-admin-root" data-page="' . htmlspecialchars($p['slug'], ENT_QUOTES) . '" data-context="wp-admin"></div>'; }, spaComponent: $p['component'])); } } catch (\Throwable $e) {} }
 }

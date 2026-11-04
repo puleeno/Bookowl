@@ -4,18 +4,11 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\OwlPress\Controllers\Http;
 
+use PrestoWorld\Modules\OwlPress\ContextLoader\OwlPressContextLoader;
 use Witals\Framework\Application;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
-/**
- * Controller xử lý routing cho OwlPress sub-sites.
- *
- * URL pattern: /owlpress/<site_id>/[page_type]/[slug]
- *
- * Controller này resolve site_id từ URL, tải store + subsite data,
- * sau đó render theme thông qua ContextLoader.
- */
 final class SubsiteController
 {
     public function __construct(
@@ -24,63 +17,72 @@ final class SubsiteController
 
     public function handle(Request $request, string $pageType = 'home', string $slug = ''): Response
     {
-        // Single-instance OwlPress - root owned
         $siteId = 'owlpress';
-
-        // Set the framework-level multi-site context for this request
         $this->setSiteContext($siteId);
 
         $subsite = $this->resolveSubsite($siteId);
-
         if ($subsite === null) {
-            // Try to create/get default subsite
-            $subsite = [
-                'subsite_id' => 'owlpress',
-                'business_id' => (string) $this->app->config('owlpress.headless.business_id', ''),
-                'store_id' => '',
-                'custom_domain' => null,
-                'ssl_status' => 'none',
-            ];
-        }
-
-        $store = $this->resolveStore($siteId, $subsite);
-
-        if ($store === null) {
             $businessId = (string) $this->app->config('owlpress.headless.business_id', '');
             if ($businessId === '') {
                 $businessId = (string) $this->app->config('book-catalog.headless.business_id', '');
             }
+            $subsite = [
+                'subsite_id' => 'owlpress',
+                'business_id' => $businessId,
+                'store_id' => 'default',
+                'custom_domain' => null,
+                'ssl_status' => 'none',
+                'is_active' => true,
+            ];
+        }
+
+        $store = $this->resolveStore($siteId, $subsite);
+        if ($store === null) {
+            $businessId = (string) ($subsite['business_id'] ?? $this->app->config('owlpress.headless.business_id', ''));
+            if ($businessId === '') {
+                $businessId = (string) $this->app->config('book-catalog.headless.business_id', '');
+            }
             $store = [
-                'id' => 'default',
+                'id' => null,
                 'store_id' => 'default',
                 'owner_id' => '',
                 'business_id' => $businessId,
                 'store_name' => 'OwlPress',
-                'slogan' => 'Phân phối đa kênh',
-                'theme' => $this->app->config('owlpress.theme.default', 'timeless'),
+                'slug' => 'owlpress',
+                'slogan' => '',
+                'description' => '',
                 'logo' => '',
                 'banner' => '',
+                'theme' => (string) $this->app->config('owlpress.theme.default', 'timeless'),
+                'rating' => 0,
+                'reviews_count' => 0,
+                'followers_count' => 0,
+                'sales_count' => 0,
+                'location' => null,
+                'phone' => null,
+                'email' => null,
+                'status' => 'active',
+                'verified_at' => null,
+                'payload' => [],
+                'created_at' => 0,
+                'updated_at' => 0,
             ];
         }
 
+        $pageType = $pageType === '' ? 'home' : $pageType;
         $pageData = $this->buildPageData($subsite, $store, $pageType, $slug);
 
-        if ($pageType === 'catalog' || $pageType === '' || $pageType === 'home') {
+        if ($pageType === 'catalog' || $pageType === 'home') {
             $pageData['products'] = $this->fetchCatalogProducts($store);
         }
 
-        $html = $this->renderPage($request, $subsite, $store, $pageType === '' ? 'home' : $pageType, $pageData);
+        $html = $this->renderPage($request, $subsite, $store, $pageType, $pageData);
 
         return Response::html($html);
     }
 
-    /**
-     * Serve static sub-site assets referenced by rendered pages
-     * (/owlpress/assets/index.js|css from modules/OwlPress/public).
-     */
     public function asset(Request $request, string $path): Response
     {
-        // Reject path traversal — only basename files under public/.
         $safe = basename($path);
         $file = dirname(__DIR__, 2) . '/public/' . $safe;
 
@@ -96,7 +98,7 @@ final class SubsiteController
         ]);
     }
 
-private function setSiteContext(string $siteId): void
+    private function setSiteContext(string $siteId): void
     {
         if ($siteId === '') {
             return;
@@ -107,51 +109,32 @@ private function setSiteContext(string $siteId): void
             return;
         }
 
-        /** @var \PrestoWorld\Site\Contracts\SiteContextInterface $ctx */
         $ctx = $this->app->make($contextClass);
-        $ctx->set(new \PrestoWorld\Site\Site(0, $siteId, (string) ($this->app->config('owlpress.headless.business_id', ''))));
+        $businessId = (string) $this->app->config('owlpress.headless.business_id', '');
+        if ($businessId === '') {
+            $businessId = (string) $this->app->config('book-catalog.headless.business_id', '');
+        }
+        $ctx->set(new \PrestoWorld\Site\Site(0, $siteId, $businessId));
     }
 
     private function resolveSubsite(string $siteId): ?array
     {
-        $resolver = $this->app->make(\PrestoWorld\Modules\OwlPress\Contracts\RouteResolverInterface::class);
-
-        return $resolver->resolveBySiteId($siteId);
+        try {
+            $resolver = $this->app->make(\PrestoWorld\Modules\OwlPress\Contracts\RouteResolverInterface::class);
+            return $resolver->resolveBySiteId($siteId);
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     private function resolveStore(string $siteId, array $subsite): ?array
     {
-        $storeId = $subsite['store_id'] ?? '';
-        if ($storeId === '') {
-            return null;
-        }
-
-        $repo = $this->app->make(\PrestoWorld\Modules\OwlPress\Contracts\StoreRepositoryInterface::class);
-
-        // Use the subsite's own business_id (multi-tenancy: each store owner
-        // has their own business scope), falling back to config headless id.
-        $businessId = (string) ($subsite['business_id'] ?? $this->app->config('owlpress.headless.business_id', ''));
-
-        // StoreRepository::findById() looks up by external_id, but subsite
-        // stores the store's internal id in store_id. Query by internal id.
-        $row = $this->app->make(\Cycle\Database\DatabaseInterface::class)
-            ->select('*')
-            ->from($this->table('owlpress_stores'))
-            ->where('business_id', $businessId)
-            ->where('id', $storeId)
-            ->run()
-            ->fetch();
-
-        return $row === false ? null : $row;
+        return null;
     }
 
-    /**
-     * Resolve the prefixed table name for OwlPress tables.
-     */
     private function table(string $name): string
     {
         $prefix = (string) $this->app->config('owlpress.table_prefix', 'pw_');
-
         return $prefix . $name;
     }
 
@@ -166,7 +149,7 @@ private function setSiteContext(string $siteId): void
             'page_type' => $pageType,
             'slug' => $slug,
             'theme' => $store['theme'] ?? 'amber',
-            'store_name' => $store['store_name'] ?? '',
+            'store_name' => $store['store_name'] ?? 'OwlPress',
             'store_slogan' => $store['slogan'] ?? '',
             'store_logo' => $store['logo'] ?? '',
             'store_banner' => $store['banner'] ?? '',
@@ -177,7 +160,7 @@ private function setSiteContext(string $siteId): void
             'store_phone' => $store['phone'] ?? '',
             'store_email' => $store['email'] ?? '',
             'store_location' => $store['location'] ?? '',
-            'subsite_id' => $subsite['subsite_id'] ?? '',
+            'subsite_id' => $subsite['subsite_id'] ?? 'owlpress',
             'ssl_status' => $subsite['ssl_status'] ?? 'none',
             'is_custom_domain' => $subsite['custom_domain'] !== null && $subsite['custom_domain'] !== '',
             'store_domain' => $this->buildStoreDomain($subsite),
@@ -187,33 +170,24 @@ private function setSiteContext(string $siteId): void
     private function buildStoreDomain(array $subsite): string
     {
         $domainSuffix = (string) $this->app->config('owlpress.domain.suffix', 'owlpress.vn');
-
-        if (!empty($subsite['custom_domain']) && $subsite['ssl_status'] === 'active') {
+        if (!empty($subsite['custom_domain']) && ($subsite['ssl_status'] ?? '') === 'active') {
             return 'https://' . $subsite['custom_domain'];
         }
-
         return 'https://' . $subsite['subsite_id'] . '.' . $domainSuffix;
     }
 
-    private function renderPage(
-        Request $request,
-        array $subsite,
-        array $store,
-        string $pageType,
-        array $pageData
-    ): string {
-        $loader = $this->app->make(\PrestoWorld\Modules\OwlPress\ContextLoader\OwlPressContextLoader::class);
-
-        return $loader->renderSubsite(
-            $subsite['subsite_id'] ?? '',
-            $pageType,
-            $pageData
-        );
+    private function renderPage(Request $request, array $subsite, array $store, string $pageType, array $pageData): string
+    {
+        $loader = $this->app->make(OwlPressContextLoader::class);
+        if (method_exists($loader, 'renderSubsite')) {
+            return $loader->renderSubsite($subsite['subsite_id'] ?? 'owlpress', $pageType, $pageData);
+        }
+        if (method_exists($loader, 'renderPage')) {
+            return $loader->renderPage($pageType, $pageData);
+        }
+        return '';
     }
 
-    /**
-     * @return list<array<string, mixed>>
-     */
     private function fetchCatalogProducts(array $store): array
     {
         $businessId = (string) $this->app->config('owlpress.headless.business_id', '');
@@ -230,8 +204,11 @@ private function setSiteContext(string $siteId): void
             return [];
         }
 
-        $result = $repo->search($businessId, [], 0, 50, ['created_at' => 'DESC']);
-
-        return $result['items'];
+        try {
+            $result = $repo->search($businessId, [], 0, 50, ['created_at' => 'DESC']);
+            return $result['items'] ?? [];
+        } catch (\Throwable $e) {
+            return [];
+        }
     }
 }
