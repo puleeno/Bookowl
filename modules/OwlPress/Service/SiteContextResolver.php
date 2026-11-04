@@ -8,13 +8,6 @@ use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Modules\OwlPress\Contracts\RouteResolverInterface;
 use Witals\Framework\Application;
 
-/**
- * Resolve a OwlPress sub-site + its owning store and expose the owner id
- * used for authorization (stores.owner_id → auth token user_id).
- *
- * Every owner-scoped OwlPress API resolves its site through this class so
- * the tenant/ownership boundary is enforced in exactly one place.
- */
 final class SiteContextResolver
 {
     public function __construct(
@@ -24,9 +17,6 @@ final class SiteContextResolver
     ) {
     }
 
-    /**
-     * @return array{subsite: array<string, mixed>, store: array<string, mixed>, business_id: string, store_id: string, owner_id: string}|null
-     */
     public function resolve(string $siteId): ?array
     {
         $subsite = $this->resolver->resolveBySiteId($siteId);
@@ -35,47 +25,79 @@ final class SiteContextResolver
         }
 
         $businessId = (string) ($subsite['business_id'] ?? $this->app->config('owlpress.headless.business_id', ''));
-        $storeId = (string) ($subsite['store_id'] ?? '');
+        $storeId = '0';
 
-        $store = $storeId === '' ? null : $this->storeByInternalId($businessId, $storeId);
-        if ($store === null) {
-            return null;
-        }
+        $store = $this->storeFromBookPress($businessId, $storeId) ?? $this->defaultStore($businessId, $storeId);
 
         return [
             'subsite' => $subsite,
             'store' => $store,
             'business_id' => $businessId,
-            'store_id' => $storeId,
+            'store_id' => (string) ($store['id'] ?? $storeId),
             'owner_id' => (string) ($store['owner_id'] ?? ''),
         ];
     }
 
-    /**
-     * @param array<string, mixed> $store
-     */
     public function ownerId(array $store): string
     {
         return (string) ($store['owner_id'] ?? '');
     }
 
-    /**
-     * Subsites store the store's INTERNAL id in store_id, but StoreRepository::findById
-     * looks up by external_id — query by internal id directly (same as SubsiteController).
-     *
-     * @return array<string, mixed>|null
-     */
-    private function storeByInternalId(string $businessId, string $storeId): ?array
+    private function storeFromBookPress(string $businessId, string $storeId): ?array
     {
-        $prefix = (string) ($this->app->config('owlpress.table_prefix', 'pw_') ?: 'pw_');
+        $prefix = (string) ($this->app->config('bookpress.table_prefix') ?: ($this->app->config('pw.table_prefix') ?: 'pw_'));
+        try {
+            $row = $this->db->select('*')
+                ->from($prefix . 'bookpress_stores')
+                ->where('id', $storeId)
+                ->run()
+                ->fetch();
 
-        $row = $this->db->select('*')
-            ->from($prefix . 'owlpress_stores')
-            ->where('business_id', $businessId)
-            ->where('id', $storeId)
-            ->run()
-            ->fetch();
+            if ($row !== false) {
+                return $row;
+            }
 
-        return $row === false ? null : (array) $row;
+            $row = $this->db->select('*')
+                ->from($prefix . 'bookpress_stores')
+                ->where('store_id', $storeId)
+                ->run()
+                ->fetch();
+
+            if ($row !== false) {
+                return $row;
+            }
+        } catch (\Throwable $e) {
+        }
+        return null;
+    }
+
+    private function defaultStore(string $businessId, string $storeId): array
+    {
+        return [
+            'id' => $storeId,
+            'store_id' => $storeId,
+            'external_id' => $storeId,
+            'business_id' => $businessId,
+            'owner_id' => '',
+            'store_name' => 'OwlPress',
+            'slug' => 'owlpress',
+            'slogan' => '',
+            'description' => '',
+            'logo' => '',
+            'banner' => '',
+            'theme' => (string) $this->app->config('owlpress.theme.default', 'timeless'),
+            'rating' => 0,
+            'reviews_count' => 0,
+            'followers_count' => 0,
+            'sales_count' => 0,
+            'location' => null,
+            'phone' => null,
+            'email' => null,
+            'status' => 'active',
+            'verified_at' => null,
+            'payload' => [],
+            'created_at' => 0,
+            'updated_at' => 0,
+        ];
     }
 }

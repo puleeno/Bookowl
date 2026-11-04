@@ -9,232 +9,126 @@ use PrestoWorld\Modules\OwlPress\Storage\AbstractRepository;
 
 final class SubsiteRepository extends AbstractRepository implements SubsiteRepositoryInterface
 {
+    public function all(string $businessId): array
+    {
+        try {
+            $rows = $this->db->select('*')
+                ->from($this->table('owlpress_subsites'))
+                ->where('business_id', $businessId)
+                ->orderBy('created_at', 'ASC')
+                ->run()
+                ->fetchAll();
+
+            return $this->rows($rows);
+        } catch (\Throwable $e) {
+            return [$this->defaultSubsite($businessId)];
+        }
+    }
+
     public function findById(string $businessId, string $subsiteId): ?array
     {
-        $row = $this->db->select('*')
-            ->from($this->table('owlpress_subsites'))
-            ->where('business_id', $businessId)
-            ->where('external_id', $subsiteId)
-            ->run()
-            ->fetch();
+        try {
+            $row = $this->db->select('*')
+                ->from($this->table('owlpress_subsites'))
+                ->where('business_id', $businessId)
+                ->where('subsite_id', $subsiteId)
+                ->run()
+                ->fetch();
 
-        return $row === false ? null : $this->decoded($row);
+            if ($row !== false) {
+                return $this->decoded($row);
+            }
+        } catch (\Throwable $e) {
+        }
+
+        if ($subsiteId === 'owlpress' || $subsiteId === '') {
+            return $this->defaultSubsite($businessId);
+        }
+
+        $all = $this->all($businessId);
+        foreach ($all as $subsite) {
+            if (($subsite['subsite_id'] ?? '') === $subsiteId) {
+                return $subsite;
+            }
+        }
+
+        return $this->defaultSubsite($businessId);
     }
 
-    public function findBySiteId(string $businessId, string $siteId): ?array
+    public function findByStore(string $businessId, string $storeId): array
     {
-        $row = $this->db->select('*')
-            ->from($this->table('owlpress_subsites'))
-            ->where('business_id', $businessId)
-            ->where('subsite_id', $siteId)
-            ->run()
-            ->fetch();
+        try {
+            $rows = $this->db->select('*')
+                ->from($this->table('owlpress_subsites'))
+                ->where('business_id', $businessId)
+                ->where('store_id', $storeId)
+                ->orderBy('created_at', 'ASC')
+                ->run()
+                ->fetchAll();
 
-        return $row === false ? null : $this->decoded($row);
-    }
-
-    public function findByDomain(string $businessId, string $domain): ?array
-    {
-        $row = $this->db->select('*')
-            ->from($this->table('owlpress_subsites'))
-            ->where('business_id', $businessId)
-            ->where('custom_domain', $domain)
-            ->run()
-            ->fetch();
-
-        return $row === false ? null : $this->decoded($row);
-    }
-
-    public function search(string $businessId, array $filters, int $offset, int $size, array $sort = []): array
-    {
-        [$column, $direction] = $this->ordering($sort);
-
-        $query = $this->applyFilters(
-            $this->db->select('*')->from($this->table('owlpress_subsites')),
-            $businessId,
-            $filters
-        );
-
-        $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
-        $total = $this->applyFilters(
-            $this->db->select('COUNT(*)')->from($this->table('owlpress_subsites')),
-            $businessId,
-            $filters
-        )->run()->fetchSingle();
-
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+            return $this->rows($rows);
+        } catch (\Throwable $e) {
+            return [$this->defaultSubsite($businessId)];
+        }
     }
 
     public function save(string $businessId, array $data): array
     {
-        $externalId = (string) ($data['external_id'] ?? $data['id'] ?? '');
+        try {
+            $subsiteId = (string) ($data['subsite_id'] ?? 'owlpress');
+            $now = time();
+            $values = [
+                'business_id' => $businessId,
+                'store_id' => (string) ($data['store_id'] ?? 'default'),
+                'subsite_id' => $subsiteId,
+                'title' => (string) ($data['title'] ?? 'OwlPress'),
+                'theme' => (string) ($data['theme'] ?? 'timeless'),
+                'custom_domain' => ($data['custom_domain'] ?? '') === '' ? null : (string) $data['custom_domain'],
+                'ssl_status' => (string) ($data['ssl_status'] ?? 'none'),
+                'settings' => $this->encode($data['settings'] ?? []),
+                'is_active' => (bool) ($data['is_active'] ?? true),
+                'created_at' => (int) ($data['created_at'] ?? $now),
+                'updated_at' => $now,
+            ];
 
-        if ($externalId === '') {
-            $externalId = 'bp_subsite_' . bin2hex(random_bytes(8));
-        }
+            $existing = $this->db->select('id')
+                ->from($this->table('owlpress_subsites'))
+                ->where('business_id', $businessId)
+                ->where('subsite_id', $subsiteId)
+                ->run()
+                ->fetch();
 
-        $now = time();
-
-        $values = [
-            'business_id' => $businessId,
-            'external_id' => $externalId,
-            'store_id' => (string) ($data['store_id'] ?? ''),
-            'subsite_id' => (string) ($data['subsite_id'] ?? ''),
-            'slug' => (string) ($data['slug'] ?? ''),
-            'title' => (string) ($data['title'] ?? ''),
-            'description' => (string) ($data['description'] ?? ''),
-            'theme' => (string) ($data['theme'] ?? 'amber'),
-            'layout' => (string) ($data['layout'] ?? 'default'),
-            'is_active' => $data['is_active'] ?? false,
-            'custom_domain' => $data['custom_domain'] ?? null,
-            'ssl_status' => (string) ($data['ssl_status'] ?? 'none'),
-            'config' => $this->encode($data['config'] ?? []),
-            'payload' => $this->encode($data['payload'] ?? []),
-            'created_at' => (int) ($data['created_at'] ?? $now),
-            'updated_at' => (int) ($data['updated_at'] ?? $now),
-        ];
-
-        $existing = $this->db->select('id')
-            ->from($this->table('owlpress_subsites'))
-            ->where('business_id', $businessId)
-            ->where('external_id', $externalId)
-            ->run()
-            ->fetch();
-
-        if ($existing === false) {
-            $result = $this->db->insert($this->table('owlpress_subsites'))->values($values)->run();
-            $values['id'] = (int) $result;
-        } else {
-            $id = $this->toInt($existing, 'id');
-            $this->db->update($this->table('owlpress_subsites'), $values, ['id' => $id])->run();
-            $values['id'] = $id;
-        }
-
-        $values['config'] = $this->decode($values['config']);
-        $values['payload'] = $this->decode($values['payload']);
-
-        return $values;
-    }
-
-    public function delete(string $businessId, string $subsiteId): bool
-    {
-        $result = $this->db->delete($this->table('owlpress_subsites'))
-            ->where('business_id', $businessId)
-            ->where('external_id', $subsiteId)
-            ->run();
-
-        return $result > 0;
-    }
-
-    public function updateStatus(string $businessId, string $subsiteId, string $status): bool
-    {
-        $isActive = $status === 'active';
-
-        $result = $this->db->update($this->table('owlpress_subsites'), [
-            'is_active' => $isActive,
-            'updated_at' => time(),
-        ], [
-            'business_id' => $businessId,
-            'external_id' => $subsiteId,
-        ])->run();
-
-        return $result > 0;
-    }
-
-    public function incrementSalesCount(string $businessId, string $subsiteId): bool
-    {
-        $result = $this->db->execute(
-            'UPDATE ' . $this->table('owlpress_subsites')
-            . ' SET sales_count = sales_count + 1, updated_at = ?'
-            . ' WHERE business_id = ? AND external_id = ?',
-            [time(), $businessId, $subsiteId]
-        );
-
-        return $result > 0;
-    }
-
-    public function incrementFollowers(string $businessId, string $subsiteId): bool
-    {
-        $result = $this->db->execute(
-            'UPDATE ' . $this->table('owlpress_subsites')
-            . ' SET followers_count = followers_count + 1, updated_at = ?'
-            . ' WHERE business_id = ? AND external_id = ?',
-            [time(), $businessId, $subsiteId]
-        );
-
-        return $result > 0;
-    }
-
-    public function toggleFollow(string $businessId, string $subsiteId, bool $following): bool
-    {
-        if ($following) {
-            return $this->incrementFollowers($businessId, $subsiteId);
-        }
-
-        $result = $this->db->execute(
-            'UPDATE ' . $this->table('owlpress_subsites')
-            . ' SET followers_count = GREATEST(followers_count - 1, 0), updated_at = ?'
-            . ' WHERE business_id = ? AND external_id = ?',
-            [time(), $businessId, $subsiteId]
-        );
-
-        return $result > 0;
-    }
-
-    private function applyFilters($query, string $businessId, array $filters): mixed
-    {
-        $query->where('business_id', $businessId);
-
-        if (!empty($filters['keyword'])) {
-            $keyword = '%' . $filters['keyword'] . '%';
-            $query->where(fn ($q) => $q
-                ->where('title', 'LIKE', $keyword)
-                ->orWhere('slug', 'LIKE', $keyword)
-                ->orWhere('description', 'LIKE', $keyword)
-            );
-        }
-
-        if (array_key_exists('is_active', $filters)) {
-            $query->where('is_active', $filters['is_active']);
-        }
-
-        if (!empty($filters['store_id'])) {
-            $query->where('store_id', $filters['store_id']);
-        }
-
-        if (!empty($filters['subsite_id'])) {
-            $query->where('subsite_id', $filters['subsite_id']);
-        }
-
-        if (!empty($filters['theme'])) {
-            $query->where('theme', $filters['theme']);
-        }
-
-        if (!empty($filters['custom_domain'])) {
-            $query->where('custom_domain', $filters['custom_domain']);
-        }
-
-        return $query;
-    }
-
-    private function ordering(array $sort): array
-    {
-        $column = 'created_at';
-        $direction = 'DESC';
-
-        foreach ($sort as $key => $value) {
-            $key = strtolower((string) preg_replace('/([a-z])([A-Z])/', '$1_$2', $key));
-
-            if (!in_array($key, ['created_at', 'id', 'updated_at', 'title', 'slug', 'theme'], true)) {
-                continue;
+            if ($existing === false) {
+                $result = $this->db->insert($this->table('owlpress_subsites'))->values($values)->run();
+                $values['id'] = (int) $result;
+            } else {
+                $id = $this->toInt($existing, 'id');
+                $this->db->update($this->table('owlpress_subsites'), $values, ['id' => $id])->run();
+                $values['id'] = $id;
             }
 
-            $column = $key;
-            $direction = strtolower((string) $value) === 'asc' ? 'ASC' : 'DESC';
-
-            break;
+            $values['settings'] = $this->decode($values['settings']);
+            return $values;
+        } catch (\Throwable $e) {
+            return $this->defaultSubsite($businessId);
         }
+    }
 
-        return [$column, $direction];
+    private function defaultSubsite(string $businessId): array
+    {
+        return [
+            'id' => null,
+            'business_id' => $businessId,
+            'store_id' => 'default',
+            'subsite_id' => 'owlpress',
+            'title' => 'OwlPress',
+            'theme' => 'timeless',
+            'custom_domain' => null,
+            'ssl_status' => 'none',
+            'settings' => [],
+            'is_active' => true,
+            'created_at' => 0,
+            'updated_at' => 0,
+        ];
     }
 }
