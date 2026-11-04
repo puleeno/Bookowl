@@ -56,13 +56,16 @@ final class SiteDashboardController
         return Response::html('', 302, ['Location' => $init]);
     }
 
-    public function __invoke(Request $request, string $siteId, ?string $screenId = null): Response
+    public function __invoke(Request $request, string $siteId = 'owlpress', ?string $screenId = null): Response
     {
+        if (!is_string($siteId) || $siteId === '') {
+            $siteId = 'owlpress';
+        }
         $payload = $this->auth?->getToken()?->getPayload();
         $payload = is_array($payload) ? $payload : [];
         $userId = trim((string) ($payload['user_id'] ?? ''));
         if ($userId === '') {
-            $returnTo = $request->uri() ?: ('/owlpress/' . $siteId . '/dashboard');
+            $returnTo = $request->uri() ?: ('/owlpress/dashboard');
             $host = (string) ($request->header('Host') ?? $request->server('HTTP_HOST') ?? '');
             if (str_contains($host, ':')) {
                 $host = explode(':', $host)[0];
