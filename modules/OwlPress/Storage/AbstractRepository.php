@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PrestoWorld\Modules\BookPress\Storage;
+namespace PrestoWorld\Modules\OwlPress\Storage;
 
 use Cycle\Database\DatabaseInterface;
 
