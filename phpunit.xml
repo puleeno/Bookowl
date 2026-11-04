@@ -28,6 +28,9 @@
         <testsuite name="BookPress">
             <directory suffix="Test.php">./modules/BookPress/tests</directory>
         </testsuite>
+        <testsuite name="SocialFeed">
+            <directory suffix="Test.php">./modules/SocialFeed/tests</directory>
+        </testsuite>
     </testsuites>
     <php>
         <env name="APP_ENV" value="testing"/>

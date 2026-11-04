@@ -47,7 +47,8 @@
       "PrestoWorld\\Modules\\WarehousePricing\\Tests\\": "modules/WarehousePricing/tests/",
       "PrestoWorld\\Modules\\NhanhApiReplacement\\Tests\\": "modules/NhanhApiReplacement/tests/",
       "PrestoWorld\\Modules\\NhanhSync\\Tests\\": "modules/NhanhDataConnector/tests/",
-      "PrestoWorld\\Modules\\HeadlessCMS\\Tests\\": "modules/HeadlessCms/tests/"
+      "PrestoWorld\\Modules\\HeadlessCMS\\Tests\\": "modules/HeadlessCms/tests/",
+      "PrestoWorld\\Modules\\SocialFeed\\Tests\\": "modules/SocialFeed/tests/"
     }
   },
   "config": {

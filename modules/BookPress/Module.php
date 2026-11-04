@@ -233,6 +233,7 @@ class Module extends WitalsModule
 
         $this->registerNhanhScreen();
         $this->registerSiteScreens();
+        $this->registerSharedAdminBridge();
     }
 
     /**
@@ -658,4 +659,68 @@ class Module extends WitalsModule
 
         return $db;
     }
+
+private function registerSharedAdminBridge(): void
+    {
+        if (!class_exists(\PrestoWorld\Bridge\WordPress\Admin\Integration\SharedAdminBridge::class)) {
+            return;
+        }
+        if (!$this->app->has(\Witals\Framework\Contracts\Container::class)) {
+            return;
+        }
+
+        try {
+            $bridge = new \PrestoWorld\Bridge\WordPress\Admin\Integration\SharedAdminBridge($this->app);
+            if (!$bridge->hasSharedManager()) {
+                return;
+            }
+
+            $adapterClass = \PrestoWorld\Bridge\WordPress\Admin\Integration\WpAdminPageAdapter::class;
+            if (!class_exists($adapterClass)) {
+                return;
+            }
+
+            // Register main pages
+            $bridge->registerPage(new $adapterClass(
+                slug: 'bookpress',
+                title: 'BookPress',
+                menuTitle: 'BookPress',
+                capability: 'manage_options',
+                parentSlug: null,
+                icon: 'dashicons-book-alt',
+                position: 60,
+                renderCallback: function () {
+                    echo '<div id="presto-admin-root" data-page="bookpress" data-context="wp-admin"></div>';
+                },
+                spaComponent: 'bookpress'
+            ));
+
+            $pages = [
+                ['slug' => 'bookpress-site-dashboard', 'title' => 'Tổng quan sub-site', 'menuTitle' => 'Tổng quan sub-site', 'icon' => 'dashicons-dashboard', 'position' => 62, 'component' => 'bookpress-site-dashboard'],
+                ['slug' => 'bookpress-catalog', 'title' => 'Sản phẩm & Danh mục', 'menuTitle' => 'Sản phẩm & Danh mục', 'icon' => 'dashicons-cart', 'position' => 63, 'component' => 'bookpress-catalog'],
+                ['slug' => 'bookpress-layout', 'title' => 'Giao diện & Trình chỉnh sửa', 'menuTitle' => 'Giao diện & Trình chỉnh sửa', 'icon' => 'dashicons-edit', 'position' => 64, 'component' => 'bookpress-layout'],
+                ['slug' => 'bookpress-settings', 'title' => 'Thông tin cửa hàng & Voucher', 'menuTitle' => 'Thông tin cửa hàng & Voucher', 'icon' => 'dashicons-admin-settings', 'position' => 65, 'component' => 'bookpress-settings'],
+                ['slug' => 'bookpress-nhanh', 'title' => 'Kết nối Nhanh.vn', 'menuTitle' => 'Kết nối Nhanh.vn', 'icon' => 'dashicons-update', 'position' => 66, 'component' => 'bookpress-nhanh'],
+            ];
+
+            foreach ($pages as $p) {
+                $bridge->registerPage(new $adapterClass(
+                    slug: $p['slug'],
+                    title: $p['title'],
+                    menuTitle: $p['menuTitle'],
+                    capability: 'manage_options',
+                    parentSlug: 'bookpress',
+                    icon: $p['icon'],
+                    position: $p['position'],
+                    renderCallback: function () use ($p) {
+                        echo '<div id="presto-admin-root" data-page="' . htmlspecialchars($p['slug'], ENT_QUOTES) . '" data-context="wp-admin"></div>';
+                    },
+                    spaComponent: $p['component']
+                ));
+            }
+        } catch (\Throwable $e) {
+            // ignore
+        }
+    }
+
 }
