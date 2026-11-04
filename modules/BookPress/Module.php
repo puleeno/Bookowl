@@ -282,6 +282,13 @@ class Module extends WitalsModule
                 'position' => 65,
                 'url' => '#/bookpress-settings',
             ],
+            [
+                'id' => 'bookpress-rental',
+                'title' => 'Cho thuê sách',
+                'icon' => 'BookOpen',
+                'position' => 66,
+                'url' => '#/bookpress-rental',
+            ],
         ];
 
         foreach ($screens as $spec) {
@@ -701,6 +708,7 @@ private function registerSharedAdminBridge(): void
                 ['slug' => 'bookpress-layout', 'title' => 'Giao diện & Trình chỉnh sửa', 'menuTitle' => 'Giao diện & Trình chỉnh sửa', 'icon' => 'dashicons-edit', 'position' => 64, 'component' => 'bookpress-layout'],
                 ['slug' => 'bookpress-settings', 'title' => 'Thông tin cửa hàng & Voucher', 'menuTitle' => 'Thông tin cửa hàng & Voucher', 'icon' => 'dashicons-admin-settings', 'position' => 65, 'component' => 'bookpress-settings'],
                 ['slug' => 'bookpress-nhanh', 'title' => 'Kết nối Nhanh.vn', 'menuTitle' => 'Kết nối Nhanh.vn', 'icon' => 'dashicons-update', 'position' => 66, 'component' => 'bookpress-nhanh'],
+                ['slug' => 'bookpress-rental', 'title' => 'Cho thuê sách', 'menuTitle' => 'Cho thuê sách', 'icon' => 'dashicons-book-alt', 'position' => 67, 'component' => 'bookpress-rental'],
             ];
 
             foreach ($pages as $p) {

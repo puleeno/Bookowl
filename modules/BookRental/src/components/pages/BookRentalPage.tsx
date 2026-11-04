@@ -31,14 +31,30 @@ interface PriceTier {
   sort_order: number;
 }
 
+const getRentalApiBase = (): string => {
+  if (typeof window !== 'undefined') {
+    const bp = (window as any).__BOOKPRESS_SITE__;
+    if (bp && bp.siteId) {
+      return `/bookpress/api/${encodeURIComponent(bp.siteId)}/rental`;
+    }
+    const attrs = document.body?.dataset;
+    if (attrs?.bookpressSite) {
+      return `/bookpress/api/${encodeURIComponent(attrs.bookpressSite)}/rental`;
+    }
+  }
+  return '/api/rental';
+};
+
 const fetchRentals = async (): Promise<Rental[]> => {
-  const res = await fetch('/api/rental');
+  const base = getRentalApiBase();
+  const res = await fetch(`${base}`);
   const json = await res.json();
   return json.data?.items || [];
 };
 
 const fetchTiers = async (): Promise<PriceTier[]> => {
-  const res = await fetch('/api/rental/tiers');
+  const base = getRentalApiBase();
+  const res = await fetch(`${base}/tiers`);
   const json = await res.json();
   return json.data?.items || [];
 };

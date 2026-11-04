@@ -6,12 +6,14 @@ namespace PrestoWorld\Modules\BookRental;
 
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Foundation\Admin\DashboardSubsystem;
+use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use PrestoWorld\Modules\BookRental\Contracts\BookRentalItemRepositoryInterface;
 use PrestoWorld\Modules\BookRental\Contracts\BookRentalPriceTierRepositoryInterface;
 use PrestoWorld\Modules\BookRental\Contracts\BookRentalRepositoryInterface;
 use PrestoWorld\Modules\BookRental\Contracts\BookRentalServiceInterface;
 use PrestoWorld\Modules\BookRental\BookRentalService;
 use PrestoWorld\Modules\BookRental\Http\BookRentalController;
+use PrestoWorld\Modules\BookRental\Http\SiteRentalController;
 use PrestoWorld\Modules\BookRental\Storage\BookRentalItemRepository;
 use PrestoWorld\Modules\BookRental\Storage\BookRentalPriceTierRepository;
 use PrestoWorld\Modules\BookRental\Storage\BookRentalRepository;
@@ -96,24 +98,88 @@ class Module extends WitalsModule
         }
 
         $registry = $this->resolve($this->app, RouteRegistryInterface::class);
+        $prefix = rtrim((string) $this->app->config('bookpress.route_prefix', '/bookpress'), '/');
+        $base = $prefix . '/api/{siteId}/rental';
+        $siteAction = [SiteRentalController::class, 'handle'];
+
+        $siteRoutes = [
+            ['POST', $base . '/calculate'],
+            ['GET', $base . '/tiers'],
+            ['POST', $base . '/tiers'],
+            ['DELETE', $base . '/tiers/{id}'],
+            ['GET', $base],
+            ['POST', $base],
+            ['GET', $base . '/{id}'],
+            ['POST', $base . '/{id}/return'],
+        ];
+
+        foreach ($siteRoutes as [$method, $path]) {
+            $registry->addRoute($method, $path, $siteAction, RouteRegistryInterface::PRIORITY_MODULE);
+        }
+
+        // Global API kept for backward compatibility if needed (BookPress-only usage intended)
         $action = [BookRentalController::class, 'handle'];
-        $prefix = '/api/rental';
+        $globalPrefix = '/api/rental';
 
         $routes = [
-            ['POST', $prefix . '/calculate'],
-            ['GET', $prefix . '/tiers'],
-            ['POST', $prefix . '/tiers'],
-            ['DELETE', $prefix . '/tiers/{id}'],
-            ['GET', $prefix],
-            ['POST', $prefix],
-            ['GET', $prefix . '/{id}'],
-            ['POST', $prefix . '/{id}/return'],
+            ['POST', $globalPrefix . '/calculate'],
+            ['GET', $globalPrefix . '/tiers'],
+            ['POST', $globalPrefix . '/tiers'],
+            ['DELETE', $globalPrefix . '/tiers/{id}'],
+            ['GET', $globalPrefix],
+            ['POST', $globalPrefix],
+            ['GET', $globalPrefix . '/{id}'],
+            ['POST', $globalPrefix . '/{id}/return'],
         ];
 
         foreach ($routes as [$method, $path]) {
             $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
         }
     }
+
+    private function bindRepositories(): void
+    {
+        $prefix = fn (Application $app): string => (string) ($app->config('book-rental.table_prefix', 'pw_') ?: 'pw_');
+        $db = fn (Application $app): DatabaseInterface => $this->resolveDatabase($app);
+
+        $bindings = [
+            BookRentalPriceTierRepositoryInterface::class => BookRentalPriceTierRepository::class,
+            BookRentalRepositoryInterface::class => BookRentalRepository::class,
+            BookRentalItemRepositoryInterface::class => BookRentalItemRepository::class,
+        ];
+
+        foreach ($bindings as $abstract => $concrete) {
+            $this->app->singleton($abstract, fn (Application $app) => new $concrete($db($app), $prefix($app)));
+        }
+    }
+
+    private function resolveDatabase(Application $app): DatabaseInterface
+    {
+        $db = $app->make(DatabaseInterface::class);
+        if (!$db instanceof DatabaseInterface) {
+            throw new \RuntimeException('DatabaseInterface is not bound in the container.');
+        }
+
+        return $db;
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param class-string<T> $abstract
+     *
+     * @return T
+     */
+    private function resolve(Application $app, string $abstract): object
+    {
+        $instance = $app->make($abstract);
+        if (!$instance instanceof $abstract) {
+            throw new \RuntimeException(sprintf('%s is not bound in the container.', $abstract));
+        }
+        return $instance;
+    }
+}
+
 
     private function bindRepositories(): void
     {

@@ -690,3 +690,18 @@ w.__moduleScreens = w.__moduleScreens || {};
 w.__moduleScreens['bookpress-nhanh'] = BookPressNhanhScreen;
 
 export default BookPressNhanhScreen;
+
+
+/* Register BookRental screen if available */
+const w2 = window as any;
+w2.__moduleScreens = w2.__moduleScreens || {};
+try {
+  // Try to import dynamically if bundled together; otherwise lazy load
+} catch (e) {}
+
+export { BookPressNhanhScreen };
+
+import { BookRentalPage } from '../../BookRental/src/components/pages/BookRentalPage';
+const w3 = window as any;
+w3.__moduleScreens = w3.__moduleScreens || {};
+w3.__moduleScreens['bookpress-rental'] = BookRentalPage;
