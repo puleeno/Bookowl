@@ -77,7 +77,12 @@ $router->get('/api/setup/modules', [\App\Http\Controllers\Api\SetupController::c
 $router->get('/api/inventory/stock/{variantExternalId}', [InventoryController::class, 'handle']);
 $router->get('/api/inventory/stock', [InventoryController::class, 'handle']);
 
-// Context Editor data API — /api/admin/context/* (Site Editor standalone page)
+// Pomodoro Timer (personalized for authenticated users)
+$router->get('/api/pomodoro', [\PrestoWorld\Modules\SocialFeed\Http\Controllers\Api\PomodoroController::class, 'handle']);
+$router->post('/api/pomodoro', [\PrestoWorld\Modules\SocialFeed\Http\Controllers\Api\PomodoroController::class, 'handle']);
+$router->put('/api/pomodoro', [\PrestoWorld\Modules\SocialFeed\Http\Controllers\Api\PomodoroController::class, 'handle']);
+$router->post('/api/pomodoro/session/complete', [\PrestoWorld\Modules\SocialFeed\Http\Controllers\Api\PomodoroController::class, 'handle']);
+$router->post('/api/pomodoro/reset-today', [\PrestoWorld\Modules\SocialFeed\Http\Controllers\Api\PomodoroController::class, 'handle']);
 // GraphQL endpoint — SSR/CSR data for BookOwl frontend
 $router->post('/graphql', function ($request) {
     $factory = new \Nyholm\Psr7\Factory\Psr17Factory();
