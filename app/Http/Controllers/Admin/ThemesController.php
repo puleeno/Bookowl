@@ -39,8 +39,8 @@ class ThemesController
             return Response::json(['success' => false, 'error' => 'Theme not found'], 404);
         }
 
-        \PrestoWorld\Core\OptionRepository::update('stylesheet', $theme);
-        \PrestoWorld\Core\OptionRepository::update('template', $theme);
+        putenv('PW_ACTIVE_THEME=' . $theme);
+        $_ENV['PW_ACTIVE_THEME'] = $theme;
         \PrestoWorld\Core\Cache\CacheInvalidation::onContentChange('theme-activate');
 
         $repo = new ThemeRepository($themesDir);
@@ -73,8 +73,8 @@ class ThemesController
             : null;
 
         if ($themesDir !== null && is_dir($themesDir . '/' . $theme)) {
-            \PrestoWorld\Core\OptionRepository::update('stylesheet', $theme);
-            \PrestoWorld\Core\OptionRepository::update('template', $theme);
+            putenv('PW_ACTIVE_THEME=' . $theme);
+            $_ENV['PW_ACTIVE_THEME'] = $theme;
             \PrestoWorld\Core\Cache\CacheInvalidation::onContentChange('theme-activate');
         }
 

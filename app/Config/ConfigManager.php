@@ -180,8 +180,10 @@ class ConfigManager
      */
     public function getThemeConfig(): array
     {
-        $active = \PrestoWorld\Core\OptionRepository::get('stylesheet');
-$active = (is_string($active) && $active !== '') ? $active : 'timeless';
+        $activeDefault = $this->get('PW_THEME_ACTIVE', 'timeless');
+        $activeDefault = is_string($activeDefault) ? $activeDefault : 'timeless';
+        $active = $this->get('PW_ACTIVE_THEME', $activeDefault);
+        $active = is_string($active) ? $active : $activeDefault;
 
         $path = $this->get('PW_THEME_DIR', '');
         $path = is_string($path) ? $path : '';

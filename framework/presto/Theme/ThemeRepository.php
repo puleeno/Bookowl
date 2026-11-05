@@ -55,15 +55,7 @@ class ThemeRepository
 
     public function getActive(): ?string
     {
-        $theme = \PrestoWorld\Core\OptionRepository::get('stylesheet');
-        if (is_string($theme) && $theme !== '') {
-            return $theme;
-        }
-        $theme = \PrestoWorld\Core\OptionRepository::get('template');
-        if (is_string($theme) && $theme !== '') {
-            return $theme;
-        }
-        return null;
+        return getenv('PW_THEME_ACTIVE') ?: getenv('PW_ACTIVE_THEME') ?: null;
     }
 
     public function getActiveTheme(): ?array

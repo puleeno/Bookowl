@@ -288,12 +288,17 @@ class WordPressConfigReader implements ConfigReaderInterface
         }
         if ($contentDir !== null && $contentDir !== '' && is_dir($contentDir . '/themes')) {
             $themesDir = $contentDir . '/themes';
-            $mapped['PW_THEME_DIR'] = $themesDir;
+            $theme = $this->detectActiveTheme($themesDir);
+            if ($theme !== null) {
+                $mapped['PW_ACTIVE_THEME'] = $theme;
+                $mapped['PW_THEME_ACTIVE'] = $theme;
+                $mapped['PW_THEME_DIR'] = $themesDir . '/' . $theme;
+            }
         }
 
         // Preserve PrestoWorld-specific env vars if already set
         // This allows .env to override WordPress config
-        $envVars = ['PW_THEME_DIR', 'PW_TABLE_PREFIX', 'PW_CONTENT_DIR', 'PW_CONTENT_URL'];
+        $envVars = ['PW_ACTIVE_THEME', 'PW_THEME_ACTIVE', 'PW_THEME_DIR', 'PW_TABLE_PREFIX', 'PW_CONTENT_DIR', 'PW_CONTENT_URL'];
         foreach ($envVars as $envVar) {
             // Check $_ENV first (from .env file), then $_SERVER, then getenv
             $envValue = $_ENV[$envVar] ?? $_SERVER[$envVar] ?? getenv($envVar);
