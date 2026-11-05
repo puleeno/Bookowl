@@ -239,6 +239,9 @@ class Module extends WitalsModule
                 $this->app->singleton($abstract, $concrete);
             }
         }
+
+        $bpPrefix = fn (Application $app): string => (string) ($app->config('bookpress.table_prefix', 'pw_') ?: 'pw_');
+        $this->app->singleton(\PrestoWorld\Modules\OwlPress\Contracts\ContextRepositoryInterface::class, fn (Application $app) => new \PrestoWorld\Modules\OwlPress\Storage\OwlPress\ContextRepository($db($app), $bpPrefix($app)));
     }
 
     private function headlessBusinessId(Application $app): string { return (string) ($app->config('owlpress.headless.business_id', '')); }

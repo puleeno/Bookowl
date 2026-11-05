@@ -592,6 +592,8 @@ class Module extends WitalsModule
             $this->app->singleton($abstract, fn (Application $app) => new $concrete($db($app), $prefix($app)));
         }
 
+        $this->app->singleton(\PrestoWorld\Modules\BookPress\Contracts\ContextRepositoryInterface::class, fn (Application $app) => new \PrestoWorld\Modules\BookPress\Storage\BookPress\ContextRepository($db($app), $prefix($app)));
+
         // Site context resolver: single place that resolves a sub-site + store
         // and exposes the owner id for authorization.
         $this->app->singleton(SiteContextResolver::class, function (Application $app) {
