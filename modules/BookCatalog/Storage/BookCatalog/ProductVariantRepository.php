@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PrestoWorld\Modules\BookCatalog\Storage\BookCatalog;
+namespace PrestoWorld\Modules\Ecommerce\Domain\Catalog\Storage\Catalog;
 
 use Cycle\Database\Query\SelectQuery;
 use PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface;
@@ -14,60 +14,121 @@ final class ProductVariantRepository extends AbstractRepository implements Produ
     public function search(string $businessId, array $filters, int $offset, int $size, array $sort = []): array
     {
         [$column, $direction] = $this->ordering($sort);
-        $query = $this->applyFilters($this->db->select('*')->from($this->table('product_variants')), $businessId, $filters);
+
+        $table = $this->table('product_master_variations');
+        if (!$this->db->hasTable($table)) {
+            $table = $this->table('product_variants');
+        }
+
+        $query = $this->applyFilters(
+            $this->db->select('*')->from($table),
+            $businessId,
+            $filters,
+        );
+
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
-        $total = $this->applyFilters($this->db->select('*')->from($this->table('product_variants')), $businessId, $filters)->count();
-        return ['items' => $this->rows($items), 'total' => $total];
+
+        $total = $this->applyFilters(
+            $this->db->select('*')->from($table),
+            $businessId,
+            $filters,
+        )->count();
+
+        return [
+            'items' => $this->rows($items),
+            'total' => $total,
+        ];
     }
 
     public function find(string $businessId, string $externalId): ?array
     {
-        $row = $this->db->select('*')->from($this->table('product_variants'))->where('business_id', $businessId)->where('external_id', $externalId)->run()->fetch();
+        $table = $this->table('product_master_variations');
+        if (!$this->db->hasTable($table)) {
+            $table = $this->table('product_variants');
+        }
+        $row = $this->db->select('*')->from($table)
+            ->where('business_id', $businessId)
+            ->where('external_id', $externalId)
+            ->run()->fetch();
+
         return $row === false ? null : $this->decoded($row);
     }
 
     public function findBySku(string $businessId, string $sku): ?array
     {
-        $row = $this->db->select('*')->from($this->table('product_variants'))->where('business_id', $businessId)->where('sku', $sku)->run()->fetch();
+        $table = $this->table('product_master_variations');
+        if (!$this->db->hasTable($table)) {
+            $table = $this->table('product_variants');
+        }
+        $row = $this->db->select('*')->from($table)
+            ->where('business_id', $businessId)
+            ->where('sku', $sku)
+            ->run()->fetch();
+
         return $row === false ? null : $this->decoded($row);
     }
 
     public function findByMaster(string $businessId, string $masterExternalId): array
     {
-        $masterRepo = new ProductMasterRepository($this->db, fn ($n) => $this->prefix . $n);
+        $masterRepo = new ProductMasterRepository($this->db, $this->prefix);
         $master = $masterRepo->find($businessId, $masterExternalId);
-        if (!$master) return [];
-        $rows = $this->db->select('*')->from($this->table('product_variants'))->where('business_id', $businessId)->where('master_id', $master['id'])->orderBy('edition', 'ASC')->run()->fetchAll();
+        if (!$master) {
+            return [];
+        }
+
+        $table = $this->table('product_master_variations');
+        if (!$this->db->hasTable($table)) {
+            $table = $this->table('product_variants');
+        }
+        $rows = $this->db->select('*')->from($table)
+            ->where('business_id', $businessId)
+            ->where('master_id', $master['id'])
+            ->orderBy('edition', 'ASC')
+            ->run()->fetchAll();
+
         return $this->rows($rows);
     }
 
-    public function findDefaultByMaster(string $businessId, string $masterExternalId): ?array
+    public function findDefault(string $businessId, string $masterExternalId): ?array
     {
-        $masterRepo = new ProductMasterRepository($this->db, fn ($n) => $this->prefix . $n);
-        $master = $masterRepo->find($businessId, $masterExternalId);
-        if (!$master) return null;
-        $row = $this->db->select('*')->from($this->table('product_variants'))->where('business_id', $businessId)->where('master_id', $master['id'])->where('is_default', true)->run()->fetch();
-        return $row === false ? null : $this->decoded($row);
+        $variants = $this->findByMaster($businessId, $masterExternalId);
+        foreach ($variants as $variant) {
+            if (!empty($variant['is_default'])) {
+                return $variant;
+            }
+        }
+
+        return $variants[0] ?? null;
     }
 
     public function save(string $businessId, array $data): array
     {
         $externalId = (string) ($data['external_id'] ?? $data['id'] ?? '');
-        if ($externalId === '') $externalId = 'variant_' . bin2hex(random_bytes(8));
+        if ($externalId === '') {
+            $externalId = 'var_' . bin2hex(random_bytes(8));
+        }
         $now = time();
 
+        $masterRepo = new ProductMasterRepository($this->db, $this->prefix);
+        $masterExternal = (string) ($data['master_external_id'] ?? '');
         $masterId = $data['master_id'] ?? null;
-        if (!$masterId && isset($data['master_external_id'])) {
-            $masterRepo = new ProductMasterRepository($this->db, fn ($n) => $this->prefix . $n);
-            $master = $masterRepo->find($businessId, $data['master_external_id']);
+        if (!$masterId && $masterExternal !== '') {
+            $master = $masterRepo->find($businessId, $masterExternal);
             $masterId = $master['id'] ?? null;
         }
-        if (!$masterId) throw new \InvalidArgumentException('master_id or master_external_id is required');
+        if (!$masterId) {
+            throw new \InvalidArgumentException('master_id required');
+        }
+
+        $table = $this->table('product_master_variations');
+        if (!$this->db->hasTable($table)) {
+            $table = $this->table('product_variants');
+        }
 
         $values = [
             'business_id' => $businessId,
             'external_id' => $externalId,
-            'master_id' => $masterId,
+            'master_id' => (int) $masterId,
             'sku' => (string) ($data['sku'] ?? ''),
             'barcode' => $data['barcode'] ?? null,
             'edition' => (int) ($data['edition'] ?? 1),
@@ -82,7 +143,7 @@ final class ProductVariantRepository extends AbstractRepository implements Produ
             'currency' => (string) ($data['currency'] ?? 'VND'),
             'stock_on_hand' => (int) ($data['stock_on_hand'] ?? 0),
             'stock_reserved' => (int) ($data['stock_reserved'] ?? 0),
-            'stock_available' => (int) ($data['stock_available'] ?? (($data['stock_on_hand'] ?? 0) - ($data['stock_reserved'] ?? 0))),
+            'stock_available' => (int) ($data['stock_available'] ?? 0),
             'reorder_point' => (int) ($data['reorder_point'] ?? 0),
             'reorder_qty' => (int) ($data['reorder_qty'] ?? 0),
             'location' => $data['location'] ?? null,
@@ -98,98 +159,52 @@ final class ProductVariantRepository extends AbstractRepository implements Produ
             'updated_at' => (int) ($data['updated_at'] ?? $now),
         ];
 
-        if ($values['is_default']) {
-            $this->db->update($this->table('product_variants'), ['is_default' => false], ['business_id' => $businessId, 'master_id' => $masterId])->run();
-        }
-
-        $existing = $this->db->select('id')->from($this->table('product_variants'))->where('business_id', $businessId)->where('external_id', $externalId)->run()->fetch();
+        $existing = $this->db->select('id')->from($table)
+            ->where('business_id', $businessId)
+            ->where('external_id', $externalId)
+            ->run()->fetch();
 
         if ($existing === false) {
-            $result = $this->db->insert($this->table('product_variants'))->values($values)->run();
+            $result = $this->db->insert($table)->values($values)->run();
             $values['id'] = (int) $result;
         } else {
+            $existing = (array) $existing;
             $id = $this->int($existing, 'id');
-            $this->db->update($this->table('product_variants'), $values, ['id' => $id])->run();
+            $this->db->update($table, $values, ['id' => $id])->run();
             $values['id'] = $id;
         }
 
         $values['payload'] = $this->decode($values['payload']);
+
         return $values;
     }
 
     public function delete(string $businessId, string $externalId): bool
     {
-        $result = $this->db->delete($this->table('product_variants'))->where('business_id', $businessId)->where('external_id', $externalId)->run();
+        $table = $this->table('product_master_variations');
+        if (!$this->db->hasTable($table)) {
+            $table = $this->table('product_variants');
+        }
+        $result = $this->db->delete($table)
+            ->where('business_id', $businessId)
+            ->where('external_id', $externalId)
+            ->run();
+
         return $result > 0;
-    }
-
-    public function updateStock(string $businessId, string $externalId, int $quantity, string $operation = 'add'): array
-    {
-        $variant = $this->find($businessId, $externalId);
-        if (!$variant) throw new \InvalidArgumentException("Variant not found: $externalId");
-        $currentOnHand = (int) ($variant['stock_on_hand'] ?? 0);
-        $currentReserved = (int) ($variant['stock_reserved'] ?? 0);
-        if ($operation === 'add') $newOnHand = $currentOnHand + $quantity;
-        elseif ($operation === 'subtract') $newOnHand = max(0, $currentOnHand - $quantity);
-        else $newOnHand = max(0, $quantity);
-        $newAvailable = max(0, $newOnHand - $currentReserved);
-        $this->db->update($this->table('product_variants'), ['stock_on_hand' => $newOnHand, 'stock_available' => $newAvailable, 'updated_at' => time()], ['id' => $variant['id']])->run();
-        return $this->find($businessId, $externalId) ?? [];
-    }
-
-    public function reserveStock(string $businessId, string $externalId, int $quantity): array
-    {
-        $variant = $this->find($businessId, $externalId);
-        if (!$variant) throw new \InvalidArgumentException("Variant not found: $externalId");
-        $currentAvailable = (int) ($variant['stock_available'] ?? 0);
-        if ($currentAvailable < $quantity) throw new \RuntimeException("Insufficient stock: available $currentAvailable");
-        $newReserved = (int) ($variant['stock_reserved'] ?? 0) + $quantity;
-        $newAvailable = $currentAvailable - $quantity;
-        $this->db->update($this->table('product_variants'), ['stock_reserved' => $newReserved, 'stock_available' => $newAvailable, 'updated_at' => time()], ['id' => $variant['id']])->run();
-        return $this->find($businessId, $externalId) ?? [];
-    }
-
-    public function releaseStock(string $businessId, string $externalId, int $quantity): array
-    {
-        $variant = $this->find($businessId, $externalId);
-        if (!$variant) throw new \InvalidArgumentException("Variant not found: $externalId");
-        $currentReserved = (int) ($variant['stock_reserved'] ?? 0);
-        $currentAvailable = (int) ($variant['stock_available'] ?? 0);
-        $newReserved = max(0, $currentReserved - $quantity);
-        $newAvailable = $currentAvailable + min($quantity, $currentReserved);
-        $this->db->update($this->table('product_variants'), ['stock_reserved' => $newReserved, 'stock_available' => $newAvailable, 'updated_at' => time()], ['id' => $variant['id']])->run();
-        return $this->find($businessId, $externalId) ?? [];
     }
 
     public function getChannelProducts(string $businessId, string $variantExternalId): array
     {
         $variant = $this->find($businessId, $variantExternalId);
-        if (!$variant) return [];
-        $rows = $this->db->select('*')->from($this->table('channel_products'))->where('business_id', $businessId)->where('variant_id', $variant['id'])->run()->fetchAll();
+        if (!$variant) {
+            return [];
+        }
+
+        $rows = $this->db->select('*')->from($this->table('channel_products'))
+            ->where('business_id', $businessId)
+            ->where('variant_id', $variant['id'])
+            ->run()->fetchAll();
+
         return $this->rows($rows);
-    }
-
-    private function applyFilters(SelectQuery $query, string $businessId, array $filters): SelectQuery
-    {
-        $query->where('business_id', $businessId);
-        if (!empty($filters['master_external_id'])) {
-            $masterRepo = new ProductMasterRepository($this->db, fn ($n) => $this->prefix . $n);
-            $master = $masterRepo->find($businessId, $filters['master_external_id']);
-            if ($master) $query->where('master_id', $master['id']);
-        }
-        if (!empty($filters['keyword'])) $query->where(fn ($q) => $q->where('sku', 'LIKE', '%'.$filters['keyword'].'%')->orWhere('barcode', 'LIKE', '%'.$filters['keyword'].'%'));
-        if (!empty($filters['status'])) $query->where('status', $filters['status']);
-        return $query;
-    }
-
-    private function ordering(array $sort): array
-    {
-        $column = 'created_at'; $direction = 'DESC';
-        foreach ($sort as $key => $value) {
-            $key = strtolower((string) preg_replace('/([a-z])([A-Z])/', '$1_$2', $key));
-            if (!in_array($key, ['created_at', 'id', 'updated_at', 'sku', 'edition', 'publication_year', 'cover_price', 'stock_available'], true)) continue;
-            $column = $key; $direction = strtolower((string)$value) === 'asc' ? 'ASC' : 'DESC'; break;
-        }
-        return [$column, $direction];
     }
 }

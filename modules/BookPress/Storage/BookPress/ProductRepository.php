@@ -11,6 +11,19 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 {
     public function findById(string $businessId, string $productId): ?array
     {
+        // Try bow_products first (new structure)
+        $row = $this->db->select('*')
+            ->from($this->table('products'))
+            ->where('business_id', $businessId)
+            ->where('external_id', $productId)
+            ->run()
+            ->fetch();
+
+        if ($row !== false) {
+            return $this->decoded($row);
+        }
+
+        // Fallback to bookpress_products for backward compatibility
         $row = $this->db->select('*')
             ->from($this->table('bookpress_products'))
             ->where('business_id', $businessId)
@@ -23,6 +36,18 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
     public function findByExternalRef(string $businessId, string $subsiteId, string $externalRef): ?array
     {
+        $row = $this->db->select('*')
+            ->from($this->table('products'))
+            ->where('business_id', $businessId)
+            ->where('subsite_id', $subsiteId)
+            ->where('external_ref', $externalRef)
+            ->run()
+            ->fetch();
+
+        if ($row !== false) {
+            return $this->decoded($row);
+        }
+
         $row = $this->db->select('*')
             ->from($this->table('bookpress_products'))
             ->where('business_id', $businessId)
@@ -38,6 +63,24 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
     {
         [$column, $direction] = $this->ordering($sort);
 
+        // Try bow_products first
+        if ($this->db->hasTable($this->table('products'))) {
+            $items = $this->applyFilters(
+                $this->db->select('*')->from($this->table('products')),
+                $businessId,
+                $filters
+            )->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
+
+            $totalRow = $this->applyFilters(
+                $this->db->select('COUNT(*)')->from($this->table('products')),
+                $businessId,
+                $filters
+            )->run()->fetch();
+            $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+
+            return ['items' => $this->rows($items), 'total' => $total];
+        }
+
         $items = $this->applyFilters(
             $this->db->select('*')->from($this->table('bookpress_products')),
             $businessId,
@@ -49,7 +92,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             $businessId,
             $filters
         )->run()->fetch();
-        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0 ?? 0] ?? 0) : (int) $totalRow;
 
         return ['items' => $this->rows($items), 'total' => $total];
     }
@@ -66,6 +109,63 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         $source = (string) ($data['source'] ?? 'manual');
         $externalRef = (string) ($data['external_ref'] ?? '');
 
+        // Use bow_products if exists
+        $useNewTable = $this->db->hasTable($this->table('products'));
+
+        if ($useNewTable) {
+            $values = [
+                'business_id' => $businessId,
+                'master_id' => isset($data['master_id']) ? (int) $data['master_id'] : null,
+                'external_id' => $externalId,
+                'store_id' => ($data['store_id'] ?? '') === '' ? null : (string) $data['store_id'],
+                'subsite_id' => ($data['subsite_id'] ?? '') === '' ? null : (string) $data['subsite_id'],
+                'source' => $source,
+                'external_ref' => $externalRef === '' ? null : $externalRef,
+                'name' => (string) ($data['name'] ?? ''),
+                'slug' => (string) ($data['slug'] ?? $this->slugify((string) ($data['name'] ?? ''))),
+                'sku' => ($data['sku'] ?? '') === '' ? null : (string) $data['sku'],
+                'description' => ($data['description'] ?? '') === '' ? null : (string) $data['description'],
+                'description_short' => ($data['description_short'] ?? '') === '' ? null : (string) $data['description_short'],
+                'price' => (int) ($data['price'] ?? 0),
+                'sale_price' => ($data['sale_price'] ?? null) === null || $data['sale_price'] === '' ? null : (int) $data['sale_price'],
+                'cost_price' => ($data['cost_price'] ?? null) === null || $data['cost_price'] === '' ? null : (int) $data['cost_price'],
+                'currency' => (string) ($data['currency'] ?? 'VND'),
+                'stock' => (int) ($data['stock'] ?? 0),
+                'stock_on_hand' => (int) ($data['stock_on_hand'] ?? ($data['stock'] ?? 0)),
+                'stock_reserved' => (int) ($data['stock_reserved'] ?? 0),
+                'stock_available' => (int) ($data['stock_available'] ?? ($data['stock'] ?? 0)),
+                'image' => ($data['image'] ?? '') === '' ? null : (string) $data['image'],
+                'images' => $this->encode($data['images'] ?? []),
+                'brand_id' => isset($data['brand_id']) ? (int) $data['brand_id'] : null,
+                'is_active' => (bool) ($data['is_active'] ?? true),
+                'status' => (string) ($data['status'] ?? (($data['is_active'] ?? true) ? 'active' : 'inactive')),
+                'payload' => $this->encode($data['payload'] ?? []),
+                'created_at' => (int) ($data['created_at'] ?? $now),
+                'updated_at' => $now,
+            ];
+
+            $existing = $this->db->select('id')
+                ->from($this->table('products'))
+                ->where('business_id', $businessId)
+                ->where('external_id', $externalId)
+                ->run()
+                ->fetch();
+
+            if ($existing === false) {
+                $result = $this->db->insert($this->table('products'))->values($values)->run();
+                $values['id'] = (int) $result;
+            } else {
+                $id = $this->toInt($existing, 'id');
+                $this->db->update($this->table('products'), $values, ['id' => $id])->run();
+                $values['id'] = $id;
+            }
+
+            $values['images'] = $this->decode($values['images']);
+            $values['payload'] = $this->decode($values['payload']);
+            return $values;
+        }
+
+        // Fallback to old table
         $values = [
             'business_id' => $businessId,
             'external_id' => $externalId,
@@ -115,6 +215,16 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         $this->syncCategories($businessId, $productId, []);
         $this->syncTags($businessId, $productId, []);
 
+        if ($this->db->hasTable($this->table('products'))) {
+            $result = $this->db->delete($this->table('products'))
+                ->where('business_id', $businessId)
+                ->where('external_id', $productId)
+                ->run();
+            if ($result > 0) {
+                return true;
+            }
+        }
+
         $result = $this->db->delete($this->table('bookpress_products'))
             ->where('business_id', $businessId)
             ->where('external_id', $productId)
@@ -125,7 +235,10 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
     public function syncCategories(string $businessId, string $productId, array $categoryIds): void
     {
-        $this->db->delete($this->table('bookpress_product_categories'))
+        $useNewTable = $this->db->hasTable($this->table('product_categories'));
+        $pivotTable = $useNewTable ? 'product_categories' : 'bookpress_product_categories';
+
+        $this->db->delete($this->table($pivotTable))
             ->where('business_id', $businessId)
             ->where('product_id', $productId)
             ->run();
@@ -135,17 +248,24 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
                 continue;
             }
 
-            $this->db->insert($this->table('bookpress_product_categories'))->values([
+            $values = [
                 'business_id' => $businessId,
                 'product_id' => $productId,
                 'category_id' => $categoryId,
-            ])->run();
+            ];
+            if ($useNewTable) {
+                $values['created_at'] = time();
+            }
+            $this->db->insert($this->table($pivotTable))->values($values)->run();
         }
     }
 
     public function syncTags(string $businessId, string $productId, array $tagIds): void
     {
-        $this->db->delete($this->table('bookpress_product_tags'))
+        $useNewTable = $this->db->hasTable($this->table('product_tags'));
+        $pivotTable = $useNewTable ? 'product_tags' : 'bookpress_product_tags';
+
+        $this->db->delete($this->table($pivotTable))
             ->where('business_id', $businessId)
             ->where('product_id', $productId)
             ->run();
@@ -155,160 +275,101 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
                 continue;
             }
 
-            $this->db->insert($this->table('bookpress_product_tags'))->values([
+            $values = [
                 'business_id' => $businessId,
                 'product_id' => $productId,
                 'tag_id' => $tagId,
-            ])->run();
+            ];
+            if ($useNewTable) {
+                $values['created_at'] = time();
+            }
+            $this->db->insert($this->table($pivotTable))->values($values)->run();
         }
     }
 
-    public function categoriesOf(string $businessId, string $productId): array
+    public function getCategories(string $businessId, string $productId): array
     {
-        $categoryIds = $this->categoryIdsOf($businessId, $productId);
-        if ($categoryIds === []) {
-            return [];
-        }
+        $useNewTable = $this->db->hasTable($this->table('product_categories'));
+        $pivotTable = $useNewTable ? 'product_categories' : 'bookpress_product_categories';
 
-        $rows = $this->db->select('*')
-            ->from($this->table('bookpress_categories'))
-            ->where('business_id', $businessId)
-            ->where('subsite_id', $this->subsiteOfProduct($businessId, $productId))
-            ->run()
-            ->fetchAll();
-
-        return array_values(array_filter(
-            $this->rows($rows),
-            fn (array $c): bool => in_array($c['external_id'], $categoryIds, true)
-        ));
-    }
-
-    public function tagsOf(string $businessId, string $productId): array
-    {
-        $tagIds = $this->tagIdsOf($businessId, $productId);
-        if ($tagIds === []) {
-            return [];
-        }
-
-        $rows = $this->db->select('*')
-            ->from($this->table('bookpress_tags'))
-            ->where('business_id', $businessId)
-            ->where('subsite_id', $this->subsiteOfProduct($businessId, $productId))
-            ->run()
-            ->fetchAll();
-
-        return array_values(array_filter(
-            $this->rows($rows),
-            fn (array $t): bool => in_array($t['external_id'], $tagIds, true)
-        ));
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function categoryIdsOf(string $businessId, string $productId): array
-    {
         $rows = $this->db->select('category_id')
-            ->from($this->table('bookpress_product_categories'))
+            ->from($this->table($pivotTable))
             ->where('business_id', $businessId)
             ->where('product_id', $productId)
             ->run()
             ->fetchAll();
 
-        return array_column((array) $rows, 'category_id');
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function tagIdsOf(string $businessId, string $productId): array
-    {
-        $rows = $this->db->select('tag_id')
-            ->from($this->table('bookpress_product_tags'))
-            ->where('business_id', $businessId)
-            ->where('product_id', $productId)
-            ->run()
-            ->fetchAll();
-
-        return array_column((array) $rows, 'tag_id');
-    }
-
-    private function subsiteOfProduct(string $businessId, string $productId): string
-    {
-        $product = $this->findById($businessId, $productId);
-        return (string) ($product['subsite_id'] ?? '');
-    }
-
-    private function applyFilters($query, string $businessId, array $filters): mixed
-    {
-        $query->where('business_id', $businessId);
-
-        if (!empty($filters['subsite_id'])) {
-            $query->where('subsite_id', $filters['subsite_id']);
-        }
-
-        if (!empty($filters['store_id'])) {
-            $query->where('store_id', $filters['store_id']);
-        }
-
-        if (!empty($filters['source'])) {
-            $query->where('source', $filters['source']);
-        }
-
-        if (!empty($filters['external_ref'])) {
-            $query->where('external_ref', $filters['external_ref']);
-        }
-
-        if (array_key_exists('is_active', $filters)) {
-            $query->where('is_active', $filters['is_active']);
-        }
-
-        if (!empty($filters['keyword'])) {
-            $keyword = '%' . $filters['keyword'] . '%';
-            $query->where(fn ($q) => $q
-                ->where('name', 'LIKE', $keyword)
-                ->orWhere('sku', 'LIKE', $keyword)
-                ->orWhere('description', 'LIKE', $keyword)
-            );
-        }
-
-        // Narrow to products in a given BookPress category (by external_id).
-        if (!empty($filters['category_id'])) {
-            $query->join($this->table('bookpress_product_categories'), 'pc')
-                ->on('pc.product_id', 'external_id')
-                ->where('pc.category_id', $filters['category_id'])
-                ->where('pc.business_id', $businessId);
-        }
-
-        // Narrow to products carrying a given BookPress tag (by external_id).
-        if (!empty($filters['tag_id'])) {
-            $query->join($this->table('bookpress_product_tags'), 'pt')
-                ->on('pt.product_id', 'external_id')
-                ->where('pt.tag_id', $filters['tag_id'])
-                ->where('pt.business_id', $businessId);
-        }
-
-        return $query;
-    }
-
-    private function ordering(array $sort): array
-    {
-        $column = 'created_at';
-        $direction = 'DESC';
-
-        foreach ($sort as $key => $value) {
-            $key = strtolower((string) preg_replace('/([a-z])([A-Z])/', '$1_$2', $key));
-
-            if (!in_array($key, ['created_at', 'id', 'updated_at', 'name', 'price', 'stock'], true)) {
+        $ids = [];
+        foreach ($rows as $row) {
+            if (is_array($row) && isset($row['category_id'])) {
+                $ids[] = (string) $row['category_id'];
                 continue;
             }
-
-            $column = $key;
-            $direction = strtolower((string) $value) === 'asc' ? 'ASC' : 'DESC';
-
-            break;
+            if (is_object($row) && isset($row->category_id)) {
+                $ids[] = (string) $row->category_id;
+            }
         }
 
-        return [$column, $direction];
+        return $ids;
+    }
+
+    public function getTags(string $businessId, string $productId): array
+    {
+        $useNewTable = $this->db->hasTable($this->table('product_tags'));
+        $pivotTable = $useNewTable ? 'product_tags' : 'bookpress_product_tags';
+
+        $rows = $this->db->select('tag_id')
+            ->from($this->table($pivotTable))
+            ->where('business_id', $businessId)
+            ->where('product_id', $productId)
+            ->run()
+            ->fetchAll();
+
+        $ids = [];
+        foreach ($rows as $row) {
+            if (is_array($row) && isset($row['tag_id'])) {
+                $ids[] = (string) $row['tag_id'];
+                continue;
+            }
+            if (is_object($row) && isset($row->tag_id)) {
+                $ids[] = (string) $row->tag_id;
+            }
+        }
+
+        return $ids;
+    }
+
+    public function countBySubsite(string $businessId, string $subsiteId): int
+    {
+        if ($this->db->hasTable($this->table('products'))) {
+            $row = $this->db->select('COUNT(*) as cnt')
+                ->from($this->table('products'))
+                ->where('business_id', $businessId)
+                ->where('subsite_id', $subsiteId)
+                ->run()
+                ->fetch();
+        } else {
+            $row = $this->db->select('COUNT(*) as cnt')
+                ->from($this->table('bookpress_products'))
+                ->where('business_id', $businessId)
+                ->where('subsite_id', $subsiteId)
+                ->run()
+                ->fetch();
+        }
+
+        if (is_array($row)) {
+            return (int) ($row['cnt'] ?? $row['COUNT(*)'] ?? 0);
+        }
+
+        return 0;
+    }
+
+    private function slugify(string $value): string
+    {
+        $value = strtolower(trim($value));
+        $value = preg_replace('/[^a-z0-9]+/', '-', $value) ?? $value;
+        $value = trim($value, '-');
+
+        return $value === '' ? 'product' : $value;
     }
 }

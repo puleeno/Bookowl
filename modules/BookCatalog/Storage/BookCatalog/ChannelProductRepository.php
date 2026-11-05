@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace PrestoWorld\Modules\BookCatalog\Storage\BookCatalog;
+namespace PrestoWorld\Modules\Ecommerce\Domain\Catalog\Storage\Catalog;
 
 use Cycle\Database\Query\SelectQuery;
-use PrestoWorld\Modules\BookCatalog\Contracts\ChannelProductRepositoryInterface;
-use PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface;
-use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantOptionRepositoryInterface;
-use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantRepositoryInterface;
-use PrestoWorld\Modules\BookCatalog\Storage\AbstractRepository;
+use PrestoWorld\Modules\Ecommerce\Domain\Catalog\Contracts\ChannelProductRepositoryInterface;
+use PrestoWorld\Modules\Ecommerce\Domain\Catalog\Contracts\ProductMasterRepositoryInterface;
+use PrestoWorld\Modules\Ecommerce\Domain\Catalog\Contracts\ProductVariantOptionRepositoryInterface;
+use PrestoWorld\Modules\Ecommerce\Domain\Catalog\Contracts\ProductVariantRepositoryInterface;
+use PrestoWorld\Modules\Ecommerce\Domain\Catalog\Storage\AbstractRepository;
 
 final class ChannelProductRepository extends AbstractRepository implements ChannelProductRepositoryInterface
 {
@@ -85,6 +85,20 @@ final class ChannelProductRepository extends AbstractRepository implements Chann
         if ($externalId === '') $externalId = 'channel_' . bin2hex(random_bytes(8));
         $now = time();
 
+        $productId = $data['product_id'] ?? null;
+        if ($productId && is_string($productId)) {
+            // Try to resolve from bow_products
+            if ($this->db->hasTable($this->prefix . 'products')) {
+                $prow = $this->db->select('id')->from($this->prefix . 'products')
+                    ->where('business_id', $businessId)
+                    ->where('external_id', $productId)
+                    ->run()->fetch();
+                if ($prow) {
+                    $productId = is_array($prow) ? ($prow['id'] ?? null) : ($prow->id ?? null);
+                }
+            }
+        }
+
         $variantOptionId = $data['variant_option_id'] ?? null;
         $variantId = $data['variant_id'] ?? null;
         $masterId = $data['master_id'] ?? null;
@@ -108,6 +122,7 @@ final class ChannelProductRepository extends AbstractRepository implements Chann
         $values = [
             'business_id' => $businessId,
             'external_id' => $externalId,
+            'product_id' => $productId,
             'variant_option_id' => $variantOptionId,
             'variant_id' => $variantId,
             'master_id' => $masterId,
