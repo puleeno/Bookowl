@@ -92,7 +92,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             $businessId,
             $filters
         )->run()->fetch();
-        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0 ?? 0] ?? 0) : (int) $totalRow;
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
 
         return ['items' => $this->rows($items), 'total' => $total];
     }

@@ -691,17 +691,24 @@ w.__moduleScreens['bookpress-nhanh'] = BookPressNhanhScreen;
 
 export default BookPressNhanhScreen;
 
+export { BookPressNhanhScreen };
 
-/* Register BookRental screen if available */
+/* Register BookRental screen if available (lazy-loaded so the bundle
+ * builds even when BookRental is not yet present in this module). */
 const w2 = window as any;
 w2.__moduleScreens = w2.__moduleScreens || {};
 try {
-  // Try to import dynamically if bundled together; otherwise lazy load
-} catch (e) {}
-
-export { BookPressNhanhScreen };
-
-import { BookRentalPage } from '../../BookRental/src/components/pages/BookRentalPage';
-const w3 = window as any;
-w3.__moduleScreens = w3.__moduleScreens || {};
-w3.__moduleScreens['bookpress-rental'] = BookRentalPage;
+  // Lazy-load the BookRental page component so this bundle stays decoupled.
+  import(/* webpackChunkName: "bookpress-rental" */ '../../BookRental/src/components/pages/BookRentalPage')
+    .then((mod) => {
+      const Page = (mod as { default?: React.ComponentType }).default ?? (mod as { BookRentalPage?: React.ComponentType }).BookRentalPage;
+      if (Page) {
+        w2.__moduleScreens['bookpress-rental'] = Page;
+      }
+    })
+    .catch(() => {
+      /* BookRental not bundled yet — rental screen unavailable in this build. */
+    });
+} catch (e) {
+  /* ignore */
+}
