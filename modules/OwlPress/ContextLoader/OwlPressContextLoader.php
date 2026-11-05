@@ -8,6 +8,7 @@ use PrestoWorld\Core\AssetManager;
 use PrestoWorld\Gutenberg\Gutenberg;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
 use Witals\Framework\Contracts\Container;
+use PrestoWorld\Modules\OwlPress\Contracts\ContextRepositoryInterface;
 use PrestoWorld\Modules\OwlPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\ContextBuilder\BlockRegistry;
 use PrestoWorld\Modules\ContextBuilder\ContextLoader as BaseContextLoader;
@@ -442,24 +443,16 @@ final class OwlPressContextLoader
     public function saveLayout(string $subsiteId, string $pageType, $layout): bool
     {
         if (is_string($layout)) {
-            // Gutenberg HTML block markup — wrap as content region
             $layout = ['content' => $layout];
-        }
-
-        if (is_array($layout) && array_key_exists('content') && is_string($layout['content']) && (str_contains($layout['content'], '<!-- wp:') || str_contains($layout['content'], '<div') || str_contains($layout['content'], '<p'))) {
-            // If content is a raw HTML string of blocks, store as-is in content region
-            // Base loader expects array of block configs; but keep flexible
         }
 
         if (!is_array($layout)) {
             return false;
         }
 
-        // Ensure regions are arrays where expected
         $normalized = $layout;
         foreach ($normalized as $region => $value) {
             if (is_string($value)) {
-                // Convert HTML string to a single block entry if it contains block markup
                 if (str_contains($value, '<!-- wp:')) {
                     $normalized[$region] = [
                         [
@@ -482,7 +475,27 @@ final class OwlPressContextLoader
             }
         }
 
-        return $this->baseLoader->saveLayout($this->contextType($subsiteId, $pageType), $normalized);
+        try {
+            if ($this->container && $this->container->has(ContextRepositoryInterface::class)) {
+                $repo = $this->container->make(ContextRepositoryInterface::class);
+                if ($repo instanceof ContextRepositoryInterface) {
+                    $businessId = '';
+                    if ($this->container->has('app')) {
+                        $app = $this->container->make('app');
+                        $businessId = $app->config('owlpress.headless.business_id', '') ?: $app->config('book-catalog.headless.business_id', '');
+                    }
+                    if ($businessId === '' && function_exists('app')) {
+                        $businessId = app()->config('owlpress.headless.business_id', '') ?: app()->config('book-catalog.headless.business_id', '');
+                    }
+                    $sid = ($subsiteId === 'owlpress' || $subsiteId === '' || $subsiteId === null) ? '0' : '0';
+                    $contextType = $this->contextType($subsiteId === 'owlpress' || $subsiteId === '' ? '0' : $subsiteId, $pageType)->getName();
+                    $repo->save((string)$businessId, '0', '0', $pageType, $contextType, ['layout' => $normalized]);
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return $this->baseLoader->saveLayout($this->contextType($subsiteId === 'owlpress' || $subsiteId === '' ? '0' : $subsiteId, $pageType), $normalized);
     }
 
     /**

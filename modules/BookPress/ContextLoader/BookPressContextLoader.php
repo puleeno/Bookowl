@@ -8,6 +8,7 @@ use PrestoWorld\Core\AssetManager;
 use PrestoWorld\Gutenberg\Gutenberg;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
 use Witals\Framework\Contracts\Container;
+use PrestoWorld\Modules\BookPress\Contracts\ContextRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\ContextBuilder\BlockRegistry;
 use PrestoWorld\Modules\ContextBuilder\ContextLoader as BaseContextLoader;
@@ -446,11 +447,6 @@ final class BookPressContextLoader
             $layout = ['content' => $layout];
         }
 
-        if (is_array($layout) && array_key_exists('content') && is_string($layout['content']) && (str_contains($layout['content'], '<!-- wp:') || str_contains($layout['content'], '<div') || str_contains($layout['content'], '<p'))) {
-            // If content is a raw HTML string of blocks, store as-is in content region
-            // Base loader expects array of block configs; but keep flexible
-        }
-
         if (!is_array($layout)) {
             return false;
         }
@@ -459,7 +455,6 @@ final class BookPressContextLoader
         $normalized = $layout;
         foreach ($normalized as $region => $value) {
             if (is_string($value)) {
-                // Convert HTML string to a single block entry if it contains block markup
                 if (str_contains($value, '<!-- wp:')) {
                     $normalized[$region] = [
                         [
@@ -482,7 +477,49 @@ final class BookPressContextLoader
             }
         }
 
+        // Try to save to DB for BookPress/OwlPress (site_id 0 for OwlPress)
+        try {
+            if ($this->container && $this->container->has(ContextRepositoryInterface::class)) {
+                $repo = $this->container->make(ContextRepositoryInterface::class);
+                if ($repo instanceof ContextRepositoryInterface) {
+                    $businessId = $this->container->has('app') ? ($this->container->make('app')->config('bookpress.headless.business_id', '') ?: $this->container->make('app')->config('owlpress.headless.business_id', '')) : '';
+                    if ($businessId === '' && function_exists('app')) {
+                        $businessId = app()->config('bookpress.headless.business_id', '') ?: app()->config('owlpress.headless.business_id', '');
+                    }
+                    $storeId = $subsiteId === 'owlpress' || $subsiteId === '0' ? '0' : ($this->resolveStoreId($subsiteId) ?: '0');
+                    $contextType = $this->contextType($subsiteId, $pageType)->getName();
+                    $repo->save((string)$businessId, (string)$storeId, $subsiteId === 'owlpress' ? '0' : $subsiteId, $pageType, $contextType, ['layout' => $normalized]);
+                }
+            }
+        } catch (\Throwable $e) {
+            // fall through to file storage
+        }
+
         return $this->baseLoader->saveLayout($this->contextType($subsiteId, $pageType), $normalized);
+    }
+
+    private function resolveStoreId(string $subsiteId): ?string
+    {
+        if ($this->container === null) {
+            return null;
+        }
+        try {
+            if ($this->container->has(\PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface::class)) {
+                $repo = $this->container->make(\PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface::class);
+                $businessId = $this->container->has('app') ? ($this->container->make('app')->config('bookpress.headless.business_id', '')) : '';
+                if ($businessId === '' && function_exists('app')) {
+                    $businessId = app()->config('bookpress.headless.business_id', '');
+                }
+                if (method_exists($repo, 'findById')) {
+                    $sub = $repo->findById((string)$businessId, $subsiteId);
+                    if (is_array($sub) && isset($sub['store_id'])) {
+                        return (string)$sub['store_id'];
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+        return null;
     }
 
     /**

@@ -273,13 +273,19 @@ class ContextBuilder
     public function saveLayout(string $contextType, array $layout): bool
     {
         $context = $this->contexts->get($contextType);
-        if ($context === null) {
-            // BookPress subsite-scoped context type (bookpress_<siteId>_<pageType>)
-            // — resolve the base type and re-key its name so the layout saves to
-            // the subsite-scoped storage path.
+        if ($context === null && str_starts_with($contextType, 'bookpress_')) {
             $base = $this->resolveBaseBookPressContextType($contextType);
             if ($base !== null) {
                 $context = $this->namespaced($base, $contextType);
+            }
+        }
+
+        if ($context === null && str_starts_with($contextType, 'owlpress_')) {
+            // treat similar to bookpress
+            if (class_exists(\PrestoWorld\Modules\ContextBuilder\ContextType::class)) {
+                $parts = explode('_', $contextType);
+                $pageType = $parts[count($parts) - 1] ?? 'home';
+                $context = new \PrestoWorld\Modules\ContextBuilder\ContextType($contextType, 'OwlPress ' . ucfirst($pageType), ['render_mode' => 'ssr', 'regions' => ['header', 'content', 'sidebar', 'footer']]);
             }
         }
 
@@ -287,7 +293,69 @@ class ContextBuilder
             return false;
         }
 
+        try {
+            if (function_exists('app')) {
+                $app = app();
+                if (str_starts_with($contextType, 'bookpress_')) {
+                    if ($app->has(\PrestoWorld\Modules\BookPress\Contracts\ContextRepositoryInterface::class)) {
+                        $repo = $app->make(\PrestoWorld\Modules\BookPress\Contracts\ContextRepositoryInterface::class);
+                        $businessId = (string) ($app->config('bookpress.headless.business_id', '') ?: '');
+                        $subsiteId = $this->extractBookPressSubsiteId($contextType);
+                        $pageType = $this->extractBookPressPageType($contextType);
+                        if ($businessId !== '') {
+                            $repo->save($businessId, '0', $subsiteId === '' ? '0' : $subsiteId, $pageType === '' ? 'home' : $pageType, $contextType, ['layout' => $layout]);
+                        }
+                    }
+                } elseif (str_starts_with($contextType, 'owlpress_')) {
+                    if ($app->has(\PrestoWorld\Modules\OwlPress\Contracts\ContextRepositoryInterface::class)) {
+                        $repo = $app->make(\PrestoWorld\Modules\OwlPress\Contracts\ContextRepositoryInterface::class);
+                        $businessId = (string) ($app->config('owlpress.headless.business_id', '') ?: $app->config('book-catalog.headless.business_id', '') ?: '');
+                        $pageType = $this->extractOwlPressPageType($contextType);
+                        if ($businessId !== '') {
+                            $repo->save($businessId, '0', '0', $pageType === '' ? 'home' : $pageType, $contextType, ['layout' => $layout]);
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+        }
+
         return $this->loader->saveLayout($context, $layout);
+    }
+
+    private function extractBookPressSubsiteId(string $contextType): string
+    {
+        $suffix = substr($contextType, strlen('bookpress_'));
+        $parts = explode('_', $suffix);
+        if (count($parts) >= 2) {
+            array_pop($parts);
+            return implode('_', $parts);
+        }
+        return '';
+    }
+
+    private function extractBookPressPageType(string $contextType): string
+    {
+        $base = $this->resolveBaseBookPressContextType($contextType);
+        if ($base !== null) {
+            return str_replace('bookpress_', '', $base->getName());
+        }
+        $suffix = substr($contextType, strlen('bookpress_'));
+        $parts = explode('_', $suffix);
+        if (count($parts) >= 2) {
+            return array_pop($parts);
+        }
+        return $suffix === '' ? 'home' : $suffix;
+    }
+
+    private function extractOwlPressPageType(string $contextType): string
+    {
+        $suffix = substr($contextType, strlen('owlpress_'));
+        $parts = explode('_', $suffix);
+        if (count($parts) >= 2) {
+            return array_pop($parts);
+        }
+        return $suffix === '' ? 'home' : $suffix;
     }
 
     /**
