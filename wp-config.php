@@ -32,8 +32,6 @@ define('APP_DEBUG', true);
 define('APP_URL', 'http://bookowl.localhost');
 
 define('PW_DEBUG', true);
-define('PW_ACTIVE_THEME', 'jankx');
-define('PW_THEME_ACTIVE', 'jankx');
 
 define('WP_DEBUG', true);
 define('WP_DEBUG_LOG', true);

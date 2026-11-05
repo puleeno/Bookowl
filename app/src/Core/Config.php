@@ -84,12 +84,6 @@ final class Config
      */
     private static function applyUrlOverrides(): void
     {
-        $theme = getenv('PW_ACTIVE_THEME');
-        if (is_string($theme) && $theme !== '') {
-            self::$values['stylesheet'] = $theme;
-            self::$values['template'] = $theme;
-        }
-
         $base = self::resolveBaseUrl();
         if ($base === null) {
             return;
