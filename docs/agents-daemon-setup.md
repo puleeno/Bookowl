@@ -29,11 +29,12 @@ Key settings in `agents/service/.env`:
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `AGENT_DB_HOST` | MySQL host | `localhost` |
-| `AGENT_DB_PORT` | MySQL port | `3306` |
+| `AGENT_DB_TYPE` | Database driver: `mysql` or `postgres` | `mysql` |
+| `AGENT_DB_HOST` | Database host | `localhost` |
+| `AGENT_DB_PORT` | Database port | `3306` (mysql) / `5432` (postgres) |
 | `AGENT_DB_NAME` | Database name | `bookowl` |
-| `AGENT_DB_USER` | MySQL user | `root` |
-| `AGENT_DB_PASSWORD` | MySQL password | `root` |
+| `AGENT_DB_USER` | Database user | `root` / `prestoworld` |
+| `AGENT_DB_PASSWORD` | Database password | `root` / `prestoworld` |
 | `AGENT_DB_PREFIX` | Table prefix | `bow_` |
 | `AGENT_CRAWLER_SOURCE` | Crawler source name | `ppdvn` |
 | `AGENT_CRAWLER_SOURCE_TYPE` | Source type | `luu_chieu` |
