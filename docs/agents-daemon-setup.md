@@ -1,30 +1,3 @@
-# Bookowl Agents Daemon Setup (Linux / systemd)
-
-This document describes how to install and run the Bookowl agents service daemon (`bookowl-agents-service`) as a systemd service on Linux. The daemon supervises the PPDVN Lùu chiếu crawler (Python) with auto-restart on crash, memory guard, and structured logging.
-
-## Overview
-
-The Rust service binary (`agents/target/debug/bookowl-agents-service`) runs in the foreground and spawns the Python crawler as a child process. systemd supervises the Rust binary, which in turn supervises the crawler:
-
-```
-systemd → bookowl-agents-service (Rust) → ppdvn_luu_chieu.py (Python child)
-```
-
-Key features:
-- **Auto-restart** on crawler crash (backoff: 10s → 60s)
-- **Memory guard**: restarts crawler if RSS exceeds `--mem-limit-mb` (default 1024 MB)
-- **Interval**: crawler runs every `--interval-sec` (default 3600s)
-- **PID file** + **structured log file** (JSON-style `[ts LEVEL/PID] msg`)
-- **crawler.out / crawler.err**: child stdout/stderr redirected to log files (avoids pipe-buffer deadlock)
-
-## Prerequisites
-
-- Linux (systemd)
-- Rust toolchain installed (to build the service binary)
-- Python 3.9+ venv at `agents/.venv/bin/python` with `requests`, `beautifulsoup4`, `pymysql`
-- MySQL database `bookowl` with prefix `bow_` and migration `002_bookowl_ppdvn_crawler` applied
-- `bookowl-agents-service` binary built (see Build below)
-
 ## 1. Build the Service Binary
 
 ```bash
@@ -40,21 +13,39 @@ agents/target/release/bookowl-agents-service
 
 Use `--release` for production. For testing, `cargo build -p bookowl-agents-service` (debug) is sufficient.
 
-## 2. Prepare the Crawler Environment
+## 2. Prepare the Rust Daemon `.env` (separate from root .env)
 
-Ensure the Python venv is activated and dependencies installed:
+The Rust daemon uses its **own** `.env` file at `agents/service/.env`, separate from the root project `.env`. This keeps daemon-specific settings (DB connection, notification credentials, crawler interval) isolated.
+
+Copy the example and fill in your values:
 
 ```bash
 cd /Users/puleeno/Projects/bookowl.org
-source agents/.venv/bin/activate
-pip install requests beautifulsoup4 pymysql
+cp agents/service/.env.example agents/service/.env
+# Edit agents/service/.env with your Slack webhook, Telegram bot token, DB credentials, etc.
 ```
 
-Verify the crawler imports without errors:
+Key settings in `agents/service/.env`:
 
-```bash
-python3 -c "import ast; ast.parse(open('agents/python/crawlers/ppdvn_luu_chieu.py').read()); print('OK')"
-```
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `AGENT_DB_HOST` | MySQL host | `localhost` |
+| `AGENT_DB_PORT` | MySQL port | `3306` |
+| `AGENT_DB_NAME` | Database name | `bookowl` |
+| `AGENT_DB_USER` | MySQL user | `root` |
+| `AGENT_DB_PASSWORD` | MySQL password | `root` |
+| `AGENT_DB_PREFIX` | Table prefix | `bow_` |
+| `AGENT_CRAWLER_SOURCE` | Crawler source name | `ppdvn` |
+| `AGENT_CRAWLER_SOURCE_TYPE` | Source type | `luu_chieu` |
+| `AGENT_CRAWLER_START_DATE` | First crawl date | `2005-07-09` |
+| `AGENT_CRAWLER_INTERVAL_SEC` | Seconds between crawl runs | `300` |
+| `AGENT_CRAWLER_MEM_LIMIT_MB` | Memory guard limit (MB) | `1024` |
+| `AGENT_SLACK_WEBHOOK_URL` | Slack Incoming Webhook URL | `https://hooks.slack.com/...` |
+| `AGENT_SLACK_CHANNEL` | Slack channel (optional) | `#alerts` |
+| `AGENT_TELEGRAM_BOT_TOKEN` | Telegram bot token | `123:ABC...` |
+| `AGENT_TELEGRAM_CHAT_ID` | Telegram chat id | `123456789` |
+
+**Note:** Zalo OA is not supported (discontinued 2023-06-20).
 
 ## 3. Install as a systemd Service
 
@@ -64,6 +55,7 @@ From the project root, run the install command with absolute paths:
 cd /Users/puleeno/Projects/bookowl.org
 
 sudo agents/target/release/bookowl-agents-service install \
+  --env-file /Users/puleeno/Projects/bookowl.org/agents/service/.env \
   --python /Users/puleeno/Projects/bookowl.org/agents/.venv/bin/python \
   --crawler /Users/puleeno/Projects/bookowl.org/agents/python/crawlers/ppdvn_luu_chieu.py \
   --workdir /Users/puleeno/Projects/bookowl.org \
@@ -81,7 +73,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=/Users/puleeno/Projects/bookowl.org
-ExecStart=/Users/puleeno/Projects/bookowl.org/agents/target/release/bookowl-agents-service run --python /Users/puleeno/Projects/bookowl.org/agents/.venv/bin/python --crawler /Users/puleeno/Projects/bookowl.org/agents/python/crawlers/ppdvn_luu_chieu.py --workdir /Users/puleeno/Projects/bookowl.org --mem-limit-mb 1024 --interval-sec 300
+ExecStart=/Users/puleeno/Projects/bookowl.org/agents/target/release/bookowl-agents-service run --env-file /Users/puleeno/Projects/bookowl.org/agents/service/.env --python /Users/puleeno/Projects/bookowl.org/agents/.venv/bin/python --crawler /Users/puleeno/Projects/bookowl.org/agents/python/crawlers/ppdvn_luu_chieu.py --workdir /Users/puleeno/Projects/bookowl.org --mem-limit-mb 1024 --interval-sec 300
 Restart=always
 RestartSec=10
 MemoryMax=1024M
@@ -157,6 +149,7 @@ Commands:
 
 | Option | Default | Description |
 |--------|---------|-------------|
+| `--env-file` | `agents/service/.env` | Path to daemon .env configuration file |
 | `--python` | `.venv/bin/python` | Python venv executable |
 | `--crawler` | `python/crawlers/ppdvn_luu_chieu.py` | Crawler script path |
 | `--workdir` | `.` | Working directory (project root) |
@@ -240,6 +233,8 @@ sudo systemctl daemon-reload
 ## 9. Related Files
 
 - `agents/service/src/main.rs` — Rust service source (570 lines)
+- `agents/service/.env.example` — Rust daemon env template
+- `agents/service/.env` — Rust daemon env (create from example, **do not commit**)
 - `agents/python/crawlers/ppdvn_luu_chieu.py` — Python crawler (852 lines)
 - `agents/service/run/` — runtime directory (PID, logs, proxy cache)
 - `database/migrations/002_bookowl_ppdvn_crawler.php` — `bow_book_identifiers` + `bow_crawl_state` schema
