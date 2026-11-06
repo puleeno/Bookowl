@@ -22,19 +22,55 @@ final class ProductMasterRepository extends AbstractRepository implements Produc
     public function find(string $businessId, string $externalId): ?array
     {
         $row = $this->db->select('*')->from($this->table('product_masters'))->where('business_id', $businessId)->where('external_id', $externalId)->run()->fetch();
-        return $row === false ? null : $this->decoded($row);
+        if ($row === false) {
+            return null;
+        }
+        $data = $this->decoded($row);
+        $data['authors'] = $this->loadAuthorsForMaster($businessId, $data['id'] ?? 0);
+        return $data;
     }
 
     public function findBySku(string $businessId, string $sku): ?array
     {
         $row = $this->db->select('*')->from($this->table('product_masters'))->where('business_id', $businessId)->where('sku', $sku)->run()->fetch();
-        return $row === false ? null : $this->decoded($row);
+        if ($row === false) {
+            return null;
+        }
+        $data = $this->decoded($row);
+        $data['authors'] = $this->loadAuthorsForMaster($businessId, $data['id'] ?? 0);
+        return $data;
     }
 
     public function findByIsbn(string $businessId, string $isbn): ?array
     {
         $row = $this->db->select('*')->from($this->table('product_masters'))->where('business_id', $businessId)->where(fn (SelectQuery $q) => $q->where('isbn_13', $isbn)->orWhere('isbn_10', $isbn))->run()->fetch();
-        return $row === false ? null : $this->decoded($row);
+        if ($row === false) {
+            return null;
+        }
+        $data = $this->decoded($row);
+        $data['authors'] = $this->loadAuthorsForMaster($businessId, $data['id'] ?? 0);
+        return $data;
+    }
+
+    private function loadAuthorsForMaster(string $businessId, int $masterId): array
+    {
+        if ($masterId <= 0) {
+            return [];
+        }
+        if (!$this->db->hasTable($this->table('product_master_authors'))) {
+            return [];
+        }
+        $rows = $this->db->select('pa.*')
+            ->from($this->table('product_master_authors') . ' pma')
+            ->innerJoin('product_authors pa', 'pa.id = pma.author_id AND pa.business_id = pma.business_id')
+            ->where('pma.business_id', $businessId)
+            ->where('pma.master_id', $masterId)
+            ->orderBy('pma.author_order', 'ASC')
+            ->run()->fetchAll();
+        if (!is_array($rows)) {
+            return [];
+        }
+        return array_map(fn ($r) => $this->decoded($r), $rows);
     }
 
     public function save(string $businessId, array $data): array

@@ -145,5 +145,6 @@ final class ProductMaster implements JsonSerializable
 
     public function getPrimaryIsbn(): ?string { return $this->isbn13 ?? $this->isbn10; }
     public function isActive(): bool { return $this->status === 'active'; }
-    public function getAuthorNames(): string { return implode(', ', array_map(fn ($a) => is_array($a) ? ($a['name'] ?? '') : (string) $a, $this->authors)); }
+    public function getAuthorNames(): string { return implode(', ', array_map(fn ($a) => is_array($a) ? ($a['name'] ?? '') : ((is_object($a) && method_exists($a, 'getName')) ? $a->getName() : (string) $a), $this->authors)); }
+    public function getAuthors(): array { return $this->authors; }
 }
