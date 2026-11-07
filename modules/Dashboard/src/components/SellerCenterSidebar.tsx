@@ -197,7 +197,7 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-black text-sm text-slate-900">Danh Mục Phân Hệ</h3>
+                  <h3 className="font-black text-sm text-slate-900">Chức Năng</h3>
                   <p className="text-[10px] text-slate-400">Tối ưu gọn gàng - Không bị ẩn chức năng</p>
                 </div>
               </div>
@@ -278,9 +278,9 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
 
       <aside className="hidden md:flex md:w-60 flex-shrink-0 border-r border-slate-200/90 bg-white flex-col h-[calc(100vh-53px)] shadow-2xs">
         <div className="px-3.5 pt-3 pb-1.5 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-          <span>Danh Mục Phân Hệ</span>
+          <span>Chức Năng</span>
           <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded-full font-extrabold border border-blue-200/60">
-            {navItems.length} Phân Hệ
+            {navItems.length} Chức Năng
           </span>
         </div>
 

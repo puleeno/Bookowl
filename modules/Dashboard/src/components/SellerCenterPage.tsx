@@ -18,7 +18,7 @@ interface SellerCenterPageProps {
 
 const ScreenLoader = () => (
   <div className="flex items-center justify-center h-64 text-slate-400 text-xs font-bold animate-pulse">
-    Đang tải phân hệ…
+    Đang tải chức năng…
   </div>
 );
 
