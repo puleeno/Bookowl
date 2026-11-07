@@ -31,6 +31,9 @@
         <testsuite name="SocialFeed">
             <directory suffix="Test.php">./modules/SocialFeed/tests</directory>
         </testsuite>
+        <testsuite name="BookCatalog">
+            <directory suffix="Test.php">./modules/BookCatalog/tests</directory>
+        </testsuite>
     </testsuites>
     <php>
         <env name="APP_ENV" value="testing"/>

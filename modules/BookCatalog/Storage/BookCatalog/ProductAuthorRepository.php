@@ -7,9 +7,10 @@ namespace PrestoWorld\Modules\BookCatalog\Storage\BookCatalog;
 use Cycle\Database\DatabaseInterface;
 use Cycle\Database\Table;
 use Cycle\Database\Query\SelectQuery;
+use PrestoWorld\Modules\BookCatalog\Contracts\ProductAuthorRepositoryInterface;
 use PrestoWorld\Modules\BookCatalog\Storage\AbstractRepository;
 
-final class ProductAuthorRepository extends AbstractRepository
+final class ProductAuthorRepository extends AbstractRepository implements ProductAuthorRepositoryInterface
 {
     public function search(string $businessId, array $filters, int $offset, int $size, array $sort = []): array
     {
@@ -100,6 +101,8 @@ final class ProductAuthorRepository extends AbstractRepository
             'payload' => $this->encode($data['payload'] ?? []),
             'created_at' => (int) ($data['created_at'] ?? $now),
             'updated_at' => (int) ($data['updated_at'] ?? $now),
+            'ai_audit' => (bool) ($data['ai_audit'] ?? false),
+            'manual_audit' => (bool) ($data['manual_audit'] ?? false),
         ];
 
         $existing = $this->db->select('id')->from($this->table('product_authors'))

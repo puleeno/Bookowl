@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PrestoWorld\Modules\Ecommerce\Domain\Catalog\Storage\Catalog;
+namespace PrestoWorld\Modules\BookCatalog\Storage\BookCatalog;
 
 use Cycle\Database\Query\SelectQuery;
 use PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface;
@@ -89,7 +89,7 @@ final class ProductVariantRepository extends AbstractRepository implements Produ
         return $this->rows($rows);
     }
 
-    public function findDefault(string $businessId, string $masterExternalId): ?array
+    public function findDefaultByMaster(string $businessId, string $masterExternalId): ?array
     {
         $variants = $this->findByMaster($businessId, $masterExternalId);
         foreach ($variants as $variant) {
@@ -157,6 +157,8 @@ final class ProductVariantRepository extends AbstractRepository implements Produ
             'payload' => $this->encode($data['payload'] ?? []),
             'created_at' => (int) ($data['created_at'] ?? $now),
             'updated_at' => (int) ($data['updated_at'] ?? $now),
+            'ai_audit' => (bool) ($data['ai_audit'] ?? false),
+            'manual_audit' => (bool) ($data['manual_audit'] ?? false),
         ];
 
         $existing = $this->db->select('id')->from($table)
@@ -206,5 +208,65 @@ final class ProductVariantRepository extends AbstractRepository implements Produ
             ->run()->fetchAll();
 
         return $this->rows($rows);
+    }
+
+    public function updateStock(string $businessId, string $externalId, int $quantity, string $operation = 'add'): array
+    {
+        $variant = $this->find($businessId, $externalId);
+        if (!$variant) {
+            throw new \InvalidArgumentException("Variant not found: $externalId");
+        }
+        $currentOnHand = (int) ($variant['stock_on_hand'] ?? 0);
+        if ($operation === 'add') {
+            $newOnHand = $currentOnHand + $quantity;
+        } elseif ($operation === 'subtract') {
+            $newOnHand = max(0, $currentOnHand - $quantity);
+        } else {
+            $newOnHand = max(0, $quantity);
+        }
+        $table = $this->table('product_master_variations');
+        if (!$this->db->hasTable($table)) {
+            $table = $this->table('product_variants');
+        }
+        $this->db->update($table, ['stock_on_hand' => $newOnHand, 'updated_at' => time()], ['business_id' => $businessId, 'external_id' => $externalId])->run();
+        return $this->find($businessId, $externalId) ?? [];
+    }
+
+    public function reserveStock(string $businessId, string $externalId, int $quantity): array
+    {
+        $variant = $this->find($businessId, $externalId);
+        if (!$variant) {
+            throw new \InvalidArgumentException("Variant not found: $externalId");
+        }
+        $currentAvailable = (int) ($variant['stock_available'] ?? 0);
+        if ($currentAvailable < $quantity) {
+            throw new \RuntimeException("Insufficient stock: available $currentAvailable");
+        }
+        $newReserved = (int) ($variant['stock_reserved'] ?? 0) + $quantity;
+        $newAvailable = $currentAvailable - $quantity;
+        $table = $this->table('product_master_variations');
+        if (!$this->db->hasTable($table)) {
+            $table = $this->table('product_variants');
+        }
+        $this->db->update($table, ['stock_reserved' => $newReserved, 'stock_available' => $newAvailable, 'updated_at' => time()], ['business_id' => $businessId, 'external_id' => $externalId])->run();
+        return $this->find($businessId, $externalId) ?? [];
+    }
+
+    public function releaseStock(string $businessId, string $externalId, int $quantity): array
+    {
+        $variant = $this->find($businessId, $externalId);
+        if (!$variant) {
+            throw new \InvalidArgumentException("Variant not found: $externalId");
+        }
+        $currentReserved = (int) ($variant['stock_reserved'] ?? 0);
+        $currentAvailable = (int) ($variant['stock_available'] ?? 0);
+        $newReserved = max(0, $currentReserved - $quantity);
+        $newAvailable = $currentAvailable + min($quantity, $currentReserved);
+        $table = $this->table('product_master_variations');
+        if (!$this->db->hasTable($table)) {
+            $table = $this->table('product_variants');
+        }
+        $this->db->update($table, ['stock_reserved' => $newReserved, 'stock_available' => $newAvailable, 'updated_at' => time()], ['business_id' => $businessId, 'external_id' => $externalId])->run();
+        return $this->find($businessId, $externalId) ?? [];
     }
 }

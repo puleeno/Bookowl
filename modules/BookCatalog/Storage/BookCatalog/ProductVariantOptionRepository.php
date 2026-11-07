@@ -120,6 +120,8 @@ final class ProductVariantOptionRepository extends AbstractRepository implements
             'payload' => $this->encode($data['payload'] ?? []),
             'created_at' => (int) ($data['created_at'] ?? $now),
             'updated_at' => (int) ($data['updated_at'] ?? $now),
+            'ai_audit' => (bool) ($data['ai_audit'] ?? false),
+            'manual_audit' => (bool) ($data['manual_audit'] ?? false),
         ];
 
         if ($values['is_default']) {

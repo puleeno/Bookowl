@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace PrestoWorld\Modules\Ecommerce\Domain\Catalog\Storage\Catalog;
+namespace PrestoWorld\Modules\BookCatalog\Storage\BookCatalog;
 
 use Cycle\Database\Query\SelectQuery;
-use PrestoWorld\Modules\Ecommerce\Domain\Catalog\Contracts\ChannelProductRepositoryInterface;
-use PrestoWorld\Modules\Ecommerce\Domain\Catalog\Contracts\ProductMasterRepositoryInterface;
-use PrestoWorld\Modules\Ecommerce\Domain\Catalog\Contracts\ProductVariantOptionRepositoryInterface;
-use PrestoWorld\Modules\Ecommerce\Domain\Catalog\Contracts\ProductVariantRepositoryInterface;
-use PrestoWorld\Modules\Ecommerce\Domain\Catalog\Storage\AbstractRepository;
+use PrestoWorld\Modules\BookCatalog\Contracts\ChannelProductRepositoryInterface;
+use PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface;
+use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantOptionRepositoryInterface;
+use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantRepositoryInterface;
+use PrestoWorld\Modules\BookCatalog\Storage\AbstractRepository;
 
 final class ChannelProductRepository extends AbstractRepository implements ChannelProductRepositoryInterface
 {
@@ -77,6 +77,15 @@ final class ChannelProductRepository extends AbstractRepository implements Chann
     {
         $row = $this->db->select('*')->from($this->table('channel_products'))->where('business_id', $businessId)->where('channel', $channel)->where('channel_product_id', $channelProductId)->run()->fetch();
         return $row === false ? null : $this->decoded($row);
+    }
+
+    public function findByProduct(string $businessId, string $productExternalId): array
+    {
+        $masterRepo = new ProductMasterRepository($this->db, fn ($n) => $this->prefix . $n);
+        $master = $masterRepo->find($businessId, $productExternalId);
+        if (!$master) return [];
+        $rows = $this->db->select('*')->from($this->table('channel_products'))->where('business_id', $businessId)->where('master_id', $master['id'])->run()->fetchAll();
+        return $this->rows($rows);
     }
 
     public function save(string $businessId, array $data): array
@@ -159,6 +168,8 @@ final class ChannelProductRepository extends AbstractRepository implements Chann
             'created_at' => (int) ($data['created_at'] ?? $now),
             'updated_at' => (int) ($data['updated_at'] ?? $now),
             'published_at' => $data['published_at'] ?? null,
+            'ai_audit' => (bool) ($data['ai_audit'] ?? false),
+            'manual_audit' => (bool) ($data['manual_audit'] ?? false),
         ];
 
         $existing = $this->db->select('id')->from($this->table('channel_products'))->where('business_id', $businessId)->where('external_id', $externalId)->run()->fetch();

@@ -49,6 +49,8 @@ final class ProductMaster implements JsonSerializable
         public readonly int $createdAt,
         public readonly int $updatedAt,
         public readonly ?int $publishedAt,
+        public readonly bool $aiAudit,
+        public readonly bool $manualAudit,
         public readonly ?int $id = null,
         public readonly ?string $businessId = null,
     ) {}
@@ -92,6 +94,8 @@ final class ProductMaster implements JsonSerializable
             createdAt: (int) ($data['created_at'] ?? $data['createdAt'] ?? 0),
             updatedAt: (int) ($data['updated_at'] ?? $data['updatedAt'] ?? 0),
             publishedAt: $data['published_at'] ?? $data['publishedAt'] ?? null,
+            aiAudit: (bool) ($data['ai_audit'] ?? $data['aiAudit'] ?? false),
+            manualAudit: (bool) ($data['manual_audit'] ?? $data['manualAudit'] ?? false),
             id: $data['id'] ?? null,
             businessId: $data['business_id'] ?? $data['businessId'] ?? null,
         );
@@ -138,6 +142,8 @@ final class ProductMaster implements JsonSerializable
             'created_at' => $this->createdAt,
             'updated_at' => $this->updatedAt,
             'published_at' => $this->publishedAt,
+            'ai_audit' => $this->aiAudit,
+            'manual_audit' => $this->manualAudit,
         ];
     }
 

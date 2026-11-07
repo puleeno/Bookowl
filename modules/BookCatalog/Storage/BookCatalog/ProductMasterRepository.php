@@ -117,6 +117,8 @@ final class ProductMasterRepository extends AbstractRepository implements Produc
             'created_at' => (int) ($data['created_at'] ?? $now),
             'updated_at' => (int) ($data['updated_at'] ?? $now),
             'published_at' => $data['published_at'] ?? null,
+            'ai_audit' => (bool) ($data['ai_audit'] ?? false),
+            'manual_audit' => (bool) ($data['manual_audit'] ?? false),
         ];
 
         $existing = $this->db->select('id')->from($this->table('product_masters'))->where('business_id', $businessId)->where('external_id', $externalId)->run()->fetch();
@@ -171,6 +173,8 @@ final class ProductMasterRepository extends AbstractRepository implements Produc
         if (!empty($filters['publisher'])) $query->where('publisher', $filters['publisher']);
         if (!empty($filters['publication_year'])) $query->where('publication_year', (int)$filters['publication_year']);
         if (!empty($filters['isbn'])) $query->where(fn ($q) => $q->where('isbn_13', $filters['isbn'])->orWhere('isbn_10', $filters['isbn']));
+        if (array_key_exists('ai_audit', $filters)) $query->where('ai_audit', (bool)$filters['ai_audit']);
+        if (array_key_exists('manual_audit', $filters)) $query->where('manual_audit', (bool)$filters['manual_audit']);
         return $query;
     }
 

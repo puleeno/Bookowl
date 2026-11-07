@@ -32,6 +32,8 @@ final class ProductAuthor implements JsonSerializable
         public readonly array $payload,
         public readonly int $createdAt,
         public readonly int $updatedAt,
+        public readonly bool $aiAudit,
+        public readonly bool $manualAudit,
         public readonly ?int $id = null,
         public readonly ?string $businessId = null,
     ) {}
@@ -58,6 +60,8 @@ final class ProductAuthor implements JsonSerializable
             payload: is_array($data['payload'] ?? null) ? $data['payload'] : [],
             createdAt: (int) ($data['created_at'] ?? $data['createdAt'] ?? 0),
             updatedAt: (int) ($data['updated_at'] ?? $data['updatedAt'] ?? 0),
+            aiAudit: (bool) ($data['ai_audit'] ?? $data['aiAudit'] ?? false),
+            manualAudit: (bool) ($data['manual_audit'] ?? $data['manualAudit'] ?? false),
             id: $data['id'] ?? null,
             businessId: $data['business_id'] ?? $data['businessId'] ?? null,
         );
@@ -87,6 +91,8 @@ final class ProductAuthor implements JsonSerializable
             'payload' => $this->payload,
             'created_at' => $this->createdAt,
             'updated_at' => $this->updatedAt,
+            'ai_audit' => $this->aiAudit,
+            'manual_audit' => $this->manualAudit,
         ];
     }
 

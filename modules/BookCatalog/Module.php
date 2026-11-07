@@ -2,16 +2,21 @@
 
 declare(strict_types=1);
 
-namespace PrestoWorld\Modules\BookCatalog;
+namespace PrestoWorld.Modules\BookCatalog;
 
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Foundation\Admin\DashboardSubsystem;
 use PrestoWorld\Modules\BookCatalog\Contracts\ChannelProductRepositoryInterface;
+use PrestoWorld\Modules\BookCatalog\Contracts\GroqClientInterface;
+use PrestoWorld\Modules\BookCatalog\Contracts\ProductAuthorRepositoryInterface;
 use PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface;
 use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantOptionRepositoryInterface;
 use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantRepositoryInterface;
 use PrestoWorld\Modules\BookCatalog\Headless\BookCatalogProvider;
+use PrestoWorld\Modules\BookCatalog\Services\AiAuditService;
+use PrestoWorld\Modules\BookCatalog\Services\GroqClient;
 use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ChannelProductRepository;
+use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ProductAuthorRepository;
 use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ProductMasterRepository;
 use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ProductVariantOptionRepository;
 use PrestoWorld\Modules\BookCatalog\Storage\BookCatalog\ProductVariantRepository;
@@ -37,6 +42,7 @@ class Module extends WitalsModule
     public function register(): void
     {
         $this->bindRepositories();
+        $this->registerAiServices();
 
         $this->app->singleton(BookCatalogProvider::class, function (Application $app): BookCatalogProvider {
             return new BookCatalogProvider(
@@ -74,11 +80,28 @@ class Module extends WitalsModule
             ProductVariantRepositoryInterface::class => ProductVariantRepository::class,
             ProductVariantOptionRepositoryInterface::class => ProductVariantOptionRepository::class,
             ChannelProductRepositoryInterface::class => ChannelProductRepository::class,
+            ProductAuthorRepositoryInterface::class => ProductAuthorRepository::class,
         ];
 
         foreach ($bindings as $abstract => $concrete) {
             $this->app->singleton($abstract, fn (Application $app) => new $concrete($db($app), $prefix($app)));
         }
+    }
+
+    private function registerAiServices(): void
+    {
+        $this->app->singleton(GroqClient::class, fn (Application $app): GroqClient => new GroqClient($app));
+        $this->app->singleton(GroqClientInterface::class, fn (Application $app): GroqClientInterface => $this->resolve($app, GroqClient::class));
+        $this->app->singleton(AiAuditService::class, function (Application $app): AiAuditService {
+            return new AiAuditService(
+                $this->resolve($app, GroqClientInterface::class),
+                $this->resolve($app, ProductMasterRepositoryInterface::class),
+                $this->resolve($app, ProductVariantRepositoryInterface::class),
+                $this->resolve($app, ProductVariantOptionRepositoryInterface::class),
+                $this->resolve($app, ChannelProductRepositoryInterface::class),
+                $this->resolve($app, ProductAuthorRepositoryInterface::class),
+            );
+        });
     }
 
     private function headlessBusinessId(Application $app): string
