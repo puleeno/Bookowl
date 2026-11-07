@@ -530,7 +530,7 @@ class SeedCommand extends Command
         try {
             $seeder = new \Database\Seeders\BookPressDemoSeeder($db);
             $seeder->run();
-            $this->line('  - BookPress demo store + subsite seeded (http://localhost/bookpress/demo-bookpress).');
+            $this->line('  - BookPress demo store + subsite seeded (http://localhost/bookpress/cheephub).');
         } catch (\Throwable $e) {
             $this->error('  BookPress demo seeding failed: ' . $e->getMessage());
         }

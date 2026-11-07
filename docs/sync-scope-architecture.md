@@ -220,7 +220,7 @@ Response shape: `{success: true, data: …}` / `{success: false, error: …}`. L
 ### 8.5 Gutenberg site editor per sub-site
 
 - `BookPressContextLoader` inject `ThemeRepositoryInterface` và build `ContextType` bao gồm
-  `$subsiteId` (ví dụ `bookpress_demo-bookpress_home`) → layout lưu tại
+  `$subsiteId` (ví dụ `bookpress_cheephub_home`) → layout lưu tại
   `storage/contexts/bookpress_{subsiteId}_{pageType}/layout.html` (per-subsite, không global).
 - `SiteLayoutController` đọc/ghi layout Gutenberg (regions of blocks) cho một sub-site + page type.
 - Front-end: màn hình `bookpress-layout` trong dashboard SPA, tái dùng block editor của

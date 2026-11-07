@@ -11,9 +11,9 @@ use Cycle\Database\DatabaseInterface;
  *
  * 1 store owner có 1 BookPress demo subsite:
  *   - store:  "Demo Bookstore" (owner: demo-owner-1)
- *   - subsite: "demo-bookpress" (theme: amber, active)
+ *   - subsite: "cheephub" (theme: timeless, active)
  *
- * Truy cập: /bookpress/demo-bookpress
+ * Truy cập: /bookpress/cheephub
  */
 class BookPressDemoSeeder
 {
@@ -80,7 +80,7 @@ class BookPressDemoSeeder
         $existingSubsite = $this->db->select('id')
             ->from($subsitesTable)
             ->where('business_id', $businessId)
-            ->where('subsite_id', 'demo-bookpress')
+            ->where('subsite_id', 'cheephub')
             ->run()
             ->fetch();
 
@@ -89,9 +89,9 @@ class BookPressDemoSeeder
                 'business_id' => $businessId,
                 'external_id' => 'demo_subsite_1',
                 'store_id' => $storeId,
-                'subsite_id' => 'demo-bookpress',
-                'slug' => 'demo-bookpress',
-                'title' => 'Demo BookPress Subsite',
+                'subsite_id' => 'cheephub',
+                'slug' => 'cheephub',
+                'title' => 'Cheephub',
                 'description' => 'Demo subsite minh họa multi-tenancy BookPress: 1 store owner có nhiều bookpress.',
                 'theme' => 'timeless',
                 'layout' => 'default',

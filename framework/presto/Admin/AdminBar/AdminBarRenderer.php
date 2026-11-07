@@ -138,7 +138,7 @@ class AdminBarRenderer
      * Rewrite the "Context Builder" item's href for BookPress subsite pages.
      *
      * On a BookPress page the request path looks like /bookpress/<siteId>/<pageType>
-     * (e.g. /bookpress/demo-bookpress/home). The editor must open on that
+     * (e.g. /bookpress/cheephub/home). The editor must open on that
      * subsite and target the current page type's context, so the href becomes
      * /bookpress/<siteId>/site-editor/<pageType>.
      */
