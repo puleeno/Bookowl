@@ -64,6 +64,13 @@ abstract class AbstractSiteController
 
         if ($userId === '') {
             $returnTo = $request->uri() ?: ('/bookpress/' . $siteId);
+
+            // API endpoints must answer 401 JSON — a login redirect would
+            // break fetch() clients (they would receive the login HTML).
+            if (str_starts_with($returnTo, '/bookpress/api/')) {
+                return $this->error('Vui lòng đăng nhập để quản lý sub-site BookPress.', 401);
+            }
+
             $host = (string) ($request->header('Host') ?? $request->server('HTTP_HOST') ?? '');
             if (str_contains($host, ':')) {
                 $host = explode(':', $host)[0];
