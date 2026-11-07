@@ -9,8 +9,8 @@ use PrestoWorld\Database\MigrationInterface;
 return new class implements MigrationInterface {
     public function up(DatabaseInterface $db, string $prefix): void
     {
-        $this->bisacCategories($db, $prefix);
         $this->bisacCategoryTranslations($db, $prefix);
+        $this->bisacCategories($db, $prefix);
         $this->productMasterCategories($db, $prefix);
     }
 
