@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace PrestoWorld\Core\SyncCore;
 
 use App\Http\Routing\Contracts\RouteRegistryInterface;
+use PrestoWorld\Core\SyncCore\Archive\CsvSheetArchive;
+use PrestoWorld\Core\SyncCore\Archive\PayloadArchiveService;
 use PrestoWorld\Core\SyncCore\Domain\Contracts\ConnectorRegistryInterface;
+use PrestoWorld\Core\SyncCore\Domain\Contracts\SheetArchiveInterface;
 use PrestoWorld\Core\SyncCore\Engine\ConnectorRegistry;
 use PrestoWorld\Core\SyncCore\Engine\SyncEngine;
 use PrestoWorld\Core\SyncCore\Http\SyncAdminController;
 use PrestoWorld\Core\SyncCore\Storage\SyncJobRepository;
 use PrestoWorld\Core\SyncCore\Storage\SyncMappingRepository;
+use PrestoWorld\Core\SyncCore\Storage\SyncPayloadVersionRepository;
 use PrestoWorld\Core\SyncCore\Storage\SyncRecordRepository;
 use PrestoWorld\Core\SyncCore\Storage\SyncSettingsRepository;
 use Witals\Framework\Application;
@@ -54,6 +58,28 @@ class Module extends WitalsModule
         $app->singleton(SyncMappingRepository::class, fn (Application $app) => new SyncMappingRepository(
             $app->make(\Cycle\Database\DatabaseInterface::class),
             $prefix($app),
+        ));
+        $app->singleton(SyncPayloadVersionRepository::class, fn (Application $app) => new SyncPayloadVersionRepository(
+            $app->make(\Cycle\Database\DatabaseInterface::class),
+            $prefix($app),
+        ));
+
+        // Sheet backup for expired payload versions: CSV under storage/archive/
+        // until a Google Sheets client (config sync.sheet_archive) is bound.
+        $app->singleton(SheetArchiveInterface::class, function (Application $app) {
+            $class = (string) $app->config('sync.sheet_archive', CsvSheetArchive::class);
+            if ($class !== CsvSheetArchive::class && is_a($class, SheetArchiveInterface::class, true)) {
+                $client = $app->make($class);
+                if ($client instanceof SheetArchiveInterface) {
+                    return $client;
+                }
+            }
+
+            return new CsvSheetArchive($app->storagePath('archive'));
+        });
+        $app->singleton(PayloadArchiveService::class, fn (Application $app) => new PayloadArchiveService(
+            $app->make(SyncPayloadVersionRepository::class),
+            $app->make(SheetArchiveInterface::class),
         ));
 
         $app->singleton(ConnectorRegistryInterface::class, fn () => new ConnectorRegistry());
@@ -132,5 +158,6 @@ class Module extends WitalsModule
         }
 
         $kernel->register(\PrestoWorld\Core\SyncCore\Console\SyncRunJobCommand::class);
+        $kernel->register(\PrestoWorld\Core\SyncCore\Console\SyncArchiveExpiredCommand::class);
     }
 }
