@@ -143,6 +143,9 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
                 'brand_id' => isset($data['brand_id']) ? (int) $data['brand_id'] : null,
                 'is_active' => (bool) ($data['is_active'] ?? true),
                 'status' => (string) ($data['status'] ?? (($data['is_active'] ?? true) ? 'active' : 'inactive')),
+                'ai_audit' => (bool) ($data['ai_audit'] ?? false),
+                'manual_audit' => (bool) ($data['manual_audit'] ?? false),
+                'validation_errors' => ($data['validation_errors'] ?? null) === null ? null : $this->encode($data['validation_errors']),
                 'payload' => $this->encode($data['payload'] ?? []),
                 'created_at' => (int) ($data['created_at'] ?? $now),
                 'updated_at' => $now,
@@ -166,6 +169,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
             $values['images'] = $this->decode($values['images']);
             $values['payload'] = $this->decode($values['payload']);
+            $values['validation_errors'] = $values['validation_errors'] === null ? null : $this->decode($values['validation_errors']);
             return $values;
         }
 

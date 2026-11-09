@@ -5,36 +5,74 @@ declare(strict_types=1);
 namespace PrestoWorld\Modules\BookPress\Service;
 
 use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
+use PrestoWorld\Core\SyncCore\Storage\SyncMappingRepository;
+use PrestoWorld\Core\SyncCore\Storage\SyncPayloadVersionRepository;
+use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\NhanhProductSourceInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\NhanhSync\Nhanh\NhanhSettings;
 use Witals\Framework\Application;
 
 /**
- * Import products from Nhanh.vn into a BookPress sub-site's OWN catalog.
+ * Nhanh.vn → BookPress catalog importer.
  *
- * The pull is performed with the store owner's scoped Nhanh credentials
- * (NhanhSettings::forScope — fails fast when the owner has not connected
- * Nhanh.vn, and never falls back to site-wide credentials). Imported rows are
- * written into pw_bookpress_products with source='nhanh' and
- * external_ref = the Nhanh product id, so a re-import upserts instead of
- * duplicating.
+ * Data always travels the normalization pipeline before it is written:
+ *
+ *   Pull → Normalize (CatalogNormalizer) → Validate (CatalogValidator)
+ *        → Map → Write
+ *
+ * Validation policy: an invalid product is STILL inserted, but locked —
+ * is_active=false, status='locked', validation_errors={field:[messages]},
+ * ai_audit=false/manual_audit=false (pending audit). It cannot be
+ * published or sold until ai_audit or manual_audit clears it; a re-import
+ * that now validates unlocks it automatically.
+ *
+ * Every written record also lands in the sync reference layer:
+ * bow_sync_mappings (external ↔ local id) plus one bow_sync_payload_versions
+ * row per pull (raw payload, synced_at, 90-day TTL) — both optional and
+ * skipped when SyncCore is not bound (unit tests).
+ *
+ * Categories import first, in two passes (upsert every node, then resolve
+ * parentId links — a parent may be created after its child), so product
+ * category links resolve against a complete local set.
  */
 final class CatalogImportService
 {
+    private readonly CatalogNormalizer $normalizer;
+    private readonly CatalogValidator $validator;
+
     public function __construct(
         private NhanhProductSourceInterface $source,
         private ProductRepositoryInterface $products,
         private Application $app,
+        ?CatalogNormalizer $normalizer = null,
+        ?CatalogValidator $validator = null,
     ) {
+        $this->normalizer = $normalizer ?? new CatalogNormalizer();
+        $this->validator = $validator ?? new CatalogValidator();
     }
 
     /**
-     * Pull Nhanh.vn products for the owner and upsert them into the catalog.
+     * Pull Nhanh.vn categories (product + internal) then products for the
+     * owner and upsert them into the catalog.
      *
-     * @param array{max_pages?: int, page_size?: int, updated_at_from?: int} $options
+     * @param array{
+     *     max_pages?: int,
+     *     page_size?: int,
+     *     updated_at_from?: int,
+     *     categories?: bool,
+     *     max_category_pages?: int,
+     * } $options categories=false skips the category pull AND product
+     *            category linking (links are then left untouched)
      *
-     * @return array{created: int, updated: int, total: int}
+     * @return array{
+     *     created: int,
+     *     updated: int,
+     *     total: int,
+     *     versions: int,
+     *     locked: int,
+     *     categories: array{created: int, updated: int, versions: int, linked: int},
+     * }
      */
     public function importProducts(
         SyncScope $scope,
@@ -51,6 +89,17 @@ final class CatalogImportService
         $pageSize = max(1, min(100, (int) ($options['page_size'] ?? $settings->pageSize())));
         $maxPages = max(1, (int) ($options['max_pages'] ?? 20));
 
+        // Categories first — products link against the imported set.
+        $categoryRefs = null;
+        $categorySummary = ['created' => 0, 'updated' => 0, 'versions' => 0, 'linked' => 0];
+        if (($options['categories'] ?? true) !== false) {
+            $pulled = $this->pullCategories($scope, $credentials, $businessId, $storeId, $subsiteId, $options);
+            $categorySummary = $pulled['summary'];
+            $categoryRefs = array_flip($pulled['refs']);
+        }
+
+        [$mappings, $payloads] = $this->syncRepos();
+
         $filters = [];
         if (isset($options['updated_at_from'])) {
             $filters['updatedAtFrom'] = (int) $options['updated_at_from'];
@@ -58,6 +107,8 @@ final class CatalogImportService
 
         $created = 0;
         $updated = 0;
+        $locked = 0;
+        $versions = 0;
         $page = 1;
 
         do {
@@ -73,12 +124,7 @@ final class CatalogImportService
             $body = $this->source->fetchProducts($query);
 
             if (($body['code'] ?? 0) !== 1) {
-                $message = $body['messages'] ?? $body['message'] ?? 'Nhanh API returned an error.';
-                if (is_array($message)) {
-                    $message = json_encode($message, JSON_UNESCAPED_UNICODE);
-                }
-
-                throw new \RuntimeException('Nhanh.vn: ' . (string) $message);
+                throw new \RuntimeException('Nhanh.vn: ' . $this->apiMessage($body));
             }
 
             $data = is_array($body['data'] ?? null) ? $body['data'] : [];
@@ -94,14 +140,32 @@ final class CatalogImportService
                     continue;
                 }
 
+                $normalized = $this->normalizer->normalize($item);
+                $errors = $this->validator->validate($normalized);
+
                 $existing = $this->products->findByExternalRef($businessId, $subsiteId, $externalRef);
 
-                $this->products->save($businessId, array_merge(
-                    $this->mapItem($item, $storeId, $subsiteId, $externalRef),
+                $saved = $this->products->save($businessId, array_merge(
+                    $this->mapNormalized($normalized, $errors, $storeId, $subsiteId, $item),
                     $existing !== null ? ['external_id' => $existing['external_id']] : [],
                 ));
 
                 $existing === null ? $created++ : $updated++;
+                if ($errors !== []) {
+                    $locked++;
+                }
+
+                // Replace category links with the Nhanh-derived set (only
+                // when the category pull ran — never wipe on a products-only
+                // import).
+                if ($categoryRefs !== null) {
+                    $refs = array_values(array_intersect($normalized['category_refs'], array_keys($categoryRefs)));
+                    $this->products->syncCategories($businessId, (string) ($saved['external_id'] ?? ''), $refs);
+                }
+
+                if ($this->trackSync($mappings, $payloads, $scope, 'product', $externalRef, (string) ($saved['id'] ?? ''), $item, $businessId)) {
+                    $versions++;
+                }
             }
 
             $paginator = is_array($body['paginator'] ?? null) ? $body['paginator'] : [];
@@ -115,45 +179,318 @@ final class CatalogImportService
             $page++;
         } while ($page <= $maxPages);
 
-        return ['created' => $created, 'updated' => $updated, 'total' => $created + $updated];
+        return [
+            'created' => $created,
+            'updated' => $updated,
+            'total' => $created + $updated,
+            'versions' => $versions,
+            'locked' => $locked,
+            'categories' => $categorySummary,
+        ];
     }
 
     /**
-     * Map a raw Nhanh.vn product item onto a BookPress catalog product.
+     * Standalone category import (same two-pass flow importProducts uses).
      *
-     * @param array<string, mixed> $item
+     * @return array{created: int, updated: int, versions: int, linked: int}
+     */
+    public function importCategories(
+        SyncScope $scope,
+        string $businessId,
+        string $storeId,
+        string $subsiteId,
+        array $options = [],
+    ): array {
+        $settings = $this->app->make(NhanhSettings::class)->forScope($scope);
+
+        return $this->pullCategories($scope, $settings->credentials(), $businessId, $storeId, $subsiteId, $options)['summary'];
+    }
+
+    /**
+     * Two-pass category import:
+     *  pass 1 — upsert every node without parents (parents may not exist yet);
+     *  pass 2 — resolve parentId → local parent (falling back to a DB lookup
+     *           for parents missing from this feed) and link.
+     *
+     * @param array<string, mixed> $credentials
+     *
+     * @return array{summary: array{created: int, updated: int, versions: int, linked: int}, refs: list<string>}
+     */
+    private function pullCategories(
+        SyncScope $scope,
+        array $credentials,
+        string $businessId,
+        string $storeId,
+        string $subsiteId,
+        array $options,
+    ): array {
+        $summary = ['created' => 0, 'updated' => 0, 'versions' => 0, 'linked' => 0];
+        $categories = $this->categoryRepo();
+
+        if ($categories === null) {
+            return ['summary' => $summary, 'refs' => []];
+        }
+
+        [$mappings, $payloads] = $this->syncRepos();
+        $pageSize = max(1, min(100, (int) ($options['page_size'] ?? 50)));
+        $maxPages = max(1, (int) ($options['max_category_pages'] ?? 20));
+
+        $kinds = [
+            ['method' => 'fetchProductCategories', 'prefix' => CatalogNormalizer::CATEGORY_PREFIX],
+            ['method' => 'fetchInternalCategories', 'prefix' => CatalogNormalizer::INTERNAL_CATEGORY_PREFIX],
+        ];
+
+        /** @var list<array<string, mixed>> $pending rows awaiting parent resolution */
+        $pending = [];
+        /** @var list<string> $refs every local category external id seen */
+        $refs = [];
+
+        foreach ($kinds as $kind) {
+            $page = 1;
+
+            do {
+                $query = [
+                    'appId' => $credentials['appId'],
+                    'businessId' => $credentials['businessId'],
+                    'accessToken' => $credentials['accessToken'],
+                    'page' => $page,
+                    'pageSize' => $pageSize,
+                    'filters' => [],
+                ];
+
+                $body = $this->source->{$kind['method']}($query);
+
+                // Empty envelope = empty feed (offline mocks return []).
+                if (!is_array($body) || $body === []) {
+                    break;
+                }
+
+                if (($body['code'] ?? 1) !== 1) {
+                    throw new \RuntimeException('Nhanh.vn: ' . $this->apiMessage($body));
+                }
+
+                $data = is_array($body['data'] ?? null) ? $body['data'] : [];
+                $items = $this->itemsFrom($data);
+
+                foreach ($items as $item) {
+                    if (!is_array($item)) {
+                        continue;
+                    }
+
+                    $nhanhId = (int) ($item['id'] ?? 0);
+                    if ($nhanhId <= 0) {
+                        continue;
+                    }
+
+                    $externalId = $kind['prefix'] . $nhanhId;
+                    $name = trim((string) ($item['name'] ?? ''));
+                    if ($name === '') {
+                        $name = 'Danh mục ' . $nhanhId;
+                    }
+
+                    $parentId = (int) ($item['parentId'] ?? 0);
+                    $row = [
+                        'external_id' => $externalId,
+                        'parent_ref' => $parentId > 0 ? $kind['prefix'] . $parentId : '',
+                        'name' => $name,
+                        'image' => (string) ($item['image'] ?? ''),
+                        'description' => (string) ($item['content'] ?? ''),
+                        'sort_order' => (int) ($item['order'] ?? 0),
+                        // status: 1 = Active, 2 = Inactive (absent → active).
+                        'is_active' => !isset($item['status'])
+                            || !is_numeric($item['status'])
+                            || (int) $item['status'] === 1,
+                        'payload' => $item,
+                    ];
+
+                    $existing = $categories->findById($businessId, $externalId);
+                    $saved = $categories->save($businessId, $this->categoryRow($row, $storeId, $subsiteId, null));
+
+                    $existing === null ? $summary['created']++ : $summary['updated']++;
+                    $row['local_id'] = (string) ($saved['id'] ?? '');
+                    $refs[] = $externalId;
+                    $pending[] = $row;
+
+                    if ($this->trackSync($mappings, $payloads, $scope, 'category', $externalId, $row['local_id'], $item, $businessId)) {
+                        $summary['versions']++;
+                    }
+                }
+
+                $paginator = is_array($body['paginator'] ?? null) ? $body['paginator'] : [];
+                $hasMore = isset($paginator['next']) && $paginator['next'] !== '' && $paginator['next'] !== null;
+                $count = count($items);
+
+                if ($count === 0 || (!$hasMore && $count < $pageSize)) {
+                    break;
+                }
+
+                $page++;
+            } while ($page <= $maxPages);
+        }
+
+        // Pass 2 — parents may appear after their children (or in an earlier
+        // feed): link when the target exists locally.
+        $known = array_flip($refs);
+        foreach ($pending as $row) {
+            $parentRef = (string) $row['parent_ref'];
+            if ($parentRef === '' || $parentRef === $row['external_id']) {
+                continue;
+            }
+
+            if (!isset($known[$parentRef]) && $categories->findById($businessId, $parentRef) === null) {
+                continue; // orphan — stays a root node
+            }
+
+            $categories->save($businessId, $this->categoryRow($row, $storeId, $subsiteId, $parentRef));
+            $summary['linked']++;
+        }
+
+        return ['summary' => $summary, 'refs' => array_values(array_unique($refs))];
+    }
+
+    /**
+     * @param array<string, mixed> $row
      *
      * @return array<string, mixed>
      */
-    private function mapItem(array $item, string $storeId, string $subsiteId, string $externalRef): array
+    private function categoryRow(array $row, string $storeId, string $subsiteId, ?string $parentId): array
     {
-        $prices = is_array($item['prices'] ?? null) ? $item['prices'] : [];
-        $inventory = is_array($item['inventory'] ?? null) ? $item['inventory'] : [];
+        return [
+            'external_id' => $row['external_id'],
+            'store_id' => $storeId,
+            'subsite_id' => $subsiteId,
+            'parent_id' => $parentId,
+            'name' => $row['name'],
+            'image' => $row['image'],
+            'description' => $row['description'],
+            'sort_order' => $row['sort_order'],
+            'is_active' => $row['is_active'],
+            'payload' => $row['payload'],
+        ];
+    }
 
-        $images = [];
-        if (!empty($item['image']) && is_string($item['image'])) {
-            $images[] = $item['image'];
-        }
-        if (!empty($item['images']) && is_array($item['images'])) {
-            $images = array_merge($images, array_values(array_filter($item['images'], 'is_string')));
-        }
+    /**
+     * Map the canonical product onto a BookPress catalog row, applying the
+     * lock policy for rows that failed validation.
+     *
+     * @param array<string, mixed> $normalized
+     * @param array<string, list<string>> $errors
+     * @param array<string, mixed> $item raw payload kept for replay/audit
+     *
+     * @return array<string, mixed>
+     */
+    private function mapNormalized(
+        array $normalized,
+        array $errors,
+        string $storeId,
+        string $subsiteId,
+        array $item,
+    ): array {
+        $locked = $errors !== [];
 
         return [
             'store_id' => $storeId,
             'subsite_id' => $subsiteId,
             'source' => 'nhanh',
-            'external_ref' => $externalRef,
-            'name' => (string) ($item['name'] ?? ''),
-            'sku' => (string) ($item['code'] ?? ''),
-            'description' => (string) ($item['description'] ?? ''),
-            'price' => (int) ($prices['retail'] ?? 0),
-            'sale_price' => isset($prices['sale']) ? (int) $prices['sale'] : null,
-            'stock' => (int) ($inventory['remain'] ?? $inventory['available'] ?? 0),
-            'image' => (string) ($item['image'] ?? ''),
-            'images' => array_values(array_unique($images)),
-            'is_active' => (bool) ($item['active'] ?? true),
+            'external_ref' => $normalized['external_ref'],
+            'name' => $normalized['name'],
+            'sku' => $normalized['sku'],
+            'description' => $normalized['description'],
+            'price' => $normalized['price'] ?? 0,
+            'sale_price' => $normalized['sale_price'],
+            'stock' => $normalized['stock'],
+            'image' => $normalized['image'],
+            'images' => $normalized['images'],
+            // Locked rows are never publishable/sellable until ai_audit or
+            // manual_audit clears validation_errors.
+            'is_active' => $locked ? false : $normalized['active'],
+            'status' => $locked ? 'locked' : ($normalized['active'] ? 'active' : 'inactive'),
+            'ai_audit' => !$locked,      // valid = passed import validation
+            'manual_audit' => false,     // manual takeover only via dashboard
+            'validation_errors' => $locked ? $errors : null,
             'payload' => $item,
         ];
+    }
+
+    /**
+     * Record the reference (external ↔ local) and append one versioned raw
+     * payload row (synced_at + 90-day TTL) for statistics/retention.
+     *
+     * @param SyncMappingRepository|null        $mappings
+     * @param SyncPayloadVersionRepository|null $payloads
+     * @param array<string, mixed>              $item raw Nhanh.vn payload
+     */
+    private function trackSync(
+        ?SyncMappingRepository $mappings,
+        ?SyncPayloadVersionRepository $payloads,
+        SyncScope $scope,
+        string $resource,
+        string $externalId,
+        string $localId,
+        array $item,
+        string $businessId = '',
+    ): bool {
+        if ($mappings === null || $localId === '') {
+            return false;
+        }
+
+        $mappings->upsert('nhanh', $resource, $externalId, $localId, $businessId, [], $scope);
+
+        if ($payloads === null) {
+            return false;
+        }
+
+        $mapping = $mappings->find('nhanh', $resource, $externalId, $scope);
+        $payloads->record((int) ($mapping['id'] ?? 0), 'nhanh', $resource, $externalId, $item, $scope);
+
+        return true;
+    }
+
+    /**
+     * Resolve the optional sync bookkeeping repositories. SyncCore binds both
+     * as singletons; a bare container (unit tests) simply skips the tracking.
+     *
+     * @return array{0: SyncMappingRepository|null, 1: SyncPayloadVersionRepository|null}
+     */
+    private function syncRepos(): array
+    {
+        $mappings = $this->app->has(SyncMappingRepository::class)
+            ? $this->app->make(SyncMappingRepository::class)
+            : null;
+        $payloads = $this->app->has(SyncPayloadVersionRepository::class)
+            ? $this->app->make(SyncPayloadVersionRepository::class)
+            : null;
+
+        return [
+            $mappings instanceof SyncMappingRepository ? $mappings : null,
+            $payloads instanceof SyncPayloadVersionRepository ? $payloads : null,
+        ];
+    }
+
+    private function categoryRepo(): ?CategoryRepositoryInterface
+    {
+        if (!$this->app->has(CategoryRepositoryInterface::class)) {
+            return null;
+        }
+
+        $repo = $this->app->make(CategoryRepositoryInterface::class);
+
+        return $repo instanceof CategoryRepositoryInterface ? $repo : null;
+    }
+
+    /**
+     * Nhanh error envelope → printable message.
+     *
+     * @param array<string, mixed> $body
+     */
+    private function apiMessage(array $body): string
+    {
+        $message = $body['messages'] ?? $body['message'] ?? 'Nhanh API returned an error.';
+        if (is_array($message)) {
+            $message = json_encode($message, JSON_UNESCAPED_UNICODE);
+        }
+
+        return (string) $message;
     }
 
     /**
