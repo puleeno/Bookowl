@@ -398,20 +398,27 @@ final class BookPressContextLoader
 
     /**
      * Resolve template file path for a page type within a theme.
+     *
+     * Returns a path relative to {$themeDir}/templates/ (so that
+     * BaseContextLoader::renderTemplate() can resolve it via
+     * themeDir/templates/{name} — renderTemplate re-resolves internally,
+     * so a full absolute path would break it).
+     *
+     * @return string|null
      */
     protected function resolveTemplatePath(string $pageType, string $themeDir): ?string
     {
         $candidates = [
-            $themeDir . '/templates/bookpress_' . $pageType . '/render.php',
-            $themeDir . '/templates/bookpress/' . $pageType . '.html',
-            $themeDir . '/templates/bookpress_' . $pageType . '.html',
-            $themeDir . '/templates/' . $pageType . '.html',
-            $themeDir . '/templates/index.html',
+            'bookpress_' . $pageType . '/render.php',
+            'bookpress/' . $pageType . '.html',
+            'bookpress_' . $pageType . '.html',
+            $pageType . '.html',
+            'index.html',
         ];
 
-        foreach ($candidates as $path) {
-            if (is_file($path)) {
-                return $path;
+        foreach ($candidates as $rel) {
+            if (is_file($themeDir . '/templates/' . $rel)) {
+                return $rel;
             }
         }
 
