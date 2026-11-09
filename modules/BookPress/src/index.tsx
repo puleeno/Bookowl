@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { BookPressAuditScreen } from './BookPressAuditScreen';
 
 /**
  * BookPress screen: per-account Nhanh.vn connection + sync.
@@ -688,10 +689,11 @@ function BookPressNhanhScreen() {
 const w = window as any;
 w.__moduleScreens = w.__moduleScreens || {};
 w.__moduleScreens['bookpress-nhanh'] = BookPressNhanhScreen;
+w.__moduleScreens['bookpress-audit'] = BookPressAuditScreen;
 
 export default BookPressNhanhScreen;
 
-export { BookPressNhanhScreen };
+export { BookPressNhanhScreen, BookPressAuditScreen };
 
 /* Register BookRental screen if available (lazy-loaded so the bundle
  * builds even when BookRental is not yet present in this module). */

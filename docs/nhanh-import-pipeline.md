@@ -188,21 +188,96 @@ SELECT active WHERE expires_at <= now
 - **Thất bại khi ghi backup → exception, không dòng nào bị đánh dấu** →
   lần chạy sau retry.
 - `SheetArchiveInterface` (`framework/presto/SyncCore/Domain/Contracts/`):
-  - **Hiện tại**: `CsvSheetArchive` — append `storage/archive/sync-payloads-YYYY-MM-DD.csv`
-    (thư mục runtime, nằm dưới `storage/.gitignore` nên không commit). Ref dạng
-    `csv:<file>#L<a>-L<b>`.
-  - **Sau này**: client Google Sheets thật — chỉ cần bind class mới tại
-    `SyncCore/Module::register()` hoặc cấu hình `config/sync.php`
-    (`SYNC_SHEET_ARCHIVE` = FQCN implements `SheetArchiveInterface`).
-    Command/service **không đổi**.
+  - **CSV (mặc định)**: `CsvSheetArchive` — append
+    `storage/archive/sync-payloads-YYYY-MM-DD.csv` (thư mục runtime, nằm dưới
+    `storage/.gitignore` nên không commit). Ref dạng `csv:<file>#L<a>-L<b>`.
+  - **Google Sheets**: `GoogleSheetsArchive` (`framework/presto/SyncCore/Archive/`)
+    — POST một batch JSON `{"archived_at", "columns", "rows"}` (rows dùng chung
+    `CsvSheetArchive::toRow()` nên cột giống hệt bản CSV) tới Apps Script web
+    app; ref lấy từ response `{"ref": "<sheet!range>"}` (body plain-text cũng
+    nhận). HTTP lỗi/network → throw → retry lần sau.
+- **Cấu hình Google Sheets** (2 env, không đổi code):
+
+  ```env
+  SYNC_SHEET_ARCHIVE=PrestoWorld\Core\SyncCore\Archive\GoogleSheetsArchive
+  SYNC_SHEET_ARCHIVE_URL=https://script.google.com/macros/s/<DEPLOY_ID>/exec
+  ```
+
+  (`config/sync.php` → `sheet_archive` / `sheet_webhook_url`). Thiếu URL thì
+  `SyncCore\Module` tự fallback về CSV — archive không bao giờ dừng.
+- **Deploy Apps Script** (một lần):
+  1. Tạo Google Sheet mới → Extensions → Apps Script, dán:
+
+     ```javascript
+     function doPost(e) {
+       const body = JSON.parse(e.postData.contents);
+       const ss = SpreadsheetApp.getActiveSpreadsheet();
+       let sheet = ss.getSheetByName('Sync Payloads') || ss.insertSheet('Sync Payloads');
+       const rows = [body.columns].concat(body.rows);
+       sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows.length[0]).setValues(rows);
+       const range = sheet.getName() + '!A' + (sheet.getLastRow() - rows.length + 2);
+       return ContentService.createTextOutput(JSON.stringify({ ref: range }))
+         .setMimeType(ContentService.MimeType.JSON);
+     }
+     ```
+
+  2. Deploy → New deployment → **Web app** → Execute as *Me*, access
+     *Anyone* → copy URL `/exec` vào `SYNC_SHEET_ARCHIVE_URL`.
+  3. Kiểm tra: `php witals sync:archive-expired --dry-run` rồi chạy thật.
+- **Cron hằng ngày** (server):
+
+  ```cron
+  0 3 * * *  cd /path/to/bookowl.org && php witals sync:archive-expired >> storage/logs/sync-archive.log 2>&1
+  ```
+
 - Sau khi backup xong: **payload xóa khỏi DB** (chỉ còn metadata + archive_ref).
 
-## 8. Kiểm thử
+## 8. UI kiểm duyệt — Dashboard SPA (`bookpress-audit`)
+
+Màn hình **"Kiểm duyệt sản phẩm"** trong Seller Center: liệt kê sp đang khóa /
+chờ audit, xem `validation_errors`, nút **Đánh dấu đã sửa** (set
+`manual_audit` + mở khóa).
+
+### 8.1 API (account-scoped, không cần siteId)
+
+| Method | Đường dẫn | Ý nghĩa |
+|---|---|---|
+| `GET` | `/bookpress/api/audit/products?state=locked\|pending\|all&page=&per_page=&site=&keyword=` | Danh sách; `state` mặc định `locked` |
+| `POST` | `/bookpress/api/audit/products/{id}/unlock` | Body `{force?: bool, activate?: bool}` |
+
+- Quyền: đăng nhập + chỉ sp thuộc store mà `stores.owner_id` = user (join trong
+  query — không tin client gửi siteId).
+- `state`: `locked` = `status='locked'`; `pending` = `ai_audit=0 AND
+  manual_audit=0`; `all` = hợp của hai loại.
+- Unlock **re-validate** dữ liệu hiện tại bằng `CatalogValidator`:
+  - còn lỗi → **409** + `validation_errors` (sửa dữ liệu trước);
+  - `force=true` → bỏ qua lỗi (con người xác nhận là ok);
+  - đạt → `manual_audit=true`, `validation_errors=null`, `status='active'`
+    (`activate=false` → `inactive` nhưng vẫn unlock).
+- Controller: `modules/BookPress/Controllers/Http/ProductAuditController.php`;
+  routes đăng ký trong `Module::registerAuditRoutes()`; query:
+  `ProductRepository::searchForOwner()`.
+
+### 8.2 Screen SPA
+
+- Component: `modules/BookPress/src/BookPressAuditScreen.tsx` (inline styles
+  như các screen BookPress khác), đăng ký
+  `window.__moduleScreens['bookpress-audit']` trong `src/index.tsx`.
+- Backend: `Module::registerSiteScreens()` thêm screen + menu
+  (`#/bookpress-audit`, icon Shield); `manifest.json` map
+  `"bookpress-audit": "bookpress-nhanh-screens"` (bundle IIFE dùng chung).
+- Build sau khi sửa UI:
+
+  ```bash
+  cd modules/BookPress && npm run build   # → public/assets/modules/BookPress/
+  ```
+
+## 9. Kiểm thử
 
 | Suite | Trạng thái |
 |---|---|
-| BookPress (72 tests) | Xanh — gồm lock flow, category 2-pass, reference/payload, normalizer/validator unit |
-| SyncCore `tests/Unit/SyncCore` (40 tests) | Xanh — gồm archive flow (happy/dry-run/failure retry), CSV ref, stats |
+| BookPress (81 tests) | Xanh — gồm lock flow, category 2-pass, reference/payload, normalizer/validator unit, audit API (9 test: scope/401/405/404, re-validate 409, force, activate) |
+| SyncCore `tests/Unit/SyncCore` (45 tests) | Xanh — gồm archive flow (happy/dry-run/failure retry), CSV ref, stats, GoogleSheetsArchive (injected transport) |
 | Full suite | 737 tests — 75 errors + 3 failures **cùng tồn tại từ trước** (không phải của thay đổi này) |
 
 Chạy riêng:
@@ -212,13 +287,12 @@ vendor/bin/phpunit --testsuite BookPress
 vendor/bin/phpunit tests/Unit/SyncCore/
 ```
 
-## 9. Còn lại / tiếp theo
+## 10. Còn lại / tiếp theo
 
 1. **Credentials Nhanh.vn** (App ID / Business ID / Access Token) — tạo
    connection scope `account:<userId>` (SecretVault) rồi chạy import thật,
    verify tại `/bookpress/cheephub`.
-2. **Google Sheets client** thật (Apps Script webhook hoặc Sheets API) —
-   thay binding `SheetArchiveInterface`.
-3. **UI audit cho BookPress** — hiển thị `validation_errors`, cho set
-   `manual_audit` + mở khóa (hiện unlock tự động qua re-import).
-4. Cron thật cho `sync:archive-expired` (server cron / scheduler).
+2. **Deploy Apps Script** + đặt `SYNC_SHEET_ARCHIVE_URL` (mục 7) và bật cron
+   `sync:archive-expired` hằng ngày.
+3. (Tùy chọn) AI audit cho BookPress — dùng `ai_audit` như BookCatalog
+   (`AiAuditService`) để duyệt tự động thay cho re-import.
