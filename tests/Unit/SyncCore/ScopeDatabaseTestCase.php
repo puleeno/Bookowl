@@ -11,6 +11,7 @@ use Cycle\Database\DatabaseManager;
 use PHPUnit\Framework\TestCase;
 use PrestoWorld\Core\SyncCore\Storage\SyncJobRepository;
 use PrestoWorld\Core\SyncCore\Storage\SyncMappingRepository;
+use PrestoWorld\Core\SyncCore\Storage\SyncPayloadVersionRepository;
 use PrestoWorld\Core\SyncCore\Storage\SyncRecordRepository;
 use PrestoWorld\Core\SyncCore\Storage\SyncSettingsRepository;
 
@@ -63,6 +64,15 @@ abstract class ScopeDatabaseTestCase extends TestCase
         $this->migration($root . '/framework/presto/SyncCore/migrations/001_sync_tables.php')->up($this->db, self::PREFIX);
     }
 
+    /**
+     * Run only the payload-version migration (003) on top of migrate().
+     */
+    protected function migratePayloadVersions(): void
+    {
+        $root = dirname(__DIR__, 3);
+        $this->migration($root . '/framework/presto/SyncCore/migrations/003_sync_payload_versions.php')->up($this->db, self::PREFIX);
+    }
+
     protected function settings(): SyncSettingsRepository
     {
         return new SyncSettingsRepository($this->db, self::PREFIX);
@@ -81,6 +91,11 @@ abstract class ScopeDatabaseTestCase extends TestCase
     protected function records(): SyncRecordRepository
     {
         return new SyncRecordRepository($this->db, self::PREFIX);
+    }
+
+    protected function payloadVersions(): SyncPayloadVersionRepository
+    {
+        return new SyncPayloadVersionRepository($this->db, self::PREFIX);
     }
 
     /**
