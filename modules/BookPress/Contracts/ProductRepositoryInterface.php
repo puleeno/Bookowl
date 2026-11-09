@@ -31,6 +31,18 @@ interface ProductRepositoryInterface
     public function search(string $businessId, array $filters, int $offset, int $size, array $sort = []): array;
 
     /**
+     * Products of stores owned by $ownerId — the account-scoped audit queue
+     * (no business/site context needed; ownership comes from stores.owner_id).
+     *
+     * Filters: state (locked|pending|all), id, subsite_id, keyword, sort.
+     *
+     * @param array<string, mixed> $filters
+     *
+     * @return array{items: list<array<string, mixed>>, total: int}
+     */
+    public function searchForOwner(string $ownerId, array $filters, int $offset, int $size): array;
+
+    /**
      * @param array<string, mixed> $data
      *
      * @return array<string, mixed>

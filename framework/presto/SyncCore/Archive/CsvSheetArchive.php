@@ -64,19 +64,7 @@ final class CsvSheetArchive implements SheetArchiveInterface
 
             $now = time();
             foreach ($rows as $row) {
-                fputcsv($handle, [
-                    date('c', $now),
-                    (string) ($row['platform'] ?? ''),
-                    (string) ($row['resource'] ?? ''),
-                    (string) ($row['external_id'] ?? ''),
-                    (string) ($row['scope_type'] ?? ''),
-                    (string) ($row['scope_id'] ?? ''),
-                    (int) ($row['version'] ?? 0),
-                    date('c', (int) ($row['synced_at'] ?? 0)),
-                    date('c', (int) ($row['expires_at'] ?? 0)),
-                    (int) ($row['mapping_id'] ?? 0),
-                    (string) ($row['payload'] ?? ''),
-                ], ',', '"', '');
+                fputcsv($handle, self::toRow($row, $now), ',', '"', '');
             }
         } finally {
             fclose($handle);
@@ -86,5 +74,30 @@ final class CsvSheetArchive implements SheetArchiveInterface
         $first = $existing + ($writesHeader ? 2 : 1);
 
         return sprintf('csv:%s#L%d-L%d', basename($file), $first, $first + count($rows) - 1);
+    }
+
+    /**
+     * One payload-version row as a HEADER-ordered CSV/Sheets line — shared
+     * with GoogleSheetsArchive so both backups carry identical columns.
+     *
+     * @param array<string, mixed> $row
+     *
+     * @return list<string|int>
+     */
+    public static function toRow(array $row, int $now): array
+    {
+        return [
+            date('c', $now),
+            (string) ($row['platform'] ?? ''),
+            (string) ($row['resource'] ?? ''),
+            (string) ($row['external_id'] ?? ''),
+            (string) ($row['scope_type'] ?? ''),
+            (string) ($row['scope_id'] ?? ''),
+            (int) ($row['version'] ?? 0),
+            date('c', (int) ($row['synced_at'] ?? 0)),
+            date('c', (int) ($row['expires_at'] ?? 0)),
+            (int) ($row['mapping_id'] ?? 0),
+            (string) ($row['payload'] ?? ''),
+        ];
     }
 }

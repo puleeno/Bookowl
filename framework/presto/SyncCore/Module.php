@@ -6,6 +6,7 @@ namespace PrestoWorld\Core\SyncCore;
 
 use App\Http\Routing\Contracts\RouteRegistryInterface;
 use PrestoWorld\Core\SyncCore\Archive\CsvSheetArchive;
+use PrestoWorld\Core\SyncCore\Archive\GoogleSheetsArchive;
 use PrestoWorld\Core\SyncCore\Archive\PayloadArchiveService;
 use PrestoWorld\Core\SyncCore\Domain\Contracts\ConnectorRegistryInterface;
 use PrestoWorld\Core\SyncCore\Domain\Contracts\SheetArchiveInterface;
@@ -65,9 +66,20 @@ class Module extends WitalsModule
         ));
 
         // Sheet backup for expired payload versions: CSV under storage/archive/
-        // until a Google Sheets client (config sync.sheet_archive) is bound.
+        // by default, Google Sheets (Apps Script webhook) when
+        // sync.sheet_archive = GoogleSheetsArchive + sheet_webhook_url set.
         $app->singleton(SheetArchiveInterface::class, function (Application $app) {
             $class = (string) $app->config('sync.sheet_archive', CsvSheetArchive::class);
+            $url = trim((string) $app->config('sync.sheet_webhook_url', ''));
+
+            if ($class === GoogleSheetsArchive::class) {
+                // URL missing → CSV fallback keeps archiving alive; the
+                // operator sees csv: refs and wires the webhook URL.
+                return $url !== ''
+                    ? new GoogleSheetsArchive($url)
+                    : new CsvSheetArchive($app->storagePath('archive'));
+            }
+
             if ($class !== CsvSheetArchive::class && is_a($class, SheetArchiveInterface::class, true)) {
                 $client = $app->make($class);
                 if ($client instanceof SheetArchiveInterface) {

@@ -36,7 +36,8 @@
         "bookpress-catalog": "bookpress-nhanh-screens",
         "bookpress-layout": "bookpress-nhanh-screens",
         "bookpress-settings": "bookpress-nhanh-screens",
-        "bookpress-rental": "bookpress-nhanh-screens"
+        "bookpress-rental": "bookpress-nhanh-screens",
+        "bookpress-audit": "bookpress-nhanh-screens"
     },
     "headless": {
         "providers": {

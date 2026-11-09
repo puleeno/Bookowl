@@ -101,6 +101,109 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         return ['items' => $this->rows($items), 'total' => $total];
     }
 
+    /**
+     * Products of stores owned by $ownerId — account-scoped audit queues.
+     *
+     * Joins bow_bookpress_stores on store_id so ownership is enforced in
+     * the query itself (stores.owner_id === auth user_id); only applies to
+     * the unified products table (the legacy table has no audit columns).
+     *
+     * @param array<string, mixed> $filters state (locked|pending|all), id, subsite_id, keyword, sort
+     *
+     * @return array{items: list<array<string, mixed>>, total: int}
+     */
+    public function searchForOwner(string $ownerId, array $filters, int $offset, int $size): array
+    {
+        if (
+            $ownerId === ''
+            || !$this->db->hasTable($this->table('products'))
+            || !$this->db->hasTable($this->table('bookpress_stores'))
+        ) {
+            return ['items' => [], 'total' => 0];
+        }
+
+        [$column, $direction] = $this->ordering($filters['sort'] ?? []);
+
+        $items = $this->applyOwnerFilters(
+            $this->db->select('p.*')
+                ->from($this->table('products') . ' AS p')
+                ->join('INNER', $this->table('bookpress_stores'), 'st')
+                ->on('st.id', 'p.store_id'),
+            $ownerId,
+            $filters,
+        )->orderBy('p.' . $column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
+
+        $totalRow = $this->applyOwnerFilters(
+            $this->db->select('COUNT(*)')
+                ->from($this->table('products') . ' AS p')
+                ->join('INNER', $this->table('bookpress_stores'), 'st')
+                ->on('st.id', 'p.store_id'),
+            $ownerId,
+            $filters,
+        )->run()->fetch();
+
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+
+        return ['items' => $this->rows($items), 'total' => $total];
+    }
+
+    /**
+     * @param mixed $query
+     * @param array<string, mixed> $filters
+     */
+    private function applyOwnerFilters($query, string $ownerId, array $filters): mixed
+    {
+        $query->where('st.owner_id', $ownerId);
+
+        if (isset($filters['id'])) {
+            $query->where('p.id', (int) $filters['id']);
+        }
+
+        if (!empty($filters['subsite_id'])) {
+            $query->where('p.subsite_id', $filters['subsite_id']);
+        }
+
+        if (!empty($filters['keyword'])) {
+            $keyword = '%' . $filters['keyword'] . '%';
+            $query->where(fn ($q) => $q
+                ->where('p.name', 'LIKE', $keyword)
+                ->orWhere('p.sku', 'LIKE', $keyword)
+                ->orWhere('p.description', 'LIKE', $keyword)
+            );
+        }
+
+        return $this->applyState($query, (string) ($filters['state'] ?? ''), 'p');
+    }
+
+    /**
+     * Audit-queue state filters:
+     *   locked  — status='locked' (failed import validation)
+     *   pending — ai_audit=false AND manual_audit=false (awaiting audit)
+     *   all     — the union of both
+     *
+     * @param mixed $query
+     */
+    private function applyState($query, string $state, string $alias = ''): mixed
+    {
+        $c = $alias === '' ? '' : $alias . '.';
+
+        return match ($state) {
+            'locked' => $query->where($c . 'status', 'locked'),
+            'pending' => $query->where(fn ($q) => $q
+                ->where($c . 'ai_audit', 0)
+                ->where($c . 'manual_audit', 0)
+            ),
+            'all' => $query->where(fn ($q) => $q
+                ->where($c . 'status', 'locked')
+                ->orWhere(fn ($q2) => $q2
+                    ->where($c . 'ai_audit', 0)
+                    ->where($c . 'manual_audit', 0)
+                )
+            ),
+            default => $query,
+        };
+    }
+
     public function save(string $businessId, array $data): array
     {
         $externalId = (string) ($data['external_id'] ?? $data['id'] ?? '');

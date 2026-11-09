@@ -23,6 +23,7 @@ use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\VoucherRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Controllers\Http\BookPressController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\NhanhAccountController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\ProductAuditController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SiteCatalogController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SiteDashboardController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SiteLayoutController;
@@ -289,6 +290,13 @@ class Module extends WitalsModule
                 'position' => 66,
                 'url' => '#/bookpress-rental',
             ],
+            [
+                'id' => 'bookpress-audit',
+                'title' => 'Kiểm duyệt sản phẩm',
+                'icon' => 'Shield',
+                'position' => 67,
+                'url' => '#/bookpress-audit',
+            ],
         ];
 
         foreach ($screens as $spec) {
@@ -389,6 +397,9 @@ class Module extends WitalsModule
         // Account-scoped Nhanh.vn API first: the generic /bookpress/{siteId}/…
         // routes would otherwise swallow /bookpress/api/nhanh/… paths.
         $this->registerNhanhRoutes($registry);
+
+        // Account-scoped product audit API (no siteId in the path either).
+        $this->registerAuditRoutes($registry);
 
         // Per-subsite BookPress site dashboard + owner-scoped APIs. These must
         // be registered BEFORE the /bookpress/{siteId} catch-all routes below.
@@ -565,6 +576,27 @@ class Module extends WitalsModule
             ['GET', $base . '/jobs'],
             ['GET', $base . '/jobs/{job}'],
             ['POST', $base . '/jobs/{job}/cancel'],
+        ];
+
+        foreach ($routes as [$method, $path]) {
+            $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
+        }
+    }
+
+    /**
+     * Per-account product audit endpoints (locked/pending list + manual
+     * unlock). Account-scoped like the Nhanh API — ownership is resolved
+     * from stores.owner_id inside the repository query.
+     */
+    private function registerAuditRoutes(RouteRegistryInterface $registry): void
+    {
+        $prefix = rtrim((string) $this->app->config('bookpress.route_prefix', '/bookpress'), '/');
+        $base = $prefix . '/api/audit';
+        $action = [ProductAuditController::class, 'handle'];
+
+        $routes = [
+            ['GET', $base . '/products'],
+            ['POST', $base . '/products/{id}/unlock'],
         ];
 
         foreach ($routes as [$method, $path]) {
