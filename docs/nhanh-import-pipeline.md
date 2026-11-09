@@ -48,6 +48,65 @@ và link sản phẩm → danh mục luôn phân giải trên tập local đầy
 | `categories` | `true` | `false` = bỏ qua pull danh mục **và** không đụng link danh mục của sản phẩm |
 | `updated_at_from` | — | Lọc sản phẩm thay đổi từ thời điểm (unix) |
 
+### 1.1 API tham chiếu — `POST /bookpress/api/{siteId}/catalog/import`
+
+`{siteId}` = subsite id (vd. `cheephub`). Xác thực session Bookowl;
+scope = `account:<userId>` (không bao giờ dùng credential site-wide).
+
+**Request** (JSON, cả `options` optional):
+
+```json
+{
+  "options": {
+    "page_size": 100,
+    "max_pages": 20,
+    "max_category_pages": 20,
+    "categories": true,
+    "updated_at_from": 1796000000
+  }
+}
+```
+
+Body rỗng `{}` hoặc thiếu `options` → chạy với mặc định.
+
+**Response `201`:**
+
+```json
+{
+  "success": true,
+  "data": {
+    "created": 12,
+    "updated": 88,
+    "total": 100,
+    "versions": 100,
+    "locked": 3,
+    "categories": { "created": 5, "updated": 10, "versions": 15, "linked": 97 }
+  }
+}
+```
+
+| Field | Ý nghĩa |
+|---|---|
+| `created` / `updated` | Sản phẩm mới / đã có (upsert) |
+| `total` | `created + updated` |
+| `versions` | Số payload version đã ghi (mỗi sp 1 version — [mục 6.2](#62-payload-version--bow_sync_payload_versions-migration-003-synccore)) |
+| `locked` | Sp **vẫn insert** nhưng bị khóa vì lỗi validation (mục 4) |
+| `categories` | Tóm tắt pull danh mục: `created`/`updated`/`versions`/`linked` (sp được link) |
+
+**Mã lỗi:**
+
+| Status | `error` | Khi nào |
+|---|---|---|
+| `401` | Chưa đăng nhập | Không có session |
+| `403` / `404` | — | Site không thuộc user / đường dẫn sai |
+| `409` | `Chưa kết nối Nhanh.vn cho tài khoản này.` | Owner chưa có scoped connection (`NhanhSettings::forScope` ném — **không fallback site-wide**) |
+| `500` | message exception | Lỗi nội bộ / Nhanh API |
+
+Controller: `SiteCatalogController::import()`
+(`modules/BookPress/Controllers/Http/SiteCatalogController.php`),
+route đăng ký trong `modules/BookPress/Module.php` —
+`POST …/{siteId}/catalog/import`.
+
 ---
 
 ## 2. Normalizer — `CatalogNormalizer`
@@ -108,8 +167,9 @@ Semantics giống BookCatalog (`008_audit_flags`):
 1. **Re-import hợp lệ** — lần pull sau validate qua → `is_active` theo Nhanh,
    `status='active'/'inactive'`, `ai_audit=true`, `validation_errors=null`.
    (Tự động, không cần can thiệp tay.)
-2. **manual_audit** — người sửa sửa dữ liệu tay rồi set `manual_audit=true`
-   + bật trạng thái (UI audit cho BookPress đang để tương lai).
+2. **manual_audit** — người sửa sửa dữ liệu tay rồi bấm **Đánh dấu đã sửa**
+   ở màn hình kiểm duyệt (unlock API set `manual_audit=true` + bật trạng
+   thái) — xem [bookpress-product-audit.md](bookpress-product-audit.md).
 
 Sản phẩm hợp lệ khi import: `ai_audit=true` (đã qua validation của pipeline),
 `manual_audit=false`. Sản phẩm tay tạo mặc định `0/0` (pending, như BookCatalog).
@@ -166,111 +226,58 @@ Repository: `SyncPayloadVersionRepository` —
 `findBetween(from, to)` (xử lý theo khoảng `synced_at`), `stats()`
 (tổng/active/archived/pending + first/last `synced_at`).
 
-## 7. Lưu trữ khi hết hạn 90 ngày (Google Sheets backup)
+## 7. Lưu trữ khi hết hạn 90 ngày (sheet backup)
 
-Cron hằng ngày:
+Tóm tắt (chi tiết đầy đủ → **[sync-payload-retention.md](sync-payload-retention.md)**):
 
-```bash
-php witals sync:archive-expired              # archive lô (mặc định 500 dòng)
-php witals sync:archive-expired --limit=1000
-php witals sync:archive-expired --dry-run    # chỉ báo số dòng đến hạn
-```
+- Mỗi sync ghi 1 payload version với `expires_at = synced_at + 90 ngày`;
+  cron hằng ngày:
 
-Flow (`PayloadArchiveService`):
-
-```
-SELECT active WHERE expires_at <= now
-  → SheetArchiveInterface::archive(rows)     # ghi backup TRƯỚC
-  → UPDATE status='archived', archived_at, archive_ref
-  → payload = NULL                           # sheet là bản backup của record
-```
-
-- **Thất bại khi ghi backup → exception, không dòng nào bị đánh dấu** →
-  lần chạy sau retry.
-- `SheetArchiveInterface` (`framework/presto/SyncCore/Domain/Contracts/`):
-  - **CSV (mặc định)**: `CsvSheetArchive` — append
-    `storage/archive/sync-payloads-YYYY-MM-DD.csv` (thư mục runtime, nằm dưới
-    `storage/.gitignore` nên không commit). Ref dạng `csv:<file>#L<a>-L<b>`.
-  - **Google Sheets**: `GoogleSheetsArchive` (`framework/presto/SyncCore/Archive/`)
-    — POST một batch JSON `{"archived_at", "columns", "rows"}` (rows dùng chung
-    `CsvSheetArchive::toRow()` nên cột giống hệt bản CSV) tới Apps Script web
-    app; ref lấy từ response `{"ref": "<sheet!range>"}` (body plain-text cũng
-    nhận). HTTP lỗi/network → throw → retry lần sau.
-- **Cấu hình Google Sheets** (2 env, không đổi code):
-
-  ```env
-  SYNC_SHEET_ARCHIVE=PrestoWorld\Core\SyncCore\Archive\GoogleSheetsArchive
-  SYNC_SHEET_ARCHIVE_URL=https://script.google.com/macros/s/<DEPLOY_ID>/exec
+  ```bash
+  php witals sync:archive-expired              # lô mặc định 500 dòng
+  php witals sync:archive-expired --limit=1000
+  php witals sync:archive-expired --dry-run    # chỉ báo số dòng đến hạn
   ```
 
-  (`config/sync.php` → `sheet_archive` / `sheet_webhook_url`). Thiếu URL thì
-  `SyncCore\Module` tự fallback về CSV — archive không bao giờ dừng.
-- **Deploy Apps Script** (một lần):
-  1. Tạo Google Sheet mới → Extensions → Apps Script, dán:
-
-     ```javascript
-     function doPost(e) {
-       const body = JSON.parse(e.postData.contents);
-       const ss = SpreadsheetApp.getActiveSpreadsheet();
-       let sheet = ss.getSheetByName('Sync Payloads') || ss.insertSheet('Sync Payloads');
-       const rows = [body.columns].concat(body.rows);
-       sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, rows.length[0]).setValues(rows);
-       const range = sheet.getName() + '!A' + (sheet.getLastRow() - rows.length + 2);
-       return ContentService.createTextOutput(JSON.stringify({ ref: range }))
-         .setMimeType(ContentService.MimeType.JSON);
-     }
-     ```
-
-  2. Deploy → New deployment → **Web app** → Execute as *Me*, access
-     *Anyone* → copy URL `/exec` vào `SYNC_SHEET_ARCHIVE_URL`.
-  3. Kiểm tra: `php witals sync:archive-expired --dry-run` rồi chạy thật.
-- **Cron hằng ngày** (server):
-
-  ```cron
-  0 3 * * *  cd /path/to/bookowl.org && php witals sync:archive-expired >> storage/logs/sync-archive.log 2>&1
-  ```
-
-- Sau khi backup xong: **payload xóa khỏi DB** (chỉ còn metadata + archive_ref).
+- Flow (`PayloadArchiveService`): `findExpired` → ghi sheet backup
+  **TRƯỚC** → mới `markArchived` (`status='archived'`, `payload=NULL`).
+  Ghi backup thất bại → exception, **không dòng nào bị đánh dấu** → retry
+  lần sau. Sheet là bản backup của record.
+- Backend qua `SheetArchiveInterface` (`config/sync.php` → env
+  `SYNC_SHEET_ARCHIVE` / `SYNC_SHEET_ARCHIVE_URL`):
+  - **CSV (mặc định)**: `CsvSheetArchive` —
+    `storage/archive/sync-payloads-YYYY-MM-DD.csv`, ref `csv:<file>#L<a>-L<b>`;
+  - **Google Sheets**: `GoogleSheetsArchive` — POST batch JSON
+    `{archived_at, columns, rows}` (rows dùng chung `CsvSheetArchive::toRow()`)
+    tới Apps Script web app, ref lấy từ response `{"ref": "<sheet!range>"}`;
+    thiếu URL → `SyncCore\Module` fallback CSV nên archive không bao giờ dừng.
+- Deploy Apps Script, cấu hình env, cron runbook, thống kê, test,
+  troubleshooting: xem [sync-payload-retention.md](sync-payload-retention.md)
+  (mục 6–12).
 
 ## 8. UI kiểm duyệt — Dashboard SPA (`bookpress-audit`)
 
-Màn hình **"Kiểm duyệt sản phẩm"** trong Seller Center: liệt kê sp đang khóa /
-chờ audit, xem `validation_errors`, nút **Đánh dấu đã sửa** (set
-`manual_audit` + mở khóa).
+Tóm tắt (chi tiết đầy đủ → **[bookpress-product-audit.md](bookpress-product-audit.md)**):
 
-### 8.1 API (account-scoped, không cần siteId)
-
-| Method | Đường dẫn | Ý nghĩa |
-|---|---|---|
-| `GET` | `/bookpress/api/audit/products?state=locked\|pending\|all&page=&per_page=&site=&keyword=` | Danh sách; `state` mặc định `locked` |
-| `POST` | `/bookpress/api/audit/products/{id}/unlock` | Body `{force?: bool, activate?: bool}` |
-
-- Quyền: đăng nhập + chỉ sp thuộc store mà `stores.owner_id` = user (join trong
-  query — không tin client gửi siteId).
-- `state`: `locked` = `status='locked'`; `pending` = `ai_audit=0 AND
-  manual_audit=0`; `all` = hợp của hai loại.
-- Unlock **re-validate** dữ liệu hiện tại bằng `CatalogValidator`:
-  - còn lỗi → **409** + `validation_errors` (sửa dữ liệu trước);
-  - `force=true` → bỏ qua lỗi (con người xác nhận là ok);
-  - đạt → `manual_audit=true`, `validation_errors=null`, `status='active'`
-    (`activate=false` → `inactive` nhưng vẫn unlock).
-- Controller: `modules/BookPress/Controllers/Http/ProductAuditController.php`;
-  routes đăng ký trong `Module::registerAuditRoutes()`; query:
-  `ProductRepository::searchForOwner()`.
-
-### 8.2 Screen SPA
-
-- Component: `modules/BookPress/src/BookPressAuditScreen.tsx` (inline styles
-  như các screen BookPress khác), đăng ký
-  `window.__moduleScreens['bookpress-audit']` trong `src/index.tsx`.
-- Backend: `Module::registerSiteScreens()` thêm screen + menu
-  (`#/bookpress-audit`, icon Shield); `manifest.json` map
-  `"bookpress-audit": "bookpress-nhanh-screens"` (bundle IIFE dùng chung).
-- Build sau khi sửa UI:
-
-  ```bash
-  cd modules/BookPress && npm run build   # → public/assets/modules/BookPress/
-  ```
+- Màn hình **"Kiểm duyệt sản phẩm"** trong Seller Center
+  (`#/bookpress-audit`, icon Shield): tabs `locked`/`pending`/`all`, cột
+  lỗi `validation_errors`, nút **Đánh dấu đã sửa** + panel `force` khi 409.
+- API **account-scoped** (không có `{siteId}`):
+  - `GET /bookpress/api/audit/products?state=locked|pending|all&page=&per_page=&site=&keyword=`
+  - `POST /bookpress/api/audit/products/{id}/unlock` — body
+    `{force?: bool, activate?: bool}`; **re-validate** dữ liệu hiện tại bằng
+    `CatalogValidator`: còn lỗi → **409** + `validation_errors` (không đổi DB);
+    `force=true` → bỏ qua; đạt → `manual_audit=true`, `validation_errors=null`,
+    `status='active'` (`activate=false` → `inactive`).
+- Quyền: 401 nếu chưa đăng nhập; ownership JOIN trong query
+  (`stores.owner_id` = user) — sp người khác → **404**; không có root bypass.
+- Code: `ProductAuditController` + `ProductRepository::searchForOwner()`
+  (`applyState()`), `Module::registerAuditRoutes()`,
+  `modules/BookPress/src/BookPressAuditScreen.tsx` (build:
+  `cd modules/BookPress && npm run build`).
+- Semantics trạng thái (`ai_audit`/`manual_audit`) và re-import ghi đè
+  thao tác tay: xem [bookpress-product-audit.md](bookpress-product-audit.md)
+  (mục 2–5).
 
 ## 9. Kiểm thử
 
@@ -278,7 +285,7 @@ chờ audit, xem `validation_errors`, nút **Đánh dấu đã sửa** (set
 |---|---|
 | BookPress (81 tests) | Xanh — gồm lock flow, category 2-pass, reference/payload, normalizer/validator unit, audit API (9 test: scope/401/405/404, re-validate 409, force, activate) |
 | SyncCore `tests/Unit/SyncCore` (45 tests) | Xanh — gồm archive flow (happy/dry-run/failure retry), CSV ref, stats, GoogleSheetsArchive (injected transport) |
-| Full suite | 737 tests — 75 errors + 3 failures **cùng tồn tại từ trước** (không phải của thay đổi này) |
+| Full suite | 751 tests — 75 errors + 3 failures **cùng tồn tại từ trước** (không phải của thay đổi này) |
 
 Chạy riêng:
 
@@ -292,7 +299,8 @@ vendor/bin/phpunit tests/Unit/SyncCore/
 1. **Credentials Nhanh.vn** (App ID / Business ID / Access Token) — tạo
    connection scope `account:<userId>` (SecretVault) rồi chạy import thật,
    verify tại `/bookpress/cheephub`.
-2. **Deploy Apps Script** + đặt `SYNC_SHEET_ARCHIVE_URL` (mục 7) và bật cron
-   `sync:archive-expired` hằng ngày.
+2. **Deploy Apps Script** + đặt `SYNC_SHEET_ARCHIVE_URL` và bật cron
+   `sync:archive-expired` hằng ngày — hướng dẫn:
+   [sync-payload-retention.md](sync-payload-retention.md) (mục 7–9).
 3. (Tùy chọn) AI audit cho BookPress — dùng `ai_audit` như BookCatalog
    (`AiAuditService`) để duyệt tự động thay cho re-import.

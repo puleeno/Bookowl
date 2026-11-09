@@ -21,6 +21,9 @@ See [docs/quick-start.md](docs/quick-start.md) for detailed setup.
 | [docs/root-user.md](docs/root-user.md) | Create and secure a root user |
 | [docs/module-guide.md](docs/module-guide.md) | Module conventions, manifest.json spec |
 | [docs/queue.md](docs/queue.md) | Queue system: drivers, registry, worker, jobs |
+| [docs/nhanh-import-pipeline.md](docs/nhanh-import-pipeline.md) | Nhanh.vn → BookPress catalog import: normalize/validate/lock pipeline |
+| [docs/sync-payload-retention.md](docs/sync-payload-retention.md) | Sync payload TTL 90 ngày: sheet backup (CSV/Google Sheets), cron |
+| [docs/bookpress-product-audit.md](docs/bookpress-product-audit.md) | Kiểm duyệt sản phẩm BookPress: audit API + màn hình Seller Center |
 | [framework/presto/README.md](framework/presto/README.md) | Business logic structure |
 | [modules/NhanhApiReplacement/README.md](modules/NhanhApiReplacement/README.md) | Nhanh API middleman — endpoint roadmap & status |
 

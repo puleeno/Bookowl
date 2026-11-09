@@ -22,7 +22,7 @@ return [
 
     /*
      * Apps Script /exec URL for GoogleSheetsArchive (SYNC_SHEET_ARCHIVE_URL).
-     * Deployment steps: docs/nhanh-import-pipeline.md §7.
+     * Deployment steps: docs/sync-payload-retention.md §8.
      */
     'sheet_webhook_url' => getenv('SYNC_SHEET_ARCHIVE_URL') ?: '',
 
