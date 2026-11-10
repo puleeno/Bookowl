@@ -41,7 +41,7 @@ return new class implements MigrationInterface {
                 $schema->column('master_id')->bigInteger()->nullable(false);
                 $schema->column('category_id')->string(64)->nullable(false);
                 $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
-                $schema->index(['business_id', 'master_id', 'category_id'])->unique('idx_pm_cats_biz_master_cat');
+                $schema->index(['business_id', 'master_id', 'category_id'], ['name' => 'idx_pm_cats_biz_master_cat'])->unique();
                 $schema->index(['business_id', 'category_id'], ['name' => 'idx_pm_cats_biz_cat']);
                 $schema->index(['master_id'], ['name' => 'idx_pm_cats_master']);
                 $schema->save();
@@ -58,7 +58,7 @@ return new class implements MigrationInterface {
                 $schema->column('master_id')->bigInteger()->nullable(false);
                 $schema->column('tag_id')->string(64)->nullable(false);
                 $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
-                $schema->index(['business_id', 'master_id', 'tag_id'])->unique('idx_pm_tags_biz_master_tag');
+                $schema->index(['business_id', 'master_id', 'tag_id'], ['name' => 'idx_pm_tags_biz_master_tag'])->unique();
                 $schema->index(['business_id', 'tag_id'], ['name' => 'idx_pm_tags_biz_tag']);
                 $schema->index(['master_id'], ['name' => 'idx_pm_tags_master']);
                 $schema->save();
@@ -111,7 +111,7 @@ return new class implements MigrationInterface {
         $schema->column('payload')->type('longtext')->nullable();
         $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('updated_at')->bigInteger()->nullable(false)->defaultValue(0);
-        $schema->index(['business_id', 'external_id'])->unique('idx_pmv_biz_ext');
+        $schema->index(['business_id', 'external_id'], ['name' => 'idx_pmv_biz_ext'])->unique();
         $schema->index(['business_id', 'master_id'], ['name' => 'idx_pmv_biz_master']);
         $schema->index(['business_id', 'sku'], ['name' => 'idx_pmv_biz_sku']);
         $schema->index(['business_id', 'status'], ['name' => 'idx_pmv_biz_status']);

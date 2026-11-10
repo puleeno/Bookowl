@@ -53,7 +53,9 @@ return new class implements MigrationInterface {
     public function down(DatabaseInterface $db, string $prefix): void
     {
         if ($db->hasTable($prefix . 'sync_payload_versions')) {
-            $db->table($prefix . 'sync_payload_versions')->getSchema()->drop();
+            $schema = $db->table($prefix . 'sync_payload_versions')->getSchema();
+            $schema->declareDropped();
+            $schema->save();
         }
     }
 
