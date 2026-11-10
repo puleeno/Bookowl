@@ -26,7 +26,9 @@ return new class implements MigrationInterface {
     {
         foreach (['sync_mappings', 'sync_records', 'sync_jobs', 'sync_settings'] as $name) {
             if ($db->hasTable($prefix . $name)) {
-                $db->table($prefix . $name)->getSchema()->drop();
+                $schema = $db->table($prefix . $name)->getSchema();
+                $schema->declareDropped();
+                $schema->save();
             }
         }
     }

@@ -25,7 +25,9 @@ return new class implements MigrationInterface {
         $table->index(['business_id', 'subsite_id', 'page_type'], ['name' => 'idx_bookpress_contexts_biz_sub_page']);
         $table->index(['business_id', 'store_id'], ['name' => 'idx_bookpress_contexts_biz_store']);
         $table->index(['context_type'], ['name' => 'idx_bookpress_contexts_type']);
-        $table->create();
+        // save() = CREATE cho bảng mới — Cycle không còn Table::create();
+        // gọi create() rơi vào __call('create') và lỗi "Undefined array key 0".
+        $table->save();
 
         if (method_exists($table, 'declareCreated')) {
             $table->declareCreated();
