@@ -46,6 +46,10 @@ class ProductRepositoryTest extends TestCase
         $root = dirname(__DIR__, 5);
         $migration = require $root . '/modules/BookPress/Migrations/006_bookpress_catalog.php';
         $migration->up($this->db, self::PREFIX);
+        // Products live in bow_products (unified) — 006 no longer creates
+        // bookpress_products, so run the unified table + audit columns too.
+        (require $root . '/modules/BookPress/Migrations/008_unified_products_bow_products.php')->up($this->db, self::PREFIX);
+        (require $root . '/database/migrations/2026_11_07_000002_bow_products_audit_flags.php')->up($this->db, self::PREFIX);
 
         $this->repo = new ProductRepository($this->db, self::PREFIX);
     }
@@ -176,7 +180,7 @@ class ProductRepositoryTest extends TestCase
 
     private function countProducts(): int
     {
-        $row = $this->db->select('COUNT(*)')->from(self::PREFIX . 'bookpress_products')->run()->fetch();
+        $row = $this->db->select('COUNT(*)')->from(self::PREFIX . 'products')->run()->fetch();
         $row = is_array($row) ? $row : [];
 
         foreach ($row as $v) {
