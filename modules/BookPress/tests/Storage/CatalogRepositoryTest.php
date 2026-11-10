@@ -47,6 +47,10 @@ class CatalogRepositoryTest extends TestCase
         $root = dirname(__DIR__, 4);
         $migration = require $root . '/modules/BookPress/Migrations/006_bookpress_catalog.php';
         $migration->up($this->db, self::PREFIX);
+        // Products live in bow_products (unified) — 006 no longer creates
+        // bookpress_products, so run the unified table + audit columns too.
+        (require $root . '/modules/BookPress/Migrations/008_unified_products_bow_products.php')->up($this->db, self::PREFIX);
+        (require $root . '/database/migrations/2026_11_07_000002_bow_products_audit_flags.php')->up($this->db, self::PREFIX);
 
         $this->products = new ProductRepository($this->db, self::PREFIX);
         $this->categories = new CategoryRepository($this->db, self::PREFIX);
@@ -55,7 +59,7 @@ class CatalogRepositoryTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (['bp_test_bookpress_product_tags', 'bp_test_bookpress_product_categories', 'bp_test_bookpress_tags', 'bp_test_bookpress_categories', 'bp_test_bookpress_products'] as $name) {
+        foreach (['bp_test_product_variants', 'bp_test_product_attributes', 'bp_test_product_brands', 'bp_test_product_tags', 'bp_test_product_categories', 'bp_test_products', 'bp_test_bookpress_product_tags', 'bp_test_bookpress_product_categories', 'bp_test_bookpress_tags', 'bp_test_bookpress_categories'] as $name) {
             if ($this->db->hasTable($name)) {
                 $schema = $this->db->table($name)->getSchema();
                 $schema->declareDropped();
@@ -103,11 +107,12 @@ class CatalogRepositoryTest extends TestCase
         ]);
         $this->assertSame('Sách X', $first['name']);
 
-        // Raw duplicate insert for the same (business_id, source, external_ref) violates the unique index.
+        // Raw duplicate insert for the same (business_id, external_id) violates
+        // the unified table's unique index.
         $this->expectException(\Throwable::class);
-        $this->db->insert(self::PREFIX . 'bookpress_products')->values([
+        $this->db->insert(self::PREFIX . 'products')->values([
             'business_id' => 'biz-1',
-            'external_id' => 'dup',
+            'external_id' => $first['external_id'],
             'source' => 'nhanh',
             'external_ref' => 'nhanh-123',
             'name' => 'Dup',
@@ -120,7 +125,7 @@ class CatalogRepositoryTest extends TestCase
         $second = $this->products->save('biz-1', array_merge($first, ['price' => 60000, 'external_id' => $first['external_id']]));
         $this->assertSame($first['id'], $second['id']);
         $this->assertSame(60000, (int) $second['price']);
-        $this->assertSame(1, (int) $this->db->table(self::PREFIX . 'bookpress_products')->where('external_ref', 'nhanh-123')->run()->fetchSingle());
+        $this->assertSame(1, (int) $this->db->table(self::PREFIX . 'products')->where('external_ref', 'nhanh-123')->run()->fetchSingle());
     }
 
     public function test_find_by_external_ref_for_import(): void

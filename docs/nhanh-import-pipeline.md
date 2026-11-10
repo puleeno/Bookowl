@@ -189,8 +189,8 @@ migration `2026_11_07_000002_bow_products_audit_flags`.
   → Thứ tự feed cha đứng sau con **không quan trọng**.
 - **Link sản phẩm**: `category_refs` của sản phẩm giao với tập local đã import
   → `ProductRepository::syncCategories()` (pivot
-  `bow_bookpress_product_categories`, cột `category_id` = external id dạng
-  `nhanh:<id>`). Khi `categories=false`, link **không bị đụng tới**.
+  `bow_product_categories` — bảng pivot unified, cột `category_id` = external
+  id dạng `nhanh:<id>`). Khi `categories=false`, link **không bị đụng tới**.
 
 Map field danh mục: `name` (rỗng → `Danh mục <id>`), `image`, `content`→
 `description`, `order`→`sort_order`, `status` 1/2 → `is_active`, `payload` =

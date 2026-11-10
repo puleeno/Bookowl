@@ -636,7 +636,7 @@ class Module extends WitalsModule
             );
         });
 
-        // Nhanh.vn → BookPress catalog importer (writes into pw_bookpress_products).
+        // Nhanh.vn → BookPress catalog importer (writes into pw_products).
         $this->app->singleton(CatalogImportService::class, function (Application $app) {
             return new CatalogImportService(
                 new \PrestoWorld\Modules\BookPress\Service\EcommerceNhanhProductSource(

@@ -47,6 +47,10 @@ class CatalogImportServiceTest extends TestCase
         $root = dirname(__DIR__, 4);
         $migration = require $root . '/modules/BookPress/Migrations/006_bookpress_catalog.php';
         $migration->up($this->db, self::PREFIX);
+        // Products live in bow_products (unified) — 006 no longer creates
+        // bookpress_products, so run the unified table + audit columns too.
+        (require $root . '/modules/BookPress/Migrations/008_unified_products_bow_products.php')->up($this->db, self::PREFIX);
+        (require $root . '/database/migrations/2026_11_07_000002_bow_products_audit_flags.php')->up($this->db, self::PREFIX);
 
         $this->products = new \PrestoWorld\Modules\BookPress\Storage\BookPress\ProductRepository($this->db, self::PREFIX);
 
@@ -236,8 +240,6 @@ class CatalogImportServiceTest extends TestCase
 
     public function test_invalid_product_is_inserted_but_locked_until_audit(): void
     {
-        $this->createProductsTable();
-
         $payload = ['id' => 'nh-bad', 'code' => 'SKU-BAD', 'name' => '', 'prices' => []];
         $source = $this->createMock(NhanhProductSourceInterface::class);
         $source->method('fetchProducts')->willReturnCallback(static function () use (&$payload): array {
@@ -341,9 +343,11 @@ class CatalogImportServiceTest extends TestCase
         $this->assertNotNull($root2);
         $this->assertNull($root2['parent_id']);
 
-        // The product's category link resolves against the imported set.
+        // The product's category link resolves against the imported set
+        // (ProductRepository::syncCategories writes the unified pivot when
+        // bow_product_categories exists — the prod layout).
         $links = $this->db->select('*')
-            ->from(self::PREFIX . 'bookpress_product_categories')
+            ->from(self::PREFIX . 'product_categories')
             ->where('business_id', 'biz-1')
             ->run()->fetchAll();
         $this->assertCount(1, $links);
@@ -370,7 +374,7 @@ class CatalogImportServiceTest extends TestCase
 
     private function countProducts(): int
     {
-        $row = $this->db->select('COUNT(*)')->from(self::PREFIX . 'bookpress_products')->run()->fetch();
+        $row = $this->db->select('COUNT(*)')->from(self::PREFIX . 'products')->run()->fetch();
         $row = is_array($row) ? $row : [];
 
         foreach ($row as $v) {
@@ -378,48 +382,5 @@ class CatalogImportServiceTest extends TestCase
         }
 
         return 0;
-    }
-
-    /**
-     * New-schema products table (bow_products layout incl. audit columns)
-     * so ProductRepository::save() takes its unified-table branch.
-     */
-    private function createProductsTable(): void
-    {
-        $this->db->query('CREATE TABLE pw_products (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            business_id TEXT,
-            external_id TEXT,
-            master_id INTEGER,
-            store_id TEXT,
-            subsite_id TEXT,
-            source TEXT DEFAULT \'manual\',
-            external_ref TEXT,
-            name TEXT,
-            slug TEXT,
-            sku TEXT,
-            description TEXT,
-            description_short TEXT,
-            price INTEGER DEFAULT 0,
-            sale_price INTEGER,
-            cost_price INTEGER,
-            currency TEXT DEFAULT \'VND\',
-            stock INTEGER DEFAULT 0,
-            stock_on_hand INTEGER DEFAULT 0,
-            stock_reserved INTEGER DEFAULT 0,
-            stock_available INTEGER DEFAULT 0,
-            image TEXT,
-            images TEXT,
-            brand_id INTEGER,
-            is_active INTEGER DEFAULT 1,
-            status TEXT DEFAULT \'active\',
-            ai_audit INTEGER DEFAULT 0,
-            manual_audit INTEGER DEFAULT 0,
-            validation_errors TEXT,
-            payload TEXT,
-            created_at INTEGER DEFAULT 0,
-            updated_at INTEGER DEFAULT 0,
-            UNIQUE (business_id, external_id)
-        )');
     }
 }

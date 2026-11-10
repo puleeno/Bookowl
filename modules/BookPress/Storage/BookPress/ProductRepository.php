@@ -25,15 +25,22 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             }
         }
 
-        // Fallback to bookpress_products for backward compatibility
-        $row = $this->db->select('*')
-            ->from($this->table('bookpress_products'))
-            ->where('business_id', $businessId)
-            ->where('external_id', $productId)
-            ->run()
-            ->fetch();
+        // Fallback to bookpress_products (pre-unification installs only —
+        // fresh installs no longer create the legacy table).
+        if ($this->db->hasTable($this->table('bookpress_products'))) {
+            $row = $this->db->select('*')
+                ->from($this->table('bookpress_products'))
+                ->where('business_id', $businessId)
+                ->where('external_id', $productId)
+                ->run()
+                ->fetch();
 
-        return $row === false ? null : $this->decoded($row);
+            if ($row !== false) {
+                return $this->decoded($row);
+            }
+        }
+
+        return null;
     }
 
     public function findByExternalRef(string $businessId, string $subsiteId, string $externalRef): ?array
@@ -52,15 +59,21 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             }
         }
 
-        $row = $this->db->select('*')
-            ->from($this->table('bookpress_products'))
-            ->where('business_id', $businessId)
-            ->where('subsite_id', $subsiteId)
-            ->where('external_ref', $externalRef)
-            ->run()
-            ->fetch();
+        if ($this->db->hasTable($this->table('bookpress_products'))) {
+            $row = $this->db->select('*')
+                ->from($this->table('bookpress_products'))
+                ->where('business_id', $businessId)
+                ->where('subsite_id', $subsiteId)
+                ->where('external_ref', $externalRef)
+                ->run()
+                ->fetch();
 
-        return $row === false ? null : $this->decoded($row);
+            if ($row !== false) {
+                return $this->decoded($row);
+            }
+        }
+
+        return null;
     }
 
     public function search(string $businessId, array $filters, int $offset, int $size, array $sort = []): array
@@ -83,6 +96,10 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
 
             return ['items' => $this->rows($items), 'total' => $total];
+        }
+
+        if (!$this->db->hasTable($this->table('bookpress_products'))) {
+            return ['items' => [], 'total' => 0];
         }
 
         $items = $this->applyFilters(
@@ -336,6 +353,10 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             }
         }
 
+        if (!$this->db->hasTable($this->table('bookpress_products'))) {
+            return false;
+        }
+
         $result = $this->db->delete($this->table('bookpress_products'))
             ->where('business_id', $businessId)
             ->where('external_id', $productId)
@@ -497,13 +518,15 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
                 ->where('subsite_id', $subsiteId)
                 ->run()
                 ->fetch();
-        } else {
+        } elseif ($this->db->hasTable($this->table('bookpress_products'))) {
             $row = $this->db->select('COUNT(*) as cnt')
                 ->from($this->table('bookpress_products'))
                 ->where('business_id', $businessId)
                 ->where('subsite_id', $subsiteId)
                 ->run()
                 ->fetch();
+        } else {
+            return 0;
         }
 
         if (is_array($row)) {

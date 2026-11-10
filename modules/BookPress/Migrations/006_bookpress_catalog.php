@@ -7,13 +7,16 @@ use Cycle\Database\Schema\AbstractTable;
 use PrestoWorld\Database\MigrationInterface;
 
 /**
- * BookPress catalog — the sub-site's OWN product / category / tag system.
+ * BookPress catalog — the sub-site's OWN category / tag system.
  *
- * 100% independent from modules/Ecommerce (pw_products) and BookCatalog
- * (pw_product_masters). A store owner creates free-form categories/tags for
- * their sub-site; each may optionally link to a system category/tag later
- * (system_category_id / system_tag_id nullable columns).
+ * A store owner creates free-form categories/tags for their sub-site; each
+ * may optionally link to a system category/tag later (system_category_id /
+ * system_tag_id nullable columns).
  *
+ * Products are NOT created here anymore: `bow_products` (migration
+ * 008_unified_products_bow_products) is the single products table for
+ * BookPress — it IS the old `bow_bookpress_products`, unified with Ecommerce
+ * (legacy `bookpress_products` is only read for one-time data migration).
  * Products can be added manually (source='manual') or imported from Nhanh.vn
  * (source='nhanh', external_ref = Nhanh product id) through the owner's
  * scoped Nhanh connection.
@@ -21,7 +24,6 @@ use PrestoWorld\Database\MigrationInterface;
 return new class implements MigrationInterface {
     public function up(DatabaseInterface $db, string $prefix): void
     {
-        $this->products($db, $prefix);
         $this->categories($db, $prefix);
         $this->tags($db, $prefix);
         $this->productCategories($db, $prefix);
@@ -30,7 +32,7 @@ return new class implements MigrationInterface {
 
     public function down(DatabaseInterface $db, string $prefix): void
     {
-        foreach (['bookpress_product_tags', 'bookpress_product_categories', 'bookpress_tags', 'bookpress_categories', 'bookpress_products'] as $name) {
+        foreach (['bookpress_product_tags', 'bookpress_product_categories', 'bookpress_tags', 'bookpress_categories'] as $name) {
             $full = $prefix . $name;
             if ($db->hasTable($full)) {
                 $schema = $this->schema($db, $full);
@@ -38,39 +40,6 @@ return new class implements MigrationInterface {
                 $schema->save();
             }
         }
-    }
-
-    private function products(DatabaseInterface $db, string $prefix): void
-    {
-        $table = $this->table($db, $prefix, 'bookpress_products');
-        $table->primary('id');
-        $table->column('business_id')->string(64);
-        $table->column('external_id')->string(64);
-        $table->column('store_id')->string(64);
-        $table->column('subsite_id')->string(128);
-        $table->column('source')->string(32)->defaultValue('manual');
-        $table->column('external_ref')->string(128)->nullable();
-        $table->column('name')->string(500);
-        $table->column('slug')->string(255);
-        $table->column('sku')->string(100)->nullable();
-        $table->column('description')->text()->nullable();
-        $table->column('price')->bigInteger()->defaultValue(0);
-        $table->column('sale_price')->bigInteger()->nullable();
-        $table->column('stock')->integer()->defaultValue(0);
-        $table->column('image')->string(500)->nullable();
-        $table->column('images')->text()->nullable();
-        $table->column('is_active')->boolean()->defaultValue(true);
-        $table->column('payload')->text()->nullable();
-        $table->column('created_at')->bigInteger()->defaultValue(0);
-        $table->column('updated_at')->bigInteger()->defaultValue(0);
-
-        $table->index(['business_id', 'external_id'])->unique();
-        $table->index(['business_id', 'source', 'external_ref'])->unique();
-        $table->index(['business_id', 'store_id']);
-        $table->index(['business_id', 'subsite_id']);
-        $table->index(['business_id', 'slug']);
-        $table->index(['business_id', 'is_active']);
-        $table->save();
     }
 
     private function categories(DatabaseInterface $db, string $prefix): void
