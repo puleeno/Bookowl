@@ -23,11 +23,25 @@ export type DashboardSubsystemNavItem = SubsystemNavItem;
 export type DashboardMenuSection = MenuSection;
 export type DashboardMenuItem = MenuItem;
 
-export interface DashboardNavItem {
+export type IconComponent = ComponentType<{ className?: string }>;
+
+export interface NavItem {
   id: string;
   label: string;
-  subLabel: string;
-  icon: ComponentType<{ className?: string }>;
+  iconName?: string;
+  screenId?: string;
+  url?: string;
+  priority?: number;
+  items?: NavItem[];
+}
+
+export interface NavGroup {
+  key: string;
+  label: string;
+  iconName?: string;
+  kind: 'subsystem' | 'section';
+  screenId?: string;
+  items: NavItem[];
 }
 
 export const SidebarLevel = {
@@ -134,6 +148,70 @@ export function normalizeSubsystemNav(items: DashboardSubsystemNavItem[] | undef
     }))
     .filter((item) => item.id || item.label)
     .sort((a, b) => (a.priority ?? 10) - (b.priority ?? 10));
+}
+
+/**
+ * Build Level-1 navigation groups from backend-registered subsystems and menu sections.
+ * Each group represents a cluster of related features (e.g. Bán hàng, Kho hàng, Thống kê).
+ * Subsystems with nested `items` become groups with Level-2 children.
+ * Menu sections are rendered as groups whose items are their nested entries.
+ */
+export function buildNavGroups(
+  subsystems: DashboardSubsystemNavItem[] | undefined | null,
+  menuSections: DashboardMenuSection[] | undefined | null,
+): NavGroup[] {
+  const groups: NavGroup[] = [];
+
+  for (const sub of asArray(subsystems)) {
+    const id = sub.screenId ?? sub.id;
+    groups.push({
+      key: `sub:${sub.id}`,
+      label: sub.label,
+      iconName: sub.icon,
+      kind: 'subsystem',
+      screenId: id,
+      items: asArray(sub.items).map((child) => ({
+        id: child.screenId ?? child.id,
+        label: child.label,
+        iconName: child.icon,
+        screenId: child.screenId,
+        url: child.url,
+        priority: child.priority,
+      })),
+    });
+  }
+
+  for (const section of asArray(menuSections)) {
+    groups.push({
+      key: `sec:${section.id}`,
+      label: section.title,
+      iconName: section.icon,
+      kind: 'section',
+      screenId: section.screenId,
+      items: asArray(section.items).map((item) => ({
+        id: item.screenId ?? item.id,
+        label: item.label,
+        iconName: item.icon,
+        screenId: item.screenId,
+        url: item.url,
+        priority: item.priority,
+        items: asArray(item.items ?? item.children).map((grandchild: any) => ({
+          id: grandchild.screenId ?? grandchild.id,
+          label: grandchild.label,
+          iconName: grandchild.icon,
+          screenId: grandchild.screenId,
+          url: grandchild.url,
+          priority: grandchild.priority,
+        })),
+      })),
+    });
+  }
+
+  return groups.sort((a, b) => {
+    const pa = Math.min(...a.items.map((i) => i.priority ?? 100), 100);
+    const pb = Math.min(...b.items.map((i) => i.priority ?? 100), 100);
+    return pa - pb;
+  });
 }
 
 /**

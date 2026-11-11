@@ -46,6 +46,8 @@ export interface SubsystemNavItem {
   icon?: string;
   screenId?: string;
   priority?: number;
+  url?: string;
+  items?: SubsystemNavItem[];
 }
 
 export interface DashboardWidget {
@@ -67,6 +69,8 @@ export interface Screen {
   icon: string;
   position: number;
   component?: string | null;
+  /** URL of the module screen bundle (from SpaController::dashboardScreens). */
+  componentUrl?: string | null;
   source?: string;
   settings?: Record<string, unknown>;
 }
@@ -134,6 +138,8 @@ export type {
   SidebarLevel,
   SidebarMenuGroup,
   SidebarMenuNode,
+  NavItem,
+  NavGroup,
 } from './nav/menuConcept';
 export {
   PhpMenuRegistrationConcept,
@@ -141,6 +147,7 @@ export {
   normalizeSubsystemNav,
   normalizeMenuNode,
   resolveMenuItemId,
+  buildNavGroups,
 } from './nav/menuConcept';
 
 export {};
