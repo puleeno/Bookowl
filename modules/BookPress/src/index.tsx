@@ -117,6 +117,16 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
     fontWeight: 500,
   },
+  buttonSecondary: {
+    border: '1px solid #d1d5db',
+    background: '#fff',
+    color: '#374151',
+    borderRadius: '8px',
+    padding: '9px 16px',
+    fontSize: '14px',
+    cursor: 'pointer',
+    fontWeight: 500,
+  },
   buttonSmall: { padding: '6px 12px', fontSize: '13px' },
   badge: {
     display: 'inline-block',
@@ -142,6 +152,9 @@ const styles: Record<string, React.CSSProperties> = {
     textTransform: 'uppercase',
   } as React.CSSProperties,
   td: { padding: '8px 10px', borderBottom: '1px solid #f3f4f6' },
+  previewTable: { width: '100%', borderCollapse: 'collapse', fontSize: '12px', marginTop: '8px' },
+  previewRow: { borderBottom: '1px solid #f3f4f6' },
+  previewCell: { padding: '6px 8px', verticalAlign: 'top' },
   statBox: { background: '#f9fafb', borderRadius: '8px', padding: '12px 14px' },
   statValue: { fontSize: '20px', fontWeight: 700 },
   statLabel: { fontSize: '12px', color: '#6b7280' },
@@ -208,14 +221,16 @@ function ConnectionCard({
 }) {
   const [appId, setAppId] = useState(connection?.app_id ?? '');
   const [businessId, setBusinessId] = useState(connection?.business_id ?? '');
-  const [token, setToken] = useState('');
+  const [accessCode, setAccessCode] = useState('');
+  const [secretKey, setSecretKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     setAppId(connection?.app_id ?? '');
     setBusinessId(connection?.business_id ?? '');
-    setToken('');
+    setAccessCode('');
+    setSecretKey('');
   }, [connection]);
 
   const connected = connection !== null;
@@ -226,10 +241,11 @@ function ConnectionCard({
     try {
       await request('/connection', {
         method: 'POST',
-        body: JSON.stringify({ app_id: appId, business_id: businessId, access_token: token }),
+        body: JSON.stringify({ app_id: appId, business_id: businessId, access_code: accessCode, secret_key: secretKey }),
       });
       setMessage({ ok: true, text: 'Đã lưu thông tin kết nối Nhanh.vn.' });
-      setToken('');
+      setAccessCode('');
+      setSecretKey('');
       onSaved();
     } catch (e: any) {
       setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' });
@@ -305,18 +321,66 @@ function ConnectionCard({
           />
         </div>
         <div style={styles.field}>
-          <label style={styles.label}>Access Token {connected && '(để trống nếu không đổi)'}</label>
+          <label style={styles.label}>Redirect URL</label>
+          <div style={{ ...styles.input, color: '#6b7280', cursor: 'default', userSelect: 'text' }}>
+            {window.location.origin}/bookpress/{(window as any).__BOOKPRESS_SITE__?.siteId ?? ''}/api/nhanh/oauth-callback
+          </div>
+          <p style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>
+            Đăng ký URL này trên trang chi tiết app tại open.nhanh.vn (Redirect URL).
+          </p>
+        </div>
+        <div style={styles.field}>
+          <label style={styles.label}>Webhooks callback URL</label>
+          <div style={{ ...styles.input, color: '#6b7280', cursor: 'default', userSelect: 'text' }}>
+            {window.location.origin}/bookpress/{(window as any).__BOOKPRESS_SITE__?.siteId ?? ''}/api/nhanh/webhooks
+          </div>
+          <p style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>
+            Webhook nhận sự kiện đơn hàng, tồn kho từ Nhanh.vn.
+          </p>
+        </div>
+        <div style={styles.field}>
+          <label style={styles.label}>Access code</label>
+          <input
+            style={styles.input}
+            value={accessCode}
+            placeholder="Mã access code từ Nhanh.vn (sau khi đăng nhập cấp quyền)"
+            onChange={(e) => setAccessCode(e.target.value)}
+          />
+        </div>
+        <div style={styles.field}>
+          <label style={styles.label}>Secret key</label>
           <input
             style={styles.input}
             type="password"
-            value={token}
-            placeholder={connected ? '••••••••' : 'Access token từ Nhanh.vn'}
-            onChange={(e) => setToken(e.target.value)}
+            value={secretKey}
+            placeholder="Secret key từ trang chi tiết app trên Nhanh.vn"
+            onChange={(e) => setSecretKey(e.target.value)}
           />
         </div>
       </div>
 
       <div style={{ ...styles.row, marginTop: '16px' }}>
+        {appId ? (
+          <button
+            style={styles.buttonSecondary}
+            disabled={busy}
+            onClick={() => {
+              const returnLink =
+                window.location.origin +
+                '/bookpress/' +
+                ((window as any).__BOOKPRESS_SITE__?.siteId ?? '') +
+                '/api/nhanh/oauth-callback';
+              const oauthUrl =
+                'https://nhanh.vn/oauth?appId=' +
+                encodeURIComponent(appId) +
+                '&returnLink=' +
+                encodeURIComponent(returnLink);
+              window.location.href = oauthUrl;
+            }}
+          >
+            Đăng nhập Nhanh.vn
+          </button>
+        ) : null}
         <button style={styles.buttonPrimary} disabled={busy} onClick={save}>
           {busy ? 'Đang xử lý…' : 'Lưu kết nối'}
         </button>
@@ -476,6 +540,130 @@ function SyncCard({ connected, onStarted }: { connected: boolean; onStarted: () 
             </button>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+/* Preview card                                                          */
+/* ------------------------------------------------------------------ */
+
+function PreviewCard({ connected }: { connected: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [result, setResult] = useState<any>(null);
+
+  const siteId = (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
+  const previewUrl = `/bookpress/api/${siteId}/catalog/preview`;
+
+  const runPreview = async () => {
+    setBusy(true);
+    setMessage(null);
+    setResult(null);
+    try {
+      const res = await fetch(previewUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ options: { page_size: 50, max_pages: 5 } }),
+      });
+      let payload: any = null;
+      try {
+        payload = await res.json();
+      } catch {
+        /* ignore */
+      }
+      if (!res.ok) {
+        throw new Error(payload?.error || `HTTP ${res.status}`);
+      }
+      const data = payload?.data ?? payload;
+      setResult(data);
+      setMessage({
+        ok: true,
+        text: `Xem trước ${data.total ?? 0} sản phẩm (${data.locked ?? 0} sẽ bị khóa nếu import).`,
+      });
+    } catch (e: any) {
+      setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!connected) {
+    return null;
+  }
+
+  return (
+    <div style={styles.card}>
+      <p style={styles.cardTitle}>Xem trước import sản phẩm</p>
+      <p style={styles.cardHint}>
+        Lấy mẫu từ Nhanh.vn và hiển thị dữ liệu sẽ được import — chưa ghi vào cơ sở dữ liệu.
+      </p>
+
+      {message && (
+        <div style={{ ...styles.alert, ...(message.ok ? styles.alertOk : styles.alertErr) }}>
+          {message.text}
+        </div>
+      )}
+
+      <button
+        style={styles.buttonPrimary}
+        disabled={busy}
+        onClick={runPreview}
+      >
+        {busy ? 'Đang xem trước…' : 'Xem trước dữ liệu'}
+      </button>
+
+      {result && result.items && result.items.length > 0 && (
+        <div style={{ marginTop: '16px', overflowX: 'auto' }}>
+          <table style={styles.previewTable}>
+            <thead>
+              <tr>
+                <th>Mã Nhanh</th>
+                <th>Tên sản phẩm</th>
+                <th>SKU</th>
+                <th>Giá</th>
+                <th>Khuyến mãi</th>
+                <th>Tồn kho</th>
+                <th>Trạng thái</th>
+                <th>Lỗi validation</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.items.map((item: any, i: number) => (
+                <tr key={i} style={styles.previewRow}>
+                  <td style={styles.previewCell}>{item.external_ref}</td>
+                  <td style={styles.previewCell}>{item.name}</td>
+                  <td style={styles.previewCell}>{item.sku}</td>
+                  <td style={styles.previewCell}>{item.price != null ? item.price.toLocaleString('vi-VN') + '₫' : '—'}</td>
+                  <td style={styles.previewCell}>{item.sale_price != null ? item.sale_price.toLocaleString('vi-VN') + '₫' : '—'}</td>
+                  <td style={styles.previewCell}>{item.stock}</td>
+                  <td style={styles.previewCell}>
+                    {item.would_be_locked ? (
+                      <span style={{ color: '#dc2626', fontSize: '12px', fontWeight: 600 }}>Sẽ bị khóa</span>
+                    ) : (
+                      <span style={{ color: '#16a34a', fontSize: '12px', fontWeight: 600 }}>OK</span>
+                    )}
+                  </td>
+                  <td style={styles.previewCell}>
+                    {item.validation_errors && Object.keys(item.validation_errors).length > 0 ? (
+                      Object.entries(item.validation_errors)
+                        .map(([field, msgs]: [string, any]) => `${field}: ${msgs.join(', ')}`)
+                        .join('; ')
+                    ) : (
+                      <span style={{ color: '#9ca3af', fontSize: '11px' }}>(không)</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {result.items.length >= 50 && (
+            <p style={{ fontSize: '12px', color: '#9ca3af', marginTop: '8px' }}>
+              Hiển thị tối đa 50 sản phẩm đầu tiên. Import thực tế sẽ xử lý toàn bộ feed.
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
@@ -678,6 +866,7 @@ function BookPressNhanhScreen() {
               bumpJobs();
             }}
           />
+          <PreviewCard connected={connection !== null} />
           <JobsCard refreshKey={jobsRefresh} />
         </>
       )}

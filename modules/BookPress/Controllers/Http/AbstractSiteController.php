@@ -60,6 +60,20 @@ abstract class AbstractSiteController
     protected function authorize(Request $request, string $siteId): ?Response
     {
         $user = function_exists('auth_user') ? auth_user() : null;
+        if (!is_array($user)) {
+            // ModuleRouter::dispatch() bypasses AuthMiddleware, so auth_user()
+            // may be null even when the token cookie is present. Fall back to
+            // reading the cookie directly.
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null) {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null && is_array($payload = $token->getPayload())) {
+                    $user = $payload;
+                }
+            }
+        }
+
         $userId = is_array($user) ? trim((string) ($user['user_id'] ?? '')) : '';
 
         if ($userId === '') {

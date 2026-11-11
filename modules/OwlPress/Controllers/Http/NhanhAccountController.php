@@ -6,6 +6,7 @@ namespace PrestoWorld\Modules\OwlPress\Controllers\Http;
 
 use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
 use PrestoWorld\Modules\NhanhSync\Service\NhanhConnectionService;
+use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -31,12 +32,13 @@ final class NhanhAccountController
 {
     public function __construct(
         private NhanhConnectionService $nhanh,
+        private ?AuthContextInterface $auth = null,
     ) {
     }
 
     public function handle(Request $request): Response
     {
-        $scope = $this->scope();
+        $scope = $this->scope($request);
         if ($scope === null) {
             return $this->error('Vui lòng đăng nhập để quản lý kết nối Nhanh.vn.', 401);
         }
@@ -122,7 +124,8 @@ final class NhanhAccountController
             $scope,
             (string) ($body['app_id'] ?? ''),
             (string) ($body['business_id'] ?? ''),
-            (string) ($body['access_token'] ?? ''),
+            (string) ($body['access_code'] ?? ''),
+            (string) ($body['secret_key'] ?? ''),
         );
 
         return $this->ok(['connection' => $connection->toPublicArray()]);
@@ -209,11 +212,35 @@ final class NhanhAccountController
      * Scope of the current request: the auth token's user id. Null when the
      * request is not authenticated.
      */
-    private function scope(): ?SyncScope
+    /**
+     * Scope of the current request: the auth token's user id. Null when the
+     * request is not authenticated.
+     *
+     * Falls back to reading the token cookie directly when ModuleRouter
+     * dispatch bypasses AuthMiddleware (so auth_user() returns null).
+     */
+    private function scope(Request $request): ?SyncScope
     {
         $user = function_exists('auth_user') ? auth_user() : null;
         if (!is_array($user)) {
-            return null;
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null) {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null) {
+                    $payload = $token->getPayload();
+                    if (is_array($payload)) {
+                        $user = $payload;
+                    }
+                }
+            }
+        }
+        if (!is_array($user)) {
+            $token = $this->auth?->getToken();
+            $payload = $token?->getPayload();
+            if (is_array($payload)) {
+                $user = $payload;
+            }
         }
 
         $userId = trim((string) ($user['user_id'] ?? ''));

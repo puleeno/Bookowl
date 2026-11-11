@@ -71,6 +71,12 @@ final class SiteCatalogController extends AbstractSiteController
                     : $this->error('Method not allowed', 405);
             }
 
+            if ($tail === 'preview') {
+                return $method === 'POST'
+                    ? $this->preview($request)
+                    : $this->error('Method not allowed', 405);
+            }
+
             if ($tail === 'products' || str_starts_with($tail, 'products/')) {
                 return $this->products($request, $method, $tail);
             }
@@ -339,6 +345,22 @@ final class SiteCatalogController extends AbstractSiteController
         );
 
         return $this->ok($summary, 201);
+    }
+
+    private function preview(Request $request): Response
+    {
+        $body = $this->body($request);
+        $options = is_array($body['options'] ?? null) ? $body['options'] : [];
+
+        $result = $this->importer->previewImport(
+            SyncScope::account($this->userId),
+            $this->businessId(),
+            $this->storeId(),
+            $this->subsiteId(),
+            $options,
+        );
+
+        return $this->ok($result, 200);
     }
 
     /**

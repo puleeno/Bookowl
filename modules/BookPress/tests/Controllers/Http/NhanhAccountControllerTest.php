@@ -15,6 +15,7 @@ use PrestoWorld\Core\SyncCore\Storage\SyncMappingRepository;
 use PrestoWorld\Core\SyncCore\Storage\SyncRecordRepository;
 use PrestoWorld\Core\SyncCore\Storage\SyncSettingsRepository;
 use PrestoWorld\Modules\BookPress\Controllers\Http\NhanhAccountController;
+use PrestoWorld\Modules\Ecommerce\Services\NhanhClientInterface;
 use PrestoWorld\Modules\NhanhSync\Nhanh\NhanhConnector;
 use PrestoWorld\Modules\NhanhSync\Service\NhanhConnectionService;
 use PrestoWorld\Modules\NhanhSync\Tests\Fakes\FakeConnectionRepository;
@@ -154,9 +155,25 @@ class NhanhAccountControllerTest extends TestCase
             $this->jobs,
             $engine,
             (new \ReflectionClass(NhanhConnector::class))->newInstanceWithoutConstructor(),
+            new class implements NhanhClientInterface {
+                public function baseUrl(string $host): string { return ''; }
+                public function post(string $host, string $path, array $query = [], array $body = [], array $headers = []): array {
+                    return ['status' => 200, 'body' => [], 'raw' => '{}'];
+                }
+                public function getAccessToken(string $appId, string $accessCode, string $secretKey): array {
+                    return [
+                        'status' => 200,
+                        'body' => ['code' => 1, 'data' => ['accessToken' => 'EXCHANGED_TOKEN', 'version' => '3.0']],
+                        'raw' => '{}',
+                    ];
+                }
+                public function checkAccessToken(string $appId, string $businessId, string $accessToken): array {
+                    return ['status' => 200, 'body' => [], 'raw' => '{}'];
+                }
+            },
         );
 
-        $this->controller = new NhanhAccountController($service);
+        $this->controller = new NhanhAccountController($service, $this->auth);
 
         $this->loginAs('42');
     }
@@ -194,11 +211,12 @@ class NhanhAccountControllerTest extends TestCase
         $save = $this->handle('POST', '/bookpress/api/nhanh/connection', [
             'app_id' => 'APP1',
             'business_id' => 'BIZ1',
-            'access_token' => 'SECRET-TOKEN',
+            'access_code' => 'ACCESS_CODE',
+            'secret_key' => 'SECRET_KEY',
         ]);
 
         $this->assertSame(200, $save->getStatusCode());
-        $this->assertStringNotContainsString('SECRET-TOKEN', $save->getContent());
+        $this->assertStringNotContainsString('EXCHANGED_TOKEN', $save->getContent());
 
         $show = $this->handle('GET', '/bookpress/api/nhanh/connection');
         $connection = $this->payload($show)['data']['connection'];
@@ -206,7 +224,7 @@ class NhanhAccountControllerTest extends TestCase
         $this->assertSame('APP1', $connection['app_id']);
         $this->assertSame('BIZ1', $connection['business_id']);
         $this->assertTrue($connection['access_token_set']);
-        $this->assertStringNotContainsString('SECRET-TOKEN', $show->getContent());
+        $this->assertStringNotContainsString('EXCHANGED_TOKEN', $show->getContent());
         $this->assertArrayHasKey('stats', $this->payload($show)['data']);
     }
 
@@ -214,7 +232,6 @@ class NhanhAccountControllerTest extends TestCase
     {
         $response = $this->handle('POST', '/bookpress/api/nhanh/connection', [
             'app_id' => 'APP1',
-            'access_token' => 'TOK',
             // business_id missing
         ]);
 

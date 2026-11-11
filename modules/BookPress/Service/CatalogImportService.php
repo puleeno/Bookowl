@@ -190,6 +190,155 @@ final class CatalogImportService
     }
 
     /**
+     * Dry-run preview of what importProducts would write — pulls + normalizes
+     * + validates every Nhanh.vn product but persists NOTHING to the catalog.
+     *
+     * Returns the same summary shape as importProducts plus an `items` list
+     * with normalized fields + validation errors so the UI can show a
+     * before-you-import review.
+     *
+     * @param array{
+     *     max_pages?: int,
+     *     page_size?: int,
+     *     updated_at_from?: int,
+     *     categories?: bool,
+     *     max_category_pages?: int,
+     * } $options
+     *
+     * @return array{
+     *     created: int,
+     *     updated: int,
+     *     total: int,
+     *     locked: int,
+     *     categories: array{created: int, updated: int, versions: int, linked: int},
+     *     items: list<array{
+     *         external_ref: string,
+     *         name: string,
+     *         sku: string,
+     *         price: int|null,
+     *         sale_price: int|null,
+     *         stock: int,
+     *         active: bool,
+     *         image: string,
+     *         images: list<string>,
+     *         category_refs: list<string>,
+     *         validation_errors: array<string, list<string>>,
+     *         would_be_locked: bool,
+     *     }>,
+     * }
+     */
+    public function previewImport(
+        SyncScope $scope,
+        string $businessId,
+        string $storeId,
+        string $subsiteId,
+        array $options = [],
+    ): array {
+        $settings = $this->app->make(NhanhSettings::class)->forScope($scope);
+
+        $credentials = $settings->credentials();
+        $pageSize = max(1, min(100, (int) ($options['page_size'] ?? $settings->pageSize())));
+        $maxPages = max(1, (int) ($options['max_pages'] ?? 20));
+
+        // Categories first — products link against the imported set.
+        $categoryRefs = null;
+        $categorySummary = ['created' => 0, 'updated' => 0, 'versions' => 0, 'linked' => 0];
+        if (($options['categories'] ?? true) !== false) {
+            $pulled = $this->pullCategories($scope, $credentials, $businessId, $storeId, $subsiteId, $options);
+            $categorySummary = $pulled['summary'];
+            $categoryRefs = array_flip($pulled['refs']);
+        }
+
+        $filters = [];
+        if (isset($options['updated_at_from'])) {
+            $filters['updatedAtFrom'] = (int) $options['updated_at_from'];
+        }
+
+        $created = 0;
+        $updated = 0;
+        $locked = 0;
+        $page = 1;
+        $items = [];
+
+        do {
+            $query = [
+                'appId' => $credentials['appId'],
+                'businessId' => $credentials['businessId'],
+                'accessToken' => $credentials['accessToken'],
+                'page' => $page,
+                'pageSize' => $pageSize,
+                'filters' => $filters,
+            ];
+
+            $body = $this->source->fetchProducts($query);
+
+            if (($body['code'] ?? 0) !== 1) {
+                throw new \RuntimeException('Nhanh.vn: ' . $this->apiMessage($body));
+            }
+
+            $data = is_array($body['data'] ?? null) ? $body['data'] : [];
+            $rawItems = $this->itemsFrom($data);
+
+            foreach ($rawItems as $raw) {
+                if (!is_array($raw)) {
+                    continue;
+                }
+
+                $externalRef = (string) ($raw['id'] ?? '');
+                if ($externalRef === '') {
+                    continue;
+                }
+
+                $normalized = $this->normalizer->normalize($raw);
+                $errors = $this->validator->validate($normalized);
+
+                $wouldBeLocked = $errors !== [];
+                if ($wouldBeLocked) {
+                    $locked++;
+                }
+
+                $items[] = [
+                    'external_ref' => $externalRef,
+                    'name' => $normalized['name'],
+                    'sku' => $normalized['sku'],
+                    'price' => $normalized['price'],
+                    'sale_price' => $normalized['sale_price'],
+                    'stock' => $normalized['stock'],
+                    'active' => $normalized['active'],
+                    'image' => $normalized['image'],
+                    'images' => $normalized['images'],
+                    'category_refs' => $categoryRefs !== null
+                        ? array_values(array_intersect($normalized['category_refs'], array_keys($categoryRefs)))
+                        : $normalized['category_refs'],
+                    'validation_errors' => $errors,
+                    'would_be_locked' => $wouldBeLocked,
+                ];
+
+                $created++; // preview counts every valid external ref as "would create"
+            }
+
+            $paginator = is_array($body['paginator'] ?? null) ? $body['paginator'] : [];
+            $hasMore = isset($paginator['next']) && $paginator['next'] !== '' && $paginator['next'] !== null;
+            $count = count($rawItems);
+
+            if ($count === 0 || (!$hasMore && $count < $pageSize)) {
+                break;
+            }
+
+            $page++;
+        } while ($page <= $maxPages);
+
+        return [
+            'created' => $created,
+            'updated' => 0,
+            'total' => $created,
+            'locked' => $locked,
+            'categories' => $categorySummary,
+            'items' => $items,
+        ];
+    }
+
+    /**
      * Standalone category import (same two-pass flow importProducts uses).
      *
      * @return array{created: int, updated: int, versions: int, linked: int}

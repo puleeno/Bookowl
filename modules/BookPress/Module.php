@@ -534,6 +534,8 @@ class Module extends WitalsModule
         $registry->addRoute('DELETE', $base . '/{siteId}/catalog/tags/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
 
         $registry->addRoute('POST', $base . '/{siteId}/catalog/import', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+
+        $registry->addRoute('POST', $base . '/{siteId}/catalog/preview', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
     }
 
     private function registerApiRoutes(RouteRegistryInterface $registry): void
