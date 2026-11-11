@@ -1,106 +1,83 @@
 {
-  "../BookRental/src/components/pages/BookRentalPage.tsx": {
-    "file": "js/BookRentalPage-BWBENA1R.js",
-    "name": "BookRentalPage",
-    "src": "../BookRental/src/components/pages/BookRentalPage.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-XnWW3dXX.js",
-      "_vendor-lucide-Bt6ZHhwp.js"
-    ]
-  },
-  "_inventoryData-Bdfu47GJ.js": {
-    "file": "js/inventoryData-Bdfu47GJ.js",
-    "name": "inventoryData"
-  },
-  "_ordersData-P-s8t3jl.js": {
-    "file": "js/ordersData-P-s8t3jl.js",
-    "name": "ordersData"
-  },
-  "_vendor-ZMvXNn6O.js": {
-    "file": "js/vendor-ZMvXNn6O.js",
+  "_vendor-Bb8JjhAW.js": {
+    "file": "js/vendor-Bb8JjhAW.js",
     "name": "vendor"
   },
-  "_vendor-lucide-Bt6ZHhwp.js": {
-    "file": "js/vendor-lucide-Bt6ZHhwp.js",
+  "_vendor-lucide-B38J1o_s.js": {
+    "file": "js/vendor-lucide-B38J1o_s.js",
     "name": "vendor-lucide",
     "imports": [
-      "_vendor-react-XnWW3dXX.js"
+      "_vendor-react-CEXlOd6k.js"
     ]
   },
-  "_vendor-query-C7KWm4Lk.js": {
-    "file": "js/vendor-query-C7KWm4Lk.js",
-    "name": "vendor-query",
+  "_vendor-react-CEXlOd6k.js": {
+    "file": "js/vendor-react-CEXlOd6k.js",
+    "name": "vendor-react",
     "imports": [
-      "_vendor-react-XnWW3dXX.js",
-      "_vendor-ZMvXNn6O.js"
+      "_vendor-Bb8JjhAW.js"
     ]
-  },
-  "_vendor-react-XnWW3dXX.js": {
-    "file": "js/vendor-react-XnWW3dXX.js",
-    "name": "vendor-react"
   },
   "src/components/pages/AnalyticsPage.tsx": {
-    "file": "js/AnalyticsPage-BSIdzxc2.js",
+    "file": "js/AnalyticsPage-DXE6yKbJ.js",
     "name": "AnalyticsPage",
     "src": "src/components/pages/AnalyticsPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-XnWW3dXX.js",
-      "_ordersData-P-s8t3jl.js",
-      "_inventoryData-Bdfu47GJ.js",
-      "_vendor-lucide-Bt6ZHhwp.js"
+      "_vendor-react-CEXlOd6k.js",
+      "_vendor-Bb8JjhAW.js"
     ]
   },
   "src/components/pages/CachePage.tsx": {
-    "file": "js/CachePage-C2r522o_.js",
+    "file": "js/CachePage-CEinRlpo.js",
     "name": "CachePage",
     "src": "src/components/pages/CachePage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-XnWW3dXX.js",
-      "_vendor-lucide-Bt6ZHhwp.js"
+      "_vendor-react-CEXlOd6k.js",
+      "_vendor-lucide-B38J1o_s.js",
+      "_vendor-Bb8JjhAW.js"
     ]
   },
   "src/components/pages/InventoryPage.tsx": {
-    "file": "js/InventoryPage-BVWbrFvQ.js",
+    "file": "js/InventoryPage-Dq6btqvh.js",
     "name": "InventoryPage",
     "src": "src/components/pages/InventoryPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-XnWW3dXX.js",
-      "_vendor-lucide-Bt6ZHhwp.js",
-      "_inventoryData-Bdfu47GJ.js"
+      "_vendor-react-CEXlOd6k.js",
+      "_vendor-lucide-B38J1o_s.js",
+      "_vendor-Bb8JjhAW.js"
     ]
   },
   "src/components/pages/MarketingPage.tsx": {
-    "file": "js/MarketingPage-DkI-ClTt.js",
+    "file": "js/MarketingPage-CkusaaWA.js",
     "name": "MarketingPage",
     "src": "src/components/pages/MarketingPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-XnWW3dXX.js"
+      "_vendor-react-CEXlOd6k.js",
+      "_vendor-Bb8JjhAW.js"
+    ]
+  },
+  "src/components/pages/OrdersPage.tsx": {
+    "file": "js/OrdersPage-Bi78nzAH.js",
+    "name": "OrdersPage",
+    "src": "src/components/pages/OrdersPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_vendor-react-CEXlOd6k.js",
+      "_vendor-Bb8JjhAW.js"
     ]
   },
   "src/components/pages/OverviewPage.tsx": {
-    "file": "js/OverviewPage-B9qcFsIh.js",
+    "file": "js/OverviewPage-1p4PzG5M.js",
     "name": "OverviewPage",
     "src": "src/components/pages/OverviewPage.tsx",
     "isDynamicEntry": true,
     "imports": [
-      "_vendor-react-XnWW3dXX.js",
-      "_vendor-lucide-Bt6ZHhwp.js"
-    ]
-  },
-  "src/components/pages/ShopOrdersPage.tsx": {
-    "file": "js/ShopOrdersPage-CExvCqBn.js",
-    "name": "ShopOrdersPage",
-    "src": "src/components/pages/ShopOrdersPage.tsx",
-    "isDynamicEntry": true,
-    "imports": [
-      "_vendor-react-XnWW3dXX.js",
-      "_ordersData-P-s8t3jl.js",
-      "_vendor-lucide-Bt6ZHhwp.js"
+      "_vendor-react-CEXlOd6k.js",
+      "_vendor-lucide-B38J1o_s.js",
+      "_vendor-Bb8JjhAW.js"
     ]
   },
   "src/main.tsx": {
@@ -109,17 +86,15 @@
     "src": "src/main.tsx",
     "isEntry": true,
     "imports": [
-      "_vendor-react-XnWW3dXX.js",
-      "_vendor-query-C7KWm4Lk.js",
-      "_vendor-lucide-Bt6ZHhwp.js",
-      "_vendor-ZMvXNn6O.js"
+      "_vendor-react-CEXlOd6k.js",
+      "_vendor-lucide-B38J1o_s.js",
+      "_vendor-Bb8JjhAW.js"
     ],
     "dynamicImports": [
       "src/components/pages/OverviewPage.tsx",
-      "src/components/pages/ShopOrdersPage.tsx",
-      "src/components/pages/AnalyticsPage.tsx",
+      "src/components/pages/OrdersPage.tsx",
       "src/components/pages/InventoryPage.tsx",
-      "../BookRental/src/components/pages/BookRentalPage.tsx",
+      "src/components/pages/AnalyticsPage.tsx",
       "src/components/pages/CachePage.tsx",
       "src/components/pages/MarketingPage.tsx"
     ],

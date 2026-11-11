@@ -1,9 +1,8 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
-  Layers,
+  ChevronLeft,
   ChevronRight,
-  X,
   Circle,
   FileText,
   Image,
@@ -28,15 +27,21 @@ import {
   Menu,
   Blocks,
   Globe,
+  X,
+  Layers,
 } from 'lucide-react';
 import type { MenuSection } from '../types';
+import {
+  normalizeMenuSections,
+  resolveMenuItemId,
+  type SidebarMenuNode,
+} from '../nav/menuConcept';
 
 interface NavItem {
   id: string;
   label: string;
   subLabel: string;
   icon: React.ComponentType<{ className?: string }>;
-  items?: { id: string; label: string; icon: React.ComponentType<{ className?: string }> }[];
 }
 
 interface CoreItem {
@@ -46,6 +51,7 @@ interface CoreItem {
   screenId?: string;
   url?: string;
   items?: CoreItem[];
+  priority?: number;
 }
 
 interface SellerCenterSidebarProps {
@@ -59,6 +65,18 @@ interface SellerCenterSidebarProps {
   setShowMobileMoreMenu: (show: boolean) => void;
   onBackToMain: () => void;
   mobileMoreClick: (tabId: string) => void;
+}
+
+type GroupKind = 'nav' | 'section';
+
+interface SidebarGroup {
+  key: string;
+  kind: GroupKind;
+  title: string;
+  subtitle?: string;
+  icon: React.ComponentType<{ className?: string }>;
+  navId?: string;
+  section?: MenuSection;
 }
 
 const coreIcons: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -86,12 +104,25 @@ const coreIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   Blocks,
   Globe,
   Circle,
+  Layers,
 };
 
 const resolveIcon = (name?: string): React.ComponentType<{ className?: string }> =>
   (name && coreIcons[name]) || Circle;
 
+const itemId = (item: { id?: string; screenId?: string }) => resolveMenuItemId(item);
+
+const containsActive = (items: CoreItem[] | undefined, isTabActive: (id: string) => boolean): boolean => {
+  for (const item of items ?? []) {
+    const id = itemId(item);
+    if (id && isTabActive(id)) return true;
+    if (containsActive(item.items, isTabActive)) return true;
+  }
+  return false;
+};
+
 export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
+  activeTab,
   onTabChange,
   navItems,
   isTabActive,
@@ -102,28 +133,23 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
   onBackToMain,
   mobileMoreClick,
 }) => {
-  const [flyout, setFlyout] = React.useState<{ id: string; top: number; left: number } | null>(null);
-  const [expandedNav, setExpandedNav] = React.useState<Record<string, boolean>>({});
-  const closeTimer = React.useRef<number | null>(null);
-  const toggleNav = (id: string) =>
-    setExpandedNav((prev) => ({ ...prev, [id]: !(prev[id] ?? false) }));
-  const overflowActive = navItems.slice(4).some((item) => isTabActive(item.id));
-
-  const menuSections = React.useMemo(() => {
+  const menuSections = useMemo(() => {
+    const normalized = normalizeMenuSections(coreSections);
     const sections: MenuSection[] = [];
-    for (const section of coreSections) {
+    for (const section of normalized) {
       if (section.id === 'overview') continue;
       if (section.id === 'content') {
         for (const item of section.items ?? []) {
-          const id = item.screenId ?? item.id;
+          const id = resolveMenuItemId(item as any);
+          const nested = (item as any).items ?? [];
           sections.push({
             id,
             title: item.label,
             priority: item.priority ?? section.priority,
             icon: item.icon ?? section.icon,
-            screenId: item.screenId,
-            items: item.items?.length ? item.items : [item],
-          });
+            screenId: (item as any).screenId,
+            items: nested.length ? (nested as any) : [item],
+          } as MenuSection);
         }
         continue;
       }
@@ -132,28 +158,96 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
     return sections;
   }, [coreSections]);
 
-  const openFlyout = (section: MenuSection, e: React.MouseEvent) => {
-    if (closeTimer.current) {
-      window.clearTimeout(closeTimer.current);
-      closeTimer.current = null;
+  const groups = useMemo<SidebarGroup[]>(() => {
+    const navGroups: SidebarGroup[] = navItems.map((item) => ({
+      key: `nav:${item.id}`,
+      kind: 'nav',
+      title: item.label,
+      subtitle: item.subLabel,
+      icon: item.icon,
+      navId: item.id,
+    }));
+    const sectionGroups: SidebarGroup[] = menuSections.map((section) => ({
+      key: `section:${section.id}`,
+      kind: 'section',
+      title: section.title,
+      subtitle: `${(section.items ?? []).length} mục`,
+      icon: resolveIcon(section.icon),
+      section,
+    }));
+    return [...navGroups, ...sectionGroups];
+  }, [navItems, menuSections]);
+
+  const groupForTab = (tab: string): string | null => {
+    for (const group of groups) {
+      if (group.kind === 'nav' && group.navId && isTabActive(group.navId)) return group.key;
+      if (group.kind === 'nav' && group.navId === tab) return group.key;
+      if (group.kind === 'section' && containsActive(group.section?.items as CoreItem[] | undefined, isTabActive)) {
+        return group.key;
+      }
+      if (group.kind === 'section' && group.section?.id === tab) return group.key;
     }
-    const rect = e.currentTarget.getBoundingClientRect();
-    setFlyout({ id: section.id, top: rect.top, left: rect.right });
+    return groups[0]?.key ?? null;
   };
 
-  const keepFlyoutOpen = () => {
-    if (closeTimer.current) {
-      window.clearTimeout(closeTimer.current);
-      closeTimer.current = null;
+  const [activeGroupKey, setActiveGroupKey] = useState<string | null>(() => groupForTab(activeTab));
+  const [isLevel2Open, setIsLevel2Open] = useState<boolean>(true);
+
+  useEffect(() => {
+    const next = groupForTab(activeTab);
+    if (next) setActiveGroupKey(next);
+  }, [activeTab, groups]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const activeGroup = groups.find((g) => g.key === activeGroupKey) ?? groups[0] ?? null;
+  const overflowActive = navItems.slice(4).some((item) => isTabActive(item.id));
+
+  const handleGroupClick = (group: SidebarGroup) => {
+    if (group.kind === 'nav' && group.navId) {
+      onTabChange(group.navId);
+      if (activeGroupKey === group.key) {
+        setIsLevel2Open((v) => !v);
+      } else {
+        setActiveGroupKey(group.key);
+        setIsLevel2Open(true);
+      }
+      return;
+    }
+    if (activeGroupKey === group.key) {
+      setIsLevel2Open((v) => !v);
+    } else {
+      setActiveGroupKey(group.key);
+      setIsLevel2Open(true);
     }
   };
 
-  const scheduleCloseFlyout = () => {
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    closeTimer.current = window.setTimeout(() => {
-      setFlyout(null);
-      closeTimer.current = null;
-    }, 140);
+  const renderSectionItems = (items: CoreItem[] | SidebarMenuNode[] | undefined, depth = 0): React.ReactNode => {
+    return (items ?? []).map((item: any) => {
+      const id = itemId(item);
+      const active = id ? isTabActive(id) : false;
+      const ItemIcon = resolveIcon(item.icon ?? (activeGroup?.section ? activeGroup.section.icon : undefined));
+      const children = (item.items ?? item.children ?? []) as CoreItem[];
+      const hasChildren = children.length > 0;
+      const pad = depth === 0 ? 'px-3 py-2' : 'px-2.5 py-1.5';
+      return (
+        <div key={item.id ?? id} className={depth > 0 ? 'ml-3 border-l border-slate-200 pl-2' : ''}>
+          <button
+            onClick={() => id && onSelectScreen(id)}
+            className={`w-full flex items-start gap-2.5 rounded-lg text-left transition-colors cursor-pointer ${pad} ${
+              active
+                ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/70'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <ItemIcon className={`w-4 h-4 shrink-0 mt-0.5 ${active ? 'text-blue-600' : 'text-slate-400'}`} />
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold truncate">{item.label}</div>
+            </div>
+            {hasChildren && <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0 mt-0.5" />}
+          </button>
+          {hasChildren && <div className="mt-1 space-y-1">{renderSectionItems(children, depth + 1)}</div>}
+        </div>
+      );
+    });
   };
 
   return (
@@ -165,9 +259,7 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
               key={item.id}
               onClick={() => onTabChange(item.id)}
               className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10.5px] font-bold transition-all cursor-pointer ${
-                isTabActive(item.id)
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100'
+                isTabActive(item.id) ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               <item.icon className="w-4 h-4 mb-0.5" />
@@ -177,9 +269,7 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
           <button
             onClick={() => setShowMobileMoreMenu(true)}
             className={`flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10.5px] font-bold transition-all cursor-pointer ${
-              overflowActive || showMobileMoreMenu
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
+              overflowActive || showMobileMoreMenu ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'
             }`}
           >
             <Menu className="w-4 h-4 mb-0.5" />
@@ -197,63 +287,65 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-black text-sm text-slate-900">Chức Năng</h3>
-                  <p className="text-[10px] text-slate-400">Tối ưu gọn gàng - Không bị ẩn chức năng</p>
+                  <h3 className="font-black text-sm text-slate-900">Danh Mục Phân Hệ</h3>
+                  <p className="text-[10px] text-slate-400">Menu đa cấp</p>
                 </div>
               </div>
-              <button
-                onClick={() => setShowMobileMoreMenu(false)}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
-              >
+              <button onClick={() => setShowMobileMoreMenu(false)} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-2">
-              {navItems.map((item) => {
-                const isCurrent = isTabActive(item.id) || (item.items ?? []).some((child) => isTabActive(child.id));
+            <div className="space-y-3">
+              {groups.map((group) => {
+                const Icon = group.icon;
+                const active = activeGroupKey === group.key;
                 return (
-                  <div key={item.id} className="space-y-1">
+                  <div key={group.key} className="rounded-2xl border border-slate-200 overflow-hidden">
                     <button
-                      onClick={() => mobileMoreClick(item.id)}
-                      className={`w-full flex items-center gap-3 p-3 rounded-2xl border text-left text-xs font-bold transition-all cursor-pointer ${
-                        isCurrent
-                          ? 'bg-blue-50 border-blue-300 text-blue-700 shadow-2xs ring-1 ring-blue-500/20'
-                          : 'bg-slate-50 hover:bg-slate-100 border-slate-200/80 text-slate-700'
-                      }`}
+                      onClick={() => {
+                        if (group.kind === 'nav' && group.navId) {
+                          mobileMoreClick(group.navId);
+                        } else {
+                          setActiveGroupKey(group.key);
+                          setIsLevel2Open(true);
+                        }
+                      }}
+                      className={`w-full flex items-center gap-3 p-3 text-left ${active ? 'bg-blue-50 text-blue-700' : 'bg-slate-50 text-slate-700'}`}
                     >
-                      <div
-                        className={`p-2 rounded-xl ${
-                          isCurrent ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 shadow-2xs'
-                        }`}
-                      >
-                        <item.icon className="w-4 h-4" />
+                      <div className={`p-2 rounded-xl ${active ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 shadow-2xs'}`}>
+                        <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between">
-                          <p className="truncate text-xs font-extrabold">{item.label}</p>
-                        </div>
-                        <p className="text-[10px] text-slate-500 font-normal truncate mt-0.5">
-                          {item.subLabel}
-                        </p>
+                        <p className="truncate text-xs font-extrabold">{group.title}</p>
+                        {group.subtitle && <p className="text-[10px] text-slate-500 truncate">{group.subtitle}</p>}
                       </div>
+                      {group.kind === 'section' && <ChevronRight className="w-4 h-4 text-slate-400" />}
                     </button>
-                    {(item.items ?? []).length > 0 && (
-                      <div className="ml-6 pl-3 border-l border-slate-200 space-y-0.5">
-                        {(item.items ?? []).map((child) => (
-                          <button
-                            key={child.id}
-                            onClick={() => mobileMoreClick(child.id)}
-                            className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left text-[11.5px] font-semibold cursor-pointer ${
-                              isTabActive(child.id)
-                                ? 'bg-blue-50 text-blue-700'
-                                : 'text-slate-600 hover:bg-slate-100'
-                            }`}
-                          >
-                            <child.icon className="w-3.5 h-3.5 flex-shrink-0" />
-                            <span className="truncate">{child.label}</span>
-                          </button>
-                        ))}
+                    {group.kind === 'section' && active && (
+                      <div className="p-2 bg-white border-t border-slate-100 space-y-1">
+                        {(group.section?.items ?? []).map((item: any) => {
+                          const id = item.screenId ?? item.id;
+                          const ItemIcon = resolveIcon(item.icon ?? group.section?.icon);
+                          const itemActive = id ? isTabActive(id) : false;
+                          return (
+                            <button
+                              key={item.id}
+                              onClick={() => {
+                                if (id) {
+                                  onSelectScreen(id);
+                                  setShowMobileMoreMenu(false);
+                                }
+                              }}
+                              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-xs font-semibold ${
+                                itemActive ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100'
+                              }`}
+                            >
+                              <ItemIcon className="w-4 h-4 text-slate-400" />
+                              <span className="truncate">{item.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -276,202 +368,122 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
         </div>
       )}
 
-      <aside className="hidden md:flex md:w-60 flex-shrink-0 border-r border-slate-200/90 bg-white flex-col h-[calc(100vh-53px)] shadow-2xs">
-        <div className="px-3.5 pt-3 pb-1.5 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-          <span>Chức Năng</span>
-          <span className="text-[9px] bg-blue-50 text-blue-700 px-1.5 py-0.2 rounded-full font-extrabold border border-blue-200/60">
-            {navItems.length} Chức Năng
-          </span>
-        </div>
-
-        <nav className="flex-1 px-2.5 py-1 space-y-1 overflow-y-auto no-scrollbar">
-          {navItems.map((item) => {
-            const childActive = (item.items ?? []).some((child) => isTabActive(child.id));
-            const isActive = isTabActive(item.id) || childActive;
-            const hasChildren = (item.items ?? []).length > 0;
-            const isExpanded = expandedNav[item.id] ?? childActive;
-            return (
-              <div key={item.id}>
-                <button
-                  onClick={() => {
-                    onTabChange(item.id);
-                    if (hasChildren) toggleNav(item.id);
-                  }}
-                  className={`w-full flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-blue-600 text-white shadow-xs ring-1 ring-blue-700/20'
-                      : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100/90'
-                  }`}
-                >
-                  <item.icon className={`w-4 h-4 flex-shrink-0 ${isActive ? 'text-white' : 'text-slate-500'}`} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold truncate leading-tight">{item.label}</p>
-                    <p className="text-[9.5px] truncate mt-0.5 leading-tight">{item.subLabel}</p>
-                  </div>
-                  {hasChildren && (
-                    <ChevronRight
-                      className={`w-3.5 h-3.5 flex-shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''} ${
-                        isActive ? 'text-white/80' : 'text-slate-400'
-                      }`}
-                    />
-                  )}
-                </button>
-                {hasChildren && isExpanded && (
-                  <div className="mt-0.5 ml-3 pl-2.5 border-l border-slate-200 space-y-0.5">
-                    {(item.items ?? []).map((child) => {
-                      const childIsActive = isTabActive(child.id);
-                      return (
-                        <button
-                          key={child.id}
-                          onClick={() => onTabChange(child.id)}
-                          className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-all cursor-pointer ${
-                            childIsActive
-                              ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/70'
-                              : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/90'
-                          }`}
-                        >
-                          <child.icon
-                            className={`w-3.5 h-3.5 flex-shrink-0 ${childIsActive ? 'text-blue-600' : 'text-slate-400'}`}
-                          />
-                          <span className="text-[11.5px] font-semibold truncate">{child.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          {menuSections.length > 0 && (
-            <div className="pt-3 mt-2 border-t border-slate-200/80">
-              <div className="px-1.5 pb-1.5 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                <span>Quản Lý Nội Dung</span>
-                <span className="text-[9px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded-full font-extrabold border border-slate-200/60">
-                  {menuSections.length} Nhóm
-                </span>
-              </div>
-
-              {menuSections.map((section) => {
-                const Icon = resolveIcon(section.icon);
-                const hasActive = (section.items ?? []).some((item: CoreItem) => {
-                  if ((item.screenId ?? item.id) !== '' && isTabActive(item.screenId ?? item.id)) {
-                    return true;
-                  }
-                  return (item.items ?? []).some((sub) => {
-                    const subId = sub.screenId ?? sub.id;
-                    return subId !== '' && isTabActive(subId);
-                  });
-                });
-                const isOpen = flyout?.id === section.id;
+      <aside className="hidden md:flex h-[calc(100vh-53px)] shrink-0 select-none">
+        <div className="w-[72px] bg-slate-900 text-slate-300 border-r border-slate-800 flex flex-col items-center justify-between py-3 px-2 shrink-0">
+          <div className="flex flex-col items-center gap-3 w-full">
+            <button
+              onClick={onBackToMain}
+              title="Về Trang Chủ"
+              className="w-11 h-11 rounded-xl bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-md transition-all cursor-pointer"
+            >
+              <LayoutDashboard className="w-5 h-5" />
+            </button>
+            <div className="w-8 h-px bg-slate-800" />
+            <div className="space-y-2.5 w-full flex flex-col items-center overflow-visible pb-2">
+              {groups.map((group) => {
+                const Icon = group.icon;
+                const isActive = activeGroup?.key === group.key;
+                const isGroupActive =
+                  group.kind === 'nav' && group.navId
+                    ? isTabActive(group.navId)
+                    : containsActive(group.section?.items as CoreItem[] | undefined, isTabActive);
                 return (
-                  <button
-                    key={section.id}
-                    type="button"
-                    onMouseEnter={(e) => openFlyout(section, e)}
-                    onMouseLeave={scheduleCloseFlyout}
-                    onClick={(e) => openFlyout(section, e)}
-                    className={`w-full flex items-center space-x-2.5 px-3 py-1.5 rounded-lg text-left transition-all cursor-pointer ${
-                      isOpen || hasActive
-                        ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/70'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/90'
-                    }`}
-                  >
-                    <Icon className={`w-3.5 h-3.5 flex-shrink-0 ${isOpen || hasActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                    <span className="text-xs font-medium truncate flex-1">{section.title}</span>
-                    <ChevronRight className="w-3.5 h-3.5 flex-shrink-0 text-slate-300" />
-                  </button>
+                  <div key={group.key} className="relative group/tooltip flex flex-col items-center">
+                    <button
+                      onClick={() => handleGroupClick(group)}
+                      aria-label={group.title}
+                      className={`w-11 h-11 rounded-xl flex items-center justify-center transition-all cursor-pointer relative ${
+                        isActive || isGroupActive
+                          ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
+                          : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                      }`}
+                    >
+                      <Icon className="w-5 h-5" />
+                      {isActive && <span className="absolute left-[-8px] top-2.5 bottom-2.5 w-1 bg-blue-400 rounded-r-md" />}
+                    </button>
+                    <div className="absolute left-full top-1/2 ml-3 -translate-y-1/2 translate-x-1 scale-95 px-2.5 py-1.5 rounded-md bg-slate-950 text-white text-xs whitespace-nowrap shadow-lg border border-slate-800 pointer-events-none opacity-0 transition-all duration-150 ease-out group-hover/tooltip:opacity-100 group-hover/tooltip:translate-x-0 group-hover/tooltip:scale-100 z-50">
+                      <div className="font-semibold">{group.title}</div>
+                      {group.subtitle && <div className="text-[10px] text-slate-400">{group.subtitle}</div>}
+                    </div>
+                  </div>
                 );
               })}
             </div>
-          )}
-        </nav>
+          </div>
 
-        {flyout && (() => {
-          const section = menuSections.find((s) => s.id === flyout.id);
-          if (!section) return null;
-          const Icon = resolveIcon(section.icon);
-          return (
-            <div
-              style={{ top: flyout.top, left: flyout.left }}
-              onMouseEnter={keepFlyoutOpen}
-              onMouseLeave={scheduleCloseFlyout}
-              className="fixed z-50 ml-1 w-56 max-h-[70vh] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl no-scrollbar"
+          <div className="flex flex-col items-center gap-2 w-full pt-3 border-t border-slate-800">
+            <button
+              onClick={() => setIsLevel2Open((v) => !v)}
+              className="w-9 h-9 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              title={isLevel2Open ? 'Thu gọn menu cấp 2' : 'Mở rộng menu cấp 2'}
             >
-              <div className="flex items-center gap-2 px-2 py-1.5 mb-1 border-b border-slate-100">
-                <Icon className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 truncate">
-                  {section.title}
-                </span>
-              </div>
-
-              <div className="space-y-0.5">
-                {(section.items ?? []).map((item: CoreItem) => {
-                  const ItemIcon = resolveIcon(item.icon ?? section.icon);
-                  const itemId = item.screenId ?? item.id;
-                  const isActive = itemId !== '' && isTabActive(itemId);
-                  const subItems = item.items ?? [];
-                  return (
-                    <div key={item.id}>
-                      <button
-                        onClick={() => {
-                          setFlyout(null);
-                          onSelectScreen(itemId);
-                        }}
-                        className={`w-full flex items-center space-x-2.5 px-3 py-1.5 rounded-lg text-left transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/70'
-                            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/90'
-                        }`}
-                      >
-                        <ItemIcon className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                        <span className="text-xs font-medium truncate">{item.label}</span>
-                        {subItems.length > 0 && (
-                          <ChevronRight className="w-3 h-3 flex-shrink-0 text-slate-300 ml-auto" />
-                        )}
-                      </button>
-                      {subItems.length > 0 && (
-                        <div className="ml-3 mt-0.5 space-y-0.5 border-l border-slate-100 pl-1.5">
-                          {subItems.map((sub: CoreItem) => {
-                            const SubIcon = resolveIcon(sub.icon ?? item.icon ?? section.icon);
-                            const subId = sub.screenId ?? sub.id;
-                            const isSubActive = subId !== '' && isTabActive(subId);
-                            return (
-                              <button
-                                key={sub.id}
-                                onClick={() => {
-                                  setFlyout(null);
-                                  onSelectScreen(subId);
-                                }}
-                                className={`w-full flex items-center space-x-2 px-2 py-1 rounded-md text-left transition-all cursor-pointer ${
-                                  isSubActive
-                                    ? 'bg-blue-50 text-blue-700 ring-1 ring-blue-200/70'
-                                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100/90'
-                                }`}
-                              >
-                                <SubIcon className={`w-3 h-3 flex-shrink-0 ${isSubActive ? 'text-blue-600' : 'text-slate-400'}`} />
-                                <span className="text-[11px] font-medium truncate">{sub.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })()}
-
-        <div className="p-2.5 border-t border-slate-100 bg-slate-50/50 flex-shrink-0">
-          <button
-            onClick={onBackToMain}
-            className="w-full py-1.5 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Về Trang Chủ
-          </button>
+              {isLevel2Open ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
+
+        {isLevel2Open && activeGroup && (
+          <div className="w-72 bg-white border-r border-slate-200 flex flex-col h-full shadow-sm">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-blue-600 uppercase tracking-wider">Phân hệ</div>
+                <h2 className="text-sm font-bold text-slate-900 truncate">{activeGroup.title}</h2>
+                {activeGroup.subtitle && <p className="text-[11px] text-slate-400 truncate">{activeGroup.subtitle}</p>}
+              </div>
+              <button
+                onClick={() => setIsLevel2Open(false)}
+                className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                title="Thu gọn menu cấp 2"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto p-3 space-y-1.5">
+              {activeGroup.kind === 'nav' && activeGroup.navId ? (
+                <div className="space-y-2">
+                  <div className="px-2 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Màn hình</div>
+                  <button
+                    onClick={() => onTabChange(activeGroup.navId!)}
+                    className={`w-full text-left p-3 rounded-lg border transition-colors cursor-pointer ${
+                      isTabActive(activeGroup.navId)
+                        ? 'bg-blue-50 border-blue-200 text-blue-700 shadow-2xs'
+                        : 'border-transparent hover:bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <activeGroup.icon className={`w-4 h-4 ${isTabActive(activeGroup.navId) ? 'text-blue-600' : 'text-slate-400'}`} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold truncate">{activeGroup.title}</div>
+                        {activeGroup.subtitle && <div className="text-[10px] text-slate-500 truncate">{activeGroup.subtitle}</div>}
+                      </div>
+                    </div>
+                  </button>
+                  <p className="px-2 text-[11px] text-slate-400 leading-relaxed">
+                    Phân hệ này mở trực tiếp màn hình tương ứng. Các phân hệ khác và nhóm nội dung nằm ở thanh bên trái.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="px-2 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Chức năng chi tiết</div>
+                  {renderSectionItems(activeGroup.section?.items as CoreItem[] | undefined)}
+                  {(!activeGroup.section?.items || activeGroup.section.items.length === 0) && (
+                    <div className="px-2 py-3 text-xs text-slate-400">Không có mục con.</div>
+                  )}
+                </div>
+              )}
+            </nav>
+
+            <div className="p-3 border-t border-slate-200 bg-slate-50/70">
+              <button
+                onClick={onBackToMain}
+                className="w-full py-2 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> Về Trang Chủ
+              </button>
+            </div>
+          </div>
+        )}
       </aside>
     </>
   );
