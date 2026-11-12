@@ -1,14 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookPressAuditScreen } from './BookPressAuditScreen';
 
-/**
- * BookPress screen: per-account Nhanh.vn connection + sync.
- *
- * Everything on this screen is scoped to the logged-in Bookowl account —
- * the backend derives the scope from the auth token (user_id), so each
- * seller sees and manages only their own Nhanh credentials, jobs and data.
- */
-
 const API = '/bookpress/api/nhanh';
 
 type Connection = {
@@ -64,111 +56,62 @@ type JobsResponse = {
   per_page: number;
 };
 
-const styles: Record<string, React.CSSProperties> = {
-  page: { padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px', maxWidth: '1100px' },
-  card: {
-    background: '#fff',
-    border: '1px solid #e5e7eb',
-    borderRadius: '12px',
-    padding: '20px',
-    boxShadow: '0 1px 2px rgba(0,0,0,0.04)',
-  },
-  cardTitle: { fontSize: '16px', fontWeight: 600, margin: '0 0 4px' },
-  cardHint: { fontSize: '13px', color: '#6b7280', margin: '0 0 16px' },
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' },
-  field: { display: 'flex', flexDirection: 'column', gap: '6px' },
-  label: { fontSize: '13px', fontWeight: 500, color: '#374151' },
-  input: {
-    border: '1px solid #d1d5db',
-    borderRadius: '8px',
-    padding: '9px 12px',
-    fontSize: '14px',
-    outline: 'none',
-    background: '#fff',
-  } as React.CSSProperties,
-  row: { display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' },
-  button: {
-    border: '1px solid #d1d5db',
-    background: '#fff',
-    color: '#111827',
-    borderRadius: '8px',
-    padding: '9px 16px',
-    fontSize: '14px',
-    cursor: 'pointer',
-    fontWeight: 500,
-  },
-  buttonPrimary: {
-    border: '1px solid #2563eb',
-    background: '#2563eb',
-    color: '#fff',
-    borderRadius: '8px',
-    padding: '9px 16px',
-    fontSize: '14px',
-    cursor: 'pointer',
-    fontWeight: 500,
-  },
-  buttonDanger: {
-    border: '1px solid #dc2626',
-    background: '#fff',
-    color: '#dc2626',
-    borderRadius: '8px',
-    padding: '9px 16px',
-    fontSize: '14px',
-    cursor: 'pointer',
-    fontWeight: 500,
-  },
-  buttonSecondary: {
-    border: '1px solid #d1d5db',
-    background: '#fff',
-    color: '#374151',
-    borderRadius: '8px',
-    padding: '9px 16px',
-    fontSize: '14px',
-    cursor: 'pointer',
-    fontWeight: 500,
-  },
-  buttonSmall: { padding: '6px 12px', fontSize: '13px' },
-  badge: {
-    display: 'inline-block',
-    padding: '2px 10px',
-    borderRadius: '999px',
-    fontSize: '12px',
-    fontWeight: 600,
-  },
-  badgeOk: { background: '#dcfce7', color: '#166534' },
-  badgeErr: { background: '#fee2e2', color: '#991b1b' },
-  badgeNeutral: { background: '#f3f4f6', color: '#374151' },
-  alert: { padding: '10px 14px', borderRadius: '8px', fontSize: '13px', marginBottom: '12px' },
-  alertOk: { background: '#dcfce7', color: '#166534' },
-  alertErr: { background: '#fee2e2', color: '#991b1b' },
-  table: { width: '100%', borderCollapse: 'collapse', fontSize: '13px' },
-  th: {
-    textAlign: 'left',
-    padding: '8px 10px',
-    borderBottom: '1px solid #e5e7eb',
-    color: '#6b7280',
-    fontWeight: 600,
-    fontSize: '12px',
-    textTransform: 'uppercase',
-  } as React.CSSProperties,
-  td: { padding: '8px 10px', borderBottom: '1px solid #f3f4f6' },
-  previewTable: { width: '100%', borderCollapse: 'collapse', fontSize: '12px', marginTop: '8px' },
-  previewRow: { borderBottom: '1px solid #f3f4f6' },
-  previewCell: { padding: '6px 8px', verticalAlign: 'top' },
-  statBox: { background: '#f9fafb', borderRadius: '8px', padding: '12px 14px' },
-  statValue: { fontSize: '20px', fontWeight: 700 },
-  statLabel: { fontSize: '12px', color: '#6b7280' },
-  chips: { display: 'flex', flexWrap: 'wrap', gap: '8px' },
-  chip: {
-    border: '1px solid #d1d5db',
-    background: '#fff',
-    borderRadius: '999px',
-    padding: '6px 14px',
-    fontSize: '13px',
-    cursor: 'pointer',
-  },
-  chipOn: { border: '1px solid #2563eb', background: '#eff6ff', color: '#1d4ed8', fontWeight: 600 },
-  empty: { color: '#9ca3af', fontSize: '14px', textAlign: 'center', padding: '24px' },
+type TabKey = 'overview' | 'sync' | 'preview' | 'jobs' | 'settings';
+
+const palette = {
+  bg: '#f8fafc',
+  card: '#ffffff',
+  border: '#e2e8f0',
+  text: '#0f172a',
+  muted: '#64748b',
+  primary: '#2563eb',
+  primaryBg: '#eff6ff',
+  green: '#15803d',
+  greenBg: '#dcfce7',
+  amber: '#b45309',
+  amberBg: '#fef3c7',
+  red: '#b91c1c',
+  redBg: '#fee2e2',
+  slate: '#334155',
+};
+
+const s: Record<string, React.CSSProperties> = {
+  page: { padding: 24, display: 'flex', flexDirection: 'column', gap: 16, color: palette.text, fontFamily: 'Inter, system-ui, sans-serif', background: palette.bg, minHeight: '100%' },
+  hero: { display: 'flex', justifyContent: 'space-between', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' },
+  title: { fontSize: 22, fontWeight: 700, margin: 0 },
+  subtitle: { color: palette.muted, fontSize: 13, margin: '6px 0 0', lineHeight: 1.5 },
+  tabs: { display: 'flex', gap: 8, flexWrap: 'wrap', borderBottom: `1px solid ${palette.border}`, paddingBottom: 10 },
+  tab: { border: `1px solid ${palette.border}`, background: '#fff', color: palette.slate, borderRadius: 999, padding: '7px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' },
+  tabOn: { border: `1px solid ${palette.primary}`, background: palette.primaryBg, color: palette.primary },
+  card: { background: palette.card, border: `1px solid ${palette.border}`, borderRadius: 12, padding: 16, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' },
+  cardTitle: { fontSize: 15, fontWeight: 700, margin: '0 0 4px' },
+  cardHint: { fontSize: 13, color: palette.muted, margin: '0 0 14px', lineHeight: 1.5 },
+  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 },
+  stat: { background: '#f8fafc', border: `1px solid ${palette.border}`, borderRadius: 10, padding: '12px 14px' },
+  statValue: { fontSize: 22, fontWeight: 700, lineHeight: 1.1 },
+  statLabel: { fontSize: 12, color: palette.muted, marginTop: 4 },
+  row: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
+  field: { display: 'flex', flexDirection: 'column', gap: 6 },
+  label: { fontSize: 12, fontWeight: 600, color: '#334155' },
+  input: { border: `1px solid #d1d5db`, borderRadius: 8, padding: '9px 12px', fontSize: 14, background: '#fff', color: palette.text, boxSizing: 'border-box', width: '100%' } as React.CSSProperties,
+  button: { border: `1px solid ${palette.border}`, background: '#fff', color: palette.text, borderRadius: 8, padding: '8px 14px', fontSize: 13, cursor: 'pointer', fontWeight: 600 },
+  buttonPrimary: { border: `1px solid ${palette.primary}`, background: palette.primary, color: '#fff' },
+  buttonDanger: { border: '1px solid #fecaca', background: '#fff', color: palette.red },
+  buttonSecondary: { border: `1px solid ${palette.border}`, background: '#fff', color: '#334155' },
+  small: { padding: '6px 10px', fontSize: 12 },
+  badge: { display: 'inline-flex', alignItems: 'center', padding: '2px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700 },
+  alert: { padding: '10px 14px', borderRadius: 8, fontSize: 13, border: '1px solid transparent' },
+  tableWrap: { overflowX: 'auto', border: `1px solid ${palette.border}`, borderRadius: 10 },
+  table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
+  th: { textAlign: 'left', padding: '10px 10px', borderBottom: `1px solid ${palette.border}`, color: palette.muted, fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', background: '#f8fafc' } as React.CSSProperties,
+  td: { padding: '10px 10px', borderBottom: '1px solid #f1f5f9', verticalAlign: 'top' },
+  chips: { display: 'flex', flexWrap: 'wrap', gap: 8 },
+  chip: { border: `1px solid ${palette.border}`, background: '#fff', borderRadius: 999, padding: '6px 12px', fontSize: 13, cursor: 'pointer' },
+  chipOn: { border: `1px solid ${palette.primary}`, background: palette.primaryBg, color: palette.primary, fontWeight: 700 },
+  empty: { color: '#94a3b8', fontSize: 14, textAlign: 'center', padding: 24 },
+  mono: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' } as React.CSSProperties,
+  kv: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 10 },
+  kvItem: { background: '#f8fafc', border: `1px solid ${palette.border}`, borderRadius: 10, padding: 10 },
 };
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -177,48 +120,60 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     ...init,
   });
-
   let payload: any = null;
-  try {
-    payload = await res.json();
-  } catch {
-    payload = null;
-  }
-
+  try { payload = await res.json(); } catch { payload = null; }
   if (!res.ok || payload?.success === false) {
-    throw new Error(payload?.error || `HTTP ${res.status}`);
+    throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
   }
-
   return (payload?.data ?? payload) as T;
 }
 
 function fmtTime(value?: string | null): string {
   if (!value) return '—';
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleString('vi-VN');
+  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString('vi-VN');
 }
 
-function statusBadge(status: string): React.CSSProperties {
-  if (status === 'completed') return { ...styles.badge, ...styles.badgeOk };
-  if (status === 'failed' || status === 'canceled') return { ...styles.badge, ...styles.badgeErr };
-  return { ...styles.badge, ...styles.badgeNeutral };
+function statusStyle(status: string): React.CSSProperties {
+  const map: Record<string, { bg: string; color: string }> = {
+    completed: { bg: palette.greenBg, color: palette.green },
+    success: { bg: palette.greenBg, color: palette.green },
+    running: { bg: palette.primaryBg, color: palette.primary },
+    queued: { bg: palette.amberBg, color: palette.amber },
+    pending: { bg: palette.amberBg, color: palette.amber },
+    failed: { bg: palette.redBg, color: palette.red },
+    canceled: { bg: '#f1f5f9', color: palette.muted },
+    cancelled: { bg: '#f1f5f9', color: palette.muted },
+  };
+  return { ...s.badge, ...(map[status] || { bg: '#f1f5f9', color: palette.muted }) };
 }
 
-/* ------------------------------------------------------------------ */
-/* Connection card                                                     */
-/* ------------------------------------------------------------------ */
+function directionLabel(d: string): string {
+  if (d === 'inbound') return 'Nhanh.vn → Bookowl';
+  if (d === 'outbound') return 'Bookowl → Nhanh.vn';
+  if (d === 'both') return '2 chiều';
+  return d || '—';
+}
 
-function ConnectionCard({
-  connection,
-  stats,
-  onSaved,
-  onDisconnected,
-}: {
-  connection: Connection | null;
-  stats?: Stats;
-  onSaved: () => void;
-  onDisconnected: () => void;
-}) {
+function Alert({ ok, text }: { ok: boolean; text: string }) {
+  return (
+    <div style={{ ...s.alert, background: ok ? palette.greenBg : palette.redBg, color: ok ? palette.green : palette.red, borderColor: ok ? '#bbf7d0' : '#fecaca' }}>
+      {text}
+    </div>
+  );
+}
+
+function StatCard({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+  return (
+    <div style={s.stat}>
+      <div style={s.statValue}>{value}</div>
+      <div style={s.statLabel}>{label}</div>
+      {hint ? <div style={{ ...s.statLabel, marginTop: 2 }}>{hint}</div> : null}
+    </div>
+  );
+}
+
+function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connection: Connection | null; stats?: Stats; onSaved: () => void; onDisconnected: () => void; }) {
   const [appId, setAppId] = useState(connection?.app_id ?? '');
   const [businessId, setBusinessId] = useState(connection?.business_id ?? '');
   const [accessCode, setAccessCode] = useState('');
@@ -234,207 +189,99 @@ function ConnectionCard({
   }, [connection]);
 
   const connected = connection !== null;
+  const siteId = (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
 
   const save = async () => {
-    setBusy(true);
-    setMessage(null);
+    setBusy(true); setMessage(null);
     try {
-      await request('/connection', {
-        method: 'POST',
-        body: JSON.stringify({ app_id: appId, business_id: businessId, access_code: accessCode, secret_key: secretKey }),
-      });
+      await request('/connection', { method: 'POST', body: JSON.stringify({ app_id: appId, business_id: businessId, access_code: accessCode, secret_key: secretKey }) });
       setMessage({ ok: true, text: 'Đã lưu thông tin kết nối Nhanh.vn.' });
-      setAccessCode('');
-      setSecretKey('');
+      setAccessCode(''); setSecretKey('');
       onSaved();
-    } catch (e: any) {
-      setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' });
-    } finally {
-      setBusy(false);
-    }
+    } catch (e: any) { setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' }); }
+    finally { setBusy(false); }
   };
 
   const test = async () => {
-    setBusy(true);
-    setMessage(null);
+    setBusy(true); setMessage(null);
     try {
       const result: any = await request('/connection/test', { method: 'POST' });
       const ok = result?.ok ?? result?.success ?? true;
-      setMessage({
-        ok: !!ok,
-        text: result?.message ?? (ok ? 'Kết nối thành công.' : 'Kết nối thất bại.'),
-      });
+      setMessage({ ok: !!ok, text: result?.message ?? (ok ? 'Kết nối thành công.' : 'Kết nối thất bại.') });
       onSaved();
-    } catch (e: any) {
-      setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' });
-    } finally {
-      setBusy(false);
-    }
+    } catch (e: any) { setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' }); }
+    finally { setBusy(false); }
   };
 
   const disconnect = async () => {
     if (!window.confirm('Ngắt kết nối Nhanh.vn cho tài khoản này?')) return;
-    setBusy(true);
-    setMessage(null);
+    setBusy(true); setMessage(null);
     try {
       await request('/connection', { method: 'DELETE' });
       setMessage({ ok: true, text: 'Đã ngắt kết nối.' });
       onDisconnected();
-    } catch (e: any) {
-      setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' });
-    } finally {
-      setBusy(false);
-    }
+    } catch (e: any) { setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' }); }
+    finally { setBusy(false); }
   };
 
   return (
-    <div style={styles.card}>
-      <p style={styles.cardTitle}>Kết nối Nhanh.vn</p>
-      <p style={styles.cardHint}>
-        Thông tin API áp dụng riêng cho tài khoản Bookowl này — dữ liệu Nhanh.vn sẽ được đồng bộ vào tài
-        khoản của bạn, không dùng chung với tài khoản khác.
-      </p>
+    <div style={s.card}>
+      <p style={s.cardTitle}>Kết nối Nhanh.vn Open API</p>
+      <p style={s.cardHint}>Thông tin API áp dụng riêng cho tài khoản Bookowl này. Kết nối dùng để đồng bộ sản phẩm, đơn hàng, khách hàng, tồn kho… vào tài khoản của bạn (không dùng chung).</p>
 
-      {message && (
-        <div style={{ ...styles.alert, ...(message.ok ? styles.alertOk : styles.alertErr) }}>
-          {message.text}
-        </div>
-      )}
+      {message && <div style={{ marginBottom: 12 }}><Alert ok={message.ok} text={message.text} /></div>}
 
-      <div style={styles.grid}>
-        <div style={styles.field}>
-          <label style={styles.label}>App ID</label>
-          <input
-            style={styles.input}
-            value={appId}
-            placeholder="Ví dụ: 1234"
-            onChange={(e) => setAppId(e.target.value)}
-          />
+      <div style={s.grid}>
+        <div style={s.field}><label style={s.label}>App ID</label><input style={s.input} value={appId} placeholder="Ví dụ: 1234" onChange={(e) => setAppId(e.target.value)} /></div>
+        <div style={s.field}><label style={s.label}>Business ID</label><input style={s.input} value={businessId} placeholder="Mã business trên Nhanh.vn" onChange={(e) => setBusinessId(e.target.value)} /></div>
+        <div style={s.field}>
+          <label style={s.label}>Access code</label>
+          <input style={s.input} value={accessCode} placeholder="Access code sau khi đăng nhập/cấp quyền" onChange={(e) => setAccessCode(e.target.value)} />
+          <div style={{ fontSize: 11, color: palette.muted }}>Dùng cùng Secret key để đổi lấy Access Token khi lưu kết nối.</div>
         </div>
-        <div style={styles.field}>
-          <label style={styles.label}>Business ID</label>
-          <input
-            style={styles.input}
-            value={businessId}
-            placeholder="Mã business trên Nhanh.vn"
-            onChange={(e) => setBusinessId(e.target.value)}
-          />
+        <div style={s.field}>
+          <label style={s.label}>Secret key</label>
+          <input style={s.input} type="password" value={secretKey} placeholder="Secret key từ app Nhanh.vn" onChange={(e) => setSecretKey(e.target.value)} />
         </div>
-        <div style={styles.field}>
-          <label style={styles.label}>Redirect URL</label>
-          <div style={{ ...styles.input, color: '#6b7280', cursor: 'default', userSelect: 'text' }}>
-            {window.location.origin}/bookpress/{(window as any).__BOOKPRESS_SITE__?.siteId ?? ''}/api/nhanh/oauth-callback
-          </div>
-          <p style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>
-            Đăng ký URL này trên trang chi tiết app tại open.nhanh.vn (Redirect URL).
-          </p>
+        <div style={s.field}>
+          <label style={s.label}>Redirect URL (OAuth Callback)</label>
+          <div style={{ ...s.input, color: palette.muted, fontSize: 12, userSelect: 'text' as any }}>{window.location.origin}/bookpress/{siteId}/api/nhanh/oauth-callback</div>
+          <div style={{ fontSize: 11, color: palette.muted }}>Đăng ký URL này tại open.nhanh.vn (Redirect URL).</div>
         </div>
-        <div style={styles.field}>
-          <label style={styles.label}>Webhooks callback URL</label>
-          <div style={{ ...styles.input, color: '#6b7280', cursor: 'default', userSelect: 'text' }}>
-            {window.location.origin}/bookpress/{(window as any).__BOOKPRESS_SITE__?.siteId ?? ''}/api/nhanh/webhooks
-          </div>
-          <p style={{ fontSize: '11px', color: '#9ca3af', marginTop: '4px' }}>
-            Webhook nhận sự kiện đơn hàng, tồn kho từ Nhanh.vn.
-          </p>
-        </div>
-        <div style={styles.field}>
-          <label style={styles.label}>Access code</label>
-          <input
-            style={styles.input}
-            value={accessCode}
-            placeholder="Mã access code từ Nhanh.vn (sau khi đăng nhập cấp quyền)"
-            onChange={(e) => setAccessCode(e.target.value)}
-          />
-        </div>
-        <div style={styles.field}>
-          <label style={styles.label}>Secret key</label>
-          <input
-            style={styles.input}
-            type="password"
-            value={secretKey}
-            placeholder="Secret key từ trang chi tiết app trên Nhanh.vn"
-            onChange={(e) => setSecretKey(e.target.value)}
-          />
+        <div style={s.field}>
+          <label style={s.label}>Webhook callback URL</label>
+          <div style={{ ...s.input, color: palette.muted, fontSize: 12, userSelect: 'text' as any }}>{window.location.origin}/bookpress/{siteId}/api/nhanh/webhooks</div>
+          <div style={{ fontSize: 11, color: palette.muted }}>Nhận sự kiện đơn hàng/tồn kho từ Nhanh.vn (nếu bật webhook).</div>
         </div>
       </div>
 
-      <div style={{ ...styles.row, marginTop: '16px' }}>
+      <div style={{ ...s.row, marginTop: 16 }}>
         {appId ? (
-          <button
-            style={styles.buttonSecondary}
-            disabled={busy}
-            onClick={() => {
-              const returnLink =
-                window.location.origin +
-                '/bookpress/' +
-                ((window as any).__BOOKPRESS_SITE__?.siteId ?? '') +
-                '/api/nhanh/oauth-callback';
-              const oauthUrl =
-                'https://nhanh.vn/oauth?appId=' +
-                encodeURIComponent(appId) +
-                '&returnLink=' +
-                encodeURIComponent(returnLink);
-              window.location.href = oauthUrl;
-            }}
-          >
-            Đăng nhập Nhanh.vn
-          </button>
+          <button style={{ ...s.button, ...s.buttonSecondary }} disabled={busy} onClick={() => {
+            const returnLink = `${window.location.origin}/bookpress/${siteId}/api/nhanh/oauth-callback`;
+            window.location.href = `https://nhanh.vn/oauth?appId=${encodeURIComponent(appId)}&returnLink=${encodeURIComponent(returnLink)}`;
+          }}>Đăng nhập Nhanh.vn</button>
         ) : null}
-        <button style={styles.buttonPrimary} disabled={busy} onClick={save}>
-          {busy ? 'Đang xử lý…' : 'Lưu kết nối'}
-        </button>
-        <button style={styles.button} disabled={busy || !connected} onClick={test}>
-          Kiểm tra kết nối
-        </button>
-        {connected && (
-          <button style={{ ...styles.buttonDanger, ...styles.buttonSmall }} disabled={busy} onClick={disconnect}>
-            Ngắt kết nối
-          </button>
-        )}
-        <span
-          style={{
-            ...styles.badge,
-            ...(connected ? styles.badgeOk : styles.badgeErr),
-          }}
-        >
-          {connected ? 'Đã kết nối' : 'Chưa kết nối'}
-        </span>
-        {connection?.last_test_at && (
-          <span style={{ fontSize: '12px', color: '#6b7280' }}>
-            Kiểm tra lần cuối: {fmtTime(connection.last_test_at)}{' '}
-            {connection.last_test_ok === true ? '✓' : connection.last_test_ok === false ? '✗' : ''}
-          </span>
-        )}
+        <button style={{ ...s.button, ...s.buttonPrimary }} disabled={busy} onClick={save}>{busy ? 'Đang xử lý…' : 'Lưu kết nối'}</button>
+        <button style={s.button} disabled={busy || !connected} onClick={test}>Kiểm tra kết nối</button>
+        {connected && <button style={{ ...s.button, ...s.buttonDanger, ...s.small }} disabled={busy} onClick={disconnect}>Ngắt kết nối</button>}
+        <span style={{ ...statusStyle(connected ? 'completed' : 'failed'), padding: '4px 10px' }}>{connected ? 'Đã kết nối' : 'Chưa kết nối'}</span>
       </div>
 
-      {stats && stats.total_jobs !== undefined && (
-        <div style={{ ...styles.grid, marginTop: '16px' }}>
-          <div style={styles.statBox}>
-            <div style={styles.statValue}>{stats.total_jobs ?? 0}</div>
-            <div style={styles.statLabel}>Tổng số job</div>
-          </div>
-          <div style={styles.statBox}>
-            <div style={styles.statValue}>{stats.jobs_24h ?? 0}</div>
-            <div style={styles.statLabel}>24 giờ qua</div>
-          </div>
-          <div style={styles.statBox}>
-            <div style={styles.statValue}>{stats.running ?? 0}</div>
-            <div style={styles.statLabel}>Đang chạy</div>
-          </div>
-          <div style={styles.statBox}>
-            <div style={styles.statValue}>{stats.failed ?? 0}</div>
-            <div style={styles.statLabel}>Thất bại</div>
+      {(connection || stats) && (
+        <div style={{ marginTop: 16 }}>
+          <div style={{ ...s.cardTitle, fontSize: 13, marginBottom: 8 }}>Trạng thái kết nối & đồng bộ</div>
+          <div style={s.kv}>
+            <div style={s.kvItem}><div style={s.label}>Lần kiểm tra cuối</div><div style={{ fontSize: 13 }}>{fmtTime(connection?.last_test_at)} {connection?.last_test_ok === true ? '· OK' : connection?.last_test_ok === false ? '· Lỗi' : ''}</div>{connection?.last_test_message ? <div style={{ fontSize: 12, color: palette.muted, marginTop: 2 }}>{connection.last_test_message}</div> : null}</div>
+            <div style={s.kvItem}><div style={s.label}>Lần đồng bộ cuối</div><div style={{ fontSize: 13 }}>{fmtTime(connection?.last_sync_at || stats?.last_sync_at)}</div></div>
+            <div style={s.kvItem}><div style={s.label}>Jobs 24h / Tổng</div><div style={{ fontSize: 13 }}>{stats?.jobs_24h ?? 0} / {stats?.total_jobs ?? 0}</div></div>
+            <div style={s.kvItem}><div style={s.label}>Đang chạy / Thất bại</div><div style={{ fontSize: 13 }}>{stats?.running ?? 0} đang chạy · {stats?.failed ?? 0} thất bại</div></div>
           </div>
         </div>
       )}
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Sync card                                                           */
-/* ------------------------------------------------------------------ */
 
 function SyncCard({ connected, onStarted }: { connected: boolean; onStarted: () => void }) {
   const [resources, setResources] = useState<ResourceDef[]>([]);
@@ -444,100 +291,60 @@ function SyncCard({ connected, onStarted }: { connected: boolean; onStarted: () 
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!connected) {
-      setResources([]);
-      return;
-    }
+    if (!connected) { setResources([]); return; }
     let cancelled = false;
     request<{ resources: ResourceDef[] }>('/resources')
-      .then((data) => {
-        if (cancelled) return;
-        setResources(Array.isArray(data?.resources) ? data.resources : []);
-      })
+      .then((data) => { if (!cancelled) setResources(Array.isArray(data?.resources) ? data.resources : []); })
       .catch((e) => !cancelled && setMessage({ ok: false, text: e?.message ?? 'Lỗi tải tài nguyên' }));
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [connected]);
 
-  const toggle = (key: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
+  const toggle = (key: string) => setSelected((prev) => { const n = new Set(prev); n.has(key) ? n.delete(key) : n.add(key); return n; });
+  const selectAll = () => setSelected(new Set(resources.map((r) => r.key)));
+  const clearAll = () => setSelected(new Set());
 
   const start = async () => {
-    setBusy(true);
-    setMessage(null);
+    setBusy(true); setMessage(null);
     try {
       const list = Array.from(selected);
-      if (list.length === 0) {
-        throw new Error('Chọn ít nhất một tài nguyên để đồng bộ.');
-      }
-      const result: any = await request('/sync', {
-        method: 'POST',
-        body: JSON.stringify({ resources: list, options: { direction } }),
-      });
+      if (list.length === 0) throw new Error('Chọn ít nhất một tài nguyên để đồng bộ.');
+      const result: any = await request('/sync', { method: 'POST', body: JSON.stringify({ resources: list, options: { direction } }) });
       const count = Array.isArray(result?.jobs) ? result.jobs.length : 0;
-      setMessage({ ok: true, text: `Đã khởi tạo ${count} job đồng bộ.` });
+      setMessage({ ok: true, text: `Đã khởi tạo ${count} job đồng bộ (${directionLabel(direction)}).` });
       onStarted();
-    } catch (e: any) {
-      setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' });
-    } finally {
-      setBusy(false);
-    }
+    } catch (e: any) { setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' }); }
+    finally { setBusy(false); }
   };
 
   return (
-    <div style={styles.card}>
-      <p style={styles.cardTitle}>Đồng bộ dữ liệu</p>
-      <p style={styles.cardHint}>
-        Kéo dữ liệu Nhanh.vn (sản phẩm, đơn hàng, khách hàng, tồn kho…) vào tài khoản Bookowl này.
-      </p>
-
-      {message && (
-        <div style={{ ...styles.alert, ...(message.ok ? styles.alertOk : styles.alertErr) }}>
-          {message.text}
-        </div>
-      )}
-
-      {!connected ? (
-        <div style={styles.empty}>Hãy kết nối Nhanh.vn trước khi đồng bộ.</div>
-      ) : (
+    <div style={s.card}>
+      <p style={s.cardTitle}>Đồng bộ dữ liệu (Pull/Push)</p>
+      <p style={s.cardHint}>Chọn tài nguyên và chiều đồng bộ để tạo job. Hệ thống xử lý theo scope tài khoản Bookowl hiện tại (sản phẩm, đơn hàng, khách hàng, tồn kho, danh mục… tùy connector).</p>
+      {message && <div style={{ marginBottom: 12 }}><Alert ok={message.ok} text={message.text} /></div>}
+      {!connected ? <div style={s.empty}>Hãy kết nối Nhanh.vn trước khi đồng bộ.</div> : (
         <>
-          <div style={styles.chips}>
-            {resources.length === 0 && <span style={{ color: '#9ca3af', fontSize: '13px' }}>Đang tải tài nguyên…</span>}
+          <div style={{ ...s.row, marginBottom: 10 }}>
+            <button style={{ ...s.button, ...s.small }} onClick={selectAll} disabled={!resources.length}>Chọn tất cả</button>
+            <button style={{ ...s.button, ...s.small }} onClick={clearAll} disabled={!selected.size}>Bỏ chọn</button>
+            <span style={{ fontSize: 12, color: palette.muted }}>Đã chọn: {selected.size}/{resources.length}</span>
+          </div>
+          <div style={s.chips}>
+            {resources.length === 0 && <span style={{ color: '#94a3b8', fontSize: 13 }}>Đang tải tài nguyên…</span>}
             {resources.map((r) => (
-              <button
-                key={r.key}
-                style={selected.has(r.key) ? { ...styles.chip, ...styles.chipOn } : styles.chip}
-                onClick={() => toggle(r.key)}
-                title={r.spec ?? r.direction}
-              >
-                {r.label}
+              <button key={r.key} style={selected.has(r.key) ? { ...s.chip, ...s.chipOn } : s.chip} onClick={() => toggle(r.key)} title={`${r.spec ?? ''} ${r.direction ?? ''}`.trim()}>
+                {r.label || r.key}
               </button>
             ))}
           </div>
-
-          <div style={{ ...styles.row, marginTop: '16px' }}>
-            <label style={styles.label}>Hướng:</label>
+          <div style={{ ...s.row, marginTop: 16 }}>
+            <span style={s.label}>Hướng:</span>
             {(['inbound', 'outbound', 'both'] as const).map((d) => (
-              <label key={d} style={{ fontSize: '13px', display: 'flex', gap: '6px', alignItems: 'center' }}>
-                <input
-                  type="radio"
-                  name="nhanh-direction"
-                  checked={direction === d}
-                  onChange={() => setDirection(d)}
-                />
-                {d === 'inbound' ? 'Vào (pull)' : d === 'outbound' ? 'Ra (push)' : 'Cả hai'}
+              <label key={d} style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input type="radio" name="nhanh-direction" checked={direction === d} onChange={() => setDirection(d)} />
+                {d === 'inbound' ? 'Vào (Pull từ Nhanh)' : d === 'outbound' ? 'Ra (Push lên Nhanh)' : 'Cả hai'}
               </label>
             ))}
-            <button style={styles.buttonPrimary} disabled={busy} onClick={start}>
-              {busy ? 'Đang khởi tạo…' : 'Bắt đầu đồng bộ'}
-            </button>
+            <button style={{ ...s.button, ...s.buttonPrimary }} disabled={busy} onClick={start}>{busy ? 'Đang khởi tạo…' : 'Bắt đầu đồng bộ'}</button>
           </div>
         </>
       )}
@@ -545,133 +352,76 @@ function SyncCard({ connected, onStarted }: { connected: boolean; onStarted: () 
   );
 }
 
-/* Preview card                                                          */
-/* ------------------------------------------------------------------ */
-
 function PreviewCard({ connected }: { connected: boolean }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [result, setResult] = useState<any>(null);
-
   const siteId = (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
-  const previewUrl = `/bookpress/api/${siteId}/catalog/preview`;
 
   const runPreview = async () => {
-    setBusy(true);
-    setMessage(null);
-    setResult(null);
+    setBusy(true); setMessage(null); setResult(null);
     try {
-      const res = await fetch(previewUrl, {
-        method: 'POST',
-        credentials: 'same-origin',
+      const res = await fetch(`/bookpress/api/${siteId}/catalog/preview`, {
+        method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ options: { page_size: 50, max_pages: 5 } }),
       });
-      let payload: any = null;
-      try {
-        payload = await res.json();
-      } catch {
-        /* ignore */
-      }
-      if (!res.ok) {
-        throw new Error(payload?.error || `HTTP ${res.status}`);
-      }
+      let payload: any = null; try { payload = await res.json(); } catch {}
+      if (!res.ok) throw new Error(payload?.error || `HTTP ${res.status}`);
       const data = payload?.data ?? payload;
       setResult(data);
-      setMessage({
-        ok: true,
-        text: `Xem trước ${data.total ?? 0} sản phẩm (${data.locked ?? 0} sẽ bị khóa nếu import).`,
-      });
-    } catch (e: any) {
-      setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' });
-    } finally {
-      setBusy(false);
-    }
+      setMessage({ ok: true, text: `Xem trước ${data.total ?? 0} sản phẩm (${data.locked ?? 0} sẽ bị khóa nếu import).` });
+    } catch (e: any) { setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' }); }
+    finally { setBusy(false); }
   };
 
-  if (!connected) {
-    return null;
-  }
+  if (!connected) return null;
+  const items = Array.isArray(result?.items) ? result.items : [];
 
   return (
-    <div style={styles.card}>
-      <p style={styles.cardTitle}>Xem trước import sản phẩm</p>
-      <p style={styles.cardHint}>
-        Lấy mẫu từ Nhanh.vn và hiển thị dữ liệu sẽ được import — chưa ghi vào cơ sở dữ liệu.
-      </p>
-
-      {message && (
-        <div style={{ ...styles.alert, ...(message.ok ? styles.alertOk : styles.alertErr) }}>
-          {message.text}
-        </div>
-      )}
-
-      <button
-        style={styles.buttonPrimary}
-        disabled={busy}
-        onClick={runPreview}
-      >
-        {busy ? 'Đang xem trước…' : 'Xem trước dữ liệu'}
-      </button>
-
-      {result && result.items && result.items.length > 0 && (
-        <div style={{ marginTop: '16px', overflowX: 'auto' }}>
-          <table style={styles.previewTable}>
-            <thead>
-              <tr>
-                <th>Mã Nhanh</th>
-                <th>Tên sản phẩm</th>
-                <th>SKU</th>
-                <th>Giá</th>
-                <th>Khuyến mãi</th>
-                <th>Tồn kho</th>
-                <th>Trạng thái</th>
-                <th>Lỗi validation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.items.map((item: any, i: number) => (
-                <tr key={i} style={styles.previewRow}>
-                  <td style={styles.previewCell}>{item.external_ref}</td>
-                  <td style={styles.previewCell}>{item.name}</td>
-                  <td style={styles.previewCell}>{item.sku}</td>
-                  <td style={styles.previewCell}>{item.price != null ? item.price.toLocaleString('vi-VN') + '₫' : '—'}</td>
-                  <td style={styles.previewCell}>{item.sale_price != null ? item.sale_price.toLocaleString('vi-VN') + '₫' : '—'}</td>
-                  <td style={styles.previewCell}>{item.stock}</td>
-                  <td style={styles.previewCell}>
-                    {item.would_be_locked ? (
-                      <span style={{ color: '#dc2626', fontSize: '12px', fontWeight: 600 }}>Sẽ bị khóa</span>
-                    ) : (
-                      <span style={{ color: '#16a34a', fontSize: '12px', fontWeight: 600 }}>OK</span>
-                    )}
-                  </td>
-                  <td style={styles.previewCell}>
-                    {item.validation_errors && Object.keys(item.validation_errors).length > 0 ? (
-                      Object.entries(item.validation_errors)
-                        .map(([field, msgs]: [string, any]) => `${field}: ${msgs.join(', ')}`)
-                        .join('; ')
-                    ) : (
-                      <span style={{ color: '#9ca3af', fontSize: '11px' }}>(không)</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {result.items.length >= 50 && (
-            <p style={{ fontSize: '12px', color: '#9ca3af', marginTop: '8px' }}>
-              Hiển thị tối đa 50 sản phẩm đầu tiên. Import thực tế sẽ xử lý toàn bộ feed.
-            </p>
-          )}
+    <div style={s.card}>
+      <p style={s.cardTitle}>Xem trước Import sản phẩm (Nhanh.vn → BookPress)</p>
+      <p style={s.cardHint}>Lấy mẫu dữ liệu từ Nhanh.vn, normalize & validate để xem trước trước khi import. Không ghi vào cơ sở dữ liệu.</p>
+      {message && <div style={{ marginBottom: 12 }}><Alert ok={message.ok} text={message.text} /></div>}
+      <div style={s.row}>
+        <button style={{ ...s.button, ...s.buttonPrimary }} disabled={busy} onClick={runPreview}>{busy ? 'Đang xem trước…' : 'Xem trước dữ liệu'}</button>
+        {result ? <span style={{ fontSize: 12, color: palette.muted }}>Tổng: {result.total ?? 0} · Tạo mới: {result.created ?? 0} · Cập nhật: {result.updated ?? 0} · Bị khóa: {result.locked ?? 0}</span> : null}
+      </div>
+      {items.length > 0 && (
+        <div style={{ marginTop: 14 }}>
+          <div style={s.tableWrap}>
+            <table style={s.table}>
+              <thead><tr>
+                <th style={s.th}>Mã Nhanh</th><th style={s.th}>Tên sản phẩm</th><th style={s.th}>SKU</th>
+                <th style={s.th}>Giá</th><th style={s.th}>Khuyến mãi</th><th style={s.th}>Tồn kho</th>
+                <th style={s.th}>Trạng thái</th><th style={s.th}>Lỗi validation</th>
+              </tr></thead>
+              <tbody>
+                {items.map((item: any, i: number) => (
+                  <tr key={i}>
+                    <td style={{ ...s.td, ...s.mono }}>{item.external_ref || '—'}</td>
+                    <td style={s.td}>{item.name || '—'}</td>
+                    <td style={{ ...s.td, ...s.mono }}>{item.sku || '—'}</td>
+                    <td style={s.td}>{item.price != null ? Number(item.price).toLocaleString('vi-VN') + ' ₫' : '—'}</td>
+                    <td style={s.td}>{item.sale_price != null ? Number(item.sale_price).toLocaleString('vi-VN') + ' ₫' : '—'}</td>
+                    <td style={s.td}>{item.stock ?? '—'}</td>
+                    <td style={s.td}><span style={statusStyle(item.would_be_locked ? 'failed' : 'completed')}>{item.would_be_locked ? 'Sẽ bị khóa' : 'OK'}</span></td>
+                    <td style={{ ...s.td, fontSize: 12, color: item.validation_errors && Object.keys(item.validation_errors).length ? palette.red : palette.muted }}>
+                      {item.validation_errors && Object.keys(item.validation_errors).length
+                        ? Object.entries(item.validation_errors).map(([f, msgs]: any) => `${f}: ${(msgs || []).join(', ')}`).join('; ')
+                        : '(không)'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {items.length >= 50 && <p style={{ fontSize: 12, color: palette.muted, marginTop: 8 }}>Hiển thị tối đa 50 sản phẩm đầu tiên trong preview.</p>}
         </div>
       )}
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Jobs card                                                           */
-/* ------------------------------------------------------------------ */
 
 function JobsCard({ refreshKey }: { refreshKey: number }) {
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -679,132 +429,102 @@ function JobsCard({ refreshKey }: { refreshKey: number }) {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const perPage = 10;
+  const [filter, setFilter] = useState({ status: '', resource: '' });
+  const perPage = 15;
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    setLoading(true); setError(null);
     try {
-      const data: JobsResponse = await request(`/jobs?page=${page}&per_page=${perPage}`);
+      const qs = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+      if (filter.status) qs.set('status', filter.status);
+      if (filter.resource) qs.set('resource', filter.resource);
+      const data: JobsResponse = await request(`/jobs?${qs.toString()}`);
       setJobs(Array.isArray(data?.items) ? data.items : []);
       setTotal(data?.total ?? 0);
-    } catch (e: any) {
-      setError(e?.message ?? 'Lỗi tải danh sách job');
-      setJobs([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [page]);
+    } catch (e: any) { setError(e?.message ?? 'Lỗi tải danh sách job'); setJobs([]); }
+    finally { setLoading(false); }
+  }, [page, filter.status, filter.resource]);
 
+  useEffect(() => { load(); }, [load, refreshKey]);
   useEffect(() => {
-    load();
-  }, [load, refreshKey]);
+    if (!jobs.some((j) => j.status === 'running' || j.status === 'queued')) return;
+    const t = window.setInterval(load, 4000);
+    return () => window.clearInterval(t);
+  }, [jobs, load]);
 
   const cancel = async (id: number) => {
     if (!window.confirm(`Hủy job #${id}?`)) return;
-    try {
-      await request(`/jobs/${id}/cancel`, { method: 'POST' });
-      load();
-    } catch (e: any) {
-      setError(e?.message ?? 'Lỗi hủy job');
-    }
+    try { await request(`/jobs/${id}/cancel`, { method: 'POST' }); load(); }
+    catch (e: any) { setError(e?.message ?? 'Lỗi hủy job'); }
   };
 
   const pages = Math.max(1, Math.ceil(total / perPage));
 
   return (
-    <div style={styles.card}>
-      <div style={{ ...styles.row, justifyContent: 'space-between' }}>
+    <div style={s.card}>
+      <div style={{ ...s.hero, marginBottom: 8 }}>
         <div>
-          <p style={styles.cardTitle}>Nhật ký đồng bộ</p>
-          <p style={styles.cardHint}>Các job đồng bộ của riêng tài khoản này.</p>
+          <p style={s.cardTitle}>Nhật ký đồng bộ (Jobs)</p>
+          <p style={s.cardHint}>Theo dõi các job đồng bộ của tài khoản này, trạng thái, tiến độ và lỗi. Tự làm mới khi có job đang chạy.</p>
         </div>
-        <button style={{ ...styles.button, ...styles.buttonSmall }} onClick={load} disabled={loading}>
-          {loading ? 'Đang tải…' : 'Làm mới'}
-        </button>
+        <button style={{ ...s.button, ...s.small }} onClick={load} disabled={loading}>{loading ? 'Đang tải…' : 'Làm mới'}</button>
       </div>
-
-      {error && <div style={{ ...styles.alert, ...styles.alertErr }}>{error}</div>}
-
-      {jobs.length === 0 && !loading ? (
-        <div style={styles.empty}>Chưa có job đồng bộ nào.</div>
-      ) : (
-        <table style={styles.table}>
-          <thead>
-            <tr>
-              <th style={styles.th}>#</th>
-              <th style={styles.th}>Loại</th>
-              <th style={styles.th}>Hướng</th>
-              <th style={styles.th}>Tài nguyên</th>
-              <th style={styles.th}>Trạng thái</th>
-              <th style={styles.th}>Tiến độ</th>
-              <th style={styles.th}>Tạo lúc</th>
-              <th style={styles.th}></th>
-            </tr>
-          </thead>
-          <tbody>
-            {jobs.map((job) => (
-              <tr key={job.id}>
-                <td style={styles.td}>{job.id}</td>
-                <td style={styles.td}>{job.platform}</td>
-                <td style={styles.td}>{job.direction}</td>
-                <td style={styles.td}>{job.resource}</td>
-                <td style={styles.td}>
-                  <span style={statusBadge(job.status)}>{job.status}</span>
-                  {job.error && (
-                    <div style={{ fontSize: '12px', color: '#b91c1c', marginTop: '4px' }}>{job.error}</div>
-                  )}
-                </td>
-                <td style={styles.td}>
-                  {job.progress ?? (job.total ? Math.round(((job.processed ?? 0) / job.total) * 100) : 0)}%
-                </td>
-                <td style={styles.td}>{fmtTime(job.created_at)}</td>
-                <td style={styles.td}>
-                  {(job.status === 'queued' || job.status === 'running') && (
-                    <button
-                      style={{ ...styles.buttonDanger, ...styles.buttonSmall }}
-                      onClick={() => cancel(job.id)}
-                    >
-                      Hủy
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {error && <div style={{ marginBottom: 12 }}><Alert ok={false} text={error} /></div>}
+      <div style={{ ...s.row, marginBottom: 12 }}>
+        <select style={{ ...s.input, width: 'auto' }} value={filter.status} onChange={(e) => { setPage(1); setFilter({ ...filter, status: e.target.value }); }}>
+          <option value="">Mọi trạng thái</option>
+          <option value="queued">Đang chờ</option>
+          <option value="running">Đang chạy</option>
+          <option value="completed">Hoàn tất</option>
+          <option value="failed">Lỗi</option>
+          <option value="canceled">Đã huỷ</option>
+        </select>
+        <input style={{ ...s.input, width: 180 }} placeholder="Lọc tài nguyên" value={filter.resource} onChange={(e) => { setPage(1); setFilter({ ...filter, resource: e.target.value }); }} />
+        <span style={{ fontSize: 12, color: palette.muted, marginLeft: 'auto' }}>{total} job</span>
+      </div>
+      {jobs.length === 0 && !loading ? <div style={s.empty}>Chưa có job đồng bộ nào.</div> : (
+        <div style={s.tableWrap}>
+          <table style={s.table}>
+            <thead><tr>
+              <th style={s.th}>#</th><th style={s.th}>Tài nguyên</th><th style={s.th}>Hướng</th><th style={s.th}>Trạng thái</th>
+              <th style={s.th}>Tiến độ</th><th style={s.th}>Tạo lúc</th><th style={s.th}>Hoàn tất</th><th style={s.th}></th>
+            </tr></thead>
+            <tbody>
+              {jobs.map((job) => {
+                const progress = job.progress ?? (job.total ? Math.round(((job.processed ?? 0) / job.total) * 100) : 0);
+                return (
+                  <tr key={job.id}>
+                    <td style={s.td}>{job.id}</td>
+                    <td style={s.td}><div style={{ fontWeight: 600 }}>{job.resource}</div><div style={{ fontSize: 11, color: palette.muted }}>{job.platform}</div></td>
+                    <td style={s.td}>{directionLabel(job.direction)}</td>
+                    <td style={s.td}>
+                      <span style={statusStyle(job.status)}>{job.status}</span>
+                      {job.error && <div style={{ fontSize: 12, color: palette.red, marginTop: 4, maxWidth: 260 }}>{job.error}</div>}
+                    </td>
+                    <td style={s.td}>{progress}%{job.total ? <span style={{ color: palette.muted }}> ({job.processed ?? 0}/{job.total})</span> : null}</td>
+                    <td style={s.td}>{fmtTime(job.created_at)}</td>
+                    <td style={s.td}>{fmtTime(job.finished_at)}</td>
+                    <td style={s.td}>{(job.status === 'queued' || job.status === 'running') && <button style={{ ...s.button, ...s.buttonDanger, ...s.small }} onClick={() => cancel(job.id)}>Hủy</button>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
-
       {pages > 1 && (
-        <div style={{ ...styles.row, marginTop: '12px', justifyContent: 'flex-end' }}>
-          <button
-            style={{ ...styles.button, ...styles.buttonSmall }}
-            disabled={page <= 1 || loading}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-          >
-            Trước
-          </button>
-          <span style={{ fontSize: '13px' }}>
-            {page}/{pages}
-          </span>
-          <button
-            style={{ ...styles.button, ...styles.buttonSmall }}
-            disabled={page >= pages || loading}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Sau
-          </button>
+        <div style={{ ...s.row, marginTop: 12, justifyContent: 'flex-end' }}>
+          <button style={{ ...s.button, ...s.small }} disabled={page <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))}>Trước</button>
+          <span style={{ fontSize: 13 }}>{page}/{pages}</span>
+          <button style={{ ...s.button, ...s.small }} disabled={page >= pages || loading} onClick={() => setPage((p) => p + 1)}>Sau</button>
         </div>
       )}
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Screen                                                              */
-/* ------------------------------------------------------------------ */
-
 function BookPressNhanhScreen() {
+  const [tab, setTab] = useState<TabKey>('overview');
   const [connection, setConnection] = useState<Connection | null>(null);
   const [stats, setStats] = useState<Stats | undefined>(undefined);
   const [loading, setLoading] = useState(true);
@@ -812,62 +532,89 @@ function BookPressNhanhScreen() {
   const [jobsRefresh, setJobsRefresh] = useState(0);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    setLoading(true); setError(null);
     try {
       const data: ConnectionResponse = await request('/connection');
       setConnection(data?.connection ?? null);
       setStats(data?.stats);
-    } catch (e: any) {
-      setError(e?.message ?? 'Không tải được kết nối Nhanh.vn');
-      setConnection(null);
-    } finally {
-      setLoading(false);
-    }
+    } catch (e: any) { setError(e?.message ?? 'Không tải được kết nối Nhanh.vn'); setConnection(null); }
+    finally { setLoading(false); }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
+  useEffect(() => { load(); }, [load]);
   const bumpJobs = () => setJobsRefresh((k) => k + 1);
+  const connected = connection !== null;
+
+  const tabs: { key: TabKey; label: string }[] = [
+    { key: 'overview', label: 'Tổng quan' },
+    { key: 'sync', label: 'Đồng bộ' },
+    { key: 'preview', label: 'Xem trước import' },
+    { key: 'jobs', label: 'Nhật ký' },
+    { key: 'settings', label: 'Kết nối & Cấu hình' },
+  ];
 
   return (
-    <div style={styles.page}>
-      <div>
-        <h1 style={{ fontSize: '20px', fontWeight: 700, margin: 0 }}>Kết nối Nhanh.vn</h1>
-        <p style={{ color: '#6b7280', fontSize: '13px', margin: '4px 0 0' }}>
-          Đồng bộ dữ liệu Nhanh.vn vào tài khoản Bookowl của bạn.
-        </p>
+    <div style={s.page}>
+      <div style={s.hero}>
+        <div>
+          <h1 style={s.title}>Nhanh.vn ↔ BookPress</h1>
+          <p style={s.subtitle}>Đồng bộ dữ liệu 2 chiều theo tài khoản: kết nối Nhanh.vn Open API, đồng bộ sản phẩm/đơn hàng/tồn kho, xem trước import, theo dõi job và tra soát trạng thái kết nối.</p>
+        </div>
+        <div style={s.row}>
+          <span style={statusStyle(connected ? 'completed' : 'failed')}>{connected ? 'Đã kết nối Nhanh.vn' : 'Chưa kết nối'}</span>
+          <button style={s.button} onClick={load}>Làm mới</button>
+        </div>
       </div>
 
-      {error && <div style={{ ...styles.alert, ...styles.alertErr }}>{error}</div>}
+      <div style={s.tabs}>
+        {tabs.map((t) => (
+          <button key={t.key} style={tab === t.key ? { ...s.tab, ...s.tabOn } : s.tab} onClick={() => setTab(t.key)}>{t.label}</button>
+        ))}
+      </div>
 
-      {loading ? (
-        <div style={styles.empty}>Đang tải…</div>
-      ) : (
+      {error && <Alert ok={false} text={error} />}
+      {loading ? <div style={s.empty}>Đang tải…</div> : (
         <>
-          <ConnectionCard
-            connection={connection}
-            stats={stats}
-            onSaved={() => {
-              load();
-              bumpJobs();
-            }}
-            onDisconnected={() => {
-              load();
-              bumpJobs();
-            }}
-          />
-          <SyncCard
-            connected={connection !== null}
-            onStarted={() => {
-              load();
-              bumpJobs();
-            }}
-          />
-          <PreviewCard connected={connection !== null} />
-          <JobsCard refreshKey={jobsRefresh} />
+          {tab === 'overview' && (
+            <>
+              <div style={s.grid}>
+                <StatCard label="Trạng thái kết nối" value={connected ? 'Đã kết nối' : 'Chưa kết nối'} hint={connection ? `Business: ${connection.business_id || '—'}` : 'Vào tab Cấu hình để kết nối'} />
+                <StatCard label="Tổng job" value={stats?.total_jobs ?? 0} hint={`${stats?.jobs_24h ?? 0} job trong 24h`} />
+                <StatCard label="Đang chạy" value={stats?.running ?? 0} hint={stats?.failed ? `${stats.failed} job thất bại` : 'Không có job lỗi gần đây'} />
+                <StatCard label="Lần đồng bộ cuối" value={fmtTime(connection?.last_sync_at || stats?.last_sync_at)} hint={`Kiểm tra kết nối: ${fmtTime(connection?.last_test_at)}`} />
+              </div>
+              <div style={s.card}>
+                <p style={s.cardTitle}>Tổng quan & quy trình đồng bộ</p>
+                <div style={s.grid}>
+                  <div style={s.stat}><div style={{ fontWeight: 700, marginBottom: 4 }}>1. Kết nối API</div><div style={s.statLabel}>Cấu hình App ID, Business ID, Access code/Secret key hoặc OAuth. Kiểm tra kết nối trước khi sync.</div></div>
+                  <div style={s.stat}><div style={{ fontWeight: 700, marginBottom: 4 }}>2. Đồng bộ dữ liệu</div><div style={s.statLabel}>Chọn tài nguyên (sản phẩm, đơn hàng, khách hàng, tồn kho…) và hướng pull/push để tạo job.</div></div>
+                  <div style={s.stat}><div style={{ fontWeight: 700, marginBottom: 4 }}>3. Xem trước & kiểm duyệt</div><div style={s.statLabel}>Preview import để phát hiện dữ liệu sẽ bị khóa/thiếu. Theo dõi audit và mapping qua các màn hình BookPress liên quan.</div></div>
+                  <div style={s.stat}><div style={{ fontWeight: 700, marginBottom: 4 }}>4. Theo dõi nhật ký</div><div style={s.statLabel}>Giám sát tiến độ, lỗi job, huỷ job đang chạy và tra soát lịch sử đồng bộ theo tài khoản.</div></div>
+                </div>
+              </div>
+              <div style={s.card}>
+                <p style={s.cardTitle}>Thao tác nhanh</p>
+                <div style={s.row}>
+                  <button style={{ ...s.button, ...s.buttonPrimary }} onClick={() => setTab(connected ? 'sync' : 'settings')}>{connected ? 'Mở đồng bộ' : 'Cấu hình kết nối'}</button>
+                  <button style={s.button} onClick={() => setTab('preview')} disabled={!connected}>Xem trước import</button>
+                  <button style={s.button} onClick={() => setTab('jobs')}>Xem nhật ký job</button>
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === 'settings' && (
+            <ConnectionCard
+              connection={connection}
+              stats={stats}
+              onSaved={() => { load(); bumpJobs(); }}
+              onDisconnected={() => { load(); bumpJobs(); }}
+            />
+          )}
+
+          {tab === 'sync' && <SyncCard connected={connected} onStarted={() => { load(); bumpJobs(); }} />}
+          {tab === 'preview' && <PreviewCard connected={connected} />}
+          {tab === 'jobs' && <JobsCard refreshKey={jobsRefresh} />}
         </>
       )}
     </div>
@@ -884,22 +631,13 @@ export default BookPressNhanhScreen;
 
 export { BookPressNhanhScreen, BookPressAuditScreen };
 
-/* Register BookRental screen if available (lazy-loaded so the bundle
- * builds even when BookRental is not yet present in this module). */
 const w2 = window as any;
 w2.__moduleScreens = w2.__moduleScreens || {};
 try {
-  // Lazy-load the BookRental page component so this bundle stays decoupled.
   import(/* webpackChunkName: "bookpress-rental" */ '../../BookRental/src/components/pages/BookRentalPage')
     .then((mod) => {
       const Page = (mod as { default?: React.ComponentType }).default ?? (mod as { BookRentalPage?: React.ComponentType }).BookRentalPage;
-      if (Page) {
-        w2.__moduleScreens['bookpress-rental'] = Page;
-      }
+      if (Page) { w2.__moduleScreens['bookpress-rental'] = Page; }
     })
-    .catch(() => {
-      /* BookRental not bundled yet — rental screen unavailable in this build. */
-    });
-} catch (e) {
-  /* ignore */
-}
+    .catch(() => { /* BookRental not bundled yet */ });
+} catch (e) { /* ignore */ }
