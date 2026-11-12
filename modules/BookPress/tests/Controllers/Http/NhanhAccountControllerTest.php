@@ -355,6 +355,7 @@ class NhanhAccountControllerTest extends TestCase
             businessId: 'BIZ1',
             appId: 'APP1',
             accessToken: 'TOK1',
+            secretKey: '',
             status: 'active',
             lastTestAt: 0,
             lastSyncAt: 0,

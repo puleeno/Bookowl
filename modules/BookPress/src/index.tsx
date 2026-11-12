@@ -6,6 +6,8 @@ const API = '/bookpress/api/nhanh';
 type Connection = {
   app_id: string;
   business_id: string;
+  access_token_set?: boolean;
+  secret_key_set?: boolean;
   status?: string;
   last_test_at?: string | null;
   last_test_ok?: boolean | null;
@@ -195,7 +197,7 @@ function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connec
     setBusy(true); setMessage(null);
     try {
       await request('/connection', { method: 'POST', body: JSON.stringify({ app_id: appId, business_id: businessId, access_code: accessCode, secret_key: secretKey }) });
-      setMessage({ ok: true, text: 'Đã lưu thông tin kết nối Nhanh.vn.' });
+      setMessage({ ok: true, text: 'Đã lưu kết nối Nhanh.vn (bao gồm Secret key nếu có; Access Token sẽ được đổi/lưu khi cung cấp Access code).' });
       setAccessCode(''); setSecretKey('');
       onSaved();
     } catch (e: any) { setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' }); }
@@ -237,11 +239,12 @@ function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connec
         <div style={s.field}>
           <label style={s.label}>Access code</label>
           <input style={s.input} value={accessCode} placeholder="Access code sau khi đăng nhập/cấp quyền" onChange={(e) => setAccessCode(e.target.value)} />
-          <div style={{ fontSize: 11, color: palette.muted }}>Dùng cùng Secret key để đổi lấy Access Token khi lưu kết nối.</div>
+          <div style={{ fontSize: 11, color: palette.muted }}>Nhập cùng Secret key (hoặc Secret key đã lưu) để đổi lấy Access Token. Nếu đã có token, có thể để trống khi chỉ cập nhật App ID/Business ID/Secret key.</div>
         </div>
         <div style={s.field}>
-          <label style={s.label}>Secret key</label>
-          <input style={s.input} type="password" value={secretKey} placeholder="Secret key từ app Nhanh.vn" onChange={(e) => setSecretKey(e.target.value)} />
+          <label style={s.label}>Secret key {connection?.secret_key_set ? <span style={{ color: palette.green, fontWeight: 500 }}>(đã lưu, mã hóa)</span> : null}</label>
+          <input style={s.input} type="password" value={secretKey} placeholder={connection?.secret_key_set ? 'Để trống nếu giữ nguyên secret key đã lưu' : 'Secret key từ app Nhanh.vn'} onChange={(e) => setSecretKey(e.target.value)} />
+          <div style={{ fontSize: 11, color: palette.muted }}>Secret key được lưu mã hóa (SecretVault). Nhập để lưu/cập nhật; có thể dùng lại với Access code mới để đổi token mà không cần nhập lại.</div>
         </div>
         <div style={s.field}>
           <label style={s.label}>Redirect URL (OAuth Callback)</label>
@@ -586,7 +589,7 @@ function BookPressNhanhScreen() {
               <div style={s.card}>
                 <p style={s.cardTitle}>Tổng quan & quy trình đồng bộ</p>
                 <div style={s.grid}>
-                  <div style={s.stat}><div style={{ fontWeight: 700, marginBottom: 4 }}>1. Kết nối API</div><div style={s.statLabel}>Cấu hình App ID, Business ID, Access code/Secret key hoặc OAuth. Kiểm tra kết nối trước khi sync.</div></div>
+                  <div style={s.stat}><div style={{ fontWeight: 700, marginBottom: 4 }}>1. Kết nối API</div><div style={s.statLabel}>Cấu hình App ID, Business ID, Access code/Secret key hoặc OAuth. Secret key được lưu mã hóa để đổi token khi cần. Kiểm tra kết nối trước khi sync.</div></div>
                   <div style={s.stat}><div style={{ fontWeight: 700, marginBottom: 4 }}>2. Đồng bộ dữ liệu</div><div style={s.statLabel}>Chọn tài nguyên (sản phẩm, đơn hàng, khách hàng, tồn kho…) và hướng pull/push để tạo job.</div></div>
                   <div style={s.stat}><div style={{ fontWeight: 700, marginBottom: 4 }}>3. Xem trước & kiểm duyệt</div><div style={s.statLabel}>Preview import để phát hiện dữ liệu sẽ bị khóa/thiếu. Theo dõi audit và mapping qua các màn hình BookPress liên quan.</div></div>
                   <div style={s.stat}><div style={{ fontWeight: 700, marginBottom: 4 }}>4. Theo dõi nhật ký</div><div style={s.statLabel}>Giám sát tiến độ, lỗi job, huỷ job đang chạy và tra soát lịch sử đồng bộ theo tài khoản.</div></div>
