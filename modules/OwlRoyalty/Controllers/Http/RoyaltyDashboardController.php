@@ -1,0 +1,425 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PrestoWorld\Modules\OwlRoyalty\Controllers\Http;
+
+use PrestoWorld\Modules\OwlRoyalty\Contracts\RoyaltyRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\GiftRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\LinkedSiteRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\ProductCreditsRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\CustomerPointsRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\RedemptionRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\TransactionRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
+use PrestoWorld\Modules\OwlRoyalty\Service\GiftService;
+use PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\StoreRepositoryInterface;
+use Witals\Framework\Application;
+use Witals\Framework\Http\JsonResponse;
+use Witals\Framework\Http\Request;
+use Witals\Framework\Http\Response;
+
+/**
+ * Dashboard controller for OwlRoyalty admin interface.
+ * Provides aggregated data for the dashboard SPA.
+ */
+final class RoyaltyDashboardController
+{
+    public function __construct(
+        private Application $app,
+        private RoyaltyRepositoryInterface $royaltyRepository,
+        private GiftRepositoryInterface $giftRepository,
+        private LinkedSiteRepositoryInterface $linkedSiteRepository,
+        private ProductCreditsRepositoryInterface $productCreditsRepository,
+        private CustomerPointsRepositoryInterface $customerPointsRepository,
+        private RedemptionRepositoryInterface $redemptionRepository,
+        private TransactionRepositoryInterface $transactionRepository,
+        private RoyaltyContextResolver $contextResolver,
+        private GiftService $giftService,
+        private SubsiteRepositoryInterface $subsiteRepository,
+        private StoreRepositoryInterface $storeRepository,
+    ) {
+    }
+
+    public function handle(Request $request): Response
+    {
+        $method = $request->getMethod();
+        $path = $request->getPathInfo();
+        $pathParts = array_filter(explode('/', trim($path, '/')));
+
+        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'dashboard'])) {
+            return $this->handleDashboard($request, $pathParts);
+        }
+
+        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'dashboard', 'stats'])) {
+            return $this->handleStats($request, $pathParts);
+        }
+
+        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'dashboard', 'royalties'])) {
+            return $this->handleDashboardRoyalties($request, $pathParts);
+        }
+
+        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'dashboard', 'available-subsites'])) {
+            return $this->handleAvailableSubsites($request, $pathParts);
+        }
+
+        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'dashboard', 'available-products'])) {
+            return $this->handleAvailableProducts($request, $pathParts);
+        }
+
+        return new JsonResponse(['error' => 'Not found'], 404);
+    }
+
+    private function handleDashboard(Request $request, array $pathParts): Response
+    {
+        $method = $request->getMethod();
+        $userId = (string) ($request->attributes->get('user_id') ?? '');
+
+        // GET /api/owlroyalty/dashboard
+        if ($method === 'GET' && count($pathParts) === 3) {
+            $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
+
+            // Get royalties owned by user
+            $royalties = $this->royaltyRepository->findByOwnerId($businessId, $userId);
+
+            $result = [
+                'royalties' => [],
+                'summary' => [
+                    'total_royalties' => 0,
+                    'active_royalties' => 0,
+                    'total_linked_sites' => 0,
+                    'total_customers' => 0,
+                    'total_points_issued' => 0,
+                    'total_points_redeemed' => 0,
+                    'pending_redemptions' => 0,
+                ],
+            ];
+
+            if ($royalties === null) {
+                return new JsonResponse($result);
+            }
+
+            $royalties = [$royalties];
+            $result['summary']['total_royalties'] = count($royalties);
+
+            foreach ($royalties as $royalty) {
+                $royaltyExternalId = (string) ($royalty['external_id'] ?? '');
+                $isActive = (bool) ($royalty['is_active'] ?? false);
+
+                if ($isActive) {
+                    $result['summary']['active_royalties']++;
+                }
+
+                // Linked sites
+                $linkedSites = $this->linkedSiteRepository->getActiveLinkedSites($businessId, $royaltyExternalId);
+                $result['summary']['total_linked_sites'] += count($linkedSites);
+
+                // Customers and points summary
+                $customerResult = $this->customerPointsRepository->search($businessId, $royaltyExternalId, [], 0, 1);
+                $result['summary']['total_customers'] += $customerResult['total'];
+
+                $txnSummary = $this->transactionRepository->getSummary($businessId, $royaltyExternalId, 0, time());
+                $result['summary']['total_points_issued'] += $txnSummary['earned'] ?? 0;
+                $result['summary']['total_points_redeemed'] += $txnSummary['redeemed'] ?? 0;
+
+                $pendingCount = $this->redemptionRepository->getPendingCount($businessId, $royaltyExternalId);
+                $result['summary']['pending_redemptions'] += $pendingCount;
+
+                $result['royalties'][] = array_merge($royalty, [
+                    'linked_sites_count' => count($linkedSites),
+                    'customers_count' => $customerResult['total'],
+                    'points_issued' => $txnSummary['earned'] ?? 0,
+                    'points_redeemed' => $txnSummary['redeemed'] ?? 0,
+                    'pending_redemptions' => $pendingCount,
+                ]);
+            }
+
+            return new JsonResponse($result);
+        }
+
+        return new JsonResponse(['error' => 'Method not allowed'], 405);
+    }
+
+    private function handleStats(Request $request, array $pathParts): Response
+    {
+        $method = $request->getMethod();
+        $userId = (string) ($request->attributes->get('user_id') ?? '');
+
+        // GET /api/owlroyalty/dashboard/stats?royalty_external_id=xxx&from=xxx&to=xxx
+        if ($method === 'GET' && count($pathParts) === 4) {
+            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+            $from = (int) ($request->query->get('from', strtotime('-30 days')));
+            $to = (int) ($request->query->get('to', time()));
+
+            if ($royaltyExternalId === '') {
+                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+            }
+
+            $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
+
+            // Check view permission
+            if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
+                return new JsonResponse(['error' => 'Forbidden'], 403);
+            }
+
+            $royalty = $this->royaltyRepository->findById($businessId, $royaltyExternalId);
+            if ($royalty === null) {
+                return new JsonResponse(['error' => 'Royalty not found'], 404);
+            }
+
+            // Transaction summary
+            $txnSummary = $this->transactionRepository->getSummary($businessId, $royaltyExternalId, $from, $to);
+
+            // Redemption stats
+            $redemptionStats = $this->getRedemptionStats($businessId, $royaltyExternalId, $from, $to);
+
+            // Top customers
+            $leaderboard = $this->customerPointsRepository->getLeaderboard($businessId, $royaltyExternalId, 10);
+
+            // Linked sites stats
+            $linkedSites = $this->linkedSiteRepository->getActiveLinkedSites($businessId, $royaltyExternalId);
+
+            // Points trend (daily for the period)
+            $pointsTrend = $this->getPointsTrend($businessId, $royaltyExternalId, $from, $to);
+
+            return new JsonResponse([
+                'royalty' => $royalty,
+                'period' => ['from' => $from, 'to' => $to],
+                'transactions' => $txnSummary,
+                'redemptions' => $redemptionStats,
+                'top_customers' => $leaderboard,
+                'linked_sites' => $linkedSites,
+                'points_trend' => $pointsTrend,
+            ]);
+        }
+
+        return new JsonResponse(['error' => 'Method not allowed'], 405);
+    }
+
+    private function handleDashboardRoyalties(Request $request, array $pathParts): Response
+    {
+        $method = $request->getMethod();
+        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
+
+        // GET /api/owlroyalty/dashboard/royalties
+        if ($method === 'GET' && count($pathParts) === 4) {
+            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+
+            if ($royaltyExternalId === '') {
+                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+            }
+
+            // Check view permission
+            if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
+                return new JsonResponse(['error' => 'Forbidden'], 403);
+            }
+
+            $royalty = $this->royaltyRepository->findById($businessId, $royaltyExternalId);
+            if ($royalty === null) {
+                return new JsonResponse(['error' => 'Not found'], 404);
+            }
+
+            // Get linked sites with subsite details
+            $linkedSites = $this->linkedSiteRepository->findByRoyalty($businessId, $royaltyExternalId);
+            $linkedSitesWithDetails = [];
+
+            foreach ($linkedSites as $linkedSite) {
+                $subsiteId = (string) ($linkedSite['bookpress_subsite_id'] ?? '');
+                $subsite = $this->subsiteRepository->findBySiteId($businessId, $subsiteId);
+
+                $linkedSitesWithDetails[] = array_merge($linkedSite, [
+                    'subsite' => $subsite,
+                ]);
+            }
+
+            // Get gifts
+            $gifts = $this->giftRepository->findByRoyalty($businessId, $royaltyExternalId);
+
+            // Get product credits
+            $productCredits = $this->productCreditsRepository->findByRoyalty($businessId, $royaltyExternalId);
+
+            // Get recent redemptions
+            $redemptions = $this->redemptionRepository->findByRoyalty($businessId, $royaltyExternalId, 0, 20);
+
+            return new JsonResponse([
+                'royalty' => $royalty,
+                'linked_sites' => $linkedSitesWithDetails,
+                'gifts' => $gifts,
+                'product_credits' => $productCredits,
+                'recent_redemptions' => $redemptions['items'],
+            ]);
+        }
+
+        return new JsonResponse(['error' => 'Method not allowed'], 405);
+    }
+
+    private function handleAvailableSubsites(Request $request, array $pathParts): Response
+    {
+        $method = $request->getMethod();
+        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
+
+        // GET /api/owlroyalty/dashboard/available-subsites?royalty_external_id=xxx
+        if ($method === 'GET' && count($pathParts) === 4) {
+            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+
+            if ($royaltyExternalId === '') {
+                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+            }
+
+            // Check manage permission
+            if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
+                return new JsonResponse(['error' => 'Forbidden'], 403);
+            }
+
+            // Get already linked subsites
+            $linkedSites = $this->linkedSiteRepository->findByRoyalty($businessId, $royaltyExternalId);
+            $linkedSubsiteIds = array_column($linkedSites, 'bookpress_subsite_id');
+
+            // Get user's stores
+            $stores = $this->storeRepository->search($businessId, ['owner_id' => $userId], 0, 100);
+            $storeIds = array_column($stores['items'], 'external_id');
+
+            // Get subsites for user's stores that are not yet linked
+            $allSubsites = [];
+            foreach ($storeIds as $storeId) {
+                $subsites = $this->subsiteRepository->search($businessId, ['store_id' => $storeId], 0, 100);
+                foreach ($subsites['items'] as $subsite) {
+                    $subsiteId = (string) ($subsite['subsite_id'] ?? '');
+                    if (!in_array($subsiteId, $linkedSubsiteIds, true)) {
+                        $allSubsites[] = $subsite;
+                    }
+                }
+            }
+
+            return new JsonResponse(['subsites' => $allSubsites]);
+        }
+
+        return new JsonResponse(['error' => 'Method not allowed'], 405);
+    }
+
+    private function handleAvailableProducts(Request $request, array $pathParts): Response
+    {
+        $method = $request->getMethod();
+        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
+
+        // GET /api/owlroyalty/dashboard/available-products?royalty_external_id=xxx&subsite_id=xxx
+        if ($method === 'GET' && count($pathParts) === 4) {
+            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+            $subsiteId = (string) $request->query->get('subsite_id', '');
+
+            if ($royaltyExternalId === '' || $subsiteId === '') {
+                return new JsonResponse(['error' => 'royalty_external_id and subsite_id required'], 400);
+            }
+
+            // Check manage permission
+            if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
+                return new JsonResponse(['error' => 'Forbidden'], 403);
+            }
+
+            // Get already configured products
+            $existingCredits = $this->productCreditsRepository->findBySubsite($businessId, $royaltyExternalId, $subsiteId);
+            $existingProductIds = array_column($existingCredits, 'product_external_id');
+
+            // Get products from the subsite's store
+            $subsite = $this->subsiteRepository->findBySiteId($businessId, $subsiteId);
+            if ($subsite === null) {
+                return new JsonResponse(['error' => 'Subsite not found'], 404);
+            }
+
+            $storeId = (string) ($subsite['store_id'] ?? '');
+            $store = $this->storeRepository->findById($businessId, $storeId);
+            if ($store === null) {
+                return new JsonResponse(['error' => 'Store not found'], 404);
+            }
+
+            // Get products from BookPress product repository
+            // This would typically use the ProductRepositoryInterface
+            // For now, return empty - the frontend can fetch products separately
+            // and we just return the existing credits config
+            return new JsonResponse([
+                'existing_credits' => $existingCredits,
+                'store' => $store,
+                'subsite' => $subsite,
+            ]);
+        }
+
+        return new JsonResponse(['error' => 'Method not allowed'], 405);
+    }
+
+    private function getRedemptionStats(string $businessId, string $royaltyExternalId, int $from, int $to): array
+    {
+        $filters = [
+            'from_date' => $from,
+            'to_date' => $to,
+        ];
+
+        $pending = $this->redemptionRepository->search($businessId, $royaltyExternalId, array_merge($filters, ['status' => 'pending']), 0, 1);
+        $confirmed = $this->redemptionRepository->search($businessId, $royaltyExternalId, array_merge($filters, ['status' => 'confirmed']), 0, 1);
+        $shipped = $this->redemptionRepository->search($businessId, $royaltyExternalId, array_merge($filters, ['status' => 'shipped']), 0, 1);
+        $delivered = $this->redemptionRepository->search($businessId, $royaltyExternalId, array_merge($filters, ['status' => 'delivered']), 0, 1);
+        $cancelled = $this->redemptionRepository->search($businessId, $royaltyExternalId, array_merge($filters, ['status' => 'cancelled']), 0, 1);
+        $rejected = $this->redemptionRepository->search($businessId, $royaltyExternalId, array_merge($filters, ['status' => 'rejected']), 0, 1);
+
+        $totalPointsSpent = $this->redemptionRepository->search($businessId, $royaltyExternalId, $filters, 0, 1000);
+        $pointsSpent = 0;
+        foreach ($totalPointsSpent['items'] as $redemption) {
+            $pointsSpent += (int) ($redemption['points_spent'] ?? 0);
+        }
+
+        return [
+            'by_status' => [
+                'pending' => $pending['total'],
+                'confirmed' => $confirmed['total'],
+                'shipped' => $shipped['total'],
+                'delivered' => $delivered['total'],
+                'cancelled' => $cancelled['total'],
+                'rejected' => $rejected['total'],
+            ],
+            'total_redemptions' => $pending['total'] + $confirmed['total'] + $shipped['total'] + $delivered['total'] + $cancelled['total'] + $rejected['total'],
+            'total_points_spent' => $pointsSpent,
+        ];
+    }
+
+    private function getPointsTrend(string $businessId, string $royaltyExternalId, int $from, int $to): array
+    {
+        // Get daily points earned/redeemed for the period
+        // This is a simplified version - in production you'd want a proper time-series query
+        $days = max(1, (int) ceil(($to - $from) / 86400));
+        $trend = [];
+
+        for ($i = 0; $i < $days; $i++) {
+            $dayStart = $from + ($i * 86400);
+            $dayEnd = min($dayStart + 86400 - 1, $to);
+
+            $summary = $this->transactionRepository->getSummary($businessId, $royaltyExternalId, $dayStart, $dayEnd);
+
+            $trend[] = [
+                'date' => $dayStart,
+                'earned' => $summary['earned'] ?? 0,
+                'redeemed' => $summary['redeemed'] ?? 0,
+                'net' => ($summary['earned'] ?? 0) - ($summary['redeemed'] ?? 0),
+            ];
+        }
+
+        return $trend;
+    }
+
+    private function matchPath(array $pathParts, array $expected): bool
+    {
+        if (count($pathParts) < count($expected)) {
+            return false;
+        }
+
+        foreach ($expected as $i => $part) {
+            if ($pathParts[$i] !== $part) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

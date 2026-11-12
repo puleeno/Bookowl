@@ -1,0 +1,268 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PrestoWorld\Modules\OwlRoyalty\Storage\OwlRoyalty;
+
+use PrestoWorld\Modules\OwlRoyalty\Contracts\CustomerPointsRepositoryInterface;
+
+final class CustomerPointsRepository extends AbstractRepository implements CustomerPointsRepositoryInterface
+{
+    public function findById(string $businessId, string $royaltyExternalId, string $customerExternalId): ?array
+    {
+        $row = $this->db->select('*')
+            ->from($this->table('owlroyalty_customer_points'))
+            ->where('business_id', $businessId)
+            ->where('royalty_external_id', $royaltyExternalId)
+            ->where('customer_external_id', $customerExternalId)
+            ->run()
+            ->fetch();
+
+        return $row === false ? null : $this->decoded($row);
+    }
+
+    public function findByRoyalty(string $businessId, string $royaltyExternalId, int $offset, int $size, array $sort = []): array
+    {
+        [$column, $direction] = $this->ordering($sort);
+
+        $rows = $this->db->select('*')
+            ->from($this->table('owlroyalty_customer_points'))
+            ->where('business_id', $businessId)
+            ->where('royalty_external_id', $royaltyExternalId)
+            ->orderBy($column, $direction)
+            ->offset($offset)
+            ->limit($size)
+            ->run()
+            ->fetchAll();
+
+        $total = $this->db->select('COUNT(*)')
+            ->from($this->table('owlroyalty_customer_points'))
+            ->where('business_id', $businessId)
+            ->where('royalty_external_id', $royaltyExternalId)
+            ->run()
+            ->fetchSingle();
+
+        return ['items' => $this->rows($rows), 'total' => (int) $total];
+    }
+
+    public function search(string $businessId, string $royaltyExternalId, array $filters, int $offset, int $size, array $sort = []): array
+    {
+        [$column, $direction] = $this->ordering($sort);
+
+        $query = $this->db->select('*')
+            ->from($this->table('owlroyalty_customer_points'))
+            ->where('business_id', $businessId)
+            ->where('royalty_external_id', $royaltyExternalId);
+
+        if (!empty($filters['keyword'])) {
+            $keyword = '%' . $filters['keyword'] . '%';
+            $query->where(fn ($q) => $q
+                ->where('customer_name', 'LIKE', $keyword)
+                ->orWhere('customer_mobile', 'LIKE', $keyword)
+                ->orWhere('customer_email', 'LIKE', $keyword)
+                ->orWhere('customer_external_id', 'LIKE', $keyword)
+            );
+        }
+
+        if (!empty($filters['tier'])) {
+            $query->where('tier', $filters['tier']);
+        }
+
+        if (!empty($filters['min_points'])) {
+            $query->where('current_points', '>=', $filters['min_points']);
+        }
+
+        if (!empty($filters['max_points'])) {
+            $query->where('current_points', '<=', $filters['max_points']);
+        }
+
+        $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
+        $total = $this->db->select('COUNT(*)')
+            ->from($this->table('owlroyalty_customer_points'))
+            ->where('business_id', $businessId)
+            ->where('royalty_external_id', $royaltyExternalId)
+            ->run()
+            ->fetchSingle();
+
+        return ['items' => $this->rows($items), 'total' => (int) $total];
+    }
+
+    public function save(string $businessId, string $royaltyExternalId, array $data): array
+    {
+        $customerExternalId = (string) ($data['customer_external_id'] ?? $data['id'] ?? '');
+
+        if ($customerExternalId === '') {
+            throw new \InvalidArgumentException('customer_external_id is required');
+        }
+
+        $now = time();
+
+        $values = [
+            'business_id' => $businessId,
+            'royalty_external_id' => $royaltyExternalId,
+            'customer_external_id' => $customerExternalId,
+            'customer_name' => (string) ($data['customer_name'] ?? ''),
+            'customer_mobile' => (string) ($data['customer_mobile'] ?? ''),
+            'customer_email' => (string) ($data['customer_email'] ?? ''),
+            'current_points' => (int) ($data['current_points'] ?? 0),
+            'lifetime_earned' => (int) ($data['lifetime_earned'] ?? 0),
+            'lifetime_redeemed' => (int) ($data['lifetime_redeemed'] ?? 0),
+            'tier' => (string) ($data['tier'] ?? 'bronze'),
+            'payload' => $this->encode($data['payload'] ?? []),
+            'created_at' => (int) ($data['created_at'] ?? $now),
+            'updated_at' => (int) ($data['updated_at'] ?? $now),
+        ];
+
+        $existing = $this->db->select('id')
+            ->from($this->table('owlroyalty_customer_points'))
+            ->where('business_id', $businessId)
+            ->where('royalty_external_id', $royaltyExternalId)
+            ->where('customer_external_id', $customerExternalId)
+            ->run()
+            ->fetch();
+
+        if ($existing === false) {
+            $result = $this->db->insert($this->table('owlroyalty_customer_points'))->values($values)->run();
+            $values['id'] = (int) $result;
+        } else {
+            $id = $this->toInt($existing, 'id');
+            $this->db->update($this->table('owlroyalty_customer_points'), $values, ['id' => $id])->run();
+            $values['id'] = $id;
+        }
+
+        $values['payload'] = $this->decode($values['payload']);
+
+        return $values;
+    }
+
+    public function delete(string $businessId, string $royaltyExternalId, string $customerExternalId): bool
+    {
+        $result = $this->db->delete($this->table('owlroyalty_customer_points'))
+            ->where('business_id', $businessId)
+            ->where('royalty_external_id', $royaltyExternalId)
+            ->where('customer_external_id', $customerExternalId)
+            ->run();
+
+        return $result > 0;
+    }
+
+    public function addPoints(string $businessId, string $royaltyExternalId, string $customerExternalId, int $points, string $customerName = '', string $customerMobile = '', string $customerEmail = ''): array
+    {
+        $now = time();
+
+        $existing = $this->findById($businessId, $royaltyExternalId, $customerExternalId);
+
+        if ($existing === null) {
+            return $this->save($businessId, $royaltyExternalId, [
+                'customer_external_id' => $customerExternalId,
+                'customer_name' => $customerName,
+                'customer_mobile' => $customerMobile,
+                'customer_email' => $customerEmail,
+                'current_points' => $points,
+                'lifetime_earned' => $points,
+                'lifetime_redeemed' => 0,
+                'tier' => $this->calculateTier($points),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        $newBalance = $existing['current_points'] + $points;
+        $newLifetimeEarned = $existing['lifetime_earned'] + $points;
+
+        $values = [
+            'current_points' => $newBalance,
+            'lifetime_earned' => $newLifetimeEarned,
+            'tier' => $this->calculateTier($newLifetimeEarned),
+            'updated_at' => $now,
+        ];
+
+        $this->db->update($this->table('owlroyalty_customer_points'), $values, [
+            'business_id' => $businessId,
+            'royalty_external_id' => $royaltyExternalId,
+            'customer_external_id' => $customerExternalId,
+        ])->run();
+
+        return array_merge($existing, $values);
+    }
+
+    public function deductPoints(string $businessId, string $royaltyExternalId, string $customerExternalId, int $points): array
+    {
+        $existing = $this->findById($businessId, $royaltyExternalId, $customerExternalId);
+
+        if ($existing === null) {
+            throw new \RuntimeException('Customer not found');
+        }
+
+        if ($existing['current_points'] < $points) {
+            throw new \RuntimeException('Insufficient points');
+        }
+
+        $newBalance = $existing['current_points'] - $points;
+        $newLifetimeRedeemed = $existing['lifetime_redeemed'] + $points;
+        $now = time();
+
+        $values = [
+            'current_points' => $newBalance,
+            'lifetime_redeemed' => $newLifetimeRedeemed,
+            'updated_at' => $now,
+        ];
+
+        $this->db->update($this->table('owlroyalty_customer_points'), $values, [
+            'business_id' => $businessId,
+            'royalty_external_id' => $royaltyExternalId,
+            'customer_external_id' => $customerExternalId,
+        ])->run();
+
+        return array_merge($existing, $values);
+    }
+
+    public function getCustomerBalance(string $businessId, string $royaltyExternalId, string $customerExternalId): ?array
+    {
+        return $this->findById($businessId, $royaltyExternalId, $customerExternalId);
+    }
+
+    public function getLeaderboard(string $businessId, string $royaltyExternalId, int $limit): array
+    {
+        $rows = $this->db->select('*')
+            ->from($this->table('owlroyalty_customer_points'))
+            ->where('business_id', $businessId)
+            ->where('royalty_external_id', $royaltyExternalId)
+            ->orderBy('current_points', 'DESC')
+            ->limit($limit)
+            ->run()
+            ->fetchAll();
+
+        return $this->rows($rows);
+    }
+
+    private function calculateTier(int $lifetimeEarned): string
+    {
+        if ($lifetimeEarned >= 1000000) return 'diamond';
+        if ($lifetimeEarned >= 500000) return 'platinum';
+        if ($lifetimeEarned >= 100000) return 'gold';
+        if ($lifetimeEarned >= 10000) return 'silver';
+        return 'bronze';
+    }
+
+    private function ordering(array $sort): array
+    {
+        $column = 'current_points';
+        $direction = 'DESC';
+
+        foreach ($sort as $key => $value) {
+            $key = strtolower((string) preg_replace('/([a-z])([A-Z])/', '$1_$2', $key));
+
+            if (!in_array($key, ['current_points', 'lifetime_earned', 'lifetime_redeemed', 'created_at', 'updated_at', 'tier'], true)) {
+                continue;
+            }
+
+            $column = $key;
+            $direction = strtolower((string) $value) === 'asc' ? 'ASC' : 'DESC';
+
+            break;
+        }
+
+        return [$column, $direction];
+    }
+}
