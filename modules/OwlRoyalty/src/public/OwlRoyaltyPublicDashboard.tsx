@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { Gift, Package, TrendingUp, TrendingDown, Crown, ChevronRight, Clock, ShoppingBag, User, LogOut, ArrowRight } from 'lucide-react';
-import { formatNumber, formatRelativeTime, getTierLabel, getTierColor } from '../utils/formatters';
+import { useEffect, useState } from 'react';
+import { useParams, Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Package, TrendingUp, TrendingDown, ChevronRight, User, Target } from 'lucide-react';
+import { formatNumber, formatRelativeTime, getTierLabel, getTierColor, getNextTierPoints } from '../utils/formatters';
 
 interface Props {
   apiBase: string;
@@ -39,7 +39,7 @@ export function OwlRoyaltyPublicDashboard({ apiBase }: Props) {
   const { royalty, customer, available_gifts, recent_transactions } = data;
   const currencySymbol = royalty.currency_symbol || '🪙';
   const currencyLabel = royalty.currency_label || 'xu';
-  const tierColor = getTierColor(customer.tier);
+  const tierInfo = getTierColor(customer.tier);
 
   return (
     <div className="space-y-8">
@@ -60,7 +60,7 @@ export function OwlRoyaltyPublicDashboard({ apiBase }: Props) {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
           <div className="flex items-center gap-4 mb-6">
-            <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-3xl ${tierColor.bg}`}>{getTierIcon(customer.tier)}</div>
+            <div className={`w-16 h-16 rounded-2xl flex items-center justify-center text-3xl ${tierInfo.bg}`}>{getTierIcon(customer.tier)}</div>
             <div>
               <h2 className="text-xl font-bold text-gray-900">Cấp độ {getTierLabel(customer.tier)}</h2>
               <p className="text-gray-500">Điểm hiện tại: <span className="font-bold text-purple-600">{formatNumber(customer.current_points)}</span> {currencySymbol} {currencyLabel}</p>
@@ -81,9 +81,9 @@ export function OwlRoyaltyPublicDashboard({ apiBase }: Props) {
             <InfoRow label="Email" value={customer.customer_email || 'Chưa cập nhật'} />
             <InfoRow label="ID khách hàng" value={customer.customer_external_id} />
           </div>
-          <Link to={`/owlroyalty/${slug}/gifts`} className="mt-4 w-full btn-primary">
+          <RouterLink to={`/owlroyalty/${slug}/gifts`} className="mt-4 w-full btn-primary">
             <Package className="w-4 h-4 mr-2" /> Xem quà tặng & đổi điểm
-          </Link>
+          </RouterLink>
         </div>
       </div>
 
@@ -91,9 +91,9 @@ export function OwlRoyaltyPublicDashboard({ apiBase }: Props) {
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
         <div className="flex items-center justify-between mb-6">
           <h2 className="text-xl font-bold text-gray-900">Quà tặng có thể đổi</h2>
-          <Link to={`/owlroyalty/${slug}/gifts`} className="text-purple-600 hover:text-purple-700 text-sm font-medium flex items-center gap-1">
+          <RouterLink to={`/owlroyalty/${slug}/gifts`} className="text-purple-600 hover:text-purple-700 text-sm font-medium flex items-center gap-1">
             Xem tất cả <ChevronRight className="w-4 h-4" />
-          </Link>
+          </RouterLink>
         </div>
         {available_gifts.length === 0 ? (
           <div className="text-center py-8">
@@ -113,7 +113,7 @@ export function OwlRoyaltyPublicDashboard({ apiBase }: Props) {
       <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-xl font-bold text-gray-900">Giao dịch gần đây</h2>
-          <Link to={`/owlroyalty/${slug}/history`} className="text-purple-600 hover:text-purple-700 text-sm font-medium">Xem tất cả</Link>
+          <RouterLink to={`/owlroyalty/${slug}/history`} className="text-purple-600 hover:text-purple-700 text-sm font-medium">Xem tất cả</RouterLink>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -135,7 +135,7 @@ export function OwlRoyaltyPublicDashboard({ apiBase }: Props) {
   );
 }
 
-function StatCard({ label, value, icon: Icon, color }: any) {
+function StatCard({ label, value, icon: Icon, color }: { label: string; value: string; icon: React.ComponentType<{ className?: string }>; color: 'green' | 'amber' | 'purple' }) {
   const colors = {
     green: 'bg-green-50 text-green-600',
     amber: 'bg-amber-50 text-amber-600',
@@ -166,7 +166,7 @@ function PublicGiftCard({ gift, currencySymbol, currencyLabel, customerPoints, s
   const shortfall = Math.max(0, gift.points_cost - customerPoints);
 
   return (
-    <Link to={`/owlroyalty/${slug}/gifts`} className="card h-full flex flex-col">
+    <RouterLink to={`/owlroyalty/${slug}/gifts`} className="card h-full flex flex-col">
       {gift.image && <div className="h-32 overflow-hidden rounded-xl"><img src={gift.image} alt={gift.title} className="w-full h-full object-cover" /></div>}
       <div className="p-3 flex-1 flex flex-col">
         <h3 className="font-medium text-gray-900 line-clamp-1 mb-1 text-sm">{gift.title}</h3>
@@ -180,27 +180,11 @@ function PublicGiftCard({ gift, currencySymbol, currencyLabel, customerPoints, s
           <span className="text-xs text-green-600 font-medium">Đủ điểm để đổi</span>
         )}
       </div>
-    </Link>
+    </RouterLink>
   );
 }
 
 function getTierIcon(tier: string): string {
   const icons: Record<string, string> = { bronze: '🥉', silver: '🥈', gold: '🥇', platinum: '💎', diamond: '💠' };
   return icons[tier] || '🥉';
-}
-
-function getTierColor(tier: string) {
-  const colors: Record<string, { bg: string; text: string }> = {
-    bronze: { bg: 'bg-amber-100', text: 'text-amber-700' },
-    silver: { bg: 'bg-gray-100', text: 'text-gray-700' },
-    gold: { bg: 'bg-yellow-100', text: 'text-yellow-700' },
-    platinum: { bg: 'bg-slate-100', text: 'text-slate-700' },
-    diamond: { bg: 'bg-blue-100', text: 'text-blue-700' },
-  };
-  return colors[tier] || colors.bronze;
-}
-
-function getNextTierPoints(tier: string): number {
-  const thresholds: Record<string, number> = { bronze: 10000, silver: 100000, gold: 500000, platinum: 1000000, diamond: 9999999 };
-  return thresholds[tier] || 10000;
 }

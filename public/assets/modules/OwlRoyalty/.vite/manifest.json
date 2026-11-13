@@ -1,0 +1,11 @@
+{
+  "src/index.tsx": {
+    "file": "js/main-DxR5zoav.js",
+    "name": "main",
+    "src": "src/index.tsx",
+    "isEntry": true,
+    "css": [
+      "css/main-DKbha5r3.css"
+    ]
+  }
+}

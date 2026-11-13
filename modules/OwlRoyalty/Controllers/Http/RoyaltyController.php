@@ -73,6 +73,10 @@ final class RoyaltyController
             return $this->handleContext($request, $pathParts);
         }
 
+        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'context', 'site'])) {
+            return $this->handleContextBySite($request, $pathParts);
+        }
+
         if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'points', 'calculate'])) {
             return $this->handleCalculatePoints($request, $pathParts);
         }
@@ -547,6 +551,32 @@ final class RoyaltyController
         if ($method === 'GET' && count($pathParts) === 4) {
             $slug = $pathParts[3];
             $context = $this->contextResolver->resolveBySlug($slug);
+
+            if ($context === null) {
+                return new JsonResponse(['error' => 'Not found'], 404);
+            }
+
+            // Check view permission
+            $royaltyExternalId = (string) ($context['royalty']['external_id'] ?? '');
+            if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
+                return new JsonResponse(['error' => 'Forbidden'], 403);
+            }
+
+            return new JsonResponse($context);
+        }
+
+        return new JsonResponse(['error' => 'Method not allowed'], 405);
+    }
+
+    private function handleContextBySite(Request $request, array $pathParts): Response
+    {
+        $method = $request->getMethod();
+        $userId = (string) ($request->attributes->get('user_id') ?? '');
+
+        // GET /api/owlroyalty/context/site/{siteId}
+        if ($method === 'GET' && count($pathParts) === 5) {
+            $siteId = $pathParts[4];
+            $context = $this->contextResolver->resolveBySubsiteId($siteId);
 
             if ($context === null) {
                 return new JsonResponse(['error' => 'Not found'], 404);

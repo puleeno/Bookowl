@@ -68,6 +68,10 @@ final class RoyaltyDashboardController
             return $this->handleAvailableProducts($request, $pathParts);
         }
 
+        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'dashboard', 'site'])) {
+            return $this->handleSiteDashboard($request, $pathParts);
+        }
+
         return new JsonResponse(['error' => 'Not found'], 404);
     }
 
@@ -406,6 +410,85 @@ final class RoyaltyDashboardController
         }
 
         return $trend;
+    }
+
+    private function handleSiteDashboard(Request $request, array $pathParts): Response
+    {
+        $method = $request->getMethod();
+        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
+
+        // GET /api/owlroyalty/dashboard/site/{siteId}
+        if ($method === 'GET' && count($pathParts) === 5) {
+            $siteId = $pathParts[4];
+
+            // Check if user has access to this subsite via BookPress
+            $subsite = $this->subsiteRepository->findBySiteId($businessId, $siteId);
+            if ($subsite === null) {
+                return new JsonResponse(['error' => 'Subsite not found'], 404);
+            }
+
+            $storeId = (string) ($subsite['store_id'] ?? '');
+            $store = $this->storeRepository->findByExternalId($businessId, $storeId);
+            if ($store === null) {
+                return new JsonResponse(['error' => 'Store not found'], 404);
+            }
+
+            // Check if user owns the store or has root/admin access
+            $isOwner = (string) ($store['owner_id'] ?? '') === $userId;
+            $payload = $request->attributes->get('payload') ?? [];
+            $isRoot = \PrestoWorld\Modules\BookPress\Support\BookPressAccess::isRootUser($payload);
+
+            if (!$isOwner && !$isRoot) {
+                // Also check if user has owlroyalty view permission for the linked royalty
+                $linkedSite = $this->linkedSiteRepository->findBySubsite($businessId, $siteId);
+                if ($linkedSite === null) {
+                    return new JsonResponse(['error' => 'Forbidden'], 403);
+                }
+
+                $royaltyExternalId = (string) ($linkedSite['royalty_external_id'] ?? '');
+                if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
+                    return new JsonResponse(['error' => 'Forbidden'], 403);
+                }
+            }
+
+            // Get linked site and royalty
+            $linkedSite = $this->linkedSiteRepository->findBySubsite($businessId, $siteId);
+            if ($linkedSite === null || ($linkedSite['status'] ?? 'pending') !== 'active') {
+                return new JsonResponse(['error' => 'No active royalty linked to this subsite'], 404);
+            }
+
+            $royaltyExternalId = (string) ($linkedSite['royalty_external_id'] ?? '');
+            $royalty = $this->royaltyRepository->findById($businessId, $royaltyExternalId);
+            if ($royalty === null) {
+                return new JsonResponse(['error' => 'Royalty not found'], 404);
+            }
+
+            // Get gifts
+            $gifts = $this->giftRepository->findByRoyalty($businessId, $royaltyExternalId, true);
+
+            // Get customers
+            $customers = $this->customerPointsRepository->search($businessId, $royaltyExternalId, [], 0, 100);
+
+            // Get pending redemptions count
+            $pendingRedemptions = $this->redemptionRepository->getPendingCount($businessId, $royaltyExternalId);
+
+            // Get points stats
+            $pointsStats = $this->transactionRepository->getSummary($businessId, $royaltyExternalId);
+
+            return new JsonResponse([
+                'royalty' => $royalty,
+                'subsite' => $subsite,
+                'store' => $store,
+                'gifts_count' => count($gifts),
+                'customers_count' => $customers['total'] ?? 0,
+                'pending_redemptions' => $pendingRedemptions,
+                'points_issued' => $pointsStats['total_earned'] ?? 0,
+                'points_redeemed' => $pointsStats['total_redeemed'] ?? 0,
+            ]);
+        }
+
+        return new JsonResponse(['error' => 'Method not allowed'], 405);
     }
 
     private function matchPath(array $pathParts, array $expected): bool

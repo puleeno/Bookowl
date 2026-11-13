@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { Gift, Package, ChevronRight, Clock, ShoppingBag, Tag, ArrowRight } from 'lucide-react';
-import { formatNumber, formatRelativeTime } from '../utils/formatters';
+import { useEffect, useState } from 'react';
+import { useParams, Link as RouterLink } from 'react-router-dom';
+import { Gift, Package, Clock, Tag } from 'lucide-react';
+import { formatNumber } from '../utils/formatters';
 
 interface Props {
   apiBase: string;
@@ -88,7 +88,6 @@ export function OwlRoyaltyPublicGifts({ apiBase }: Props) {
 function PublicGiftCardDetail({ gift, currencySymbol, currencyLabel, customerPoints, slug }: any) {
   const canRedeem = customerPoints >= gift.points_cost && gift.is_active;
   const shortfall = Math.max(0, gift.points_cost - customerPoints);
-  const typeIcons: Record<string, any> = { physical: Package, digital: Tag, voucher: Tag, experience: Clock };
 
   return (
     <div className="card group hover:shadow-lg transition-shadow h-full flex flex-col">
@@ -120,7 +119,7 @@ function PublicGiftCardDetail({ gift, currencySymbol, currencyLabel, customerPoi
         </div>
         {gift.max_per_customer > 1 && <p className="text-xs text-gray-500 mb-2">Giới hạn {gift.max_per_customer} lần/khách</p>}
         {customerPoints === 0 ? (
-          <Link to={`/owlroyalty/${slug}/dashboard`} className="btn-secondary w-full text-sm">Đăng nhập để đổi</Link>
+          <RouterLink to={`/owlroyalty/${slug}/dashboard`} className="btn-secondary w-full text-sm">Đăng nhập để đổi</RouterLink>
         ) : !gift.is_active ? (
           <button className="btn-secondary w-full text-sm" disabled>Tạm không khả dụng</button>
         ) : !canRedeem ? (
@@ -134,12 +133,5 @@ function PublicGiftCardDetail({ gift, currencySymbol, currencyLabel, customerPoi
 }
 
 function handleRedeem(giftId: string) {
-  // This would open a redemption modal
   console.log('Redeem gift:', giftId);
-}
-
-function formatNumber(num: number): string {
-  if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-  if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
-  return num.toLocaleString('vi-VN');
 }

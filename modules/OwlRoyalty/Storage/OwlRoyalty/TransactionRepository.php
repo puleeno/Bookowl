@@ -59,15 +59,14 @@ final class TransactionRepository extends AbstractRepository implements Transact
             ->run()
             ->fetchAll();
 
-        $total = $this->db->select('COUNT(*)')
+        $total = $this->db->select('*')
             ->from($this->table('owlroyalty_transactions'))
             ->where('business_id', $businessId)
             ->where('royalty_external_id', $royaltyExternalId)
             ->where('customer_external_id', $customerExternalId)
-            ->run()
-            ->fetchSingle();
+            ->count();
 
-        return ['items' => $this->rows($rows), 'total' => (int) $total];
+        return ['items' => $this->rows($rows), 'total' => $total];
     }
 
     public function findByReference(string $businessId, string $royaltyExternalId, string $referenceType, string $referenceId): ?array
@@ -118,14 +117,38 @@ final class TransactionRepository extends AbstractRepository implements Transact
         }
 
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
-        $total = $this->db->select('COUNT(*)')
+        $totalQuery = $this->db->select('*')
             ->from($this->table('owlroyalty_transactions'))
             ->where('business_id', $businessId)
-            ->where('royalty_external_id', $royaltyExternalId)
-            ->run()
-            ->fetchSingle();
+            ->where('royalty_external_id', $royaltyExternalId);
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        if (!empty($filters['customer_external_id'])) {
+            $totalQuery->where('customer_external_id', $filters['customer_external_id']);
+        }
+
+        if (!empty($filters['type'])) {
+            $totalQuery->where('type', $filters['type']);
+        }
+
+        if (!empty($filters['reference_type'])) {
+            $totalQuery->where('reference_type', $filters['reference_type']);
+        }
+
+        if (!empty($filters['reference_id'])) {
+            $totalQuery->where('reference_id', $filters['reference_id']);
+        }
+
+        if (!empty($filters['from_date'])) {
+            $totalQuery->where('created_at', '>=', $filters['from_date']);
+        }
+
+        if (!empty($filters['to_date'])) {
+            $totalQuery->where('created_at', '<=', $filters['to_date']);
+        }
+
+        $total = $totalQuery->count();
+
+        return ['items' => $this->rows($items), 'total' => $total];
     }
 
     public function save(string $businessId, string $royaltyExternalId, array $data): array
@@ -156,17 +179,12 @@ final class TransactionRepository extends AbstractRepository implements Transact
 
     public function getSummary(string $businessId, string $royaltyExternalId, int $from, int $to): array
     {
-        $result = $this->db->select(
-            'type',
-            'SUM(points) as total_points',
-            'COUNT(*) as count'
-        )
+        $rows = $this->db->select('type', 'points')
             ->from($this->table('owlroyalty_transactions'))
             ->where('business_id', $businessId)
             ->where('royalty_external_id', $royaltyExternalId)
             ->where('created_at', '>=', $from)
             ->where('created_at', '<=', $to)
-            ->groupBy('type')
             ->run()
             ->fetchAll();
 
@@ -178,12 +196,11 @@ final class TransactionRepository extends AbstractRepository implements Transact
             'total_transactions' => 0,
         ];
 
-        foreach ($result as $row) {
+        foreach ($rows as $row) {
             $type = $row['type'];
-            $points = (int) $row['total_points'];
-            $count = (int) $row['count'];
+            $points = (int) $row['points'];
 
-            $summary['total_transactions'] += $count;
+            $summary['total_transactions']++;
 
             switch ($type) {
                 case 'earn':
@@ -191,10 +208,10 @@ final class TransactionRepository extends AbstractRepository implements Transact
                     $summary['earned'] += $points;
                     break;
                 case 'redeem':
-                    $summary['redeemed'] += $points;
+                    $summary['redeemed'] += abs($points);
                     break;
                 case 'expire':
-                    $summary['expired'] += $points;
+                    $summary['expired'] += abs($points);
                     break;
                 case 'adjust':
                     $summary['adjusted'] += $points;

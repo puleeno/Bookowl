@@ -6,22 +6,24 @@ namespace PrestoWorld\Modules\OwlRoyalty\Service;
 
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\LinkedSiteRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\RoyaltyRepositoryInterface;
 use Witals\Framework\Application;
 
 /**
- * Resolve an OwlRoyalty instance + its owning BookPress subsite and store
- * and expose the owner id used for authorization.
- */
-final class RoyaltyContextResolver
-{
-    public function __construct(
-        private Application $app,
-        private RouteResolverInterface $routeResolver,
-        private RoyaltyRepositoryInterface $royaltyRepository,
-        private DatabaseInterface $db,
-    ) {
-    }
+     * Resolve an OwlRoyalty instance + its owning BookPress subsite and store
+     * and expose the owner id used for authorization.
+     */
+    class RoyaltyContextResolver
+    {
+        public function __construct(
+            private Application $app,
+            private RouteResolverInterface $routeResolver,
+            private RoyaltyRepositoryInterface $royaltyRepository,
+            private LinkedSiteRepositoryInterface $linkedSiteRepository,
+            private DatabaseInterface $db,
+        ) {
+        }
 
     /**
      * @return array{royalty: array<string, mixed>, subsite: array<string, mixed>, store: array<string, mixed>, business_id: string, subsite_id: string, store_id: string, owner_id: string}|null
@@ -83,6 +85,42 @@ final class RoyaltyContextResolver
     public function ownerId(array $store): string
     {
         return (string) ($store['owner_id'] ?? '');
+    }
+
+    /**
+     * Resolve royalty context by BookPress subsite ID.
+     * This finds the linked site and then resolves the royalty context.
+     *
+     * @return array{royalty: array<string, mixed>, subsite: array<string, mixed>, store: array<string, mixed>, business_id: string, subsite_id: string, store_id: string, owner_id: string}|null
+     */
+    public function resolveBySubsiteId(string $subsiteId): ?array
+    {
+        $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
+
+        // Find the linked site for this subsite
+        $linkedSite = $this->linkedSiteRepository->findBySubsite($businessId, $subsiteId);
+        if ($linkedSite === null) {
+            return null;
+        }
+
+        // Only return active linked sites
+        if (($linkedSite['status'] ?? 'pending') !== 'active') {
+            return null;
+        }
+
+        $royaltyExternalId = (string) ($linkedSite['royalty_external_id'] ?? '');
+        if ($royaltyExternalId === '') {
+            return null;
+        }
+
+        // Get the royalty details
+        $royalty = $this->royaltyRepository->findById($businessId, $royaltyExternalId);
+        if ($royalty === null) {
+            return null;
+        }
+
+        // Now resolve the full context using the slug
+        return $this->resolveBySlug((string) ($royalty['slug'] ?? ''));
     }
 
     /**

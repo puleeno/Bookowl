@@ -10,7 +10,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../public/assets/modules/OwlRoyalty',
+    outDir: path.resolve(__dirname, '../../public/assets/modules/OwlRoyalty'),
     emptyOutDir: true,
     manifest: true,
     rollupOptions: {

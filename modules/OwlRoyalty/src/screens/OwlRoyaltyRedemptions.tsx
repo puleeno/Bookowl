@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  ShoppingBag, Search, Filter, Eye, Loader2, AlertCircle, CheckCircle, XCircle,
-  Truck, RotateCcw, Check, Send, Clock, User, MapPin, Phone, Mail
+  ShoppingBag, Search, Eye, Loader2, AlertCircle, CheckCircle, XCircle,
+  Truck, Clock, ChevronDown, Check
 } from 'lucide-react';
-import { formatNumber, formatDate, formatRelativeTime } from '../utils/formatters';
+import { formatNumber, formatDate } from '../utils/formatters';
 import { apiRequest } from '../utils/api';
 import { Modal } from '../components/Modal';
-import { ToastContainer, useToast } from '../components/Toast';
+import { useToast } from '../components/Toast';
 
 interface Redemption {
   id: number;
@@ -85,7 +85,6 @@ export function OwlRoyaltyRedemptions({ apiBase }: Props) {
 
   return (
     <div className="p-6 space-y-6">
-      <ToastContainer />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div><h1 className="text-2xl font-bold text-gray-900">Quản Lý Đổi Quà</h1><p className="text-gray-500 mt-1">Xử lý các yêu cầu đổi quà từ khách hàng</p></div>
         {data && <span className="px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm font-medium">{data.pending_count || 0} đơn chờ xử lý</span>}

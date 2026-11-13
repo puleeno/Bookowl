@@ -59,15 +59,14 @@ final class RedemptionRepository extends AbstractRepository implements Redemptio
             ->run()
             ->fetchAll();
 
-        $total = $this->db->select('COUNT(*)')
+        $total = $this->db->select('*')
             ->from($this->table('owlroyalty_redemptions'))
             ->where('business_id', $businessId)
             ->where('royalty_external_id', $royaltyExternalId)
             ->where('customer_external_id', $customerExternalId)
-            ->run()
-            ->fetchSingle();
+            ->count();
 
-        return ['items' => $this->rows($rows), 'total' => (int) $total];
+        return ['items' => $this->rows($rows), 'total' => $total];
     }
 
     public function findByGift(string $businessId, string $royaltyExternalId, string $giftExternalId, int $offset, int $size, array $sort = []): array
@@ -85,15 +84,14 @@ final class RedemptionRepository extends AbstractRepository implements Redemptio
             ->run()
             ->fetchAll();
 
-        $total = $this->db->select('COUNT(*)')
+        $total = $this->db->select('*')
             ->from($this->table('owlroyalty_redemptions'))
             ->where('business_id', $businessId)
             ->where('royalty_external_id', $royaltyExternalId)
             ->where('gift_external_id', $giftExternalId)
-            ->run()
-            ->fetchSingle();
+            ->count();
 
-        return ['items' => $this->rows($rows), 'total' => (int) $total];
+        return ['items' => $this->rows($rows), 'total' => $total];
     }
 
     public function search(string $businessId, string $royaltyExternalId, array $filters, int $offset, int $size, array $sort = []): array
@@ -126,14 +124,34 @@ final class RedemptionRepository extends AbstractRepository implements Redemptio
         }
 
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
-        $total = $this->db->select('COUNT(*)')
+        $totalQuery = $this->db->select('*')
             ->from($this->table('owlroyalty_redemptions'))
             ->where('business_id', $businessId)
-            ->where('royalty_external_id', $royaltyExternalId)
-            ->run()
-            ->fetchSingle();
+            ->where('royalty_external_id', $royaltyExternalId);
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        if (!empty($filters['customer_external_id'])) {
+            $totalQuery->where('customer_external_id', $filters['customer_external_id']);
+        }
+
+        if (!empty($filters['gift_external_id'])) {
+            $totalQuery->where('gift_external_id', $filters['gift_external_id']);
+        }
+
+        if (!empty($filters['status'])) {
+            $totalQuery->where('status', $filters['status']);
+        }
+
+        if (!empty($filters['from_date'])) {
+            $totalQuery->where('created_at', '>=', $filters['from_date']);
+        }
+
+        if (!empty($filters['to_date'])) {
+            $totalQuery->where('created_at', '<=', $filters['to_date']);
+        }
+
+        $total = $totalQuery->count();
+
+        return ['items' => $this->rows($items), 'total' => $total];
     }
 
     public function save(string $businessId, string $royaltyExternalId, array $data): array
@@ -181,7 +199,7 @@ final class RedemptionRepository extends AbstractRepository implements Redemptio
         }
 
         if (!empty($meta)) {
-            $existing = $this->findById($businessId, '', $id);
+            $existing = $this->findById($businessId, $id);
             if ($existing) {
                 $mergedMeta = array_merge($existing['meta'] ?? [], $meta);
                 $values['meta'] = $this->encode($mergedMeta);
@@ -212,15 +230,14 @@ final class RedemptionRepository extends AbstractRepository implements Redemptio
 
     public function getPendingCount(string $businessId, string $royaltyExternalId): int
     {
-        $count = $this->db->select('COUNT(*)')
+        $count = $this->db->select('*')
             ->from($this->table('owlroyalty_redemptions'))
             ->where('business_id', $businessId)
             ->where('royalty_external_id', $royaltyExternalId)
             ->where('status', 'pending')
-            ->run()
-            ->fetchSingle();
+            ->count();
 
-        return (int) $count;
+        return $count;
     }
 
     private function ordering(array $sort): array

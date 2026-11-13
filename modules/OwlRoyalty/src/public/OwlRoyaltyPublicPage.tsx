@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { Gift, Package, Users, Target, ArrowRight, ChevronRight, Clock, TrendingUp } from 'lucide-react';
-import { formatNumber, formatRelativeTime } from '../utils/formatters';
+import { useEffect, useState } from 'react';
+import { useParams, Link as RouterLink } from 'react-router-dom';
+import { Gift, Package, TrendingUp, ShoppingBag, ChevronRight } from 'lucide-react';
+import { formatNumber, getTierLabel } from '../utils/formatters';
 
 interface Props {
   apiBase: string;
@@ -52,7 +52,7 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
     <div className="space-y-8">
       {/* Hero Section */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-purple-600 via-purple-700 to-purple-900 text-white p-8 sm:p-12">
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width=%2260%22 height=%2260%22 viewBox=%220 0 60 60%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cg fill=%22none%22 fill-rule=%22evenodd%22%3E%3Cg fill=%22%23ffffff%22 fill-opacity=%220.05%22%3E%3Cpath d=%22M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')] opacity-50" />
+        <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width=%2260%22 height=%2260%22 viewBox=%220 0 60 60%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cg fill=%22none%22 fill-rule=%22evenodd%22%3E%3Cg fill=%22%23ffffff%22 fill-opacity=%220.05%22%3E%3Cpath d=%22M36 34v-4h-2v4h-4v2h4v4h2v-4h4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z%22/%3E%3C/g%3E%3C/g%3E%3C/svg%3E')] opacity-50" />
         <div className="relative max-w-3xl">
           <div className="flex items-center gap-3 mb-4">
             <span className="px-3 py-1 bg-white/20 rounded-full text-sm font-medium">
@@ -62,15 +62,15 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
           <h1 className="text-3xl sm:text-4xl font-bold mb-4">{royalty.title}</h1>
           <p className="text-lg text-white/90 mb-6 max-w-2xl">{royalty.description || 'Tích điểm mỗi khi mua sắm, đổi lấy những quà tặng hấp dẫn từ hệ thống BookPress liên kết.'}</p>
           <div className="flex flex-wrap gap-4">
-            <Link to={`/owlroyalty/${slug}/gifts`} className="btn-primary bg-white text-purple-600 hover:bg-white/90 px-6 py-3 text-lg">
+            <RouterLink to={`/owlroyalty/${slug}/gifts`} className="btn-primary bg-white text-purple-600 hover:bg-white/90 px-6 py-3 text-lg">
               <Package className="w-5 h-5 mr-2" />
               Xem quà tặng & đổi ngay
-            </Link>
+            </RouterLink>
             {customer ? (
-              <Link to={`/owlroyalty/${slug}/dashboard`} className="btn-secondary bg-transparent border-white text-white hover:bg-white/10 px-6 py-3 text-lg">
+              <RouterLink to={`/owlroyalty/${slug}/dashboard`} className="btn-secondary bg-transparent border-white text-white hover:bg-white/10 px-6 py-3 text-lg">
                 <TrendingUp className="w-5 h-5 mr-2" />
                 Xem điểm của tôi
-              </Link>
+              </RouterLink>
             ) : (
               <button className="btn-secondary bg-transparent border-white text-white hover:bg-white/10 px-6 py-3 text-lg">
                 <TrendingUp className="w-5 h-5 mr-2" />
@@ -89,9 +89,9 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
         <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-bold text-gray-900">Điểm của bạn</h2>
-            <Link to={`/owlroyalty/${slug}/dashboard`} className="text-purple-600 hover:text-purple-700 text-sm font-medium flex items-center gap-1">
+            <RouterLink to={`/owlroyalty/${slug}/dashboard`} className="text-purple-600 hover:text-purple-700 text-sm font-medium flex items-center gap-1">
               Xem chi tiết <ChevronRight className="w-4 h-4" />
-            </Link>
+            </RouterLink>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="p-4 bg-purple-50 rounded-xl">
@@ -129,9 +129,9 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
         <div>
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-bold text-gray-900">Quà tặng nổi bật</h2>
-            <Link to={`/owlroyalty/${slug}/gifts`} className="text-purple-600 hover:text-purple-700 text-sm font-medium flex items-center gap-1">
+            <RouterLink to={`/owlroyalty/${slug}/gifts`} className="text-purple-600 hover:text-purple-700 text-sm font-medium flex items-center gap-1">
               Xem tất cả <ChevronRight className="w-4 h-4" />
-            </Link>
+            </RouterLink>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {featuredGifts.map((gift: any) => (
@@ -154,7 +154,7 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
 
       {/* Footer CTA */}
       <div className="text-center py-8">
-        <p className="text-gray-500 mb-4">Đã có tài khoản? <Link to={`/owlroyalty/${slug}/dashboard`} className="text-purple-600 hover:underline font-medium">Đăng nhập để xem điểm</Link></p>
+        <p className="text-gray-500 mb-4">Đã có tài khoản? <RouterLink to={`/owlroyalty/${slug}/dashboard`} className="text-purple-600 hover:underline font-medium">Đăng nhập để xem điểm</RouterLink></p>
         <p className="text-gray-500">Chưa tham gia? Mua hàng tại bất kỳ BookPress nào trong hệ thống để bắt đầu tích điểm ngay hôm nay!</p>
       </div>
     </div>
@@ -181,7 +181,7 @@ function GiftCard({ gift, currencySymbol, currencyLabel, customerPoints, slug }:
   const shortfall = Math.max(0, gift.points_cost - customerPoints);
 
   return (
-    <Link to={`/owlroyalty/${slug}/gifts`} className="card group hover:shadow-md transition-shadow h-full flex flex-col">
+    <RouterLink to={`/owlroyalty/${slug}/gifts`} className="card group hover:shadow-md transition-shadow h-full flex flex-col">
       {gift.image && (
         <div className="relative h-40 overflow-hidden rounded-t-xl">
           <img src={gift.image} alt={gift.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -209,23 +209,6 @@ function GiftCard({ gift, currencySymbol, currencyLabel, customerPoints, slug }:
           <button className="mt-3 w-full btn-primary text-sm">Đổi ngay</button>
         )}
       </div>
-    </Link>
+    </RouterLink>
   );
-}
-
-function formatNumber(num: number): string {
-  if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-  if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
-  return num.toLocaleString('vi-VN');
-}
-
-function getTierLabel(tier: string): string {
-  const labels: Record<string, string> = {
-    bronze: '🥉 Đồng',
-    silver: '🥈 Bạc',
-    gold: '🥇 Vàng',
-    platinum: '💎 Bạch Kim',
-    diamond: '💠 Kim Cương',
-  };
-  return labels[tier] || '🥉 Đồng';
 }

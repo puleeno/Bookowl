@@ -116,17 +116,22 @@ final class SiteDashboardController
                 ? $screenId
                 : $defaultScreenId;
         $dashboardUrl = '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')) . '/dashboard';
+        $self = $this;
         $menuItems = array_map(
-            static fn(array $screen): array => [
+            fn(array $screen): array => [
                 'id' => $screen['id'],
                 'label' => $screen['title'],
                 'url' => $dashboardUrl . ($screen['id'] === $defaultScreenId ? '' : '/' . rawurlencode($screen['id'])),
                 'priority' => $screen['position'],
                 'icon' => $screen['icon'],
                 'screenId' => $screen['id'],
+                'group' => $self->getScreenGroup($screen['id']),
             ],
             $screens,
         );
+
+        // Build menu sections by group
+        $menuSections = $this->buildMenuSections($menuItems);
 
         $siteState = [
             'siteId' => (string) ($subsite['subsite_id'] ?? ''),
@@ -154,13 +159,7 @@ final class SiteDashboardController
                 'avatar' => null,
             ],
             'screens' => $screens,
-            'menuSections' => $menuItems === [] ? [] : [[
-                'id' => 'bookpress-sites',
-                'title' => 'Quản lý sub-site',
-                'priority' => 62,
-                'icon' => 'Globe',
-                'items' => $menuItems,
-            ]],
+            'menuSections' => $menuSections,
             'widgets' => [],
             'screenOptions' => [],
             'adminBar' => ['items' => []],
@@ -302,6 +301,94 @@ final class SiteDashboardController
             }
         }
 
-        return [[], []];
+return [[], []];
+    }
+
+    /**
+     * Map screen ID to menu group.
+     */
+    private function getScreenGroup(string $screenId): string
+    {
+        return match ($screenId) {
+            'bookpress-site-dashboard', 'bookpress-catalog', 'bookpress-rental' => 'sales',
+            'bookpress-posts', 'bookpress-pages', 'bookpress-owlroyalty' => 'content',
+            'bookpress-nhanh' => 'tools',
+            'bookpress-layout' => 'interface',
+            'bookpress-audit' => 'analytics',
+            'bookpress-settings' => 'settings',
+            default => 'sales',
+        };
+    }
+
+    /**
+     * Build menu sections organized by group.
+     *
+     * @param list<array<string, mixed>> $menuItems
+     * @return list<array<string, mixed>>
+     */
+    private function buildMenuSections(array $menuItems): array
+    {
+        $groups = [
+            'sales' => [
+                'id' => 'bookpress-sales',
+                'title' => 'Bán hàng',
+                'priority' => 10,
+                'icon' => 'ShoppingCart',
+                'items' => [],
+            ],
+            'content' => [
+                'id' => 'bookpress-content',
+                'title' => 'Quản lý nội dung',
+                'priority' => 20,
+                'icon' => 'FileText',
+                'items' => [],
+            ],
+            'tools' => [
+                'id' => 'bookpress-tools',
+                'title' => 'Công cụ',
+                'priority' => 30,
+                'icon' => 'Tool',
+                'items' => [],
+            ],
+            'interface' => [
+                'id' => 'bookpress-interface',
+                'title' => 'Giao diện',
+                'priority' => 40,
+                'icon' => 'Layout',
+                'items' => [],
+            ],
+            'analytics' => [
+                'id' => 'bookpress-analytics',
+                'title' => 'Phân tích & Tối ưu',
+                'priority' => 50,
+                'icon' => 'BarChart2',
+                'items' => [],
+            ],
+            'settings' => [
+                'id' => 'bookpress-settings-group',
+                'title' => 'Cài đặt',
+                'priority' => 60,
+                'icon' => 'Settings',
+                'items' => [],
+            ],
+        ];
+
+        foreach ($menuItems as $item) {
+            $groupKey = $item['group'] ?? 'sales';
+            if (isset($groups[$groupKey])) {
+                $groups[$groupKey]['items'][] = $item;
+            }
+        }
+
+        // Sort items within each group by priority
+        foreach ($groups as &$group) {
+            usort($group['items'], fn($a, $b) => ($a['priority'] ?? 0) <=> ($b['priority'] ?? 0));
+        }
+
+        // Filter out empty groups and sort groups by priority
+        $result = array_values(array_filter($groups, fn($g) => !empty($g['items'])));
+        usort($result, fn($a, $b) => ($a['priority'] ?? 0) <=> ($b['priority'] ?? 0));
+
+        return $result;
     }
 }

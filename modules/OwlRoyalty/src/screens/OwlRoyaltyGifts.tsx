@@ -1,15 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 import {
-  Package, Plus, Search, Filter, Edit, Trash2, Eye, CheckCircle, XCircle,
-  Loader2, Tag, Truck, RotateCcw, Save, X, Settings, AlertCircle, Check
+  Package, Plus, Search, Edit, Trash2, CheckCircle, XCircle,
+  Loader2, Tag, RotateCcw, Check, Settings, AlertCircle
 } from 'lucide-react';
-import { formatNumber, formatDate, formatRelativeTime } from '../utils/formatters';
+import { formatNumber } from '../utils/formatters';
 import { apiRequest } from '../utils/api';
 import { Modal } from '../components/Modal';
-import { ToastContainer, useToast } from '../components/Toast';
-import { DataTable } from '../components/DataTable';
+import { useToast } from '../components/Toast';
 
 interface Gift {
   external_id: string;
@@ -36,7 +34,6 @@ interface Props {
 }
 
 export function OwlRoyaltyGifts({ apiBase }: Props) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [search, setSearch] = useState('');
@@ -151,7 +148,6 @@ export function OwlRoyaltyGifts({ apiBase }: Props) {
 
   return (
     <div className="owlroyalty-gifts p-6 space-y-6">
-      <ToastContainer />
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -267,9 +263,8 @@ export function OwlRoyaltyGifts({ apiBase }: Props) {
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-2">
-                        <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium ${
-                          gift.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
-                        }`}>
+                        <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium ${gift.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                          }`}>
                           {gift.is_active ? <CheckCircle className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
                           {gift.is_active ? 'Hoạt động' : 'Tạm dừng'}
                         </span>
@@ -321,6 +316,7 @@ export function OwlRoyaltyGifts({ apiBase }: Props) {
 
 function GiftForm({ gift, onSubmit, onCancel, loading, giftTypes }: any) {
   const [formData, setFormData] = useState({
+    external_id: '',
     title: '',
     description: '',
     image: '',
@@ -337,6 +333,7 @@ function GiftForm({ gift, onSubmit, onCancel, loading, giftTypes }: any) {
   useEffect(() => {
     if (gift) {
       setFormData({
+        external_id: gift.external_id || '',
         title: gift.title,
         description: gift.description || '',
         image: gift.image || '',
@@ -351,6 +348,7 @@ function GiftForm({ gift, onSubmit, onCancel, loading, giftTypes }: any) {
       });
     } else {
       setFormData({
+        external_id: '',
         title: '', description: '', image: '', points_cost: 0, stock: -1,
         max_per_customer: 1, type: 'physical', is_active: true, sort_order: 0,
         available_from: '', available_until: '',

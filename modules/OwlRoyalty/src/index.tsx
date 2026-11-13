@@ -1,6 +1,5 @@
-import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OwlRoyaltyDashboard } from './screens/OwlRoyaltyDashboard';
 import { OwlRoyaltyGifts } from './screens/OwlRoyaltyGifts';
@@ -9,13 +8,14 @@ import { OwlRoyaltyProductCredits } from './screens/OwlRoyaltyProductCredits';
 import { OwlRoyaltyRedemptions } from './screens/OwlRoyaltyRedemptions';
 import { OwlRoyaltyCustomers } from './screens/OwlRoyaltyCustomers';
 import { OwlRoyaltyTransactions } from './screens/OwlRoyaltyTransactions';
+import { OwlRoyaltyBookPressScreen } from './screens/OwlRoyaltyBookPressScreen';
 import { OwlRoyaltyPublicPage } from './public/OwlRoyaltyPublicPage';
 import { OwlRoyaltyPublicDashboard } from './public/OwlRoyaltyPublicDashboard';
 import { OwlRoyaltyPublicGifts } from './public/OwlRoyaltyPublicGifts';
 import { OwlRoyaltyPublicRedemptions } from './public/OwlRoyaltyPublicRedemptions';
 import { OwlRoyaltyPublicHistory } from './public/OwlRoyaltyPublicHistory';
-import { AdminLayout } from '../Dashboard/src/components/AdminLayout';
 import { PublicLayout } from './components/PublicLayout';
+import { ToastProvider } from './components/Toast';
 import './styles/global.css';
 
 const queryClient = new QueryClient({
@@ -30,34 +30,69 @@ const queryClient = new QueryClient({
 
 const apiBase = (window as any).__OWLROYALTY_API_BASE__ || '/owlroyalty/api';
 
+function AdminLayout() {
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center gap-4">
+              <div className="w-8 h-8 bg-purple-600 rounded-lg flex items-center justify-center">
+                <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <span className="text-xl font-bold text-gray-900">OwlRoyalty</span>
+            </div>
+            <nav className="hidden lg:flex items-center gap-4">
+              <a href="#/owlroyalty-dashboard" className="text-gray-600 hover:text-gray-900 text-sm font-medium">Dashboard</a>
+              <a href="#/owlroyalty-gifts" className="text-gray-600 hover:text-gray-900 text-sm font-medium">Quà tặng</a>
+              <a href="#/owlroyalty-linked-sites" className="text-gray-600 hover:text-gray-900 text-sm font-medium">BookPress</a>
+              <a href="#/owlroyalty-product-credits" className="text-gray-600 hover:text-gray-900 text-sm font-medium">Tích điểm SP</a>
+              <a href="#/owlroyalty-redemptions" className="text-gray-600 hover:text-gray-900 text-sm font-medium">Đổi quà</a>
+              <a href="#/owlroyalty-customers" className="text-gray-600 hover:text-gray-900 text-sm font-medium">Khách hàng</a>
+              <a href="#/owlroyalty-transactions" className="text-gray-600 hover:text-gray-900 text-sm font-medium">Giao dịch</a>
+            </nav>
+          </div>
+        </div>
+      </header>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          {/* Admin Dashboard Routes */}
-          <Route element={<AdminLayout />}>
-            <Route path="/owlroyalty-dashboard" element={<OwlRoyaltyDashboard apiBase={apiBase} />} />
-            <Route path="/owlroyalty-gifts" element={<OwlRoyaltyGifts apiBase={apiBase} />} />
-            <Route path="/owlroyalty-linked-sites" element={<OwlRoyaltyLinkedSites apiBase={apiBase} />} />
-            <Route path="/owlroyalty-product-credits" element={<OwlRoyaltyProductCredits apiBase={apiBase} />} />
-            <Route path="/owlroyalty-redemptions" element={<OwlRoyaltyRedemptions apiBase={apiBase} />} />
-            <Route path="/owlroyalty-customers" element={<OwlRoyaltyCustomers apiBase={apiBase} />} />
-            <Route path="/owlroyalty-transactions" element={<OwlRoyaltyTransactions apiBase={apiBase} />} />
-          </Route>
+      <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            {/* Admin Dashboard Routes */}
+            <Route element={<AdminLayout />}>
+              <Route path="/owlroyalty-dashboard" element={<OwlRoyaltyDashboard apiBase={apiBase} />} />
+              <Route path="/owlroyalty-gifts" element={<OwlRoyaltyGifts apiBase={apiBase} />} />
+              <Route path="/owlroyalty-linked-sites" element={<OwlRoyaltyLinkedSites apiBase={apiBase} />} />
+              <Route path="/owlroyalty-product-credits" element={<OwlRoyaltyProductCredits apiBase={apiBase} />} />
+              <Route path="/owlroyalty-redemptions" element={<OwlRoyaltyRedemptions apiBase={apiBase} />} />
+              <Route path="/owlroyalty-customers" element={<OwlRoyaltyCustomers apiBase={apiBase} />} />
+              <Route path="/owlroyalty-transactions" element={<OwlRoyaltyTransactions apiBase={apiBase} />} />
+            </Route>
 
-          {/* Public Customer-Facing Routes */}
-          <Route element={<PublicLayout />}>
-            <Route path="/owlroyalty/:slug" element={<OwlRoyaltyPublicPage apiBase={apiBase} />} />
-            <Route path="/owlroyalty/:slug/dashboard" element={<OwlRoyaltyPublicDashboard apiBase={apiBase} />} />
-            <Route path="/owlroyalty/:slug/gifts" element={<OwlRoyaltyPublicGifts apiBase={apiBase} />} />
-            <Route path="/owlroyalty/:slug/redemptions" element={<OwlRoyaltyPublicRedemptions apiBase={apiBase} />} />
-            <Route path="/owlroyalty/:slug/history" element={<OwlRoyaltyPublicHistory apiBase={apiBase} />} />
-          </Route>
+            {/* Public Customer-Facing Routes */}
+            <Route element={<PublicLayout />}>
+              <Route path="/owlroyalty/:slug" element={<OwlRoyaltyPublicPage apiBase={apiBase} />} />
+              <Route path="/owlroyalty/:slug/dashboard" element={<OwlRoyaltyPublicDashboard apiBase={apiBase} />} />
+              <Route path="/owlroyalty/:slug/gifts" element={<OwlRoyaltyPublicGifts apiBase={apiBase} />} />
+              <Route path="/owlroyalty/:slug/redemptions" element={<OwlRoyaltyPublicRedemptions apiBase={apiBase} />} />
+              <Route path="/owlroyalty/:slug/history" element={<OwlRoyaltyPublicHistory apiBase={apiBase} />} />
+            </Route>
 
-          <Route path="*" element={<Navigate to="/owlroyalty-dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
+            <Route path="*" element={<Navigate to="/owlroyalty-dashboard" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
     </QueryClientProvider>
   );
 }
@@ -67,3 +102,8 @@ const container = document.getElementById('owlroyalty-root');
 if (container) {
   createRoot(container).render(<App />);
 }
+
+// Register with the dashboard SPA's module-screen registry for BookPress sub-site dashboard
+const w = window as any;
+w.__moduleScreens = w.__moduleScreens || {};
+w.__moduleScreens['bookpress-owlroyalty'] = OwlRoyaltyBookPressScreen;
