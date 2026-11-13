@@ -133,6 +133,9 @@ final class SiteDashboardController
         // Build menu sections by group
         $menuSections = $this->buildMenuSections($menuItems);
 
+        // Get module bundles that register menus (for preloading)
+        $menuBundles = $this->getMenuBundles();
+
         $siteState = [
             'siteId' => (string) ($subsite['subsite_id'] ?? ''),
             'apiUrl' => '/bookpress/api/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
@@ -163,6 +166,7 @@ final class SiteDashboardController
             'widgets' => [],
             'screenOptions' => [],
             'adminBar' => ['items' => []],
+            'menuBundles' => $menuBundles,
             'page' => [
                 'path' => $request->path(),
                 'title' => 'BookPress — ' . (string) ($subsite['title'] ?? $store['store_name'] ?? ''),
@@ -339,6 +343,37 @@ final class SiteDashboardController
 return [[], []];
     }
 
+    /** Get module bundle URLs that register menus (to preload on dashboard load) */
+    protected function getMenuBundles(): array
+    {
+        $bundles = [];
+        $moduleDirs = [
+            'OwlRoyalty' => 'modules/OwlRoyalty',
+            'accounting' => 'modules/Accounting',
+            'socialfeed' => 'modules/SocialFeed',
+            'MarketingCampaign' => 'modules/MarketingCampaign',
+        ];
+
+        foreach ($moduleDirs as $dirName => $modulePath) {
+            $manifestPath = base_path("public/assets/modules/{$dirName}/.vite/manifest.json");
+            if (!is_file($manifestPath)) {
+                continue;
+            }
+            $manifest = json_decode(file_get_contents($manifestPath), true);
+            if (!is_array($manifest)) {
+                continue;
+            }
+            foreach ($manifest as $node) {
+                if (is_array($node) && ($node['isEntry'] ?? false) === true && ($node['file'] ?? '')) {
+                    $bundles[] = "/assets/modules/{$dirName}/" . $node['file'];
+                    break;
+                }
+            }
+        }
+
+        return $bundles;
+    }
+
     /**
      * Map screen ID to menu group.
      */
@@ -346,7 +381,8 @@ return [[], []];
     {
         return match ($screenId) {
             'bookpress-site-dashboard', 'bookpress-catalog', 'bookpress-rental' => 'sales',
-            'bookpress-posts', 'bookpress-pages', 'bookpress-owlroyalty' => 'content',
+            'bookpress-posts', 'bookpress-pages' => 'content',
+            'bookpress-owlroyalty', 'bookpress-promotions', 'bookpress-marketing' => 'marketing',
             'bookpress-nhanh' => 'tools',
             'bookpress-layout' => 'interface',
             'bookpress-audit' => 'analytics',
@@ -376,6 +412,13 @@ return [[], []];
                 'title' => 'Quản lý nội dung',
                 'priority' => 20,
                 'icon' => 'FileText',
+                'items' => [],
+            ],
+            'marketing' => [
+                'id' => 'bookpress-marketing',
+                'title' => 'Marketing',
+                'priority' => 25,
+                'icon' => 'Megaphone',
                 'items' => [],
             ],
             'tools' => [
