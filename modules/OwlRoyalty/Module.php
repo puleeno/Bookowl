@@ -380,9 +380,9 @@ class Module extends WitalsModule
             ],
             [
                 'id' => 'bookpress-owlroyalty',
-                'title' => 'Tích Điểm & Đổi Quà',
+                'title' => 'Quà tặng',
                 'icon' => 'Gift',
-                'position' => 78,
+                'position' => 50,
                 'url' => '#/bookpress-owlroyalty',
                 'permission' => 'owlroyalty:view',
             ],
