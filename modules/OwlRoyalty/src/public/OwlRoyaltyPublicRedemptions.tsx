@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { ShoppingBag, Package, Clock, CheckCircle, XCircle, Truck, RotateCcw, ChevronRight } from 'lucide-react';
-import { formatNumber, formatDate, formatRelativeTime } from '../utils/formatters';
+import { useEffect, useState } from 'react';
+import { useParams, Link as RouterLink } from 'react-router-dom';
+import { ShoppingBag, Package, Clock, CheckCircle, XCircle, Truck } from 'lucide-react';
+import { formatNumber, formatDate } from '../utils/formatters';
 
 interface Props {
   apiBase: string;
@@ -31,7 +31,6 @@ export function OwlRoyaltyPublicRedemptions({ apiBase }: Props) {
 
   const { royalty, redemptions } = data;
   const currencySymbol = royalty.currency_symbol || '🪙';
-  const currencyLabel = royalty.currency_label || 'xu';
 
   const statusFilters = [
     { value: 'all', label: 'Tất cả' },
@@ -84,7 +83,7 @@ export function OwlRoyaltyPublicRedemptions({ apiBase }: Props) {
           <ShoppingBag className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-1">Chưa có đơn đổi quà nào</h3>
           <p className="text-gray-500 mb-4">Bạn chưa đổi quà nào trong hệ thống này</p>
-          <Link to={`/owlroyalty/${slug}/gifts`} className="btn-primary inline-flex"><Package className="w-4 h-4 mr-2" />Xem quà tặng</Link>
+          <RouterLink to={`/owlroyalty/${slug}/gifts`} className="btn-primary inline-flex"><Package className="w-4 h-4 mr-2" />Xem quà tặng</RouterLink>
         </div>
       ) : (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
@@ -119,8 +118,4 @@ export function OwlRoyaltyPublicRedemptions({ apiBase }: Props) {
       )}
     </div>
   );
-}
-
-function Link({ to, children, className, ...props }: any) {
-  return <a href={to} className={className} {...props}>{children}</a>;
 }

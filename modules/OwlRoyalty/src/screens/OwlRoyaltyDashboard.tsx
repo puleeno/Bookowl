@@ -1,19 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
-import {
-  Gift, Link as LinkIcon, Settings, ShoppingBag, Users, Activity,
-  Plus, Search, Filter, ChevronDown, ChevronUp, MoreVertical,
-  Edit, Trash2, Eye, CheckCircle, AlertCircle, Clock, XCircle,
-  Loader2, BarChart2, TrendingUp, TrendingDown, DollarSign, Crown
-} from 'lucide-react';
-import { formatNumber, formatDate, formatRelativeTime, getStatusConfig } from '../utils/formatters';
+import { useNavigate } from 'react-router-dom';
+import { Gift, Link as LinkIcon, Plus, Search, Loader2, AlertCircle, CheckCircle, XCircle, Clock, Eye, Trash2, TrendingUp, TrendingDown } from 'lucide-react';
+import { formatNumber } from '../utils/formatters';
 import { apiRequest } from '../utils/api';
-import { RoyaltyCard } from '../components/RoyaltyCard';
 import { StatsGrid } from '../components/StatsGrid';
-import { DataTable } from '../components/DataTable';
 import { Modal } from '../components/Modal';
-import { ToastContainer, useToast } from '../components/Toast';
+import { useToast } from '../components/Toast';
 
 interface Royalty {
   external_id: string;
@@ -44,6 +37,11 @@ interface DashboardStats {
   pending_redemptions: number;
 }
 
+interface DashboardResponse {
+  royalties: Royalty[];
+  summary: DashboardStats;
+}
+
 interface Props {
   apiBase: string;
 }
@@ -56,9 +54,9 @@ export function OwlRoyaltyDashboard({ apiBase }: Props) {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creating, setCreating] = useState(false);
 
-  const { data: dashboard, isLoading, error, refetch } = useQuery({
+  const { data: dashboard, isLoading, error, refetch } = useQuery<DashboardResponse>({
     queryKey: ['owlroyalty-dashboard'],
-    queryFn: () => apiRequest<{ royalties: Royalty[]; summary: DashboardStats }>(`${apiBase}/dashboard`),
+    queryFn: () => apiRequest(`${apiBase}/dashboard`),
     staleTime: 30000,
   });
 
@@ -103,7 +101,7 @@ export function OwlRoyaltyDashboard({ apiBase }: Props) {
     }
   };
 
-  const filteredRoyalties = dashboard?.royalties.filter(r => {
+  const filteredRoyalties = dashboard?.royalties.filter((r: Royalty) => {
     const matchesSearch = r.title.toLowerCase().includes(search.toLowerCase()) ||
       r.slug.toLowerCase().includes(search.toLowerCase());
     const matchesStatus = filterStatus === 'all' ||
@@ -123,18 +121,17 @@ export function OwlRoyaltyDashboard({ apiBase }: Props) {
   };
 
   const statCards = [
-    { label: 'Tổng Royalty', value: stats.total_royalties, icon: Gift, color: 'bg-purple-500', trend: null },
-    { label: 'Đang hoạt động', value: stats.active_royalties, icon: CheckCircle, color: 'bg-green-500', trend: null },
-    { label: 'BookPress liên kết', value: stats.total_linked_sites, icon: LinkIcon, color: 'bg-blue-500', trend: null },
-    { label: 'Khách hàng', value: stats.total_customers, icon: Users, color: 'bg-orange-500', trend: null },
-    { label: 'Điểm đã phát', value: formatNumber(stats.total_points_issued), icon: TrendingUp, color: 'bg-emerald-500', trend: null },
-    { label: 'Điểm đã đổi', value: formatNumber(stats.total_points_redeemed), icon: TrendingDown, color: 'bg-amber-500', trend: null },
-    { label: 'Chờ xử lý', value: stats.pending_redemptions, icon: Clock, color: stats.pending_redemptions > 0 ? 'bg-red-500' : 'bg-gray-400', trend: null },
+    { label: 'Tổng Royalty', value: stats.total_royalties, icon: <Gift className="w-6 h-6" />, color: 'purple' as const },
+    { label: 'Đang hoạt động', value: stats.active_royalties, icon: <CheckCircle className="w-6 h-6" />, color: 'green' as const },
+    { label: 'BookPress liên kết', value: stats.total_linked_sites, icon: <LinkIcon className="w-6 h-6" />, color: 'blue' as const },
+    { label: 'Khách hàng', value: stats.total_customers, icon: <Gift className="w-6 h-6" />, color: 'amber' as const },
+    { label: 'Điểm đã phát', value: formatNumber(stats.total_points_issued), icon: <TrendingUp className="w-6 h-6" />, color: 'green' as const },
+    { label: 'Điểm đã đổi', value: formatNumber(stats.total_points_redeemed), icon: <TrendingDown className="w-6 h-6" />, color: 'amber' as const },
+    { label: 'Chờ xử lý', value: stats.pending_redemptions, icon: <Clock className="w-6 h-6" />, color: stats.pending_redemptions > 0 ? 'red' as const : 'gray' as const },
   ];
 
   return (
     <div className="owlroyalty-dashboard p-6 space-y-6">
-      <ToastContainer />
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -150,7 +147,7 @@ export function OwlRoyaltyDashboard({ apiBase }: Props) {
         </button>
       </div>
 
-      <StatsGrid stats={statCards} />
+      <StatsGrid stats={statCards} columns={4} />
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
         <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row gap-4">
@@ -209,7 +206,7 @@ export function OwlRoyaltyDashboard({ apiBase }: Props) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
-                {filteredRoyalties.map((royalty) => (
+                {filteredRoyalties.map((royalty: Royalty) => (
                   <tr key={royalty.external_id} className="hover:bg-gray-50">
                     <td className="px-4 py-4">
                       <div>
@@ -370,7 +367,7 @@ function CreateRoyaltyForm({ onSubmit, onCancel, loading }: { onSubmit: (data: a
           className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
           required
         />
-        <p className="text-xs text-gray-500 mt-1">Dùng cho URL: /owlroyalty/{slug}</p>
+        <p className="text-xs text-gray-500 mt-1">{`Dùng cho URL: /owlroyalty/{slug}`}</p>
       </div>
 
       <div>
@@ -409,19 +406,4 @@ function CreateRoyaltyForm({ onSubmit, onCancel, loading }: { onSubmit: (data: a
       </div>
     </form>
   );
-}
-
-function apiRequest(url: string, options?: RequestInit) {
-  return fetch(url, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      ...options?.headers,
-    },
-  }).then(async (res) => {
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Request failed');
-    return data;
-  });
 }

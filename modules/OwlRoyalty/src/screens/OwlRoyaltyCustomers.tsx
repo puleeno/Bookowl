@@ -1,13 +1,12 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Users, Search, Filter, Eye, Loader2, AlertCircle, Crown, TrendingUp,
-  Edit, Trash2, Plus, Download
+  Users, Search, Eye, Loader2, AlertCircle, TrendingUp
 } from 'lucide-react';
 import { formatNumber, formatDate } from '../utils/formatters';
 import { apiRequest } from '../utils/api';
 import { Modal } from '../components/Modal';
-import { ToastContainer, useToast } from '../components/Toast';
+import { useToast } from '../components/Toast';
 
 interface Customer {
   customer_external_id: string;
@@ -79,7 +78,6 @@ export function OwlRoyaltyCustomers({ apiBase }: Props) {
 
   return (
     <div className="p-6 space-y-6">
-      <ToastContainer />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div><h1 className="text-2xl font-bold text-gray-900">Khách Hàng & Điểm</h1><p className="text-gray-500 mt-1">Quản lý điểm tích lũy và cấp độ thành viên</p></div>
       </div>

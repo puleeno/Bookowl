@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Activity, TrendingUp, TrendingDown, Minus, RotateCcw, Clock, ChevronRight } from 'lucide-react';
-import { formatNumber, formatDate, formatRelativeTime } from '../utils/formatters';
+import { Activity, TrendingUp, TrendingDown, Minus, RotateCcw } from 'lucide-react';
+import { formatNumber, formatDate } from '../utils/formatters';
 
 interface Props {
   apiBase: string;
@@ -30,8 +30,6 @@ export function OwlRoyaltyPublicHistory({ apiBase }: Props) {
   }
 
   const { royalty, transactions } = data;
-  const currencySymbol = royalty.currency_symbol || '🪙';
-  const currencyLabel = royalty.currency_label || 'xu';
 
   const typeFilters = [
     { value: 'all', label: 'Tất cả' },

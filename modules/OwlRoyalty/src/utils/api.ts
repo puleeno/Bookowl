@@ -1,4 +1,4 @@
-const API_BASE = (window as any).__OWLROYALTY_API_BASE__ || '/owlroyalty/api';
+
 
 export async function apiRequest(url: string, options: RequestInit = {}) {
   const response = await fetch(url, {

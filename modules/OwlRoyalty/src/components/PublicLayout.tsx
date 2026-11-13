@@ -1,18 +1,23 @@
 import React, { useState, useEffect } from 'react';
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Gift, Home, Package, ShoppingBag, Clock, User, LogOut, ChevronDown, ChevronUp, Menu, X } from 'lucide-react';
+import { useLocation, Link as RouterLink } from 'react-router-dom';
+import { Gift, Home, Package, ShoppingBag, Clock, User, LogOut, ChevronDown, Menu, X } from 'lucide-react';
+
+function formatNumber(num: number): string {
+  if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+  if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+  return num.toLocaleString('vi-VN');
+}
 
 interface PublicLayoutProps {
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 export function PublicLayout({ children }: PublicLayoutProps) {
-  const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [royalty, setRoyalty] = useState<any>(null);
-  const [customer, setCustomer] = useState<any>(null);
+  const [customer] = useState<any>(null);
 
   useEffect(() => {
     const pathParts = location.pathname.split('/').filter(Boolean);
@@ -27,7 +32,6 @@ export function PublicLayout({ children }: PublicLayoutProps) {
 
   const pathParts = location.pathname.split('/').filter(Boolean);
   const slug = pathParts[1];
-  const currentPage = pathParts[2] || 'home';
 
   const navItems = [
     { path: `/owlroyalty/${slug}`, label: 'Trang chủ', icon: Home },
@@ -46,17 +50,17 @@ export function PublicLayout({ children }: PublicLayoutProps) {
               <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="lg:hidden p-2 text-gray-500 hover:text-gray-700">
                 {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
-              <Link to={`/owlroyalty/${slug}`} className="flex items-center gap-2">
+              <RouterLink to={`/owlroyalty/${slug}`} className="flex items-center gap-2">
                 <Gift className="w-8 h-8 text-purple-600" />
                 <span className="text-xl font-bold text-gray-900">{royalty?.title || 'Royalty'}</span>
-              </Link>
+              </RouterLink>
             </div>
 
             <nav className="hidden lg:flex items-center gap-1">
               {navItems.map(item => {
                 const isActive = location.pathname === item.path || (item.path !== `/owlroyalty/${slug}` && location.pathname.startsWith(item.path + '/'));
                 return (
-                  <Link
+                  <RouterLink
                     key={item.path}
                     to={item.path}
                     className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
@@ -69,7 +73,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                       <item.icon className="w-4 h-4" />
                       {item.label}
                     </span>
-                  </Link>
+                  </RouterLink>
                 );
               })}
             </nav>
@@ -104,15 +108,15 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                           <p className="text-xs text-gray-500">{customer.customer_external_id}</p>
                           <p className="text-xs text-purple-600 mt-1">{royalty?.currency_symbol} {formatNumber(customer.current_points)} {royalty?.currency_label}</p>
                         </div>
-                        <Link to={`/owlroyalty/${slug}/dashboard`} className="dropdown-item flex items-center gap-2">
+                        <RouterLink to={`/owlroyalty/${slug}/dashboard`} className="dropdown-item flex items-center gap-2">
                           <User className="w-4 h-4" /> Bảng điểm
-                        </Link>
-                        <Link to={`/owlroyalty/${slug}/redemptions`} className="dropdown-item flex items-center gap-2">
+                        </RouterLink>
+                        <RouterLink to={`/owlroyalty/${slug}/redemptions`} className="dropdown-item flex items-center gap-2">
                           <ShoppingBag className="w-4 h-4" /> Lịch sử đổi
-                        </Link>
-                        <Link to={`/owlroyalty/${slug}/history`} className="dropdown-item flex items-center gap-2">
+                        </RouterLink>
+                        <RouterLink to={`/owlroyalty/${slug}/history`} className="dropdown-item flex items-center gap-2">
                           <Clock className="w-4 h-4" /> Lịch sử giao dịch
-                        </Link>
+                        </RouterLink>
                         <hr className="my-1 border-gray-100" />
                         <button className="dropdown-item dropdown-item-danger flex items-center gap-2 w-full text-left" onClick={() => { /* logout */ }}>
                           <LogOut className="w-4 h-4" /> Đăng xuất
@@ -137,7 +141,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
           <div className="lg:hidden border-t border-gray-200 py-4 animate-slide-in">
             <nav className="flex flex-col gap-1">
               {navItems.map(item => (
-                <Link
+                <RouterLink
                   key={item.path}
                   to={item.path}
                   onClick={() => setMobileMenuOpen(false)}
@@ -149,7 +153,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                     <item.icon className="w-5 h-5" />
                     {item.label}
                   </span>
-                </Link>
+                </RouterLink>
               ))}
             </nav>
           </div>
@@ -160,19 +164,5 @@ export function PublicLayout({ children }: PublicLayoutProps) {
         {children}
       </main>
     </div>
-  );
-}
-
-function formatNumber(num: number): string {
-  if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
-  if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
-  return num.toLocaleString('vi-VN');
-}
-
-function Link({ to, children, className, onClick, ...props }: any) {
-  return (
-    <a href={to} className={className} onClick={e => { e.preventDefault(); window.history.pushState({}, '', to); onClick?.(e); }} {...props}>
-      {children}
-    </a>
   );
 }

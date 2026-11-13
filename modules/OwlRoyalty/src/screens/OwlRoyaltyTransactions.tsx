@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Activity, Search, Filter, Loader2, AlertCircle, TrendingUp, TrendingDown,
-  Minus, Plus, RotateCcw, Clock, Download, Calendar
+  Activity, Search, Loader2, AlertCircle, TrendingUp, TrendingDown,
+  Minus, RotateCcw
 } from 'lucide-react';
-import { formatNumber, formatDate, formatRelativeTime } from '../utils/formatters';
+import { formatNumber, formatDate } from '../utils/formatters';
 import { apiRequest } from '../utils/api';
-import { ToastContainer, useToast } from '../components/Toast';
 
 interface Transaction {
   id: number;
@@ -22,20 +21,11 @@ interface Transaction {
   created_at: number;
 }
 
-interface Summary {
-  earned: number;
-  redeemed: number;
-  expired: number;
-  adjusted: number;
-  total_transactions: number;
-}
-
 interface Props {
   apiBase: string;
 }
 
 export function OwlRoyaltyTransactions({ apiBase }: Props) {
-  const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
   const [filterCustomer, setFilterCustomer] = useState<string>('');
@@ -88,7 +78,6 @@ export function OwlRoyaltyTransactions({ apiBase }: Props) {
 
   return (
     <div className="p-6 space-y-6">
-      <ToastContainer />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div><h1 className="text-2xl font-bold text-gray-900">Lịch Sử Giao Dịch</h1><p className="text-gray-500 mt-1">Theo dõi tất cả các giao dịch điểm trong hệ thống</p></div>
       </div>

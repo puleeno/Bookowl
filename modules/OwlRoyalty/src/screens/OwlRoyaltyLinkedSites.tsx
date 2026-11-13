@@ -1,13 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Link as LinkIcon, Plus, Search, Filter, Edit, Trash2, Eye, CheckCircle, XCircle,
-  Loader2, UserCheck, UserX, AlertCircle, Send, Clock, RefreshCw
+  Link as LinkIcon, Plus, Search, Loader2, UserCheck, UserX, AlertCircle, Clock, Trash2
 } from 'lucide-react';
-import { formatDate, formatRelativeTime } from '../utils/formatters';
+import { formatDate } from '../utils/formatters';
 import { apiRequest } from '../utils/api';
 import { Modal } from '../components/Modal';
-import { ToastContainer, useToast } from '../components/Toast';
+import { useToast } from '../components/Toast';
 
 interface LinkedSite {
   id: number;
@@ -32,7 +31,6 @@ export function OwlRoyaltyLinkedSites({ apiBase }: Props) {
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'pending' | 'active' | 'rejected'>('all');
-  const [selectedSite, setSelectedSite] = useState<LinkedSite | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [royaltyId, setRoyaltyId] = useState<string>('');
 
@@ -96,7 +94,6 @@ export function OwlRoyaltyLinkedSites({ apiBase }: Props) {
   });
 
   const handleInvite = () => {
-    setSelectedSite(null);
     setShowModal(true);
   };
 
@@ -129,10 +126,8 @@ export function OwlRoyaltyLinkedSites({ apiBase }: Props) {
     );
   }
 
-  return (
-    <div className="owlroyalty-linked-sites p-6 space-y-6">
-      <ToastContainer />
-
+return (
+    <div className="p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">BookPress Liên Kết</h1>

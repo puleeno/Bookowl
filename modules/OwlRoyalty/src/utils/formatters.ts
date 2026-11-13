@@ -68,3 +68,31 @@ export function getStatusConfig(status: string) {
   };
   return configs[status] || { label: status, color: 'text-gray-700', bgColor: 'bg-gray-100', icon: '?' };
 }
+
+export function getTierLabel(tier: number): string {
+  const tiers = {
+    1: 'Đồng',
+    2: 'Bạc',
+    3: 'Vàng',
+    4: 'Kim cương',
+    5: 'Huyền thoại',
+  };
+  return tiers[tier as keyof typeof tiers] || `Tier ${tier}`;
+}
+
+export function getTierColor(tier: number): { bg: string; text: string } {
+  const colors: Record<number, { bg: string; text: string }> = {
+    1: { bg: 'bg-amber-100', text: 'text-amber-800' },
+    2: { bg: 'bg-gray-100', text: 'text-gray-800' },
+    3: { bg: 'bg-yellow-100', text: 'text-yellow-800' },
+    4: { bg: 'bg-blue-100', text: 'text-blue-800' },
+    5: { bg: 'bg-purple-100', text: 'text-purple-800' },
+  };
+  return colors[tier] || { bg: 'bg-gray-100', text: 'text-gray-800' };
+}
+
+export function getNextTierPoints(tier: number): number {
+  const thresholds = [0, 1000, 5000, 15000, 50000, 100000];
+  if (tier >= thresholds.length - 1) return 0;
+  return thresholds[tier];
+}
