@@ -12,7 +12,7 @@ use PrestoWorld\Modules\OwlRoyalty\Service\PointsCalculator;
 /**
  * Service for managing gifts and redemptions.
  */
-final class GiftService
+class GiftService
 {
     public const GIFT_TYPE_PHYSICAL = 'physical';
     public const GIFT_TYPE_DIGITAL = 'digital';
@@ -31,6 +31,7 @@ final class GiftService
         private RedemptionRepositoryInterface $redemptionRepository,
         private CustomerPointsRepositoryInterface $customerPointsRepository,
         private PointsCalculator $pointsCalculator,
+        private \Cycle\Database\DatabaseInterface $database,
     ) {
     }
 
@@ -212,7 +213,7 @@ final class GiftService
 
         $validTransitions = [
             self::REDEMPTION_STATUS_PENDING => [self::REDEMPTION_STATUS_CONFIRMED, self::REDEMPTION_STATUS_REJECTED, self::REDEMPTION_STATUS_CANCELLED],
-            self::REDEMPTION_STATUS_CONFIRMED => [self::REDEMPTION_STATUS_SHIPPED, self::REDEMPTION_STATUS_CANCELLED],
+            self::REDEMPTION_STATUS_CONFIRMED => [self::REDEMPTION_STATUS_SHIPPED, self::REDEMPTION_STATUS_CANCELLED, self::REDEMPTION_STATUS_REJECTED],
             self::REDEMPTION_STATUS_SHIPPED => [self::REDEMPTION_STATUS_DELIVERED, self::REDEMPTION_STATUS_CANCELLED],
             self::REDEMPTION_STATUS_DELIVERED => [],
             self::REDEMPTION_STATUS_CANCELLED => [],
@@ -256,7 +257,7 @@ final class GiftService
                 $gift = $this->giftRepository->findById($businessId, $royaltyExternalId, $giftExternalId);
                 if ($gift !== null && (int) ($gift['stock'] ?? -1) !== -1) {
                     // Restore stock by adding back (negative quantity)
-                    $this->db->execute(
+                    $this->database->execute(
                         'UPDATE ' . $this->giftRepository->table('owlroyalty_gifts')
                         . ' SET stock = stock + ?, updated_at = ?'
                         . ' WHERE business_id = ? AND royalty_external_id = ? AND external_id = ?',

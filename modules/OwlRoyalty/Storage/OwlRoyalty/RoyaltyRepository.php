@@ -68,12 +68,12 @@ final class RoyaltyRepository extends AbstractRepository implements RoyaltyRepos
 
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
         $total = $this->applyFilters(
-            $this->db->select('COUNT(*)')->from($this->table('owlroyalty_royalties')),
+            $this->db->select('*')->from($this->table('owlroyalty_royalties')),
             $businessId,
             $filters
-        )->run()->fetchSingle();
+        )->count();
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        return ['items' => $this->rows($items), 'total' => $total];
     }
 
     public function save(string $businessId, array $data): array

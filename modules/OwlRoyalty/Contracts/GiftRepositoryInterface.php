@@ -21,4 +21,6 @@ interface GiftRepositoryInterface
     public function updateStatus(string $businessId, string $royaltyExternalId, string $externalId, bool $isActive): bool;
 
     public function getAvailableGifts(string $businessId, string $royaltyExternalId, int $customerPoints): array;
+
+    public function table(string $name): string;
 }

@@ -35,14 +35,13 @@ final class CustomerPointsRepository extends AbstractRepository implements Custo
             ->run()
             ->fetchAll();
 
-        $total = $this->db->select('COUNT(*)')
+        $total = $this->db->select('*')
             ->from($this->table('owlroyalty_customer_points'))
             ->where('business_id', $businessId)
             ->where('royalty_external_id', $royaltyExternalId)
-            ->run()
-            ->fetchSingle();
+            ->count();
 
-        return ['items' => $this->rows($rows), 'total' => (int) $total];
+        return ['items' => $this->rows($rows), 'total' => $total];
     }
 
     public function search(string $businessId, string $royaltyExternalId, array $filters, int $offset, int $size, array $sort = []): array
@@ -77,14 +76,36 @@ final class CustomerPointsRepository extends AbstractRepository implements Custo
         }
 
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
-        $total = $this->db->select('COUNT(*)')
+        $totalQuery = $this->db->select('*')
             ->from($this->table('owlroyalty_customer_points'))
             ->where('business_id', $businessId)
-            ->where('royalty_external_id', $royaltyExternalId)
-            ->run()
-            ->fetchSingle();
+            ->where('royalty_external_id', $royaltyExternalId);
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        if (!empty($filters['keyword'])) {
+            $keyword = '%' . $filters['keyword'] . '%';
+            $totalQuery->where(fn ($q) => $q
+                ->where('customer_name', 'LIKE', $keyword)
+                ->orWhere('customer_mobile', 'LIKE', $keyword)
+                ->orWhere('customer_email', 'LIKE', $keyword)
+                ->orWhere('customer_external_id', 'LIKE', $keyword)
+            );
+        }
+
+        if (!empty($filters['tier'])) {
+            $totalQuery->where('tier', $filters['tier']);
+        }
+
+        if (!empty($filters['min_points'])) {
+            $totalQuery->where('current_points', '>=', $filters['min_points']);
+        }
+
+        if (!empty($filters['max_points'])) {
+            $totalQuery->where('current_points', '<=', $filters['max_points']);
+        }
+
+        $total = $totalQuery->count();
+
+        return ['items' => $this->rows($items), 'total' => $total];
     }
 
     public function save(string $businessId, string $royaltyExternalId, array $data): array

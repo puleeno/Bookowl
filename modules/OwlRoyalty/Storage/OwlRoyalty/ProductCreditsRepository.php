@@ -74,14 +74,30 @@ final class ProductCreditsRepository extends AbstractRepository implements Produ
         }
 
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
-        $total = $this->db->select('COUNT(*)')
+        $totalQuery = $this->db->select('*')
             ->from($this->table('owlroyalty_product_credits'))
             ->where('business_id', $businessId)
-            ->where('royalty_external_id', $royaltyExternalId)
-            ->run()
-            ->fetchSingle();
+            ->where('royalty_external_id', $royaltyExternalId);
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        if (!empty($filters['bookpress_subsite_id'])) {
+            $totalQuery->where('bookpress_subsite_id', $filters['bookpress_subsite_id']);
+        }
+
+        if (!empty($filters['product_external_id'])) {
+            $totalQuery->where('product_external_id', $filters['product_external_id']);
+        }
+
+        if (array_key_exists('is_active', $filters)) {
+            $totalQuery->where('is_active', $filters['is_active']);
+        }
+
+        if (!empty($filters['calculation_mode'])) {
+            $totalQuery->where('calculation_mode', $filters['calculation_mode']);
+        }
+
+        $total = $totalQuery->count();
+
+        return ['items' => $this->rows($items), 'total' => $total];
     }
 
     public function save(string $businessId, string $royaltyExternalId, array $data): array

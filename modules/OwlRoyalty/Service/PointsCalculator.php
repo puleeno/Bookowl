@@ -12,7 +12,7 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\TransactionRepositoryInterface;
  * Calculate loyalty points based on ceiling price (original store owner's price)
  * to maintain fairness in dropshipping scenarios.
  */
-final class PointsCalculator
+class PointsCalculator
 {
     public const CALCULATION_MODE_RATE = 'rate';
     public const CALCULATION_MODE_FIXED = 'fixed';

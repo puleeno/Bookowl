@@ -8,6 +8,11 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\GiftRepositoryInterface;
 
 final class GiftRepository extends AbstractRepository implements GiftRepositoryInterface
 {
+    public function table(string $name): string
+    {
+        return parent::table($name);
+    }
+
     public function findById(string $businessId, string $royaltyExternalId, string $externalId): ?array
     {
         $row = $this->db->select('*')
@@ -71,14 +76,38 @@ final class GiftRepository extends AbstractRepository implements GiftRepositoryI
         }
 
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
-        $total = $this->db->select('COUNT(*)')
+        $totalQuery = $this->db->select('*')
             ->from($this->table('owlroyalty_gifts'))
             ->where('business_id', $businessId)
-            ->where('royalty_external_id', $royaltyExternalId)
-            ->run()
-            ->fetchSingle();
+            ->where('royalty_external_id', $royaltyExternalId);
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        if (!empty($filters['keyword'])) {
+            $keyword = '%' . $filters['keyword'] . '%';
+            $totalQuery->where(fn ($q) => $q
+                ->where('title', 'LIKE', $keyword)
+                ->orWhere('description', 'LIKE', $keyword)
+            );
+        }
+
+        if (array_key_exists('is_active', $filters)) {
+            $totalQuery->where('is_active', $filters['is_active']);
+        }
+
+        if (!empty($filters['type'])) {
+            $totalQuery->where('type', $filters['type']);
+        }
+
+        if (!empty($filters['min_points'])) {
+            $totalQuery->where('points_cost', '>=', $filters['min_points']);
+        }
+
+        if (!empty($filters['max_points'])) {
+            $totalQuery->where('points_cost', '<=', $filters['max_points']);
+        }
+
+        $total = $totalQuery->count();
+
+        return ['items' => $this->rows($items), 'total' => $total];
     }
 
     public function save(string $businessId, string $royaltyExternalId, array $data): array
@@ -151,7 +180,7 @@ final class GiftRepository extends AbstractRepository implements GiftRepositoryI
         $result = $this->db->execute(
             'UPDATE ' . $this->table('owlroyalty_gifts')
             . ' SET stock = stock - ?, updated_at = ?'
-            . ' WHERE business_id = ? AND royalty_external_id = ? AND external_id = ? AND (stock = -1 OR stock >= ?)',
+            . ' WHERE business_id = ? AND royalty_external_id = ? AND external_id = ? AND stock > 0 AND stock >= ?',
             [$quantity, time(), $businessId, $royaltyExternalId, $externalId, $quantity]
         );
 

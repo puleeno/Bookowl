@@ -8,6 +8,7 @@ import { OwlRoyaltyProductCredits } from './screens/OwlRoyaltyProductCredits';
 import { OwlRoyaltyRedemptions } from './screens/OwlRoyaltyRedemptions';
 import { OwlRoyaltyCustomers } from './screens/OwlRoyaltyCustomers';
 import { OwlRoyaltyTransactions } from './screens/OwlRoyaltyTransactions';
+import { OwlRoyaltyBookPressScreen } from './screens/OwlRoyaltyBookPressScreen';
 import { OwlRoyaltyPublicPage } from './public/OwlRoyaltyPublicPage';
 import { OwlRoyaltyPublicDashboard } from './public/OwlRoyaltyPublicDashboard';
 import { OwlRoyaltyPublicGifts } from './public/OwlRoyaltyPublicGifts';
@@ -101,3 +102,8 @@ const container = document.getElementById('owlroyalty-root');
 if (container) {
   createRoot(container).render(<App />);
 }
+
+// Register with the dashboard SPA's module-screen registry for BookPress sub-site dashboard
+const w = window as any;
+w.__moduleScreens = w.__moduleScreens || {};
+w.__moduleScreens['bookpress-owlroyalty'] = OwlRoyaltyBookPressScreen;

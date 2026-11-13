@@ -98,6 +98,7 @@ class Module extends WitalsModule
                 $app,
                 $this->resolve($app, RouteResolverInterface::class),
                 $this->resolve($app, RoyaltyRepositoryInterface::class),
+                $this->resolve($app, LinkedSiteRepositoryInterface::class),
                 $this->resolveDatabase($app),
             );
         });
@@ -118,6 +119,7 @@ class Module extends WitalsModule
                 $this->resolve($app, RedemptionRepositoryInterface::class),
                 $this->resolve($app, CustomerPointsRepositoryInterface::class),
                 $this->resolve($app, PointsCalculator::class),
+                $this->resolveDatabase($app),
             );
         });
     }
@@ -374,6 +376,14 @@ class Module extends WitalsModule
                 'icon' => 'Activity',
                 'position' => 77,
                 'url' => '#/owlroyalty-transactions',
+                'permission' => 'owlroyalty:view',
+            ],
+            [
+                'id' => 'bookpress-owlroyalty',
+                'title' => 'Tích Điểm & Đổi Quà',
+                'icon' => 'Gift',
+                'position' => 78,
+                'url' => '#/bookpress-owlroyalty',
                 'permission' => 'owlroyalty:view',
             ],
         ];
