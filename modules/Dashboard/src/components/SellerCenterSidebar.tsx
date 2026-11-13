@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   ArrowLeft,
   ChevronLeft,
@@ -50,12 +50,21 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
   onBackToMain,
 }) => {
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
-  const [isLevel2Open, setIsLevel2Open] = useState<boolean>(true);
+  const [isLevel2Open, setIsLevel2Open] = useState<boolean>(() => activeScreenId !== 'overview');
   const [groupTooltip, setGroupTooltip] = useState<{
     title: string;
     top: number;
     left: number;
   } | null>(null);
+
+  const prevScreenIdRef = useRef(activeScreenId);
+
+  useEffect(() => {
+    if (activeScreenId === 'overview' && prevScreenIdRef.current !== 'overview') {
+      setIsLevel2Open(false);
+    }
+    prevScreenIdRef.current = activeScreenId;
+  }, [activeScreenId]);
 
   useEffect(() => {
     const next = groups.find((g) => {
@@ -68,6 +77,15 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
   const activeGroup = groups.find((g) => g.key === activeGroupKey) ?? groups[0] ?? null;
 
   const handleGroupClick = (group: NavGroup) => {
+    if (group.key === 'overview') {
+      setActiveGroupKey(group.key);
+      setIsLevel2Open(false);
+      if (group.screenId) {
+        onSelectScreen(group.screenId);
+      }
+      return;
+    }
+
     if (group.screenId && activeScreenId === group.screenId) {
       setIsLevel2Open((v) => !v);
       return;
