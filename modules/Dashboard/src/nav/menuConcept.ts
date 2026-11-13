@@ -1,23 +1,26 @@
-/**
+    /**
  * Dashboard sidebar menu concept (JS contract for PHP registration).
  *
  * PHP registers menu data via:
- * - `PrestoWorld\Foundation\Admin\DashboardSubsystem::register($app, $id, $label, $subLabel, $icon, $priority, $source, $section)`
+ * - `PrestoWorld\\Foundation\\Admin\\DashboardSubsystem::register($app, $id, $label, $subLabel, $icon, $priority, $source, $section)`
  *   → creates a top-level subsystem group (Level 1 rail) and screen.
  * - `MenuContextRepository::registerGroup/registerItem` / providers + filters
  *   → builds section/group/item trees serialized by `SpaController::buildMenuSections()`.
  * - Hooks: `admin.dashboard.nav`, `admin.screen.register`, `admin.dashboard.widgets`.
  *
  * Initial SPA state (`window.__INITIAL_DASHBOARD_STATE__` / `/api/admin/initial-state`):
- * - `subsystems: DashboardSubsystemNavItem[]`  → Level 1 rail entries (direct screens)
- * - `menuSections: DashboardMenuSection[]`     → Level 1 rail entries with nested Level 2+ items
+ * - `subsystems: DashboardSubsystemNavItem[]`  → flat list of registered subsystems
+ * - `menuSections: DashboardMenuSection[]`     → section/group/item trees
  *
  * Rendering model:
- * - Level 1: icon rail of groups (subsystems + menu sections). Click selects group and toggles Level 2 drawer.
- * - Level 2: drawer listing items of the active group. Items may nest recursively (`items`/`children`).
+ * - Level 1: small icon rail — one button per *group* (defined in navGroups.ts).
+ *   Each group clusters multiple subsystems into one logical category.
+ * - Level 2: drawer listing the subsystems/items of the active group.
+ *   Items may nest recursively (`items`/`children`).
  */
 import type { ComponentType } from 'react';
 import type { MenuItem, MenuSection, SubsystemNavItem } from '../types';
+import { NAV_GROUP_CONFIGS } from './navGroups';
 
 export type DashboardSubsystemNavItem = SubsystemNavItem;
 export type DashboardMenuSection = MenuSection;
@@ -39,7 +42,9 @@ export interface NavGroup {
   key: string;
   label: string;
   iconName?: string;
-  kind: 'subsystem' | 'section';
+  /** Pre-resolved icon component (used when grouped via navGroups config) */
+  iconComponent?: ComponentType<{ className?: string }>;
+  kind: 'subsystem' | 'section' | 'group';
   screenId?: string;
   items: NavItem[];
 }
@@ -115,9 +120,6 @@ export function normalizeMenuNode(raw: any): SidebarMenuNode | null {
 
 /**
  * Normalize sections coming from PHP so the sidebar can render 2+ levels reliably.
- * - Ensures `items` arrays exist
- * - Merges `children` into `items`
- * - Sorts by priority
  */
 export function normalizeMenuSections(sections: DashboardMenuSection[] | undefined | null): DashboardMenuSection[] {
   return asArray(sections)
@@ -151,74 +153,100 @@ export function normalizeSubsystemNav(items: DashboardSubsystemNavItem[] | undef
 }
 
 /**
- * Build Level-1 navigation groups from backend-registered subsystems and menu sections.
- * Each group represents a cluster of related features (e.g. Bán hàng, Kho hàng, Thống kê).
- * Subsystems with nested `items` become groups with Level-2 children.
- * Menu sections are rendered as groups whose items are their nested entries.
+ * Build Level-1 navigation groups by clustering flat subsystems into logical
+ * groups defined in `navGroups.ts` (NAV_GROUP_CONFIGS).
+ *
+ * - Each config entry becomes one Level-1 icon button.
+ * - Matched subsystems become Level-2 `items` inside that group.
+ * - Subsystems not matched by any config go into a catch-all "Khác" group.
+ * - Groups with no matched subsystems AND no primaryScreenId are hidden.
  */
 export function buildNavGroups(
   subsystems: DashboardSubsystemNavItem[] | undefined | null,
-  menuSections: DashboardMenuSection[] | undefined | null,
+  _menuSections: DashboardMenuSection[] | undefined | null,
 ): NavGroup[] {
+  const normalizedSubs = normalizeSubsystemNav(subsystems);
+
+  // Build lookup: subsystemId → subsystem
+  const subById = new Map<string, DashboardSubsystemNavItem>();
+  for (const sub of normalizedSubs) {
+    const id = sub.id ?? sub.screenId ?? '';
+    if (id) subById.set(id, sub);
+  }
+
+  const placed = new Set<string>();
   const groups: NavGroup[] = [];
 
-  for (const sub of asArray(subsystems)) {
-    const id = sub.screenId ?? sub.id;
-    groups.push({
-      key: `sub:${sub.id}`,
-      label: sub.label,
-      iconName: sub.icon,
-      kind: 'subsystem',
-      screenId: id,
-      items: asArray(sub.items).map((child) => ({
-        id: child.screenId ?? child.id,
-        label: child.label,
+  for (const cfg of NAV_GROUP_CONFIGS) {
+    const matchedItems: NavItem[] = [];
+
+    for (const subsystemId of cfg.subsystemIds) {
+      const sub = subById.get(subsystemId);
+      if (!sub) continue;
+      placed.add(subsystemId);
+
+      const childItems: NavItem[] = asArray((sub as any).items).map((child: any) => ({
+        id: child.screenId ?? child.id ?? '',
+        label: child.label ?? '',
         iconName: child.icon,
-        screenId: child.screenId,
+        screenId: child.screenId ?? child.id,
         url: child.url,
         priority: child.priority,
-      })),
-    });
-  }
+      }));
 
-  for (const section of asArray(menuSections)) {
+      matchedItems.push({
+        id: sub.id ?? sub.screenId ?? '',
+        label: sub.label,
+        iconName: sub.icon,
+        screenId: sub.screenId ?? sub.id,
+        priority: sub.priority,
+        ...(childItems.length > 0 ? { items: childItems } : {}),
+      });
+    }
+
+    matchedItems.sort((a, b) => (a.priority ?? 10) - (b.priority ?? 10));
+
+    // Skip groups with nothing to show
+    if (matchedItems.length === 0 && !cfg.primaryScreenId) continue;
+
     groups.push({
-      key: `sec:${section.id}`,
-      label: section.title,
-      iconName: section.icon,
-      kind: 'section',
-      screenId: section.screenId,
-      items: asArray(section.items).map((item) => ({
-        id: item.screenId ?? item.id,
-        label: item.label,
-        iconName: item.icon,
-        screenId: item.screenId,
-        url: item.url,
-        priority: item.priority,
-        items: asArray(item.items ?? item.children).map((grandchild: any) => ({
-          id: grandchild.screenId ?? grandchild.id,
-          label: grandchild.label,
-          iconName: grandchild.icon,
-          screenId: grandchild.screenId,
-          url: grandchild.url,
-          priority: grandchild.priority,
-        })),
-      })),
+      key: cfg.key,
+      label: cfg.label,
+      iconComponent: cfg.icon,
+      kind: 'group',
+      screenId: cfg.primaryScreenId ?? matchedItems[0]?.screenId,
+      items: matchedItems,
     });
   }
 
-  return groups.sort((a, b) => {
-    const pa = Math.min(...a.items.map((i) => i.priority ?? 100), 100);
-    const pb = Math.min(...b.items.map((i) => i.priority ?? 100), 100);
-    return pa - pb;
+  // Catch-all for unplaced subsystems
+  const unplaced = normalizedSubs.filter((sub) => {
+    const id = sub.id ?? sub.screenId ?? '';
+    return id && !placed.has(id);
   });
+
+  if (unplaced.length > 0) {
+    const catchAllItems: NavItem[] = unplaced.map((sub) => ({
+      id: sub.id ?? sub.screenId ?? '',
+      label: sub.label,
+      iconName: sub.icon,
+      screenId: sub.screenId ?? sub.id,
+      priority: sub.priority,
+    }));
+    catchAllItems.sort((a, b) => (a.priority ?? 10) - (b.priority ?? 10));
+    groups.push({
+      key: 'other',
+      label: 'Khác',
+      kind: 'group',
+      items: catchAllItems,
+    });
+  }
+
+  return groups;
 }
 
 /**
- * Helper concept for PHP registrars (documentation aid in JS):
- * - Level 1 group: provide a subsystem (`subsystems[]`) or a menu section (`menuSections[]`).
- * - Level 2+ entries: provide nested `items` (preferred) or `children` on section items.
- * - Each item should include `id`/`screenId`, `label`, optional `icon`, `priority`, and optional nested `items`.
+ * Helper concept for PHP registrars (documentation aid in JS).
  */
 export const PhpMenuRegistrationConcept = {
   initialStateKeys: ['subsystems', 'menuSections', 'screens'] as const,

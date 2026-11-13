@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import {
+ history,mjymK KE l 2*UBSQ  1 9AL<<<<<<<<<<<<<<<<<<<WeiboSquareFilled,,,,,,,,,,,,,,,,,,,,,,,,,,,<<<
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
@@ -19,6 +18,10 @@ interface SellerCenterSidebarProps {
   setShowMobileMoreMenu: (show: boolean) => void;
   onBackToMain: () => void;
 }
+
+/** Resolve the icon for a group: prefer pre-resolved iconComponent, fall back to iconName string lookup */
+const resolveGroupIcon = (group: NavGroup) =>
+  (group as any).iconComponent ?? resolveSubsystemIcon(group.iconName);
 
 const resolveIcon = (iconName?: string) =>
   resolveSubsystemIcon(iconName);
@@ -122,7 +125,7 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
       <div className="md:hidden bg-white border-b border-slate-200 px-2 py-1.5 shadow-2xs flex-shrink-0 z-20">
         <div className="grid grid-cols-5 gap-1">
           {groups.slice(0, 4).map((group) => {
-            const Icon = resolveIcon(group.iconName);
+            const Icon = resolveGroupIcon(group);
             return (
               <button
                 key={group.key}
@@ -173,7 +176,7 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
 
             <div className="space-y-3">
               {groups.map((group) => {
-                const Icon = resolveIcon(group.iconName);
+                const Icon = resolveGroupIcon(group);
                 const active = activeGroupKey === group.key;
                 return (
                   <div key={group.key} className="rounded-2xl border border-slate-200 overflow-hidden">
@@ -230,7 +233,7 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
             <div className="flex-1 min-h-0 w-full overflow-y-auto no-scrollbar overscroll-contain pb-2">
               <div className="space-y-2.5 w-full flex flex-col items-center">
                 {groups.map((group) => {
-                  const Icon = resolveIcon(group.iconName);
+                  const Icon = resolveGroupIcon(group);
                   const isActive = activeGroupKey === group.key;
                   const showTooltip = (
                     e: React.MouseEvent<HTMLButtonElement> | React.FocusEvent<HTMLButtonElement>,
