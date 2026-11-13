@@ -842,8 +842,16 @@ class SpaController
 
                 $screenId = $group['screenId'] ?? $group['id'] ?? '';
                 $items = [];
+                $seenChildIds = [];
                 foreach ($group['items'] ?? [] as $child) {
                     $childScreenId = $child['screenId'] ?? $child['id'] ?? '';
+                    $key = $childScreenId !== '' ? $childScreenId : ($child['label'] ?? '');
+                    if ($key !== '' && isset($seenChildIds[$key])) {
+                        continue;
+                    }
+                    if ($key !== '') {
+                        $seenChildIds[$key] = true;
+                    }
                     $items[] = [
                         'id' => $child['id'] ?? $childScreenId,
                         'label' => $child['label'] ?? '',

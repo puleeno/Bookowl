@@ -1,4 +1,4 @@
-wkimport type { ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import {
   Activity,
   BarChart2,

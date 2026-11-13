@@ -1,4 +1,5 @@
- history,mjymK KE l 2*UBSQ  1 9AL<<<<<<<<<<<<<<<<<<<WeiboSquareFilled,,,,,,,,,,,,,,,,,,,,,,,,,,,<<<
+import React, { useEffect, useState } from 'react';
+import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
@@ -91,7 +92,7 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
       const pad = depth === 0 ? 'px-3 py-2' : 'px-2.5 py-1.5';
       return (
         <div
-          key={item.id ?? id}
+          key={`${item.id ?? id}-${item.label}-${depth}`}
           className={depth > 0 ? 'ml-3 border-l border-slate-200 pl-2' : ''}
         >
           <button

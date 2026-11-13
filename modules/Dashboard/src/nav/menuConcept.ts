@@ -185,17 +185,27 @@ export function buildNavGroups(
       if (!sub) continue;
       placed.add(subsystemId);
 
-      const childItems: NavItem[] = asArray((sub as any).items).map((child: any) => ({
-        id: child.screenId ?? child.id ?? '',
-        label: child.label ?? '',
-        iconName: child.icon,
-        screenId: child.screenId ?? child.id,
-        url: child.url,
-        priority: child.priority,
-      }));
+      const seenChildKeys = new Set<string>();
+      const childItems: NavItem[] = [];
+      for (const child of asArray((sub as any).items)) {
+        const cId = child.screenId ?? child.id ?? '';
+        const cLabel = child.label ?? '';
+        const key = `${cId}|${cLabel}`;
+        if (seenChildKeys.has(key)) continue;
+        seenChildKeys.add(key);
+        childItems.push({
+          id: cId,
+          label: cLabel,
+          iconName: child.icon,
+          screenId: child.screenId ?? child.id,
+          url: child.url,
+          priority: child.priority,
+        });
+      }
 
+      const sId = sub.id ?? sub.screenId ?? '';
       matchedItems.push({
-        id: sub.id ?? sub.screenId ?? '',
+        id: sId,
         label: sub.label,
         iconName: sub.icon,
         screenId: sub.screenId ?? sub.id,
@@ -226,13 +236,22 @@ export function buildNavGroups(
   });
 
   if (unplaced.length > 0) {
-    const catchAllItems: NavItem[] = unplaced.map((sub) => ({
-      id: sub.id ?? sub.screenId ?? '',
-      label: sub.label,
-      iconName: sub.icon,
-      screenId: sub.screenId ?? sub.id,
-      priority: sub.priority,
-    }));
+    const seenCatchAll = new Set<string>();
+    const catchAllItems: NavItem[] = [];
+    for (const sub of unplaced) {
+      const sId = sub.id ?? sub.screenId ?? '';
+      const sLabel = sub.label ?? '';
+      const key = `${sId}|${sLabel}`;
+      if (seenCatchAll.has(key)) continue;
+      seenCatchAll.add(key);
+      catchAllItems.push({
+        id: sId,
+        label: sLabel,
+        iconName: sub.icon,
+        screenId: sub.screenId ?? sub.id,
+        priority: sub.priority,
+      });
+    }
     catchAllItems.sort((a, b) => (a.priority ?? 10) - (b.priority ?? 10));
     groups.push({
       key: 'other',

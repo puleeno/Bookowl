@@ -160,6 +160,16 @@ class MenuItem implements MenuItemContract
 
     public function addChild(MenuItemContract $child): void
     {
+        $childId = $child->getId();
+        $childScreenId = $child->getScreenId();
+        foreach ($this->children as $existing) {
+            if ($childId !== null && $childId !== '' && $existing->getId() === $childId) {
+                return;
+            }
+            if ($childScreenId !== null && $childScreenId !== '' && $existing->getScreenId() === $childScreenId) {
+                return;
+            }
+        }
         $this->children[] = $child;
     }
 
