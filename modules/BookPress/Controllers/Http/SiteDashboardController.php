@@ -221,7 +221,9 @@ final class SiteDashboardController
             return [];
         }
 
-        $bundleUrl = $this->bookPressBundleUrl();
+        $bookPressBundleUrl = $this->bookPressBundleUrl();
+        $owlRoyaltyBundleUrl = $this->owlRoyaltyBundleUrl();
+
         $screens = [];
         foreach ($this->screenRegistry->getScreens() as $screen) {
             if (!str_starts_with($screen->getId(), 'bookpress-')) {
@@ -229,7 +231,14 @@ final class SiteDashboardController
             }
 
             $data = $screen->toArray();
-            $data['componentUrl'] = $bundleUrl;
+
+            // Use OwlRoyalty bundle for OwlRoyalty screens, BookPress bundle for others
+            if ($screen->getId() === 'bookpress-owlroyalty' && $owlRoyaltyBundleUrl) {
+                $data['componentUrl'] = $owlRoyaltyBundleUrl;
+            } elseif ($bookPressBundleUrl) {
+                $data['componentUrl'] = $bookPressBundleUrl;
+            }
+
             $screens[] = $data;
         }
 
@@ -256,6 +265,32 @@ final class SiteDashboardController
             $assetPath = base_path('public/assets/modules/BookPress/' . ltrim($node['file'], '/'));
             if (is_file($assetPath)) {
                 return '/assets/modules/BookPress/' . ltrim($node['file'], '/');
+            }
+        }
+
+        return null;
+    }
+
+    private function owlRoyaltyBundleUrl(): ?string
+    {
+        $manifestPath = base_path('public/assets/modules/OwlRoyalty/.vite/manifest.json');
+        if (!is_file($manifestPath)) {
+            return null;
+        }
+
+        $manifest = json_decode((string) file_get_contents($manifestPath), true);
+        if (!is_array($manifest)) {
+            return null;
+        }
+
+        foreach ($manifest as $node) {
+            if (!is_array($node) || ($node['isEntry'] ?? false) !== true || !is_string($node['file'] ?? null)) {
+                continue;
+            }
+
+            $assetPath = base_path('public/assets/modules/OwlRoyalty/' . ltrim($node['file'], '/'));
+            if (is_file($assetPath)) {
+                return '/assets/modules/OwlRoyalty/' . ltrim($node['file'], '/');
             }
         }
 
