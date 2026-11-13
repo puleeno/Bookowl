@@ -19,7 +19,7 @@ return new class implements MigrationInterface {
         $table->column('title')->string(500);
         $table->column('description')->longText()->nullable();
         $table->column('currency_label')->string(50)->defaultValue('xu');
-        $table->column('currency_symbol')->string(10)->defaultValue('🪙');
+        $table->column('currency_symbol')->string(10)->defaultValue('xu');
         $table->column('points_per_currency')->integer()->defaultValue(1000);
         $table->column('min_redemption_points')->integer()->defaultValue(1000);
         $table->column('is_active')->boolean()->defaultValue(true);

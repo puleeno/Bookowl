@@ -163,9 +163,38 @@ export function normalizeSubsystemNav(items: DashboardSubsystemNavItem[] | undef
  */
 export function buildNavGroups(
   subsystems: DashboardSubsystemNavItem[] | undefined | null,
-  _menuSections: DashboardMenuSection[] | undefined | null,
+  menuSections: DashboardMenuSection[] | undefined | null,
 ): NavGroup[] {
   const normalizedSubs = normalizeSubsystemNav(subsystems);
+
+  // If no subsystems are registered (e.g. sub-site dashboards like BookPress /bookpress/{siteId}/dashboard),
+  // fall back to rendering groups from menuSections directly.
+  if (normalizedSubs.length === 0) {
+    const sections = normalizeMenuSections(menuSections);
+    return sections.map((section) => ({
+      key: `sec:${section.id}`,
+      label: section.title,
+      iconName: section.icon,
+      kind: 'section' as const,
+      screenId: section.screenId ?? (section.items?.[0] as any)?.screenId ?? (section.items?.[0] as any)?.id,
+      items: asArray(section.items).map((item: any) => ({
+        id: item.screenId ?? item.id ?? '',
+        label: item.label ?? '',
+        iconName: item.icon,
+        screenId: item.screenId ?? item.id,
+        url: item.url,
+        priority: item.priority,
+        items: asArray(item.items ?? item.children).map((child: any) => ({
+          id: child.screenId ?? child.id ?? '',
+          label: child.label ?? '',
+          iconName: child.icon,
+          screenId: child.screenId ?? child.id,
+          url: child.url,
+          priority: child.priority,
+        })),
+      })),
+    }));
+  }
 
   // Build lookup: subsystemId → subsystem
   const subById = new Map<string, DashboardSubsystemNavItem>();

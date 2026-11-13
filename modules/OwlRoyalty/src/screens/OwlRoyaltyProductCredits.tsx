@@ -171,8 +171,16 @@ export function OwlRoyaltyProductCredits({ apiBase }: Props) {
                     <td className="px-4 py-4"><span className="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 text-gray-700 rounded-full text-sm">{mode?.label || credit.calculation_mode}</span></td>
                     <td className="px-4 py-4 text-right font-mono text-gray-900">{formatNumber(credit.ceiling_price)}</td>
                     <td className="px-4 py-4 text-right font-mono text-gray-900">{credit.calculation_mode === 'fixed' ? formatNumber(credit.fixed_points) + ' điểm' : (parseFloat(credit.points_rate) * 100).toFixed(2) + '%'}</td>
-                    <td className="px-4 py-4"><span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium ${credit.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>{credit.is_active ? <CheckCircle className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}{credit.is_active ? 'Hoạt động' : 'Tạm dừng'}</span></td>
-                    <td className="px-4 py-4"><div className="flex items-center justify-end gap-2"><button onClick={() => handleEdit(credit)} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg"><Edit className="w-4 h-4" /></button><button onClick={() => handleToggle(credit)} className={`p-2 rounded-lg ${credit.is_active ? 'text-amber-500 hover:bg-amber-50' : 'text-green-500 hover:bg-green-50'}`}>{credit.is_active ? <RotateCcw className="w-4 h-4" /> : <Check className="w-4 h-4" /></button><button onClick={() => handleDelete(credit)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4" /></button></div></td>
+                    <td className="px-4 py-4"><span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium ${credit.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}>{credit.is_active ? 'Hoạt động' : 'Tạm dừng'}</span></td>
+                    <td className="px-4 py-4">
+                      <div className="flex items-center justify-end gap-2">
+                        <button onClick={() => handleEdit(credit)} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg"><Edit className="w-4 h-4" /></button>
+                        <button onClick={() => handleToggle(credit)} className={credit.is_active ? 'p-2 rounded-lg text-amber-500 hover:bg-amber-50' : 'p-2 rounded-lg text-green-500 hover:bg-green-50'}>
+                            {credit.is_active ? <RotateCcw className="w-4 h-4" /> : <Check className="w-4 h-4" />}
+                          </button>
+                        <button onClick={() => handleDelete(credit)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4" /></button>
+                      </div>
+                    </td>
                   </tr>
                 );
               })}

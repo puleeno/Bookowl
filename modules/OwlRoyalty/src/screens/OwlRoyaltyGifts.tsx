@@ -423,7 +423,7 @@ function GiftForm({ gift, onSubmit, onCancel, loading, giftTypes }: any) {
       <div className="flex justify-end gap-3 pt-4 border-t mt-4">
         <button type="button" onClick={onCancel} className="btn-secondary" disabled={loading}>Hủy</button>
         <button type="submit" className="btn-primary" disabled={loading}>
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : {gift ? 'Cập nhật' : 'Tạo quà tặng'}}
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : gift ? 'Cập nhật' : 'Tạo quà tặng'}
         </button>
       </div>
     </form>
