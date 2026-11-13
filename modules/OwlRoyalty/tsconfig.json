@@ -17,7 +17,8 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "@prestoworld/menu-registry": ["../../shared/menu-registry"]
     },
     "types": ["vite/client"]
   },

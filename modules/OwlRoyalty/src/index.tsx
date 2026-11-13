@@ -16,6 +16,7 @@ import { OwlRoyaltyPublicRedemptions } from './public/OwlRoyaltyPublicRedemption
 import { OwlRoyaltyPublicHistory } from './public/OwlRoyaltyPublicHistory';
 import { PublicLayout } from './components/PublicLayout';
 import { ToastProvider } from './components/Toast';
+import { registerModuleMenu, createMenuSection, createMenuGroup, createMenuItem } from '@prestoworld/menu-registry';
 import './styles/global.css';
 
 const queryClient = new QueryClient({
@@ -103,7 +104,85 @@ if (container) {
   createRoot(container).render(<App />);
 }
 
-// Register with the dashboard SPA's module-screen registry for BookPress sub-site dashboard
+// Register screens with the dashboard SPA's module-screen registry for BookPress sub-site dashboard
 const w = window as any;
 w.__moduleScreens = w.__moduleScreens || {};
 w.__moduleScreens['bookpress-owlroyalty'] = OwlRoyaltyBookPressScreen;
+
+// Register OwlRoyalty menus for the Seller Center dashboard (Level 1 & 2)
+registerModuleMenu({
+  sections: [
+    createMenuSection({
+      id: 'marketing',
+      title: 'Marketing',
+      priority: 80,
+      groups: [
+        createMenuGroup({
+          id: 'owlroyalty',
+          label: 'Tích Điểm & Đổi Quà',
+          icon: 'Gift',
+          screenId: 'owlroyalty-dashboard',
+          priority: 70,
+          items: [
+            createMenuItem({
+              id: 'owlroyalty-dashboard',
+              screenId: 'owlroyalty-dashboard',
+              label: 'Tổng quan Royalty',
+              icon: 'Gift',
+              url: '#/owlroyalty-dashboard',
+              priority: 71,
+            }),
+            createMenuItem({
+              id: 'owlroyalty-gifts',
+              screenId: 'owlroyalty-gifts',
+              label: 'Quà Tặng & Đổi Quà',
+              icon: 'Package',
+              url: '#/owlroyalty-gifts',
+              priority: 72,
+            }),
+            createMenuItem({
+              id: 'owlroyalty-linked-sites',
+              screenId: 'owlroyalty-linked-sites',
+              label: 'BookPress Liên Kết',
+              icon: 'Link',
+              url: '#/owlroyalty-linked-sites',
+              priority: 73,
+            }),
+            createMenuItem({
+              id: 'owlroyalty-product-credits',
+              screenId: 'owlroyalty-product-credits',
+              label: 'Cấu Hình Tích Điểm Sản Phẩm',
+              icon: 'Settings',
+              url: '#/owlroyalty-product-credits',
+              priority: 74,
+            }),
+            createMenuItem({
+              id: 'owlroyalty-redemptions',
+              screenId: 'owlroyalty-redemptions',
+              label: 'Quản Lý Đổi Quà',
+              icon: 'ShoppingBag',
+              url: '#/owlroyalty-redemptions',
+              priority: 75,
+            }),
+            createMenuItem({
+              id: 'owlroyalty-customers',
+              screenId: 'owlroyalty-customers',
+              label: 'Khách Hàng & Điểm',
+              icon: 'Users',
+              url: '#/owlroyalty-customers',
+              priority: 76,
+            }),
+            createMenuItem({
+              id: 'owlroyalty-transactions',
+              screenId: 'owlroyalty-transactions',
+              label: 'Lịch Sử Giao Dịch',
+              icon: 'Activity',
+              url: '#/owlroyalty-transactions',
+              priority: 77,
+            }),
+          ],
+        }),
+      ],
+    }),
+  ],
+});

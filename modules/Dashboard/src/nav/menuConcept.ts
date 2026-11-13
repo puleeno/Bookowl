@@ -21,6 +21,7 @@
 import type { ComponentType } from 'react';
 import type { MenuItem, MenuSection, SubsystemNavItem } from '../types';
 import { NAV_GROUP_CONFIGS } from './navGroups';
+import type { ModuleMenuConfig } from '../../../../shared/menu-registry';
 
 export type DashboardSubsystemNavItem = SubsystemNavItem;
 export type DashboardMenuSection = MenuSection;
@@ -165,6 +166,21 @@ export function buildNavGroups(
   subsystems: DashboardSubsystemNavItem[] | undefined | null,
   menuSections: DashboardMenuSection[] | undefined | null,
 ): NavGroup[] {
+  return mergeNavGroups(
+    buildNavGroupsFromSubsystems(subsystems, menuSections),
+    getRegisteredModuleMenusFromWindow(),
+  );
+}
+
+/**
+ * Build Level-1 navigation groups from subsystems only (without merging JS menus).
+ * Used internally by buildNavGroups() and can be used by callers that want to
+ * merge JS menus themselves.
+ */
+export function buildNavGroupsFromSubsystems(
+  subsystems: DashboardSubsystemNavItem[] | undefined | null,
+  menuSections: DashboardMenuSection[] | undefined | null,
+): NavGroup[] {
   const normalizedSubs = normalizeSubsystemNav(subsystems);
 
   // If no subsystems are registered (e.g. sub-site dashboards like BookPress /bookpress/{siteId}/dashboard),
@@ -292,6 +308,174 @@ export function buildNavGroups(
 
   return groups;
 }
+
+/**
+ * Merge JS-registered module menus (window.__moduleMenus) into existing nav groups.
+ * Each module can register:
+ * - `sections`: full MenuSection objects with groups/items
+ * - `groups`: standalone NavGroup-like objects (no section wrapper)
+ * - `items`: standalone NavItem-like objects (added to catch-all "Khác" group)
+ *
+ * Matching logic:
+ * - If a section/group `id` matches an existing NavGroup's `key`, merge items.
+ * - Otherwise, append as a new group (or section wrapper).
+ */
+export function mergeNavGroups(
+  baseGroups: NavGroup[],
+  moduleMenus: ModuleMenuConfig[],
+): NavGroup[] {
+  if (!moduleMenus.length) return baseGroups;
+
+  const merged: NavGroup[] = baseGroups.map((g) => ({ ...g, items: [...(g.items ?? [])] }));
+  const catchAll = merged.find((g) => g.key === 'other');
+  const catchAllItems = catchAll ? [...(catchAll.items ?? [])] : [];
+
+  const pushCatchAll = (item: NavItem) => {
+    const key = `${item.id}|${item.label}`;
+    if (!catchAllItems.some((c) => `${c.id}|${c.label}` === key)) {
+      catchAllItems.push(item);
+    }
+  };
+
+  for (const menu of moduleMenus) {
+    // 1. Sections (full MenuSection with groups)
+    for (const section of menu.sections ?? []) {
+      const sectionKey = `sec:${section.id}`;
+      let target = merged.find((g) => g.key === sectionKey);
+      if (!target) {
+        target = {
+          key: sectionKey,
+          label: section.title,
+          iconName: section.icon,
+          kind: 'section',
+          screenId: section.screenId,
+          items: [],
+        };
+        merged.push(target);
+      }
+      for (const group of section.groups ?? []) {
+        const groupKey = group.id;
+        let groupTarget = target.items.find((i) => i.id === groupKey);
+        if (!groupTarget) {
+          groupTarget = {
+            id: groupKey,
+            label: group.label,
+            iconName: group.icon,
+            screenId: group.screenId ?? groupKey,
+            url: group.url,
+            priority: group.priority ?? 10,
+            items: [],
+          };
+          target.items.push(groupTarget);
+        }
+        for (const item of group.items ?? []) {
+          const itemKey = `${item.id}|${item.label}`;
+          if (!groupTarget.items.some((c) => `${c.id}|${c.label}` === itemKey)) {
+            groupTarget.items.push({
+              id: item.id,
+              label: item.label,
+              iconName: item.icon,
+              screenId: item.screenId,
+              url: item.url,
+              priority: item.priority ?? 10,
+              items: item.children?.map((c) => ({
+                id: c.id,
+                label: c.label,
+                iconName: c.icon,
+                screenId: c.screenId,
+                url: c.url,
+                priority: c.priority ?? 10,
+              })),
+            });
+          }
+        }
+      }
+    }
+
+    // 2. Standalone groups (no section wrapper)
+    for (const group of menu.groups ?? []) {
+      const groupKey = group.id;
+      let target = merged.find((g) => g.key === groupKey);
+      if (!target) {
+        target = {
+          key: groupKey,
+          label: group.label,
+          iconName: group.icon,
+          kind: 'group',
+          screenId: group.screenId ?? groupKey,
+          items: [],
+        };
+        merged.push(target);
+      }
+      for (const item of group.items ?? []) {
+        const itemKey = `${item.id}|${item.label}`;
+        if (!target.items.some((c) => `${c.id}|${c.label}` === itemKey)) {
+          target.items.push({
+            id: item.id,
+            label: item.label,
+            iconName: item.icon,
+            screenId: item.screenId,
+            url: item.url,
+            priority: item.priority ?? 10,
+            items: item.children?.map((c) => ({
+              id: c.id,
+              label: c.label,
+              iconName: c.icon,
+              screenId: c.screenId,
+              url: c.url,
+              priority: c.priority ?? 10,
+            })),
+          });
+        }
+      }
+    }
+
+    // 3. Standalone items (added to catch-all "Khác")
+    for (const item of menu.items ?? []) {
+      pushCatchAll({
+        id: item.id,
+        label: item.label,
+        iconName: item.icon,
+        screenId: item.screenId,
+        url: item.url,
+        priority: item.priority ?? 10,
+        items: item.children?.map((c) => ({
+          id: c.id,
+          label: c.label,
+          iconName: c.icon,
+          screenId: c.screenId,
+          url: c.url,
+          priority: c.priority ?? 10,
+        })),
+      });
+    }
+  }
+
+  if (catchAll && catchAllItems.length > 0) {
+    catchAll.items = catchAllItems;
+  }
+
+  // Sort items by priority within each group
+  const sortItems = (items: NavItem[]) =>
+    items.sort((a, b) => (a.priority ?? 10) - (b.priority ?? 10));
+  for (const g of merged) {
+    sortItems(g.items);
+  }
+  merged.sort((a, b) => (a.priority ?? 10) - (b.priority ?? 10));
+
+  return merged;
+}
+
+/**
+ * Read JS-registered module menus from window.__moduleMenus.
+ * Falls back to empty array when not available (SSR/CSR).
+ */
+export function getRegisteredModuleMenusFromWindow(): ModuleMenuConfig[] {
+  if (typeof window === 'undefined') return [];
+  return (window as any).__moduleMenus ?? [];
+}
+
+export { MODULE_MENU_EVENT } from '../../../../shared/menu-registry';
 
 /**
  * Helper concept for PHP registrars (documentation aid in JS).

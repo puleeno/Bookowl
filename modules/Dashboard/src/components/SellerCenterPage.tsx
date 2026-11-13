@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useCallback, lazy, Suspense } from 'react';
 import type { ComponentType } from 'react';
 import type { InitialState, NavGroup } from '../types';
-import { buildNavGroups } from '../nav/menuConcept';
+import { buildNavGroups, mergeNavGroups, getRegisteredModuleMenusFromWindow } from '../nav/menuConcept';
 import { screenFromPath, pathForScreen, pushScreen, replaceScreen, isKnownScreen } from '../router';
 import { SellerCenterHeader } from './SellerCenterHeader';
 import { SellerCenterSidebar } from './SellerCenterSidebar';
@@ -82,9 +82,22 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
     }
   }, [activeScreenId, initialState.screens, moduleComponents, moduleFailed, loadModuleScreen]);
 
+  const [menuVersion, setMenuVersion] = useState(0);
+
+  // Listen for module menu registrations
+  useEffect(() => {
+    const handler = () => setMenuVersion((v) => v + 1);
+    window.addEventListener('presto:module-menu-registered', handler);
+    return () => window.removeEventListener('presto:module-menu-registered', handler);
+  }, []);
+
   const groups = useMemo<NavGroup[]>(
-    () => buildNavGroups(initialState.subsystems ?? [], initialState.menuSections),
-    [initialState.subsystems, initialState.menuSections],
+    () => {
+      const base = buildNavGroups(initialState.subsystems ?? [], initialState.menuSections);
+      const moduleMenus = getRegisteredModuleMenusFromWindow();
+      return mergeNavGroups(base, moduleMenus);
+    },
+    [initialState.subsystems, initialState.menuSections, menuVersion],
   );
 
   const knownScreens = useMemo(() => {
@@ -109,8 +122,36 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
     for (const section of initialState.menuSections) {
       collect(section.items);
     }
+    // Include screens from JS-registered module menus
+    const moduleMenus = getRegisteredModuleMenusFromWindow();
+    for (const menu of moduleMenus) {
+      for (const section of menu.sections ?? []) {
+        for (const group of section.groups ?? []) {
+          for (const item of group.items ?? []) {
+            if (item.screenId) ids.add(item.screenId);
+            for (const child of item.children ?? []) {
+              if (child.screenId) ids.add(child.screenId);
+            }
+          }
+        }
+      }
+      for (const group of menu.groups ?? []) {
+        for (const item of group.items ?? []) {
+          if (item.screenId) ids.add(item.screenId);
+          for (const child of item.children ?? []) {
+            if (child.screenId) ids.add(child.screenId);
+          }
+        }
+      }
+      for (const item of menu.items ?? []) {
+        if (item.screenId) ids.add(item.screenId);
+        for (const child of item.children ?? []) {
+          if (child.screenId) ids.add(child.screenId);
+        }
+      }
+    }
     return ids;
-  }, [initialState]);
+  }, [initialState, menuVersion]);
 
   const navigateTo = (screenId: string) => {
     if (screenId === 'inventory-movements') {

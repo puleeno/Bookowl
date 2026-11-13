@@ -7,6 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@prestoworld/menu-registry': path.resolve(__dirname, '../../shared/menu-registry'),
     },
   },
   build: {
