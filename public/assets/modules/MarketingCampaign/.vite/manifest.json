@@ -1,8 +1,8 @@
 {
-  "src/components/pages/index.ts": {
-    "file": "marketingcampaign-screens.DbRhvFZ8.js",
+  "src/index.tsx": {
+    "file": "marketingcampaign-screens.BKhZ-6De.js",
     "name": "index",
-    "src": "src/components/pages/index.ts",
+    "src": "src/index.tsx",
     "isEntry": true
   }
 }

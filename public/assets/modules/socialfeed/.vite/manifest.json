@@ -1,8 +1,8 @@
 {
-  "src/components/pages/index.ts": {
-    "file": "socialfeed-screens.B_Lf3Q94.js",
+  "src/index.tsx": {
+    "file": "socialfeed-screens.B_v0Yczv.js",
     "name": "index",
-    "src": "src/components/pages/index.ts",
+    "src": "src/index.tsx",
     "isEntry": true
   }
 }
