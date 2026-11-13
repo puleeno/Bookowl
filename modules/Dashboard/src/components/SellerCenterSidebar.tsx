@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  Home,
   LayoutDashboard,
   Menu,
   X,
@@ -246,7 +247,7 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
               title="Về Trang Chủ"
               className="w-11 h-11 rounded-xl bg-blue-600 hover:bg-blue-500 text-white flex items-center justify-center shadow-md transition-all cursor-pointer"
             >
-              <LayoutDashboard className="w-5 h-5" />
+              <Home className="w-5 h-5" />
             </button>
             <div className="w-8 h-px bg-slate-800" />
             <div className="flex-1 min-h-0 w-full overflow-y-auto no-scrollbar overscroll-contain pb-2">
