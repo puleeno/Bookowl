@@ -1,11 +1,12 @@
 {
   "src/index.tsx": {
-    "file": "js/main-et-DuEny.js",
-    "name": "main",
+    "file": "js/index-ChVmlkBV.js",
+    "name": "index",
     "src": "src/index.tsx",
-    "isEntry": true,
-    "css": [
-      "css/main-DKbha5r3.css"
-    ]
+    "isEntry": true
+  },
+  "style.css": {
+    "file": "css/style-DKbha5r3.css",
+    "src": "style.css"
   }
 }

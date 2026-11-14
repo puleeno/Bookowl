@@ -3,7 +3,7 @@
   "name": "owlroyalty",
   "version": "1.0.0",
   "description": "Hệ thống tích điểm & đổi quà cho nhóm BookPress",
-  "type": "feature",
+  "type": "support",
   "priority": 30,
   "enabled": true,
   "namespace": "PrestoWorld\\Modules\\OwlRoyalty",
@@ -30,19 +30,13 @@
   },
   "screens": {
     "owlroyalty-dashboard": "owlroyalty-screens",
-    "owlroyalty-gifts": "owlroyalty-screens",
-    "owlroyalty-linked-sites": "owlroyalty-screens",
-    "owlroyalty-product-credits": "owlroyalty-screens",
-    "owlroyalty-redemptions": "owlroyalty-screens",
-    "owlroyalty-customers": "owlroyalty-screens",
-    "owlroyalty-transactions": "owlroyalty-screens",
     "bookpress-owlroyalty": "owlroyalty-screens",
-    "bookpress-owlroyalty-dashboard": "owlroyalty-screens",
-    "bookpress-owlroyalty-gifts": "owlroyalty-screens",
-    "bookpress-owlroyalty-linked-sites": "owlroyalty-screens",
-    "bookpress-owlroyalty-product-credits": "owlroyalty-screens",
-    "bookpress-owlroyalty-redemptions": "owlroyalty-screens",
-    "bookpress-owlroyalty-customers": "owlroyalty-screens",
-    "bookpress-owlroyalty-transactions": "owlroyalty-screens"
+    "owlroyaltysite-dashboard": "owlroyalty-screens",
+    "owlroyaltysite-gifts": "owlroyalty-screens",
+    "owlroyaltysite-linked-sites": "owlroyalty-screens",
+    "owlroyaltysite-product-credits": "owlroyalty-screens",
+    "owlroyaltysite-redemptions": "owlroyalty-screens",
+    "owlroyaltysite-customers": "owlroyalty-screens",
+    "owlroyaltysite-transactions": "owlroyalty-screens"
   }
 }

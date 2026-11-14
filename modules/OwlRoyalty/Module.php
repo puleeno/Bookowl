@@ -23,6 +23,7 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\TransactionRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Controllers\Http\RoyaltyController;
 use PrestoWorld\Modules\OwlRoyalty\Controllers\Http\GiftController;
 use PrestoWorld\Modules\OwlRoyalty\Controllers\Http\RoyaltyDashboardController;
+use PrestoWorld\Modules\OwlRoyalty\Controllers\Http\OwlRoyaltySiteDashboardController;
 use PrestoWorld\Modules\OwlRoyalty\Headless\OwlRoyaltyProvider;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\PointsCalculator;
@@ -245,6 +246,11 @@ class Module extends WitalsModule
         $registry->addRoute('GET', $apiPrefix . '/dashboard/available-subsites', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('GET', $apiPrefix . '/dashboard/available-products', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
+        // OwlRoyalty site owner admin dashboard (manage)
+        $siteDashboardController = OwlRoyaltySiteDashboardController::class;
+        $registry->addRoute('GET', $prefix . '/{slug}/manage/dashboard', [$siteDashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $prefix . '/{slug}/manage/dashboard/{screen}', [$siteDashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+
         // Customer-facing royalty page (public)
         $registry->addRoute('GET', $prefix . '/{slug}', [\PrestoWorld\Modules\OwlRoyalty\Controllers\Http\RoyaltyPublicController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('GET', $prefix . '/{slug}/dashboard', [\PrestoWorld\Modules\OwlRoyalty\Controllers\Http\RoyaltyPublicController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
@@ -306,7 +312,7 @@ class Module extends WitalsModule
             $this->app,
             'owlroyalty',
             'Tích Điểm & Đổi Quà',
-            'Hệ thốngoyalty cho nhóm BookPress',
+            'Hệ thống tích điểm & đổi quà cho nhóm BookPress',
             'Gift',
             70,
             'marketing',
@@ -321,7 +327,8 @@ class Module extends WitalsModule
 
         $registry = $this->app->make(DashboardScreenRegistryInterface::class);
 
-        $screens = [
+        // 1. MAIN DASHBOARD (Root admin) - only stats + create OwlRoyalty
+        $mainScreens = [
             [
                 'id' => 'owlroyalty-dashboard',
                 'title' => 'Tổng quan Royalty',
@@ -330,122 +337,81 @@ class Module extends WitalsModule
                 'url' => '#/owlroyalty-dashboard',
                 'permission' => 'owlroyalty:view',
             ],
-            [
-                'id' => 'owlroyalty-gifts',
-                'title' => 'Quà Tặng & Đổi Quà',
-                'icon' => 'Package',
-                'position' => 72,
-                'url' => '#/owlroyalty-gifts',
-                'permission' => 'owlroyalty:manage_gifts',
-            ],
-            [
-                'id' => 'owlroyalty-linked-sites',
-                'title' => 'BookPress Liên Kết',
-                'icon' => 'Link',
-                'position' => 73,
-                'url' => '#/owlroyalty-linked-sites',
-                'permission' => 'owlroyalty:manage_linked_sites',
-            ],
-            [
-                'id' => 'owlroyalty-product-credits',
-                'title' => 'Cấu Hình Tích Điểm Sản Phẩm',
-                'icon' => 'Settings',
-                'position' => 74,
-                'url' => '#/owlroyalty-product-credits',
-                'permission' => 'owlroyalty:manage_product_credits',
-            ],
-            [
-                'id' => 'owlroyalty-redemptions',
-                'title' => 'Quản Lý Đổi Quà',
-                'icon' => 'ShoppingBag',
-                'position' => 75,
-                'url' => '#/owlroyalty-redemptions',
-                'permission' => 'owlroyalty:manage_redemptions',
-            ],
-            [
-                'id' => 'owlroyalty-customers',
-                'title' => 'Khách Hàng & Điểm',
-                'icon' => 'Users',
-                'position' => 76,
-                'url' => '#/owlroyalty-customers',
-                'permission' => 'owlroyalty:view',
-            ],
-            [
-                'id' => 'owlroyalty-transactions',
-                'title' => 'Lịch Sử Giao Dịch',
-                'icon' => 'Activity',
-                'position' => 77,
-                'url' => '#/owlroyalty-transactions',
-                'permission' => 'owlroyalty:view',
-            ],
+        ];
+
+        // 2. BOOKPRESS SUBSITE DASHBOARD - only create OwlRoyalty + link BookPress
+        $bookpressScreens = [
             [
                 'id' => 'bookpress-owlroyalty',
-                'title' => 'Quà tặng',
+                'title' => 'Quà tặng & Tích điểm',
                 'icon' => 'Gift',
                 'position' => 50,
                 'url' => '#/bookpress-owlroyalty',
                 'permission' => 'owlroyalty:view',
             ],
-            // BookPress subsite dashboard screens (with bookpress- prefix)
+        ];
+
+        // 3. OWLROYALTY SITE OWNER DASHBOARD (/owlroyalty/{slug}/dashboard) - 7 detailed screens
+        $owlRoyaltySiteScreens = [
             [
-                'id' => 'bookpress-owlroyalty-dashboard',
-                'title' => 'Tổng quan Royalty',
+                'id' => 'owlroyaltysite-dashboard',
+                'title' => 'Tổng quan',
                 'icon' => 'Gift',
-                'position' => 51,
-                'url' => '#/bookpress-owlroyalty-dashboard',
+                'position' => 10,
+                'url' => '#/owlroyaltysite-dashboard',
                 'permission' => 'owlroyalty:view',
             ],
             [
-                'id' => 'bookpress-owlroyalty-gifts',
+                'id' => 'owlroyaltysite-gifts',
                 'title' => 'Quà Tặng & Đổi Quà',
                 'icon' => 'Package',
-                'position' => 52,
-                'url' => '#/bookpress-owlroyalty-gifts',
+                'position' => 20,
+                'url' => '#/owlroyaltysite-gifts',
                 'permission' => 'owlroyalty:manage_gifts',
             ],
             [
-                'id' => 'bookpress-owlroyalty-linked-sites',
+                'id' => 'owlroyaltysite-linked-sites',
                 'title' => 'BookPress Liên Kết',
                 'icon' => 'Link',
-                'position' => 53,
-                'url' => '#/bookpress-owlroyalty-linked-sites',
+                'position' => 30,
+                'url' => '#/owlroyaltysite-linked-sites',
                 'permission' => 'owlroyalty:manage_linked_sites',
             ],
             [
-                'id' => 'bookpress-owlroyalty-product-credits',
+                'id' => 'owlroyaltysite-product-credits',
                 'title' => 'Cấu Hình Tích Điểm Sản Phẩm',
                 'icon' => 'Settings',
-                'position' => 54,
-                'url' => '#/bookpress-owlroyalty-product-credits',
+                'position' => 40,
+                'url' => '#/owlroyaltysite-product-credits',
                 'permission' => 'owlroyalty:manage_product_credits',
             ],
             [
-                'id' => 'bookpress-owlroyalty-redemptions',
+                'id' => 'owlroyaltysite-redemptions',
                 'title' => 'Quản Lý Đổi Quà',
                 'icon' => 'ShoppingBag',
-                'position' => 55,
-                'url' => '#/bookpress-owlroyalty-redemptions',
+                'position' => 50,
+                'url' => '#/owlroyaltysite-redemptions',
                 'permission' => 'owlroyalty:manage_redemptions',
             ],
             [
-                'id' => 'bookpress-owlroyalty-customers',
+                'id' => 'owlroyaltysite-customers',
                 'title' => 'Khách Hàng & Điểm',
                 'icon' => 'Users',
-                'position' => 56,
-                'url' => '#/bookpress-owlroyalty-customers',
+                'position' => 60,
+                'url' => '#/owlroyaltysite-customers',
                 'permission' => 'owlroyalty:view',
             ],
             [
-                'id' => 'bookpress-owlroyalty-transactions',
+                'id' => 'owlroyaltysite-transactions',
                 'title' => 'Lịch Sử Giao Dịch',
                 'icon' => 'Activity',
-                'position' => 57,
-                'url' => '#/bookpress-owlroyalty-transactions',
+                'position' => 70,
+                'url' => '#/owlroyaltysite-transactions',
                 'permission' => 'owlroyalty:view',
             ],
         ];
 
-        foreach ($screens as $spec) {
+        foreach ($mainScreens as $spec) {
             if ($registry->getScreen($spec['id']) === null) {
                 $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(
                     id: $spec['id'],
@@ -459,25 +425,32 @@ class Module extends WitalsModule
             }
         }
 
-        if (!$this->app->has(MenuContextRepository::class)) {
-            return;
+        foreach ($bookpressScreens as $spec) {
+            if ($registry->getScreen($spec['id']) === null) {
+                $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(
+                    id: $spec['id'],
+                    title: $spec['title'],
+                    icon: $spec['icon'],
+                    position: $spec['position'],
+                    component: null,
+                    source: 'module',
+                    permission: $spec['permission'],
+                ));
+            }
         }
 
-        $menu = $this->app->make(MenuContextRepository::class);
-        if (!$menu instanceof MenuContextRepository) {
-            return;
-        }
-
-        foreach ($screens as $spec) {
-            $menu->registerItem(
-                'marketing',
-                $spec['title'],
-                $spec['url'],
-                icon: $spec['icon'],
-                priority: $spec['position'],
-                id: $spec['id'],
-                screenId: $spec['id'],
-            );
+        foreach ($owlRoyaltySiteScreens as $spec) {
+            if ($registry->getScreen($spec['id']) === null) {
+                $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(
+                    id: $spec['id'],
+                    title: $spec['title'],
+                    icon: $spec['icon'],
+                    position: $spec['position'],
+                    component: null,
+                    source: 'module',
+                    permission: $spec['permission'],
+                ));
+            }
         }
     }
 

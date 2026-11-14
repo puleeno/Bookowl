@@ -1,0 +1,301 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PrestoWorld\Modules\OwlRoyalty\Controllers\Http;
+
+use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenRegistryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\RoyaltyRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
+use Witals\Framework\Contracts\Auth\AuthContextInterface;
+use Witals\Framework\Http\Request;
+use Witals\Framework\Http\Response;
+
+/**
+ * Serve the OwlRoyalty site owner dashboard SPA at
+ * /owlroyalty/{slug}/manage/dashboard.
+ *
+ * This is the admin dashboard for OwlRoyalty site owners (not the public customer-facing one).
+ * It provides the 7 detailed screens: dashboard, gifts, linked-sites, product-credits, redemptions, customers, transactions.
+ */
+final class OwlRoyaltySiteDashboardController
+{
+    public function __construct(
+        private RoyaltyContextResolver $contextResolver,
+        private RoyaltyRepositoryInterface $royaltyRepository,
+        private ?AuthContextInterface $auth = null,
+        private ?DashboardScreenRegistryInterface $screenRegistry = null,
+    ) {
+    }
+
+    public function handle(Request $request, string $slug, ?string $screenId = null): Response
+    {
+        $payload = $this->auth?->getToken()?->getPayload();
+        $payload = is_array($payload) ? $payload : [];
+        $userId = trim((string) ($payload['user_id'] ?? ''));
+        if ($userId === '') {
+            $returnTo = $request->uri() ?: ("/owlroyalty/{$slug}/dashboard");
+            $redirect = urlencode($returnTo);
+            return Response::html('', 302, ['Location' => '/login?redirect=' . $redirect]);
+        }
+
+        $context = $this->contextResolver->resolveBySlug($slug);
+        if ($context === null) {
+            return Response::json(['error' => 'Royalty not found'], 404);
+        }
+
+        $royalty = $context['royalty'];
+        $royaltyExternalId = (string) ($royalty['external_id'] ?? '');
+
+        // Check if user owns this royalty or is root
+        $isOwner = ($royalty['owner_id'] ?? '') === $userId;
+        $isRoot = $payload['role'] === 'root' ?? false;
+        
+        if (!$isOwner && !$isRoot) {
+            return Response::html('<!DOCTYPE html><html><body><h1>403 — Forbidden</h1><p>Bạn không có quyền truy cập dashboard của Royalty này.</p></body></html>', 403);
+        }
+
+        return Response::html($this->shell($request, $context, $screenId), 200, ['Cache-Control' => 'no-cache']);
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function shell(Request $request, array $context, ?string $screenId = null): string
+    {
+        $dashboardDir = base_path('public/assets/dashboard');
+        [$cssFiles, $jsFiles] = $this->collectAssets($dashboardDir);
+
+        $royalty = $context['royalty'];
+        $royaltyExternalId = (string) ($royalty['external_id'] ?? '');
+        $businessId = (string) ($royalty['business_id'] ?? '');
+        $slug = (string) ($royalty['slug'] ?? '');
+
+        $screens = $this->siteScreens($royaltyExternalId, $businessId);
+        $defaultScreenId = 'owlroyaltysite-dashboard';
+        $activeScreenId = $screenId !== null
+            && in_array($screenId, array_column($screens, 'id'), true)
+                ? $screenId
+                : $defaultScreenId;
+
+        $dashboardUrl = "/owlroyalty/{$slug}/manage/dashboard";
+        $menuItems = array_map(
+            fn(array $screen): array => [
+                'id' => $screen['id'],
+                'label' => $screen['title'],
+                'url' => $dashboardUrl . ($screen['id'] === $defaultScreenId ? '' : '/' . rawurlencode($screen['id'])),
+                'priority' => $screen['position'],
+                'icon' => $screen['icon'],
+                'screenId' => $screen['id'],
+            ],
+            $screens,
+        );
+
+        // Build menu sections - single group for OwlRoyalty site owner
+        $menuSections = [
+            [
+                'id' => 'owlroyalty-site',
+                'title' => 'Royalty: ' . ($royalty['title'] ?? $slug),
+                'priority' => 10,
+                'icon' => 'Gift',
+                'screenId' => $defaultScreenId,
+                'items' => $menuItems,
+            ],
+        ];
+
+        // Get module bundles that register menus (for preloading)
+        $menuBundles = $this->getMenuBundles();
+
+        $siteState = [
+            'slug' => $slug,
+            'royaltyExternalId' => $royaltyExternalId,
+            'businessId' => $businessId,
+            'apiUrl' => '/owlroyalty/api',
+            'royalty' => [
+                'title' => (string) ($royalty['title'] ?? ''),
+                'currency_label' => (string) ($royalty['currency_label'] ?? 'xu'),
+                'currency_symbol' => (string) ($royalty['currency_symbol'] ?? '🪙'),
+                'points_per_currency' => (int) ($royalty['points_per_currency'] ?? 1000),
+            ],
+            'storefrontUrl' => "/owlroyalty/{$slug}",
+        ];
+
+        $initialState = [
+            'context' => 'owlroyalty-site',
+            'user' => [
+                'id' => (string) ($this->auth?->getToken()?->getPayload()['user_id'] ?? ''),
+                'name' => $this->displayName(),
+                'role' => 'seller',
+                'avatar' => null,
+            ],
+            'screens' => $screens,
+            'menuSections' => $menuSections,
+            'widgets' => [],
+            'screenOptions' => [],
+            'adminBar' => ['items' => []],
+            'menuBundles' => $menuBundles,
+            'page' => [
+                'path' => $request->path(),
+                'title' => 'Royalty — ' . ($royalty['title'] ?? $slug),
+                'screenId' => $activeScreenId,
+            ],
+        ];
+
+        $html = '<!DOCTYPE html>' . "\n";
+        $html .= '<html lang="vi">' . "\n";
+        $html .= '<head>' . "\n";
+        $html .= '  <meta charset="UTF-8" />' . "\n";
+        $html .= '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />' . "\n";
+        $html .= '  <title>Royalty — ' . htmlspecialchars((string) ($royalty['title'] ?? 'Dashboard'), ENT_QUOTES) . '</title>' . "\n";
+
+        foreach ($cssFiles as $cssFile) {
+            $html .= '  <link rel="stylesheet" href="' . htmlspecialchars($cssFile, ENT_QUOTES) . '" />' . "\n";
+        }
+
+        $html .= '</head>' . "\n";
+        $html .= '<body data-owlroyalty-site="' . htmlspecialchars($slug, ENT_QUOTES) . '" data-owlroyalty-manage="true">' . "\n";
+        $html .= '  <div id="root"></div>' . "\n";
+        $html .= '  <script>window.__OWLROYALTY_SITE__ = ' . json_encode($siteState, JSON_UNESCAPED_UNICODE) . ';</script>' . "\n";
+        $html .= '  <script>window.__INITIAL_DASHBOARD_STATE__ = ' . json_encode($initialState, JSON_UNESCAPED_UNICODE) . ';</script>' . "\n";
+
+        foreach ($jsFiles as $jsFile) {
+            $html .= '  <script src="' . htmlspecialchars($jsFile, ENT_QUOTES) . '" type="module" defer></script>' . "\n";
+        }
+
+        $html .= '</body>' . "\n";
+        $html .= '</html>';
+
+        return $html;
+    }
+
+    private function displayName(): string
+    {
+        $token = $this->auth?->getToken();
+        $payload = $token?->getPayload();
+        if (is_array($payload)) {
+            foreach (['name', 'full_name', 'email'] as $key) {
+                if (!empty($payload[$key]) && is_string($payload[$key])) {
+                    return $payload[$key];
+                }
+            }
+        }
+
+        return 'Chủ Royalty';
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function siteScreens(string $royaltyExternalId, string $businessId): array
+    {
+        if ($this->screenRegistry === null) {
+            return [];
+        }
+
+        $owlRoyaltyBundleUrl = $this->owlRoyaltyBundleUrl();
+
+        $screens = [];
+        foreach ($this->screenRegistry->getScreens() as $screen) {
+            if (!str_starts_with($screen->getId(), 'owlroyaltysite-')) {
+                continue;
+            }
+
+            $data = $screen->toArray();
+
+            // Use OwlRoyalty bundle for OwlRoyalty site screens
+            if ($owlRoyaltyBundleUrl) {
+                $data['componentUrl'] = $owlRoyaltyBundleUrl;
+            }
+
+            $screens[] = $data;
+        }
+
+        return $screens;
+    }
+
+    private function owlRoyaltyBundleUrl(): ?string
+    {
+        $manifestPath = base_path('public/assets/modules/OwlRoyalty/.vite/manifest.json');
+        if (!is_file($manifestPath)) {
+            return null;
+        }
+
+        $manifest = json_decode((string) file_get_contents($manifestPath), true);
+        if (!is_array($manifest)) {
+            return null;
+        }
+
+        foreach ($manifest as $node) {
+            if (!is_array($node) || ($node['isEntry'] ?? false) !== true || !is_string($node['file'] ?? null)) {
+                continue;
+            }
+
+            $assetPath = base_path('public/assets/modules/OwlRoyalty/' . ltrim($node['file'], '/'));
+            if (is_file($assetPath)) {
+                return '/assets/modules/OwlRoyalty/' . ltrim($node['file'], '/');
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Resolve dashboard SPA assets from the Vite manifest (entry + CSS only)
+     *
+     * @return array{0: list<string>, 1: list<string>}
+     */
+    private function collectAssets(string $dashboardDir): array
+    {
+        $manifestPath = $dashboardDir . '/.vite/manifest.json';
+        if (is_file($manifestPath)) {
+            $manifest = json_decode((string) file_get_contents($manifestPath), true);
+
+            if (is_array($manifest)) {
+                foreach ($manifest as $node) {
+                    if (is_array($node) && ($node['isEntry'] ?? false) === true) {
+                        $cssFiles = [];
+                        $jsFiles = [];
+
+                        foreach ((array) ($node['css'] ?? []) as $css) {
+                            $absolute = $dashboardDir . '/' . ltrim((string) $css, '/');
+                            if (is_file($absolute)) {
+                                $cssFiles[] = '/assets/dashboard/' . ltrim((string) $css, '/') . '?v=' . filemtime($absolute);
+                            }
+                        }
+
+                        $entryAbsolute = $dashboardDir . '/' . ltrim((string) ($node['file'] ?? ''), '/');
+                        if (($node['file'] ?? '') !== '' && is_file($entryAbsolute)) {
+                            $jsFiles[] = '/assets/dashboard/' . ltrim((string) $node['file'], '/') . '?v=' . filemtime($entryAbsolute);
+                        }
+
+                        if ($jsFiles !== []) {
+                            return [$cssFiles, $jsFiles];
+                        }
+                    }
+                }
+            }
+        }
+
+        return [[], []];
+    }
+
+    /** Get module bundle URLs that register menus (to preload on dashboard load) */
+    private function getMenuBundles(): array
+    {
+        $bundles = [];
+        // Only preload OwlRoyalty bundle (others are IIFE with external deps like antd)
+        $manifestPath = base_path('public/assets/modules/OwlRoyalty/.vite/manifest.json');
+        if (is_file($manifestPath)) {
+            $manifest = json_decode(file_get_contents($manifestPath), true);
+            if (is_array($manifest)) {
+                foreach ($manifest as $node) {
+                    if (is_array($node) && ($node['isEntry'] ?? false) === true && ($node['file'] ?? '')) {
+                        $bundles[] = "/assets/modules/OwlRoyalty/" . $node['file'];
+                        break;
+                    }
+                }
+            }
+        }
+        return $bundles;
+    }
+}

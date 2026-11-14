@@ -2,7 +2,7 @@
   "name": "owlroyalty",
   "version": "1.0.0",
   "description": "OwlRoyalty — Loyalty points & rewards system for BookPress groups. Allows BookPress sites to link together and share a unified points/redemption system. Customers earn points on purchases and redeem gifts.",
-  "type": "feature",
+  "type": "support",
   "priority": 30,
   "enabled": true,
   "namespace": "PrestoWorld\\Modules\\OwlRoyalty",

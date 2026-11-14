@@ -4,6 +4,11 @@ import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
+  define: {
+    'process.env.NODE_ENV': '"production"',
+    'process.env': '{}',
+    global: 'globalThis',
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -14,11 +19,34 @@ export default defineConfig({
     outDir: path.resolve(__dirname, '../../public/assets/modules/OwlRoyalty'),
     emptyOutDir: true,
     manifest: true,
+    lib: {
+      entry: 'src/index.tsx',
+      formats: ['iife'],
+      name: 'OwlRoyaltyScreens',
+      fileName: (format) => `owlroyalty-screens.[hash].js`,
+    },
     rollupOptions: {
-      input: {
-        main: path.resolve(__dirname, 'src/index.tsx'),
-      },
+      external: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        '@tanstack/react-query',
+        'antd',
+        '@ant-design/icons',
+      ],
       output: {
+        globals: {
+          react: 'React',
+          'react-dom': 'ReactDOM',
+          'react-dom/client': 'ReactDOMClient',
+          'react/jsx-runtime': 'ReactJSXRuntime',
+          'react/jsx-dev-runtime': 'ReactJSXRuntime',
+          '@tanstack/react-query': 'ReactQuery',
+          antd: 'antd',
+          '@ant-design/icons': 'AntDesignIcons',
+        },
         entryFileNames: 'js/[name]-[hash].js',
         chunkFileNames: 'js/[name]-[hash].js',
         assetFileNames: (assetInfo) => {

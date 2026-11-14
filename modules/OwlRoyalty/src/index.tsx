@@ -16,7 +16,7 @@ import { OwlRoyaltyPublicRedemptions } from './public/OwlRoyaltyPublicRedemption
 import { OwlRoyaltyPublicHistory } from './public/OwlRoyaltyPublicHistory';
 import { PublicLayout } from './components/PublicLayout';
 import { ToastProvider } from './components/Toast';
-import { registerModuleMenu, createMenuSection, createMenuGroup, createMenuItem } from '@prestoworld/menu-registry';
+
 import './styles/global.css';
 
 const queryClient = new QueryClient({
@@ -109,98 +109,45 @@ export function App() {
   );
 }
 
+// Export screens for dynamic import by dashboard SPA
+export { OwlRoyaltyDashboard } from './screens/OwlRoyaltyDashboard';
+export { OwlRoyaltyGifts } from './screens/OwlRoyaltyGifts';
+export { OwlRoyaltyLinkedSites } from './screens/OwlRoyaltyLinkedSites';
+export { OwlRoyaltyProductCredits } from './screens/OwlRoyaltyProductCredits';
+export { OwlRoyaltyRedemptions } from './screens/OwlRoyaltyRedemptions';
+export { OwlRoyaltyCustomers } from './screens/OwlRoyaltyCustomers';
+export { OwlRoyaltyTransactions } from './screens/OwlRoyaltyTransactions';
+export { OwlRoyaltyBookPressScreen } from './screens/OwlRoyaltyBookPressScreen';
+
+// Default export for dynamic import compatibility (like Accounting module)
+export default OwlRoyaltyBookPressScreen;
+
 // Mount if container exists
 const container = document.getElementById('owlroyalty-root');
 if (container) {
   createRoot(container).render(<App />);
 }
 
-// Register screens with the dashboard SPA's module-screen registry for BookPress sub-site dashboard
+// Register screens with the dashboard SPA's module-screen registry
+// Main dashboard screens (non-prefixed)
 const w = window as any;
 w.__moduleScreens = w.__moduleScreens || {};
-w.__moduleScreens['bookpress-owlroyalty'] = OwlRoyaltyBookPressScreen;
-w.__moduleScreens['bookpress-owlroyalty-dashboard'] = OwlRoyaltyDashboard;
-w.__moduleScreens['bookpress-owlroyalty-gifts'] = OwlRoyaltyGifts;
-w.__moduleScreens['bookpress-owlroyalty-linked-sites'] = OwlRoyaltyLinkedSites;
-w.__moduleScreens['bookpress-owlroyalty-product-credits'] = OwlRoyaltyProductCredits;
-w.__moduleScreens['bookpress-owlroyalty-redemptions'] = OwlRoyaltyRedemptions;
-w.__moduleScreens['bookpress-owlroyalty-customers'] = OwlRoyaltyCustomers;
-w.__moduleScreens['bookpress-owlroyalty-transactions'] = OwlRoyaltyTransactions;
+w.__moduleScreens['owlroyalty-dashboard'] = OwlRoyaltyDashboard;
+w.__moduleScreens['owlroyalty-gifts'] = OwlRoyaltyGifts;
+w.__moduleScreens['owlroyalty-linked-sites'] = OwlRoyaltyLinkedSites;
+w.__moduleScreens['owlroyalty-product-credits'] = OwlRoyaltyProductCredits;
+w.__moduleScreens['owlroyalty-redemptions'] = OwlRoyaltyRedemptions;
+w.__moduleScreens['owlroyalty-customers'] = OwlRoyaltyCustomers;
+w.__moduleScreens['owlroyalty-transactions'] = OwlRoyaltyTransactions;
 
-// Register OwlRoyalty menus for the Seller Center dashboard (Level 1 & 2)
-registerModuleMenu({
-  sections: [
-    createMenuSection({
-      id: 'marketing',
-      title: 'Marketing',
-      priority: 80,
-      groups: [
-        createMenuGroup({
-          id: 'owlroyalty',
-          label: 'Tích Điểm & Đổi Quà',
-          icon: 'Gift',
-          screenId: 'owlroyalty-dashboard',
-          priority: 70,
-          items: [
-            createMenuItem({
-              id: 'owlroyalty-dashboard',
-              screenId: 'owlroyalty-dashboard',
-              label: 'Tổng quan Royalty',
-              icon: 'Gift',
-              url: '#/owlroyalty-dashboard',
-              priority: 71,
-            }),
-            createMenuItem({
-              id: 'owlroyalty-gifts',
-              screenId: 'owlroyalty-gifts',
-              label: 'Quà Tặng & Đổi Quà',
-              icon: 'Package',
-              url: '#/owlroyalty-gifts',
-              priority: 72,
-            }),
-            createMenuItem({
-              id: 'owlroyalty-linked-sites',
-              screenId: 'owlroyalty-linked-sites',
-              label: 'BookPress Liên Kết',
-              icon: 'Link',
-              url: '#/owlroyalty-linked-sites',
-              priority: 73,
-            }),
-            createMenuItem({
-              id: 'owlroyalty-product-credits',
-              screenId: 'owlroyalty-product-credits',
-              label: 'Cấu Hình Tích Điểm Sản Phẩm',
-              icon: 'Settings',
-              url: '#/owlroyalty-product-credits',
-              priority: 74,
-            }),
-            createMenuItem({
-              id: 'owlroyalty-redemptions',
-              screenId: 'owlroyalty-redemptions',
-              label: 'Quản Lý Đổi Quà',
-              icon: 'ShoppingBag',
-              url: '#/owlroyalty-redemptions',
-              priority: 75,
-            }),
-            createMenuItem({
-              id: 'owlroyalty-customers',
-              screenId: 'owlroyalty-customers',
-              label: 'Khách Hàng & Điểm',
-              icon: 'Users',
-              url: '#/owlroyalty-customers',
-              priority: 76,
-            }),
-            createMenuItem({
-              id: 'owlroyalty-transactions',
-              screenId: 'owlroyalty-transactions',
-              label: 'Lịch Sử Giao Dịch',
-              icon: 'Activity',
-              url: '#/owlroyalty-transactions',
-              priority: 77,
-            }),
-          ],
-        }),
-      ],
-    }),
-  ],
-});
+// BookPress subsite dashboard screens (bookpress- prefixed)
+w.__moduleScreens['bookpress-owlroyalty'] = OwlRoyaltyBookPressScreen;
+
+// OwlRoyalty site owner dashboard screens (owlroyaltysite- prefixed) - 7 detailed screens
+w.__moduleScreens['owlroyaltysite-dashboard'] = OwlRoyaltyDashboard;
+w.__moduleScreens['owlroyaltysite-gifts'] = OwlRoyaltyGifts;
+w.__moduleScreens['owlroyaltysite-linked-sites'] = OwlRoyaltyLinkedSites;
+w.__moduleScreens['owlroyaltysite-product-credits'] = OwlRoyaltyProductCredits;
+w.__moduleScreens['owlroyaltysite-redemptions'] = OwlRoyaltyRedemptions;
+w.__moduleScreens['owlroyaltysite-customers'] = OwlRoyaltyCustomers;
+w.__moduleScreens['owlroyaltysite-transactions'] = OwlRoyaltyTransactions;
