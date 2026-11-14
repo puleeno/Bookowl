@@ -699,30 +699,19 @@ class SpaController
     protected function getMenuBundles(): array
     {
         $bundles = [];
-        $moduleDirs = [
-            'OwlRoyalty' => 'modules/OwlRoyalty',
-            'accounting' => 'modules/Accounting',
-            'socialfeed' => 'modules/SocialFeed',
-            'MarketingCampaign' => 'modules/MarketingCampaign',
-        ];
-
-        foreach ($moduleDirs as $dirName => $modulePath) {
-            $manifestPath = base_path("public/assets/modules/{$dirName}/.vite/manifest.json");
-            if (!is_file($manifestPath)) {
-                continue;
-            }
+        // Only preload OwlRoyalty bundle (others are IIFE with external deps like antd)
+        $manifestPath = base_path('public/assets/modules/OwlRoyalty/.vite/manifest.json');
+        if (is_file($manifestPath)) {
             $manifest = json_decode(file_get_contents($manifestPath), true);
-            if (!is_array($manifest)) {
-                continue;
-            }
-            foreach ($manifest as $node) {
-                if (is_array($node) && ($node['isEntry'] ?? false) === true && ($node['file'] ?? '')) {
-                    $bundles[] = "/assets/modules/{$dirName}/" . $node['file'];
-                    break;
+            if (is_array($manifest)) {
+                foreach ($manifest as $node) {
+                    if (is_array($node) && ($node['isEntry'] ?? false) === true && ($node['file'] ?? '')) {
+                        $bundles[] = "/assets/modules/OwlRoyalty/" . $node['file'];
+                        break;
+                    }
                 }
             }
         }
-
         return $bundles;
     }
 

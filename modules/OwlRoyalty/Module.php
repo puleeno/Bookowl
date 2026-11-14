@@ -386,6 +386,63 @@ class Module extends WitalsModule
                 'url' => '#/bookpress-owlroyalty',
                 'permission' => 'owlroyalty:view',
             ],
+            // BookPress subsite dashboard screens (with bookpress- prefix)
+            [
+                'id' => 'bookpress-owlroyalty-dashboard',
+                'title' => 'Tổng quan Royalty',
+                'icon' => 'Gift',
+                'position' => 51,
+                'url' => '#/bookpress-owlroyalty-dashboard',
+                'permission' => 'owlroyalty:view',
+            ],
+            [
+                'id' => 'bookpress-owlroyalty-gifts',
+                'title' => 'Quà Tặng & Đổi Quà',
+                'icon' => 'Package',
+                'position' => 52,
+                'url' => '#/bookpress-owlroyalty-gifts',
+                'permission' => 'owlroyalty:manage_gifts',
+            ],
+            [
+                'id' => 'bookpress-owlroyalty-linked-sites',
+                'title' => 'BookPress Liên Kết',
+                'icon' => 'Link',
+                'position' => 53,
+                'url' => '#/bookpress-owlroyalty-linked-sites',
+                'permission' => 'owlroyalty:manage_linked_sites',
+            ],
+            [
+                'id' => 'bookpress-owlroyalty-product-credits',
+                'title' => 'Cấu Hình Tích Điểm Sản Phẩm',
+                'icon' => 'Settings',
+                'position' => 54,
+                'url' => '#/bookpress-owlroyalty-product-credits',
+                'permission' => 'owlroyalty:manage_product_credits',
+            ],
+            [
+                'id' => 'bookpress-owlroyalty-redemptions',
+                'title' => 'Quản Lý Đổi Quà',
+                'icon' => 'ShoppingBag',
+                'position' => 55,
+                'url' => '#/bookpress-owlroyalty-redemptions',
+                'permission' => 'owlroyalty:manage_redemptions',
+            ],
+            [
+                'id' => 'bookpress-owlroyalty-customers',
+                'title' => 'Khách Hàng & Điểm',
+                'icon' => 'Users',
+                'position' => 56,
+                'url' => '#/bookpress-owlroyalty-customers',
+                'permission' => 'owlroyalty:view',
+            ],
+            [
+                'id' => 'bookpress-owlroyalty-transactions',
+                'title' => 'Lịch Sử Giao Dịch',
+                'icon' => 'Activity',
+                'position' => 57,
+                'url' => '#/bookpress-owlroyalty-transactions',
+                'permission' => 'owlroyalty:view',
+            ],
         ];
 
         foreach ($screens as $spec) {

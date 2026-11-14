@@ -1,5 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookPressAuditScreen } from './BookPressAuditScreen';
+import { BookPressDashboard } from './BookPressDashboard';
+import { BookPressCatalog } from './BookPressCatalog';
+import { BookPressLayout } from './BookPressLayout';
+import { BookPressSettings } from './BookPressSettings';
+import { BookPressPosts } from './BookPressPosts';
+import { BookPressPages } from './BookPressPages';
+import { BookPressDashboard } from './BookPressDashboard';
+import { BookPressCatalog } from './BookPressCatalog';
+import { BookPressLayout } from './BookPressLayout';
+import { BookPressSettings } from './BookPressSettings';
+import { BookPressPosts } from './BookPressPosts';
+import { BookPressPages } from './BookPressPages';
 
 const API = '/bookpress/api/nhanh';
 
@@ -629,10 +641,16 @@ const w = window as any;
 w.__moduleScreens = w.__moduleScreens || {};
 w.__moduleScreens['bookpress-nhanh'] = BookPressNhanhScreen;
 w.__moduleScreens['bookpress-audit'] = BookPressAuditScreen;
+w.__moduleScreens['bookpress-site-dashboard'] = BookPressDashboard;
+w.__moduleScreens['bookpress-catalog'] = BookPressCatalog;
+w.__moduleScreens['bookpress-layout'] = BookPressLayout;
+w.__moduleScreens['bookpress-settings'] = BookPressSettings;
+w.__moduleScreens['bookpress-posts'] = BookPressPosts;
+w.__moduleScreens['bookpress-pages'] = BookPressPages;
 
 export default BookPressNhanhScreen;
 
-export { BookPressNhanhScreen, BookPressAuditScreen };
+export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressCatalog, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages };
 
 const w2 = window as any;
 w2.__moduleScreens = w2.__moduleScreens || {};

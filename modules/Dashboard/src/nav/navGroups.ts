@@ -24,6 +24,7 @@ import {
   BarChart2,
   Settings,
   FileText,
+  Gift,
 } from 'lucide-react';
 
 export interface NavGroupConfig {
@@ -80,7 +81,14 @@ export const NAV_GROUP_CONFIGS: NavGroupConfig[] = [
     key: 'marketing',
     label: 'Marketing',
     icon: Megaphone,
-    subsystemIds: ['marketing', 'promotions', 'owlroyalty', 'zalo', 'nhanh-api'],
+    subsystemIds: ['marketing', 'promotions', 'zalo', 'nhanh-api'],
+  },
+  {
+    key: 'loyalty',
+    label: 'Tích Điểm & Đổi Quà',
+    icon: Gift,
+    subsystemIds: ['owlroyalty'],
+    primaryScreenId: 'owlroyalty-dashboard',
   },
   {
     key: 'hr',

@@ -237,7 +237,7 @@ final class SiteDashboardController
             $data = $screen->toArray();
 
             // Use OwlRoyalty bundle for OwlRoyalty screens, BookPress bundle for others
-            if ($screen->getId() === 'bookpress-owlroyalty' && $owlRoyaltyBundleUrl) {
+            if (str_starts_with($screen->getId(), 'bookpress-owlroyalty') && $owlRoyaltyBundleUrl) {
                 $data['componentUrl'] = $owlRoyaltyBundleUrl;
             } elseif ($bookPressBundleUrl) {
                 $data['componentUrl'] = $bookPressBundleUrl;
@@ -347,30 +347,19 @@ return [[], []];
     protected function getMenuBundles(): array
     {
         $bundles = [];
-        $moduleDirs = [
-            'OwlRoyalty' => 'modules/OwlRoyalty',
-            'accounting' => 'modules/Accounting',
-            'socialfeed' => 'modules/SocialFeed',
-            'MarketingCampaign' => 'modules/MarketingCampaign',
-        ];
-
-        foreach ($moduleDirs as $dirName => $modulePath) {
-            $manifestPath = base_path("public/assets/modules/{$dirName}/.vite/manifest.json");
-            if (!is_file($manifestPath)) {
-                continue;
-            }
+        // Only preload OwlRoyalty bundle (others are IIFE with external deps like antd)
+        $manifestPath = base_path('public/assets/modules/OwlRoyalty/.vite/manifest.json');
+        if (is_file($manifestPath)) {
             $manifest = json_decode(file_get_contents($manifestPath), true);
-            if (!is_array($manifest)) {
-                continue;
-            }
-            foreach ($manifest as $node) {
-                if (is_array($node) && ($node['isEntry'] ?? false) === true && ($node['file'] ?? '')) {
-                    $bundles[] = "/assets/modules/{$dirName}/" . $node['file'];
-                    break;
+            if (is_array($manifest)) {
+                foreach ($manifest as $node) {
+                    if (is_array($node) && ($node['isEntry'] ?? false) === true && ($node['file'] ?? '')) {
+                        $bundles[] = "/assets/modules/OwlRoyalty/" . $node['file'];
+                        break;
+                    }
                 }
             }
         }
-
         return $bundles;
     }
 
@@ -382,7 +371,8 @@ return [[], []];
         return match ($screenId) {
             'bookpress-site-dashboard', 'bookpress-catalog', 'bookpress-rental' => 'sales',
             'bookpress-posts', 'bookpress-pages' => 'content',
-            'bookpress-owlroyalty', 'bookpress-promotions', 'bookpress-marketing' => 'marketing',
+            'bookpress-owlroyalty', 'bookpress-owlroyalty-dashboard', 'bookpress-owlroyalty-gifts', 'bookpress-owlroyalty-linked-sites', 'bookpress-owlroyalty-product-credits', 'bookpress-owlroyalty-redemptions', 'bookpress-owlroyalty-customers', 'bookpress-owlroyalty-transactions' => 'loyalty',
+            'bookpress-promotions', 'bookpress-marketing' => 'marketing',
             'bookpress-nhanh' => 'tools',
             'bookpress-layout' => 'interface',
             'bookpress-audit' => 'analytics',
@@ -419,6 +409,13 @@ return [[], []];
                 'title' => 'Marketing',
                 'priority' => 25,
                 'icon' => 'Megaphone',
+                'items' => [],
+            ],
+            'loyalty' => [
+                'id' => 'bookpress-loyalty',
+                'title' => 'Tích Điểm & Đổi Quà',
+                'priority' => 26,
+                'icon' => 'Gift',
                 'items' => [],
             ],
             'tools' => [

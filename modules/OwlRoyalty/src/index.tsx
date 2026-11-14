@@ -70,7 +70,7 @@ export function App() {
       <ToastProvider>
         <BrowserRouter>
           <Routes>
-            {/* Admin Dashboard Routes */}
+            {/* Admin Dashboard Routes (main dashboard) */}
             <Route element={<AdminLayout />}>
               <Route path="/owlroyalty-dashboard" element={<OwlRoyaltyDashboard apiBase={apiBase} />} />
               <Route path="/owlroyalty-gifts" element={<OwlRoyaltyGifts apiBase={apiBase} />} />
@@ -79,6 +79,17 @@ export function App() {
               <Route path="/owlroyalty-redemptions" element={<OwlRoyaltyRedemptions apiBase={apiBase} />} />
               <Route path="/owlroyalty-customers" element={<OwlRoyaltyCustomers apiBase={apiBase} />} />
               <Route path="/owlroyalty-transactions" element={<OwlRoyaltyTransactions apiBase={apiBase} />} />
+            </Route>
+
+            {/* BookPress Subsite Dashboard Routes (same components, different URL prefix) */}
+            <Route element={<AdminLayout />}>
+              <Route path="/bookpress-owlroyalty-dashboard" element={<OwlRoyaltyDashboard apiBase={apiBase} />} />
+              <Route path="/bookpress-owlroyalty-gifts" element={<OwlRoyaltyGifts apiBase={apiBase} />} />
+              <Route path="/bookpress-owlroyalty-linked-sites" element={<OwlRoyaltyLinkedSites apiBase={apiBase} />} />
+              <Route path="/bookpress-owlroyalty-product-credits" element={<OwlRoyaltyProductCredits apiBase={apiBase} />} />
+              <Route path="/bookpress-owlroyalty-redemptions" element={<OwlRoyaltyRedemptions apiBase={apiBase} />} />
+              <Route path="/bookpress-owlroyalty-customers" element={<OwlRoyaltyCustomers apiBase={apiBase} />} />
+              <Route path="/bookpress-owlroyalty-transactions" element={<OwlRoyaltyTransactions apiBase={apiBase} />} />
             </Route>
 
             {/* Public Customer-Facing Routes */}
@@ -108,6 +119,13 @@ if (container) {
 const w = window as any;
 w.__moduleScreens = w.__moduleScreens || {};
 w.__moduleScreens['bookpress-owlroyalty'] = OwlRoyaltyBookPressScreen;
+w.__moduleScreens['bookpress-owlroyalty-dashboard'] = OwlRoyaltyDashboard;
+w.__moduleScreens['bookpress-owlroyalty-gifts'] = OwlRoyaltyGifts;
+w.__moduleScreens['bookpress-owlroyalty-linked-sites'] = OwlRoyaltyLinkedSites;
+w.__moduleScreens['bookpress-owlroyalty-product-credits'] = OwlRoyaltyProductCredits;
+w.__moduleScreens['bookpress-owlroyalty-redemptions'] = OwlRoyaltyRedemptions;
+w.__moduleScreens['bookpress-owlroyalty-customers'] = OwlRoyaltyCustomers;
+w.__moduleScreens['bookpress-owlroyalty-transactions'] = OwlRoyaltyTransactions;
 
 // Register OwlRoyalty menus for the Seller Center dashboard (Level 1 & 2)
 registerModuleMenu({

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://prestoworld.pages.dev/schemas/module-manifest/v1.json",
+  "name": "owlroyalty",
+  "version": "1.0.0",
+  "description": "Hệ thống tích điểm & đổi quà cho nhóm BookPress",
+  "type": "feature",
+  "priority": 30,
+  "enabled": true,
+  "namespace": "PrestoWorld\\Modules\\OwlRoyalty",
+  "entry": "Module.php",
+  "requires": {
+    "php": ">=8.1"
+  },
+  "dependencies": {
+    "bookpress": "^1.0.0",
+    "ecommerce": "^1.0.0",
+    "access-control": "^1.0.0"
+  },
+  "providers": ["PrestoWorld\\Modules\\OwlRoyalty\\Module"],
+  "route_prefix": "/owlroyalty",
+  "headless": {
+    "providers": {
+      "owlroyalty": "PrestoWorld\\Modules\\OwlRoyalty\\Headless\\OwlRoyaltyProvider"
+    }
+  },
+  "autoload": {
+    "psr-4": {
+      "PrestoWorld\\Modules\\OwlRoyalty\\": "."
+    }
+  },
+  "screens": {
+    "owlroyalty-dashboard": "owlroyalty-screens",
+    "owlroyalty-gifts": "owlroyalty-screens",
+    "owlroyalty-linked-sites": "owlroyalty-screens",
+    "owlroyalty-product-credits": "owlroyalty-screens",
+    "owlroyalty-redemptions": "owlroyalty-screens",
+    "owlroyalty-customers": "owlroyalty-screens",
+    "owlroyalty-transactions": "owlroyalty-screens",
+    "bookpress-owlroyalty": "owlroyalty-screens",
+    "bookpress-owlroyalty-dashboard": "owlroyalty-screens",
+    "bookpress-owlroyalty-gifts": "owlroyalty-screens",
+    "bookpress-owlroyalty-linked-sites": "owlroyalty-screens",
+    "bookpress-owlroyalty-product-credits": "owlroyalty-screens",
+    "bookpress-owlroyalty-redemptions": "owlroyalty-screens",
+    "bookpress-owlroyalty-customers": "owlroyalty-screens",
+    "bookpress-owlroyalty-transactions": "owlroyalty-screens"
+  }
+}
