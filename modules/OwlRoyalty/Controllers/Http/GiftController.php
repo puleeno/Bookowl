@@ -61,7 +61,7 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/gifts?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -161,7 +161,7 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/redemptions?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -249,7 +249,7 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/customer/gifts?royalty_external_id=xxx&customer_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
@@ -286,7 +286,7 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/customer/redemptions?royalty_external_id=xxx&customer_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
@@ -314,7 +314,7 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // POST /api/owlroyalty/customer/redeem
         if ($method === 'POST' && count($pathParts) === 4) {

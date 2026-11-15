@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace PrestoWorld.Modules\BookCatalog;
+namespace PrestoWorld\Modules\BookCatalog;
 
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Foundation\Admin\DashboardSubsystem;

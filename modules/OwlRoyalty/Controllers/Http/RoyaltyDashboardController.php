@@ -77,7 +77,7 @@ final class RoyaltyDashboardController
     private function handleDashboard(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/dashboard
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -147,7 +147,7 @@ final class RoyaltyDashboardController
     private function handleStats(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/dashboard/stats?royalty_external_id=xxx&from=xxx&to=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
@@ -203,7 +203,7 @@ final class RoyaltyDashboardController
     private function handleDashboardRoyalties(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
 
         // GET /api/owlroyalty/dashboard/royalties
@@ -261,7 +261,7 @@ final class RoyaltyDashboardController
     private function handleAvailableSubsites(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
 
         // GET /api/owlroyalty/dashboard/available-subsites?royalty_external_id=xxx
@@ -306,7 +306,7 @@ final class RoyaltyDashboardController
     private function handleAvailableProducts(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
 
         // GET /api/owlroyalty/dashboard/available-products?royalty_external_id=xxx&subsite_id=xxx
@@ -414,7 +414,7 @@ final class RoyaltyDashboardController
     private function handleSiteDashboard(Request $request, array $pathParts, ?string $siteId = null): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
 
         // GET /api/owlroyalty/dashboard/site/{siteId}
@@ -431,71 +431,70 @@ final class RoyaltyDashboardController
             return Response::json(['error' => 'Method not allowed'], 405);
         }
 
-            // Check if user has access to this subsite via BookPress
-            $subsite = $this->subsiteRepository->findBySiteId($businessId, $siteId);
-            if ($subsite === null) {
-                return Response::json(['error' => 'Subsite not found'], 404);
-            }
+        // Check if user has access to this subsite via BookPress
+        $subsite = $this->subsiteRepository->findBySiteId($businessId, $siteId);
+        if ($subsite === null) {
+            return Response::json(['error' => 'Subsite not found'], 404);
+        }
 
-            $storeId = (string) ($subsite['store_id'] ?? '');
-            $store = $this->storeRepository->findByExternalId($businessId, $storeId);
-            if ($store === null) {
-                return Response::json(['error' => 'Store not found'], 404);
-            }
+        $storeId = (string) ($subsite['store_id'] ?? '');
+        $store = $this->storeRepository->findByExternalId($businessId, $storeId);
+        if ($store === null) {
+            return Response::json(['error' => 'Store not found'], 404);
+        }
 
-            // Check if user owns the store or has root/admin access
-            $isOwner = (string) ($store['owner_id'] ?? '') === $userId;
-            $payload = $request->attributes->get('payload') ?? [];
-            $isRoot = \PrestoWorld\Modules\BookPress\Support\BookPressAccess::isRootUser($payload);
+        // Check if user owns the store or has root/admin access
+        $isOwner = (string) ($store['owner_id'] ?? '') === $userId;
+        $payload = $request->getAttribute('payload') ?? [];
+        $isRoot = \PrestoWorld\Modules\BookPress\Support\BookPressAccess::isRootUser($payload);
 
-            if (!$isOwner && !$isRoot) {
-                // Also check if user has owlroyalty view permission for the linked royalty
-                $linkedSite = $this->linkedSiteRepository->findBySubsite($businessId, $siteId);
-                if ($linkedSite === null) {
-                    return Response::json(['error' => 'Forbidden'], 403);
-                }
-
-                $royaltyExternalId = (string) ($linkedSite['royalty_external_id'] ?? '');
-                if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                    return Response::json(['error' => 'Forbidden'], 403);
-                }
-            }
-
-            // Get linked site and royalty
+        if (!$isOwner && !$isRoot) {
+            // Also check if user has owlroyalty view permission for the linked royalty
             $linkedSite = $this->linkedSiteRepository->findBySubsite($businessId, $siteId);
-            if ($linkedSite === null || ($linkedSite['status'] ?? 'pending') !== 'active') {
-                return Response::json(['error' => 'No active royalty linked to this subsite'], 404);
+            if ($linkedSite === null) {
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $royaltyExternalId = (string) ($linkedSite['royalty_external_id'] ?? '');
-            $royalty = $this->royaltyRepository->findById($businessId, $royaltyExternalId);
-            if ($royalty === null) {
-                return Response::json(['error' => 'Royalty not found'], 404);
+            if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
+                return Response::json(['error' => 'Forbidden'], 403);
             }
-
-            // Get gifts
-            $gifts = $this->giftRepository->findByRoyalty($businessId, $royaltyExternalId, true);
-
-            // Get customers
-            $customers = $this->customerPointsRepository->search($businessId, $royaltyExternalId, [], 0, 100);
-
-            // Get pending redemptions count
-            $pendingRedemptions = $this->redemptionRepository->getPendingCount($businessId, $royaltyExternalId);
-
-            // Get points stats
-            $pointsStats = $this->transactionRepository->getSummary($businessId, $royaltyExternalId);
-
-            return Response::json([
-                'royalty' => $royalty,
-                'subsite' => $subsite,
-                'store' => $store,
-                'gifts_count' => count($gifts),
-                'customers_count' => $customers['total'] ?? 0,
-                'pending_redemptions' => $pendingRedemptions,
-                'points_issued' => $pointsStats['total_earned'] ?? 0,
-                'points_redeemed' => $pointsStats['total_redeemed'] ?? 0,
-            ]);
         }
+
+        // Get linked site and royalty
+        $linkedSite = $this->linkedSiteRepository->findBySubsite($businessId, $siteId);
+        if ($linkedSite === null || ($linkedSite['status'] ?? 'pending') !== 'active') {
+            return Response::json(['error' => 'No active royalty linked to this subsite'], 404);
+        }
+
+        $royaltyExternalId = (string) ($linkedSite['royalty_external_id'] ?? '');
+        $royalty = $this->royaltyRepository->findById($businessId, $royaltyExternalId);
+        if ($royalty === null) {
+            return Response::json(['error' => 'Royalty not found'], 404);
+        }
+
+        // Get gifts
+        $gifts = $this->giftRepository->findByRoyalty($businessId, $royaltyExternalId, true);
+
+        // Get customers
+        $customers = $this->customerPointsRepository->search($businessId, $royaltyExternalId, [], 0, 100);
+
+        // Get pending redemptions count
+        $pendingRedemptions = $this->redemptionRepository->getPendingCount($businessId, $royaltyExternalId);
+
+        // Get points stats
+        $pointsStats = $this->transactionRepository->getSummary($businessId, $royaltyExternalId);
+
+        return Response::json([
+            'royalty' => $royalty,
+            'subsite' => $subsite,
+            'store' => $store,
+            'gifts_count' => count($gifts),
+            'customers_count' => $customers['total'] ?? 0,
+            'pending_redemptions' => $pendingRedemptions,
+            'points_issued' => $pointsStats['total_earned'] ?? 0,
+            'points_redeemed' => $pointsStats['total_redeemed'] ?? 0,
+        ]);
     }
 
     private function matchPath(array $pathParts, array $expected): bool

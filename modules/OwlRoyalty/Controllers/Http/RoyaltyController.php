@@ -91,7 +91,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/royalties
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -194,7 +194,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/linked-sites?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -292,7 +292,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/product-credits?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -385,7 +385,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/customers?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -494,7 +494,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/transactions?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -544,7 +544,7 @@ final class RoyaltyController
     private function handleContext(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/context/{slug}
         if ($method === 'GET' && count($pathParts) === 4) {
@@ -570,7 +570,7 @@ final class RoyaltyController
     private function handleContextBySite(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // GET /api/owlroyalty/context/site/{siteId}
         if ($method === 'GET' && count($pathParts) === 5) {
@@ -597,7 +597,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // POST /api/owlroyalty/points/calculate
         if ($method === 'POST' && count($pathParts) === 4) {
@@ -642,7 +642,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
 
         // POST /api/owlroyalty/points/award
         if ($method === 'POST' && count($pathParts) === 4) {

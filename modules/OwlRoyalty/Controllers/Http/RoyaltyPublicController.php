@@ -65,7 +65,7 @@ final class RoyaltyPublicController
             return Response::json(['error' => 'Royalty is not active'], 403);
         }
 
-        $userId = (string) ($request->attributes->get('user_id') ?? '');
+        $userId = (string) ($request->getAttribute('user_id') ?? '');
         $customerExternalId = $userId; // Assuming user_id maps to customer_external_id
 
         switch ($action) {
