@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DatabaseHealthController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Admin\MediaController;
+use App\Http\Controllers\Admin\MediaLibraryController;
 use App\Http\Controllers\Api\InventoryController;
 
 /** @var RouterInterface $router */
@@ -46,6 +47,13 @@ $router->get('/api/admin/users', [UsersController::class, 'users']);
 $router->get('/api/admin/media', [MediaController::class, 'media']);
 $router->post('/api/admin/media/upload', [MediaController::class, 'uploadMedia']);
 $router->post('/api/admin/media/{id}/offload', [MediaController::class, 'offloadMedia']);
+
+// Media Library (bảng {prefix}media + public URL cho agents)
+$router->get('/api/admin/media-library', [MediaLibraryController::class, 'index']);
+$router->get('/api/admin/media-library/stats', [MediaLibraryController::class, 'stats']);
+$router->post('/api/admin/media-library/upload', [MediaLibraryController::class, 'upload']);
+$router->post('/api/admin/media-library/{id}', [MediaLibraryController::class, 'update']);
+$router->delete('/api/admin/media-library/{id}', [MediaLibraryController::class, 'delete']);
 
 // Settings routes
 $router->get("/api/admin/settings/general", [\App\Http\Controllers\Admin\SettingsController::class, "getGeneral"]);

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as ReactQuery from '@tanstack/react-query';
 import './index.css';
 import { SellerCenterPage } from './components/SellerCenterPage';
+import { MediaPickerProvider } from './components/Media';
 import { api } from './api/client';
 import './screens';
 import type { InitialState } from './types';
@@ -64,12 +65,14 @@ async function boot() {
   root.render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
-        <SellerCenterPage
-          initialState={initialState}
-          onBackToMain={() => {
-            window.location.href = '/';
-          }}
-        />
+        <MediaPickerProvider>
+          <SellerCenterPage
+            initialState={initialState}
+            onBackToMain={() => {
+              window.location.href = '/';
+            }}
+          />
+        </MediaPickerProvider>
       </QueryClientProvider>
     </React.StrictMode>,
   );

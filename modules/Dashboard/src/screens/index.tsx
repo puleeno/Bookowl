@@ -22,6 +22,15 @@ registerScreen(
   'book-rental',
   lazy(() => import('../../../BookRental/src/components/pages/BookRentalPage').then((m) => ({ default: m.BookRentalPage }))),
 );
+// Media Library (kiểu WordPress) — menu item "Media → Library" trỏ tới screen `upload`.
+registerScreen(
+  'upload',
+  lazy(() => import('../components/pages/MediaLibraryPage').then((m) => ({ default: m.MediaLibraryPage }))),
+);
+registerScreen(
+  'media-new',
+  lazy(() => import('../components/pages/MediaLibraryPage').then((m) => ({ default: m.MediaLibraryPage }))),
+);
 // MarketingPage is loaded dynamically in SellerCenterPage
 registerScreen(
   'cache',
