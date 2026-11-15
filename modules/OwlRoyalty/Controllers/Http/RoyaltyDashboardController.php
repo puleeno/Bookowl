@@ -15,7 +15,9 @@ use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\GiftService;
 use PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\StoreRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use Witals\Framework\Application;
+use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -38,7 +40,43 @@ final class RoyaltyDashboardController
         private GiftService $giftService,
         private SubsiteRepositoryInterface $subsiteRepository,
         private StoreRepositoryInterface $storeRepository,
+        private SiteContextResolver $siteContextResolver,
+        private ?AuthContextInterface $auth = null,
     ) {
+    }
+
+    private function getUserId(Request $request): string
+    {
+        $payload = $this->resolvePayload($request);
+
+        return trim((string) ($payload['user_id'] ?? ''));
+    }
+
+    /**
+     * ModuleRouter::dispatch() bypasses AuthMiddleware, so AuthContext holds no
+     * token — and the request 'payload' attribute is never set — even when the
+     * auth cookie is present. Fall back to loading the cookie directly (same as
+     * AbstractSiteController::authorize()).
+     *
+     * @return array<string, mixed>
+     */
+    private function resolvePayload(Request $request): array
+    {
+        $payload = $this->auth?->getToken()?->getPayload();
+        $payload = is_array($payload) ? $payload : [];
+
+        if (($payload['user_id'] ?? '') === '') {
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null) {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null && is_array($loaded = $token->getPayload())) {
+                    $payload = $loaded;
+                }
+            }
+        }
+
+        return $payload;
     }
 
     public function handle(Request $request, ?string $siteId = null): Response
@@ -47,8 +85,8 @@ final class RoyaltyDashboardController
         $path = $request->path();
         $pathParts = array_filter(explode('/', trim($path, '/')));
 
-        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'dashboard'])) {
-            return $this->handleDashboard($request, $pathParts);
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'dashboard', 'site'])) {
+            return $this->handleSiteDashboard($request, $pathParts, $siteId);
         }
 
         if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'dashboard', 'stats'])) {
@@ -67,8 +105,8 @@ final class RoyaltyDashboardController
             return $this->handleAvailableProducts($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'dashboard', 'site'])) {
-            return $this->handleSiteDashboard($request, $pathParts, $siteId);
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'dashboard'])) {
+            return $this->handleDashboard($request, $pathParts);
         }
 
         return Response::json(['error' => 'Not found'], 404);
@@ -77,7 +115,7 @@ final class RoyaltyDashboardController
     private function handleDashboard(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/dashboard
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -147,7 +185,7 @@ final class RoyaltyDashboardController
     private function handleStats(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/dashboard/stats?royalty_external_id=xxx&from=xxx&to=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
@@ -203,7 +241,7 @@ final class RoyaltyDashboardController
     private function handleDashboardRoyalties(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
 
         // GET /api/owlroyalty/dashboard/royalties
@@ -261,7 +299,7 @@ final class RoyaltyDashboardController
     private function handleAvailableSubsites(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
 
         // GET /api/owlroyalty/dashboard/available-subsites?royalty_external_id=xxx
@@ -306,7 +344,7 @@ final class RoyaltyDashboardController
     private function handleAvailableProducts(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
 
         // GET /api/owlroyalty/dashboard/available-products?royalty_external_id=xxx&subsite_id=xxx
@@ -414,7 +452,7 @@ final class RoyaltyDashboardController
     private function handleSiteDashboard(Request $request, array $pathParts, ?string $siteId = null): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
 
         // GET /api/owlroyalty/dashboard/site/{siteId}
@@ -431,22 +469,21 @@ final class RoyaltyDashboardController
             return Response::json(['error' => 'Method not allowed'], 405);
         }
 
-        // Check if user has access to this subsite via BookPress
-        $subsite = $this->subsiteRepository->findBySiteId($businessId, $siteId);
-        if ($subsite === null) {
+        // Resolve the sub-site through the shared BookPress context resolver:
+        // it looks the row up without a business_id filter (the config value
+        // may be empty while rows carry their own), then reads business_id and
+        // the store from the row itself.
+        $context = $this->siteContextResolver->resolve($siteId);
+        if ($context === null) {
             return Response::json(['error' => 'Subsite not found'], 404);
         }
 
-        $storeId = (string) ($subsite['store_id'] ?? '');
-        $store = $this->storeRepository->findByExternalId($businessId, $storeId);
-        if ($store === null) {
-            return Response::json(['error' => 'Store not found'], 404);
-        }
+        $subsite = $context['subsite'];
+        $store = $context['store'];
 
         // Check if user owns the store or has root/admin access
         $isOwner = (string) ($store['owner_id'] ?? '') === $userId;
-        $payload = $request->getAttribute('payload') ?? [];
-        $isRoot = \PrestoWorld\Modules\BookPress\Support\BookPressAccess::isRootUser($payload);
+        $isRoot = \PrestoWorld\Modules\BookPress\Support\BookPressAccess::isRootUser($this->resolvePayload($request));
 
         if (!$isOwner && !$isRoot) {
             // Also check if user has owlroyalty view permission for the linked royalty
@@ -483,7 +520,7 @@ final class RoyaltyDashboardController
         $pendingRedemptions = $this->redemptionRepository->getPendingCount($businessId, $royaltyExternalId);
 
         // Get points stats
-        $pointsStats = $this->transactionRepository->getSummary($businessId, $royaltyExternalId);
+        $pointsStats = $this->transactionRepository->getSummary($businessId, $royaltyExternalId, 0, time());
 
         return Response::json([
             'royalty' => $royalty,

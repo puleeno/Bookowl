@@ -10,6 +10,7 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\CustomerPointsRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\GiftService;
 use Witals\Framework\Application;
+use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -25,7 +26,30 @@ final class GiftController
         private CustomerPointsRepositoryInterface $customerPointsRepository,
         private RoyaltyContextResolver $contextResolver,
         private GiftService $giftService,
+        private ?AuthContextInterface $auth = null,
     ) {
+    }
+
+    private function getUserId(Request $request): string
+    {
+        $payload = $this->auth?->getToken()?->getPayload();
+        $payload = is_array($payload) ? $payload : [];
+
+        // ModuleRouter::dispatch() bypasses AuthMiddleware, so AuthContext holds
+        // no token even when the auth cookie is present. Fall back to loading the
+        // cookie directly (same as AbstractSiteController::authorize()).
+        if (($payload['user_id'] ?? '') === '') {
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null) {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null && is_array($loaded = $token->getPayload())) {
+                    $payload = $loaded;
+                }
+            }
+        }
+
+        return trim((string) ($payload['user_id'] ?? ''));
     }
 
     public function handle(Request $request): Response
@@ -61,7 +85,7 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/gifts?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -87,7 +111,7 @@ final class GiftController
 
         // POST /api/owlroyalty/gifts
         if ($method === 'POST' && count($pathParts) === 3) {
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
 
             // Check manage permission
@@ -125,7 +149,7 @@ final class GiftController
         // PUT /api/owlroyalty/gifts/{externalId}
         if (in_array($method, ['PUT', 'PATCH'], true) && count($pathParts) === 4) {
             $externalId = $pathParts[3];
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
 
             // Check manage permission
@@ -161,7 +185,7 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/redemptions?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -215,7 +239,7 @@ final class GiftController
         // POST /api/owlroyalty/redemptions/{id}/process
         if ($method === 'POST' && count($pathParts) === 5 && $pathParts[4] === 'process') {
             $id = $pathParts[3];
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
 
             // Check manage permission
@@ -249,7 +273,7 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/customer/gifts?royalty_external_id=xxx&customer_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
@@ -286,7 +310,7 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/customer/redemptions?royalty_external_id=xxx&customer_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
@@ -314,11 +338,11 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // POST /api/owlroyalty/customer/redeem
         if ($method === 'POST' && count($pathParts) === 4) {
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
             $customerExternalId = (string) ($data['customer_external_id'] ?? '');
             $giftExternalId = (string) ($data['gift_external_id'] ?? '');

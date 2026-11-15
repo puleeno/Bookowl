@@ -62,18 +62,24 @@ class DatabaseAccessControlRepository implements AccessControlRepositoryInterfac
         return $result;
     }
 
-    /** @return array<int, array{role: string, permission: string}> */
+    /**
+     * Load role→permission rows, or every row when $roleSlug is '' or "__all__"
+     * (RbacStrategy::initialize() loads them in bulk with "__all__").
+     *
+     * @return array<int, array{role: string, permission: string}>
+     */
     public function loadRolePermissions(string $roleSlug): array
     {
         if (!$this->db->hasTable($this->tables['role_permissions'])) {
             return [];
         }
 
-        $rows = $this->db->select('role, permission')
-            ->from($this->tables['role_permissions'])
-            ->where('role', $roleSlug)
-            ->run()
-            ->fetchAll();
+        $query = $this->db->select('role, permission')
+            ->from($this->tables['role_permissions']);
+        if ($roleSlug !== '' && $roleSlug !== '__all__') {
+            $query = $query->where('role', $roleSlug);
+        }
+        $rows = $query->run()->fetchAll();
 
         $result = [];
         foreach ($rows as $row) {
@@ -595,7 +601,7 @@ class DatabaseAccessControlRepository implements AccessControlRepositoryInterfac
         $query = $this->db->select('group, role')
             ->from($this->tables['group_roles']);
 
-        if ($groupSlug !== '') {
+        if ($groupSlug !== '' && $groupSlug !== '__all__') {
             $query = $query->where('group', $groupSlug);
         }
 

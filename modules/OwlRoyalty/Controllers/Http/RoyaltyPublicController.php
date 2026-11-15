@@ -11,6 +11,7 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\RedemptionRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\GiftService;
 use Witals\Framework\Application;
+use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -28,7 +29,30 @@ final class RoyaltyPublicController
         private RedemptionRepositoryInterface $redemptionRepository,
         private RoyaltyContextResolver $contextResolver,
         private GiftService $giftService,
+        private ?AuthContextInterface $auth = null,
     ) {
+    }
+
+    private function getUserId(Request $request): string
+    {
+        $payload = $this->auth?->getToken()?->getPayload();
+        $payload = is_array($payload) ? $payload : [];
+
+        // ModuleRouter::dispatch() bypasses AuthMiddleware, so AuthContext holds
+        // no token even when the auth cookie is present. Fall back to loading the
+        // cookie directly (same as AbstractSiteController::authorize()).
+        if (($payload['user_id'] ?? '') === '') {
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null) {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null && is_array($loaded = $token->getPayload())) {
+                    $payload = $loaded;
+                }
+            }
+        }
+
+        return trim((string) ($payload['user_id'] ?? ''));
     }
 
     public function handle(Request $request): Response
@@ -65,7 +89,7 @@ final class RoyaltyPublicController
             return Response::json(['error' => 'Royalty is not active'], 403);
         }
 
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
         $customerExternalId = $userId; // Assuming user_id maps to customer_external_id
 
         switch ($action) {

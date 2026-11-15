@@ -17,7 +17,11 @@ interface AccessControlRepositoryInterface
      */
     public function loadSubjectRoles(string $subject): array;
 
-    /** @return array<int, array{role: string, permission: string}> */
+    /**
+     * Load role→permission rows, or all rows when $roleSlug is "__all__".
+     *
+     * @return array<int, array{role: string, permission: string}>
+     */
     public function loadRolePermissions(string $roleSlug): array;
 
     /** @return array<int, array{slug: string, name: string, description: string, resource: string}> */

@@ -148,6 +148,17 @@ class DatabaseServiceProvider extends ServiceProvider
                     database: $mysqlDb,
                     host: $mysqlHost,
                     port: $mysqlPort,
+                    // Cycle's MySQL ConnectionConfig::DEFAULT_PDO_OPTIONS ships
+                    // PDO::MYSQL_ATTR_INIT_COMMAND => 'SET NAMES "UTF8"', which
+                    // runs AFTER the DSN charset and pins the session to
+                    // utf8mb3. The schema is utf8mb4, so 4-byte values (emoji in
+                    // currency_symbol, astral-plane chars in titles) failed with
+                    // SQLSTATE 1366. Override it here — user options win over
+                    // the driver defaults via array_replace().
+                    charset: 'utf8mb4',
+                    options: [
+                        \PDO::MYSQL_ATTR_INIT_COMMAND => 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci',
+                    ],
                     user: $mysqlUser !== '' ? $mysqlUser : null,
                     password: $mysqlPass !== '' ? $mysqlPass : null,
                 ),

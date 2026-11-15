@@ -7,6 +7,7 @@ namespace PrestoWorld\Modules\OwlRoyalty\Controllers\Http;
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenRegistryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\RoyaltyRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
+use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
@@ -20,6 +21,9 @@ use Witals\Framework\Http\Response;
  */
 final class OwlRoyaltySiteDashboardController
 {
+    /** @var array<string, mixed> */
+    private array $payload = [];
+
     public function __construct(
         private RoyaltyContextResolver $contextResolver,
         private RoyaltyRepositoryInterface $royaltyRepository,
@@ -30,9 +34,8 @@ final class OwlRoyaltySiteDashboardController
 
     public function handle(Request $request, string $slug, ?string $screenId = null): Response
     {
-        $payload = $this->auth?->getToken()?->getPayload();
-        $payload = is_array($payload) ? $payload : [];
-        $userId = trim((string) ($payload['user_id'] ?? ''));
+        $this->payload = $this->resolvePayload($request);
+        $userId = trim((string) ($this->payload['user_id'] ?? ''));
         if ($userId === '') {
             $returnTo = $request->uri() ?: ("/owlroyalty/{$slug}/dashboard");
             $redirect = urlencode($returnTo);
@@ -49,13 +52,39 @@ final class OwlRoyaltySiteDashboardController
 
         // Check if user owns this royalty or is root
         $isOwner = ($royalty['owner_id'] ?? '') === $userId;
-        $isRoot = $payload['role'] === 'root' ?? false;
-        
+        $isRoot = BookPressAccess::isRootUser(['user_id' => $userId]);
+
         if (!$isOwner && !$isRoot) {
             return Response::html('<!DOCTYPE html><html><body><h1>403 — Forbidden</h1><p>Bạn không có quyền truy cập dashboard của Royalty này.</p></body></html>', 403);
         }
 
         return Response::html($this->shell($request, $context, $screenId), 200, ['Cache-Control' => 'no-cache']);
+    }
+
+    /**
+     * ModuleRouter::dispatch() bypasses AuthMiddleware, so AuthContext holds no
+     * token even when the auth cookie is present. Fall back to loading the
+     * cookie directly (same as AbstractSiteController::authorize()).
+     *
+     * @return array<string, mixed>
+     */
+    private function resolvePayload(Request $request): array
+    {
+        $payload = $this->auth?->getToken()?->getPayload();
+        $payload = is_array($payload) ? $payload : [];
+
+        if (($payload['user_id'] ?? '') === '') {
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null) {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null && is_array($loaded = $token->getPayload())) {
+                    $payload = $loaded;
+                }
+            }
+        }
+
+        return $payload;
     }
 
     /**
@@ -123,7 +152,7 @@ final class OwlRoyaltySiteDashboardController
         $initialState = [
             'context' => 'owlroyalty-site',
             'user' => [
-                'id' => (string) ($this->auth?->getToken()?->getPayload()['user_id'] ?? ''),
+                'id' => (string) ($this->payload['user_id'] ?? ''),
                 'name' => $this->displayName(),
                 'role' => 'seller',
                 'avatar' => null,
@@ -170,8 +199,7 @@ final class OwlRoyaltySiteDashboardController
 
     private function displayName(): string
     {
-        $token = $this->auth?->getToken();
-        $payload = $token?->getPayload();
+        $payload = $this->payload;
         if (is_array($payload)) {
             foreach (['name', 'full_name', 'email'] as $key) {
                 if (!empty($payload[$key]) && is_string($payload[$key])) {

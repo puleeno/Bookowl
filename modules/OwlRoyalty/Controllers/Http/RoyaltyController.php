@@ -11,7 +11,10 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\CustomerPointsRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\TransactionRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\PointsCalculator;
+use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use Witals\Framework\Application;
+use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -30,7 +33,31 @@ final class RoyaltyController
         private TransactionRepositoryInterface $transactionRepository,
         private RoyaltyContextResolver $contextResolver,
         private PointsCalculator $pointsCalculator,
+        private SiteContextResolver $siteContextResolver,
+        private ?AuthContextInterface $auth = null,
     ) {
+    }
+
+    private function getUserId(Request $request): string
+    {
+        $payload = $this->auth?->getToken()?->getPayload();
+        $payload = is_array($payload) ? $payload : [];
+
+        // ModuleRouter::dispatch() bypasses AuthMiddleware, so AuthContext holds
+        // no token even when the auth cookie is present. Fall back to loading the
+        // cookie directly (same as AbstractSiteController::authorize()).
+        if (($payload['user_id'] ?? '') === '') {
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null) {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null && is_array($loaded = $token->getPayload())) {
+                    $payload = $loaded;
+                }
+            }
+        }
+
+        return trim((string) ($payload['user_id'] ?? ''));
     }
 
     public function handle(Request $request): Response
@@ -91,7 +118,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/royalties
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -113,8 +140,30 @@ final class RoyaltyController
                 return Response::json(['error' => 'Forbidden'], 403);
             }
 
-            $data = $request->getParsedBody();
-            $data['owner_id'] = $userId;
+            $data = $request->getJson() ?? [];
+
+            // A royalty always belongs to the BookPress site that hosts it: the
+            // owner is the site's STORE owner — not whoever created the row
+            // (root may create on behalf of the store owner).
+            $siteId = trim((string) ($data['subsite_id'] ?? ''));
+            if ($siteId === '') {
+                return Response::json(['error' => 'subsite_id is required'], 422);
+            }
+
+            $site = $this->siteContextResolver->resolve($siteId);
+            if ($site === null) {
+                return Response::json(['error' => 'Subsite not found'], 404);
+            }
+
+            $siteOwnerId = trim((string) ($site['owner_id'] ?? ''));
+            $isRoot = BookPressAccess::isRootUser(['user_id' => $userId]);
+            if ($siteOwnerId === '' || (!$isRoot && $siteOwnerId !== $userId)) {
+                // Only the BookPress owner — or root — may create its royalty.
+                return Response::json(['error' => 'Forbidden'], 403);
+            }
+
+            $data['owner_id'] = $siteOwnerId;
+            $data['store_id'] = (string) ($site['store_id'] ?? $data['store_id'] ?? '');
             $data['business_id'] = $businessId;
 
             // Generate slug from title if not provided
@@ -125,17 +174,15 @@ final class RoyaltyController
             $royalty = $this->royaltyRepository->save($businessId, $data);
 
             // Auto-create linked site for the owner's subsite
-            if (!empty($data['subsite_id'])) {
-                $this->linkedSiteRepository->save($businessId, [
-                    'royalty_external_id' => $royalty['external_id'],
-                    'bookpress_subsite_id' => $data['subsite_id'],
-                    'bookpress_store_id' => $data['store_id'] ?? '',
-                    'role' => 'owner',
-                    'status' => 'active',
-                    'invited_by' => $userId,
-                    'accepted_at' => time(),
-                ]);
-            }
+            $this->linkedSiteRepository->save($businessId, [
+                'royalty_external_id' => $royalty['external_id'],
+                'bookpress_subsite_id' => $siteId,
+                'bookpress_store_id' => (string) ($site['store_id'] ?? ''),
+                'role' => 'owner',
+                'status' => 'active',
+                'invited_by' => $userId,
+                'accepted_at' => time(),
+            ]);
 
             return Response::json($royalty, 201);
         }
@@ -166,7 +213,7 @@ final class RoyaltyController
                 return Response::json(['error' => 'Forbidden'], 403);
             }
 
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $data['external_id'] = $id;
             $royalty = $this->royaltyRepository->save($businessId, $data);
 
@@ -194,7 +241,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/linked-sites?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -222,7 +269,7 @@ final class RoyaltyController
 
         // POST /api/owlroyalty/linked-sites (invite a BookPress site)
         if ($method === 'POST' && count($pathParts) === 3) {
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
 
             // Check manage permission
@@ -242,7 +289,7 @@ final class RoyaltyController
         // PUT /api/owlroyalty/linked-sites/{id} (accept invite, update status)
         if (in_array($method, ['PUT', 'PATCH'], true) && count($pathParts) === 4) {
             $id = $pathParts[3];
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
 
             $linkedSite = $this->linkedSiteRepository->findById($businessId, $id);
             if ($linkedSite === null) {
@@ -292,7 +339,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/product-credits?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -318,7 +365,7 @@ final class RoyaltyController
 
         // POST /api/owlroyalty/product-credits
         if ($method === 'POST' && count($pathParts) === 3) {
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
 
             // Check manage permission
@@ -332,7 +379,7 @@ final class RoyaltyController
 
         // PUT /api/owlroyalty/product-credits/bulk
         if ($method === 'PUT' && count($pathParts) === 4 && $pathParts[3] === 'bulk') {
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
 
             // Check manage permission
@@ -349,7 +396,7 @@ final class RoyaltyController
         // PUT /api/owlroyalty/product-credits/{productExternalId}
         if (in_array($method, ['PUT', 'PATCH'], true) && count($pathParts) === 4) {
             $productExternalId = $pathParts[3];
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
 
             // Check manage permission
@@ -385,7 +432,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/customers?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -442,7 +489,7 @@ final class RoyaltyController
         if ($method === 'POST' && count($pathParts) === 5 && $pathParts[4] === 'adjust') {
             $customerExternalId = $pathParts[3];
             $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
@@ -494,7 +541,7 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/transactions?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
@@ -544,7 +591,7 @@ final class RoyaltyController
     private function handleContext(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/context/{slug}
         if ($method === 'GET' && count($pathParts) === 4) {
@@ -570,7 +617,7 @@ final class RoyaltyController
     private function handleContextBySite(Request $request, array $pathParts): Response
     {
         $method = $request->method();
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // GET /api/owlroyalty/context/site/{siteId}
         if ($method === 'GET' && count($pathParts) === 5) {
@@ -597,11 +644,11 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // POST /api/owlroyalty/points/calculate
         if ($method === 'POST' && count($pathParts) === 4) {
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
             $productExternalId = (string) ($data['product_external_id'] ?? '');
             $orderItem = $data['order_item'] ?? [];
@@ -642,11 +689,11 @@ final class RoyaltyController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = (string) ($request->getAttribute('user_id') ?? '');
+        $userId = $this->getUserId($request);
 
         // POST /api/owlroyalty/points/award
         if ($method === 'POST' && count($pathParts) === 4) {
-            $data = $request->getParsedBody();
+            $data = $request->getJson() ?? [];
             $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
             $order = $data['order'] ?? [];
             $orderItems = $data['order_items'] ?? [];
