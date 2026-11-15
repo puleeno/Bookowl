@@ -11,7 +11,6 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\RedemptionRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\GiftService;
 use Witals\Framework\Application;
-use Witals\Framework\Http\JsonResponse;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -34,8 +33,8 @@ final class RoyaltyPublicController
 
     public function handle(Request $request): Response
     {
-        $method = $request->getMethod();
-        $path = $request->getPathInfo();
+        $method = $request->method();
+        $path = $request->path();
         $pathParts = array_filter(explode('/', trim($path, '/')));
 
         // /owlroyalty/{slug}
@@ -45,7 +44,7 @@ final class RoyaltyPublicController
         // /owlroyalty/{slug}/history
 
         if (count($pathParts) < 2 || $pathParts[0] !== 'owlroyalty') {
-            return new JsonResponse(['error' => 'Not found'], 404);
+            return Response::json(['error' => 'Not found'], 404);
         }
 
         $slug = $pathParts[1] ?? '';
@@ -55,7 +54,7 @@ final class RoyaltyPublicController
         $context = $this->contextResolver->resolveBySlug($slug);
 
         if ($context === null) {
-            return new JsonResponse(['error' => 'Royalty not found'], 404);
+            return Response::json(['error' => 'Royalty not found'], 404);
         }
 
         $royalty = $context['royalty'];
@@ -63,7 +62,7 @@ final class RoyaltyPublicController
 
         // Check if royalty is active
         if (!($royalty['is_active'] ?? false)) {
-            return new JsonResponse(['error' => 'Royalty is not active'], 403);
+            return Response::json(['error' => 'Royalty is not active'], 403);
         }
 
         $userId = (string) ($request->attributes->get('user_id') ?? '');
@@ -82,7 +81,7 @@ final class RoyaltyPublicController
             case 'history':
                 return $this->handleHistory($royalty, $royaltyExternalId, $customerExternalId);
             default:
-                return new JsonResponse(['error' => 'Not found'], 404);
+                return Response::json(['error' => 'Not found'], 404);
         }
     }
 
@@ -103,7 +102,7 @@ final class RoyaltyPublicController
         // Get linked sites count
         // This would come from LinkedSiteRepository
 
-        return new JsonResponse([
+        return Response::json([
             'royalty' => [
                 'title' => $royalty['title'] ?? '',
                 'description' => $royalty['description'] ?? '',
@@ -125,13 +124,13 @@ final class RoyaltyPublicController
         $businessId = (string) ($royalty['business_id'] ?? '');
 
         if ($customerExternalId === '') {
-            return new JsonResponse(['error' => 'Authentication required'], 401);
+            return Response::json(['error' => 'Authentication required'], 401);
         }
 
         $customerPoints = $this->customerPointsRepository->getCustomerBalance($businessId, $royaltyExternalId, $customerExternalId);
 
         if ($customerPoints === null) {
-            return new JsonResponse(['error' => 'Customer not found in royalty system'], 404);
+            return Response::json(['error' => 'Customer not found in royalty system'], 404);
         }
 
         // Get available gifts
@@ -156,7 +155,7 @@ final class RoyaltyPublicController
         $tier = $customerPoints['tier'] ?? 'bronze';
         $tierInfo = $tierLabels[$tier] ?? $tierLabels['bronze'];
 
-        return new JsonResponse([
+        return Response::json([
             'royalty' => [
                 'title' => $royalty['title'] ?? '',
                 'currency_label' => $royalty['currency_label'] ?? 'xu',
@@ -203,7 +202,7 @@ final class RoyaltyPublicController
             }
         }
 
-        return new JsonResponse([
+        return Response::json([
             'royalty' => [
                 'title' => $royalty['title'] ?? '',
                 'currency_label' => $royalty['currency_label'] ?? 'xu',
@@ -219,7 +218,7 @@ final class RoyaltyPublicController
         $businessId = (string) ($royalty['business_id'] ?? '');
 
         if ($customerExternalId === '') {
-            return new JsonResponse(['error' => 'Authentication required'], 401);
+            return Response::json(['error' => 'Authentication required'], 401);
         }
 
         $redemptions = $this->redemptionRepository->getCustomerRedemptions($businessId, $royaltyExternalId, $customerExternalId);
@@ -239,7 +238,7 @@ final class RoyaltyPublicController
             $redemption['status_color'] = $statusLabels[$status]['color'] ?? '#6B7280';
         }
 
-        return new JsonResponse([
+        return Response::json([
             'royalty' => [
                 'title' => $royalty['title'] ?? '',
                 'currency_label' => $royalty['currency_label'] ?? 'xu',
@@ -253,7 +252,7 @@ final class RoyaltyPublicController
         $businessId = (string) ($royalty['business_id'] ?? '');
 
         if ($customerExternalId === '') {
-            return new JsonResponse(['error' => 'Authentication required'], 401);
+            return Response::json(['error' => 'Authentication required'], 401);
         }
 
         $transactions = $this->app->make(\PrestoWorld\Modules\OwlRoyalty\Contracts\TransactionRepositoryInterface::class)
@@ -274,7 +273,7 @@ final class RoyaltyPublicController
             $txn['type_icon'] = $typeLabels[$type]['icon'] ?? '📝';
         }
 
-        return new JsonResponse([
+        return Response::json([
             'royalty' => [
                 'title' => $royalty['title'] ?? '',
                 'currency_label' => $royalty['currency_label'] ?? 'xu',

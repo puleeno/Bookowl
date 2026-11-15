@@ -245,6 +245,7 @@ class Module extends WitalsModule
         $registry->addRoute('GET', $apiPrefix . '/dashboard/royalties', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('GET', $apiPrefix . '/dashboard/available-subsites', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('GET', $apiPrefix . '/dashboard/available-products', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $apiPrefix . '/dashboard/site/{siteId}', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // OwlRoyalty site owner admin dashboard (manage)
         $siteDashboardController = OwlRoyaltySiteDashboardController::class;

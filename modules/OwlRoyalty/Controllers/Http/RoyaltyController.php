@@ -12,7 +12,6 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\TransactionRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\PointsCalculator;
 use Witals\Framework\Application;
-use Witals\Framework\Http\JsonResponse;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -36,8 +35,8 @@ final class RoyaltyController
 
     public function handle(Request $request): Response
     {
-        $method = $request->getMethod();
-        $path = $request->getPathInfo();
+        $method = $request->method();
+        $path = $request->path();
 
         // Parse path to determine action
         $pathParts = array_filter(explode('/', trim($path, '/')));
@@ -49,48 +48,48 @@ final class RoyaltyController
         // /api/owlroyalty/royalties/{id}/customers
         // /api/owlroyalty/royalties/{id}/transactions
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'royalties'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'royalties'])) {
             return $this->handleRoyalties($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'linked-sites'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'linked-sites'])) {
             return $this->handleLinkedSites($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'product-credits'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'product-credits'])) {
             return $this->handleProductCredits($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'customers'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'customers'])) {
             return $this->handleCustomers($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'transactions'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'transactions'])) {
             return $this->handleTransactions($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'context'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'context'])) {
             return $this->handleContext($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'context', 'site'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'context', 'site'])) {
             return $this->handleContextBySite($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'points', 'calculate'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'points', 'calculate'])) {
             return $this->handleCalculatePoints($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'points', 'award'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'points', 'award'])) {
             return $this->handleAwardPoints($request, $pathParts);
         }
 
-        return new JsonResponse(['error' => 'Not found'], 404);
+        return Response::json(['error' => 'Not found'], 404);
     }
 
     private function handleRoyalties(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -102,7 +101,7 @@ final class RoyaltyController
             $sort = $this->parseSort($request->query->get('sort', '[]'));
 
             $result = $this->royaltyRepository->search($businessId, $filters, $offset, $size, $sort);
-            return new JsonResponse($result);
+            return Response::json($result);
         }
 
         // POST /api/owlroyalty/royalties
@@ -111,7 +110,7 @@ final class RoyaltyController
             $access = $this->app->make(\PrestoWorld\AccessControl\AccessControlManager::class);
             $result = $access->canModule($userId, 'owlroyalty', 'create');
             if (!($result['allowed'] ?? false)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $data = $request->getParsedBody();
@@ -138,7 +137,7 @@ final class RoyaltyController
                 ]);
             }
 
-            return new JsonResponse($royalty, 201);
+            return Response::json($royalty, 201);
         }
 
         // GET /api/owlroyalty/royalties/{id}
@@ -147,15 +146,15 @@ final class RoyaltyController
             $royalty = $this->royaltyRepository->findById($businessId, $id);
 
             if ($royalty === null) {
-                return new JsonResponse(['error' => 'Not found'], 404);
+                return Response::json(['error' => 'Not found'], 404);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $id)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
-            return new JsonResponse($royalty);
+            return Response::json($royalty);
         }
 
         // PUT /api/owlroyalty/royalties/{id}
@@ -164,14 +163,14 @@ final class RoyaltyController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $id)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $data = $request->getParsedBody();
             $data['external_id'] = $id;
             $royalty = $this->royaltyRepository->save($businessId, $data);
 
-            return new JsonResponse($royalty);
+            return Response::json($royalty);
         }
 
         // DELETE /api/owlroyalty/royalties/{id}
@@ -180,20 +179,20 @@ final class RoyaltyController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $id)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $this->royaltyRepository->delete($businessId, $id);
 
-            return new JsonResponse(['success' => true]);
+            return Response::json(['success' => true]);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleLinkedSites(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -202,12 +201,12 @@ final class RoyaltyController
             $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $offset = (int) ($request->query->get('offset', 0));
@@ -218,7 +217,7 @@ final class RoyaltyController
             $filters['royalty_external_id'] = $royaltyExternalId;
 
             $result = $this->linkedSiteRepository->search($businessId, $filters, $offset, $size, $sort);
-            return new JsonResponse($result);
+            return Response::json($result);
         }
 
         // POST /api/owlroyalty/linked-sites (invite a BookPress site)
@@ -228,7 +227,7 @@ final class RoyaltyController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $data['invited_by'] = $userId;
@@ -237,7 +236,7 @@ final class RoyaltyController
 
             $linkedSite = $this->linkedSiteRepository->save($businessId, $data);
 
-            return new JsonResponse($linkedSite, 201);
+            return Response::json($linkedSite, 201);
         }
 
         // PUT /api/owlroyalty/linked-sites/{id} (accept invite, update status)
@@ -247,14 +246,14 @@ final class RoyaltyController
 
             $linkedSite = $this->linkedSiteRepository->findById($businessId, $id);
             if ($linkedSite === null) {
-                return new JsonResponse(['error' => 'Not found'], 404);
+                return Response::json(['error' => 'Not found'], 404);
             }
 
             $royaltyExternalId = (string) ($linkedSite['royalty_external_id'] ?? '');
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             if (isset($data['status']) && $data['status'] === 'active') {
@@ -262,7 +261,7 @@ final class RoyaltyController
             }
 
             $updated = $this->linkedSiteRepository->save($businessId, array_merge($linkedSite, $data));
-            return new JsonResponse($updated);
+            return Response::json($updated);
         }
 
         // DELETE /api/owlroyalty/linked-sites/{id}
@@ -271,27 +270,27 @@ final class RoyaltyController
 
             $linkedSite = $this->linkedSiteRepository->findById($businessId, $id);
             if ($linkedSite === null) {
-                return new JsonResponse(['error' => 'Not found'], 404);
+                return Response::json(['error' => 'Not found'], 404);
             }
 
             $royaltyExternalId = (string) ($linkedSite['royalty_external_id'] ?? '');
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $this->linkedSiteRepository->delete($businessId, $id);
 
-            return new JsonResponse(['success' => true]);
+            return Response::json(['success' => true]);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleProductCredits(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -300,12 +299,12 @@ final class RoyaltyController
             $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $offset = (int) ($request->query->get('offset', 0));
@@ -314,7 +313,7 @@ final class RoyaltyController
             $sort = $this->parseSort($request->query->get('sort', '[]'));
 
             $result = $this->productCreditsRepository->search($businessId, $royaltyExternalId, $filters, $offset, $size, $sort);
-            return new JsonResponse($result);
+            return Response::json($result);
         }
 
         // POST /api/owlroyalty/product-credits
@@ -324,11 +323,11 @@ final class RoyaltyController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $credits = $this->productCreditsRepository->save($businessId, $royaltyExternalId, $data);
-            return new JsonResponse($credits, 201);
+            return Response::json($credits, 201);
         }
 
         // PUT /api/owlroyalty/product-credits/bulk
@@ -338,13 +337,13 @@ final class RoyaltyController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $items = $data['items'] ?? [];
             $results = $this->productCreditsRepository->bulkSave($businessId, $royaltyExternalId, $items);
 
-            return new JsonResponse(['items' => $results]);
+            return Response::json(['items' => $results]);
         }
 
         // PUT /api/owlroyalty/product-credits/{productExternalId}
@@ -355,13 +354,13 @@ final class RoyaltyController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $data['product_external_id'] = $productExternalId;
             $credits = $this->productCreditsRepository->save($businessId, $royaltyExternalId, $data);
 
-            return new JsonResponse($credits);
+            return Response::json($credits);
         }
 
         // DELETE /api/owlroyalty/product-credits/{productExternalId}?royalty_external_id=xxx
@@ -371,20 +370,20 @@ final class RoyaltyController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $this->productCreditsRepository->delete($businessId, $royaltyExternalId, $productExternalId);
 
-            return new JsonResponse(['success' => true]);
+            return Response::json(['success' => true]);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleCustomers(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -393,12 +392,12 @@ final class RoyaltyController
             $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $offset = (int) ($request->query->get('offset', 0));
@@ -407,7 +406,7 @@ final class RoyaltyController
             $sort = $this->parseSort($request->query->get('sort', '[]'));
 
             $result = $this->customerPointsRepository->search($businessId, $royaltyExternalId, $filters, $offset, $size, $sort);
-            return new JsonResponse($result);
+            return Response::json($result);
         }
 
         // GET /api/owlroyalty/customers/{customerExternalId}?royalty_external_id=xxx
@@ -416,24 +415,24 @@ final class RoyaltyController
             $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $customer = $this->customerPointsRepository->getCustomerBalance($businessId, $royaltyExternalId, $customerExternalId);
 
             if ($customer === null) {
-                return new JsonResponse(['error' => 'Not found'], 404);
+                return Response::json(['error' => 'Not found'], 404);
             }
 
             // Get recent transactions
             $transactions = $this->transactionRepository->findByCustomer($businessId, $royaltyExternalId, $customerExternalId, 0, 20);
 
-            return new JsonResponse([
+            return Response::json([
                 'customer' => $customer,
                 'recent_transactions' => $transactions['items'],
             ]);
@@ -447,14 +446,14 @@ final class RoyaltyController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $points = (int) ($data['points'] ?? 0);
             $reason = (string) ($data['reason'] ?? 'Manual adjustment');
 
             if ($points === 0) {
-                return new JsonResponse(['error' => 'Points cannot be zero'], 400);
+                return Response::json(['error' => 'Points cannot be zero'], 400);
             }
 
             $customer = $this->pointsCalculator->adjustPoints(
@@ -466,7 +465,7 @@ final class RoyaltyController
                 $userId
             );
 
-            return new JsonResponse($customer);
+            return Response::json($customer);
         }
 
         // GET /api/owlroyalty/customers/leaderboard?royalty_external_id=xxx
@@ -475,25 +474,25 @@ final class RoyaltyController
             $limit = (int) ($request->query->get('limit', 10));
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $leaderboard = $this->customerPointsRepository->getLeaderboard($businessId, $royaltyExternalId, $limit);
 
-            return new JsonResponse(['leaderboard' => $leaderboard]);
+            return Response::json(['leaderboard' => $leaderboard]);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleTransactions(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -502,12 +501,12 @@ final class RoyaltyController
             $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $offset = (int) ($request->query->get('offset', 0));
@@ -516,7 +515,7 @@ final class RoyaltyController
             $sort = $this->parseSort($request->query->get('sort', '[]'));
 
             $result = $this->transactionRepository->search($businessId, $royaltyExternalId, $filters, $offset, $size, $sort);
-            return new JsonResponse($result);
+            return Response::json($result);
         }
 
         // GET /api/owlroyalty/transactions/summary?royalty_external_id=xxx&from=xxx&to=xxx
@@ -526,25 +525,25 @@ final class RoyaltyController
             $to = (int) ($request->query->get('to', time()));
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $summary = $this->transactionRepository->getSummary($businessId, $royaltyExternalId, $from, $to);
 
-            return new JsonResponse($summary);
+            return Response::json($summary);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleContext(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
         // GET /api/owlroyalty/context/{slug}
@@ -553,24 +552,24 @@ final class RoyaltyController
             $context = $this->contextResolver->resolveBySlug($slug);
 
             if ($context === null) {
-                return new JsonResponse(['error' => 'Not found'], 404);
+                return Response::json(['error' => 'Not found'], 404);
             }
 
             // Check view permission
             $royaltyExternalId = (string) ($context['royalty']['external_id'] ?? '');
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
-            return new JsonResponse($context);
+            return Response::json($context);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleContextBySite(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
         // GET /api/owlroyalty/context/site/{siteId}
@@ -579,24 +578,24 @@ final class RoyaltyController
             $context = $this->contextResolver->resolveBySubsiteId($siteId);
 
             if ($context === null) {
-                return new JsonResponse(['error' => 'Not found'], 404);
+                return Response::json(['error' => 'Not found'], 404);
             }
 
             // Check view permission
             $royaltyExternalId = (string) ($context['royalty']['external_id'] ?? '');
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
-            return new JsonResponse($context);
+            return Response::json($context);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleCalculatePoints(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -608,17 +607,17 @@ final class RoyaltyController
             $orderItem = $data['order_item'] ?? [];
 
             if ($royaltyExternalId === '' || $productExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id and product_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id and product_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $royalty = $this->royaltyRepository->findById($businessId, $royaltyExternalId);
             if ($royalty === null) {
-                return new JsonResponse(['error' => 'Royalty not found'], 404);
+                return Response::json(['error' => 'Royalty not found'], 404);
             }
 
             $productCredits = $this->productCreditsRepository->getCreditsForProduct(
@@ -628,20 +627,20 @@ final class RoyaltyController
             );
 
             if ($productCredits === null) {
-                return new JsonResponse(['error' => 'Product credits not configured'], 404);
+                return Response::json(['error' => 'Product credits not configured'], 404);
             }
 
             $result = $this->pointsCalculator->calculatePurchasePoints($royalty, $productCredits, $orderItem);
 
-            return new JsonResponse($result);
+            return Response::json($result);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleAwardPoints(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -657,17 +656,17 @@ final class RoyaltyController
             $customerEmail = (string) ($data['customer_email'] ?? '');
 
             if ($royaltyExternalId === '' || $customerExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id and customer_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id and customer_external_id required'], 400);
             }
 
             // Check manage permission (system/internal call)
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $royalty = $this->royaltyRepository->findById($businessId, $royaltyExternalId);
             if ($royalty === null) {
-                return new JsonResponse(['error' => 'Royalty not found'], 404);
+                return Response::json(['error' => 'Royalty not found'], 404);
             }
 
             $result = $this->pointsCalculator->awardPurchasePoints(
@@ -680,10 +679,10 @@ final class RoyaltyController
                 $customerEmail
             );
 
-            return new JsonResponse($result);
+            return Response::json($result);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function matchPath(array $pathParts, array $expected): bool

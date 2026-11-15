@@ -10,7 +10,6 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\CustomerPointsRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\GiftService;
 use Witals\Framework\Application;
-use Witals\Framework\Http\JsonResponse;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -31,36 +30,36 @@ final class GiftController
 
     public function handle(Request $request): Response
     {
-        $method = $request->getMethod();
-        $path = $request->getPathInfo();
+        $method = $request->method();
+        $path = $request->path();
         $pathParts = array_filter(explode('/', trim($path, '/')));
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'gifts'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'gifts'])) {
             return $this->handleGifts($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'redemptions'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'redemptions'])) {
             return $this->handleRedemptions($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'customer', 'gifts'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'customer', 'gifts'])) {
             return $this->handleCustomerGifts($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'customer', 'redemptions'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'customer', 'redemptions'])) {
             return $this->handleCustomerRedemptions($request, $pathParts);
         }
 
-        if ($this->matchPath($pathParts, ['api', 'owlroyalty', 'customer', 'redeem'])) {
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'customer', 'redeem'])) {
             return $this->handleCustomerRedeem($request, $pathParts);
         }
 
-        return new JsonResponse(['error' => 'Not found'], 404);
+        return Response::json(['error' => 'Not found'], 404);
     }
 
     private function handleGifts(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -69,12 +68,12 @@ final class GiftController
             $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $offset = (int) ($request->query->get('offset', 0));
@@ -83,7 +82,7 @@ final class GiftController
             $sort = $this->parseSort($request->query->get('sort', '[]'));
 
             $result = $this->giftRepository->search($businessId, $royaltyExternalId, $filters, $offset, $size, $sort);
-            return new JsonResponse($result);
+            return Response::json($result);
         }
 
         // POST /api/owlroyalty/gifts
@@ -93,11 +92,11 @@ final class GiftController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $gift = $this->giftRepository->save($businessId, $royaltyExternalId, $data);
-            return new JsonResponse($gift, 201);
+            return Response::json($gift, 201);
         }
 
         // GET /api/owlroyalty/gifts/{externalId}?royalty_external_id=xxx
@@ -106,21 +105,21 @@ final class GiftController
             $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $gift = $this->giftRepository->findById($businessId, $royaltyExternalId, $externalId);
 
             if ($gift === null) {
-                return new JsonResponse(['error' => 'Not found'], 404);
+                return Response::json(['error' => 'Not found'], 404);
             }
 
-            return new JsonResponse($gift);
+            return Response::json($gift);
         }
 
         // PUT /api/owlroyalty/gifts/{externalId}
@@ -131,13 +130,13 @@ final class GiftController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $data['external_id'] = $externalId;
             $gift = $this->giftRepository->save($businessId, $royaltyExternalId, $data);
 
-            return new JsonResponse($gift);
+            return Response::json($gift);
         }
 
         // DELETE /api/owlroyalty/gifts/{externalId}?royalty_external_id=xxx
@@ -147,20 +146,20 @@ final class GiftController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $this->giftRepository->delete($businessId, $royaltyExternalId, $externalId);
 
-            return new JsonResponse(['success' => true]);
+            return Response::json(['success' => true]);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleRedemptions(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -169,12 +168,12 @@ final class GiftController
             $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $offset = (int) ($request->query->get('offset', 0));
@@ -187,7 +186,7 @@ final class GiftController
             // Add pending count
             $result['pending_count'] = $this->giftService->getPendingCount($businessId, $royaltyExternalId);
 
-            return new JsonResponse($result);
+            return Response::json($result);
         }
 
         // GET /api/owlroyalty/redemptions/{id}
@@ -196,21 +195,21 @@ final class GiftController
             $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
             // Check view permission
             if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $redemption = $this->redemptionRepository->findById($businessId, $id);
 
             if ($redemption === null) {
-                return new JsonResponse(['error' => 'Not found'], 404);
+                return Response::json(['error' => 'Not found'], 404);
             }
 
-            return new JsonResponse($redemption);
+            return Response::json($redemption);
         }
 
         // POST /api/owlroyalty/redemptions/{id}/process
@@ -221,14 +220,14 @@ final class GiftController
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $newStatus = (string) ($data['status'] ?? '');
             $meta = $data['meta'] ?? [];
 
             if ($newStatus === '') {
-                return new JsonResponse(['error' => 'status required'], 400);
+                return Response::json(['error' => 'status required'], 400);
             }
 
             $redemption = $this->giftService->processRedemption(
@@ -240,15 +239,15 @@ final class GiftController
                 $meta
             );
 
-            return new JsonResponse($redemption);
+            return Response::json($redemption);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleCustomerGifts(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -258,7 +257,7 @@ final class GiftController
             $customerExternalId = (string) $request->query->get('customer_external_id', '');
 
             if ($royaltyExternalId === '' || $customerExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id and customer_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id and customer_external_id required'], 400);
             }
 
             // Check if customer can access this royalty (they must be logged in and match customer_external_id)
@@ -266,7 +265,7 @@ final class GiftController
             // In a real implementation, this would check authentication token
             // For now, we allow access if user_id matches customer_external_id or has view permission
             if ($userId !== $customerExternalId && !$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $gifts = $this->giftService->getAvailableGifts($businessId, $royaltyExternalId, $customerExternalId);
@@ -274,18 +273,18 @@ final class GiftController
             // Get customer points
             $customerPoints = $this->customerPointsRepository->getCustomerBalance($businessId, $royaltyExternalId, $customerExternalId);
 
-            return new JsonResponse([
+            return Response::json([
                 'gifts' => $gifts,
                 'customer_points' => $customerPoints,
             ]);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleCustomerRedemptions(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -295,25 +294,25 @@ final class GiftController
             $customerExternalId = (string) $request->query->get('customer_external_id', '');
 
             if ($royaltyExternalId === '' || $customerExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id and customer_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id and customer_external_id required'], 400);
             }
 
             // Check access
             if ($userId !== $customerExternalId && !$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             $redemptions = $this->giftService->getCustomerRedemptions($businessId, $royaltyExternalId, $customerExternalId);
 
-            return new JsonResponse(['redemptions' => $redemptions]);
+            return Response::json(['redemptions' => $redemptions]);
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function handleCustomerRedeem(Request $request, array $pathParts): Response
     {
-        $method = $request->getMethod();
+        $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
         $userId = (string) ($request->attributes->get('user_id') ?? '');
 
@@ -327,12 +326,12 @@ final class GiftController
             $shippingInfo = $data['shipping_info'] ?? [];
 
             if ($royaltyExternalId === '' || $customerExternalId === '' || $giftExternalId === '') {
-                return new JsonResponse(['error' => 'royalty_external_id, customer_external_id, and gift_external_id required'], 400);
+                return Response::json(['error' => 'royalty_external_id, customer_external_id, and gift_external_id required'], 400);
             }
 
             // Check access - customer can only redeem for themselves
             if ($userId !== $customerExternalId) {
-                return new JsonResponse(['error' => 'Forbidden'], 403);
+                return Response::json(['error' => 'Forbidden'], 403);
             }
 
             try {
@@ -345,13 +344,13 @@ final class GiftController
                     $shippingInfo
                 );
 
-                return new JsonResponse($redemption, 201);
+                return Response::json($redemption, 201);
             } catch (\RuntimeException $e) {
-                return new JsonResponse(['error' => $e->getMessage()], 400);
+                return Response::json(['error' => $e->getMessage()], 400);
             }
         }
 
-        return new JsonResponse(['error' => 'Method not allowed'], 405);
+        return Response::json(['error' => 'Method not allowed'], 405);
     }
 
     private function matchPath(array $pathParts, array $expected): bool
