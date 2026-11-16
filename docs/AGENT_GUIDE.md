@@ -275,7 +275,7 @@ private function registerRoutes(): void
     $router->addRoute('POST', '/owlroyalty/api/royalties', [RoyaltyController::class, 'create']);
     
     // Dashboard screen routes
-    $router->addRoute('GET', '/bookpress/{siteId}/dashboard/bookpress-owlroyalty', 
+    $router->addRoute('GET', '/bookpress/{siteId}/dashboard/owlroyalty/sites', 
         [SiteDashboardController::class, 'screen']);
 }
 ```
@@ -452,8 +452,8 @@ tests/
 → OwlRoyaltyDashboardController::handle()
 
 // 2. BookPress Subsite Dashboard
-/bookpress/{siteId}/dashboard/bookpress-owlroyalty
-→ SiteDashboardController::screen('bookpress-owlroyalty')
+/bookpress/{siteId}/dashboard/owlroyalty/sites
+→ SiteDashboardController::screen('owlroyalty/sites')
 → OwlRoyaltyBookPressScreen.tsx
 
 // 3. Royalty Site Dashboard

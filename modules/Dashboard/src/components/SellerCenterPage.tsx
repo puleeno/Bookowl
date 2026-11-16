@@ -173,7 +173,7 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
 
   useEffect(() => {
     const onPopState = () => {
-      const screenId = screenFromPath(window.location.pathname);
+      const screenId = screenFromPath(window.location.pathname, knownScreens);
       if (screenId !== null && !isKnownScreen(screenId, knownScreens)) {
         setActiveScreenId('overview');
         replaceScreen('overview');
@@ -187,7 +187,7 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
   }, [knownScreens]);
 
   useEffect(() => {
-    const screenId = screenFromPath(window.location.pathname);
+    const screenId = screenFromPath(window.location.pathname, knownScreens);
     if (screenId !== null && !isKnownScreen(screenId, knownScreens)) {
       setActiveScreenId('overview');
       replaceScreen('overview');
@@ -195,7 +195,7 @@ export const SellerCenterPage: React.FC<SellerCenterPageProps> = ({
   }, [knownScreens]);
 
   useEffect(() => {
-    const screenId = screenFromPath(window.location.pathname);
+    const screenId = screenFromPath(window.location.pathname, knownScreens);
     if (screenId === 'inventory-movements') {
       const url = `${pathForScreen('inventory')}?tab=pnk`;
       if (window.location.pathname + window.location.search !== url) {

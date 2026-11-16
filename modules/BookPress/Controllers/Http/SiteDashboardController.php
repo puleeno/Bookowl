@@ -121,7 +121,11 @@ final class SiteDashboardController
             fn(array $screen): array => [
                 'id' => $screen['id'],
                 'label' => $screen['title'],
-                'url' => $dashboardUrl . ($screen['id'] === $defaultScreenId ? '' : '/' . rawurlencode($screen['id'])),
+                'url' => $dashboardUrl . ($screen['id'] === $defaultScreenId
+                    ? ''
+                    // Path-style ids ("owlroyalty/sites") keep their "/" —
+                    // only each segment is percent-encoded.
+                    : '/' . implode('/', array_map('rawurlencode', explode('/', (string) $screen['id'])))),
                 'priority' => $screen['position'],
                 'icon' => $screen['icon'],
                 'screenId' => $screen['id'],
@@ -231,14 +235,17 @@ final class SiteDashboardController
 
         $screens = [];
         foreach ($this->screenRegistry->getScreens() as $screen) {
-            if (!str_starts_with($screen->getId(), 'bookpress-')) {
+            $id = $screen->getId();
+            // BookPress screens ("bookpress-*") plus namespaced OwlRoyalty
+            // screens ("owlroyalty/<name>") that live inside this dashboard.
+            if (!str_starts_with($id, 'bookpress-') && !str_starts_with($id, 'owlroyalty/')) {
                 continue;
             }
 
             $data = $screen->toArray();
 
             // Use OwlRoyalty bundle for OwlRoyalty screens, BookPress bundle for others
-            if (str_starts_with($screen->getId(), 'bookpress-owlroyalty') && $owlRoyaltyBundleUrl) {
+            if ((str_starts_with($id, 'bookpress-owlroyalty') || str_starts_with($id, 'owlroyalty/')) && $owlRoyaltyBundleUrl) {
                 $data['componentUrl'] = $owlRoyaltyBundleUrl;
             } elseif ($bookPressBundleUrl) {
                 $data['componentUrl'] = $bookPressBundleUrl;
@@ -372,7 +379,7 @@ return [[], []];
         return match ($screenId) {
             'bookpress-site-dashboard', 'bookpress-catalog', 'bookpress-rental' => 'sales',
             'bookpress-posts', 'bookpress-pages' => 'content',
-            'bookpress-owlroyalty', 'bookpress-owlroyalty-dashboard', 'bookpress-owlroyalty-gifts', 'bookpress-owlroyalty-linked-sites', 'bookpress-owlroyalty-product-credits', 'bookpress-owlroyalty-redemptions', 'bookpress-owlroyalty-customers', 'bookpress-owlroyalty-transactions' => 'loyalty',
+            'bookpress-owlroyalty', 'bookpress-owlroyalty-dashboard', 'bookpress-owlroyalty-gifts', 'bookpress-owlroyalty-linked-sites', 'bookpress-owlroyalty-product-credits', 'bookpress-owlroyalty-redemptions', 'bookpress-owlroyalty-customers', 'bookpress-owlroyalty-transactions', 'owlroyalty/sites' => 'loyalty',
             'bookpress-promotions', 'bookpress-marketing' => 'marketing',
             'bookpress-nhanh' => 'tools',
             'bookpress-layout' => 'interface',

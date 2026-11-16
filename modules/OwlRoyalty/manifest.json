@@ -31,6 +31,7 @@
   "screens": {
     "owlroyalty-dashboard": "owlroyalty-screens",
     "bookpress-owlroyalty": "owlroyalty-screens",
+    "owlroyalty/sites": "owlroyalty-screens",
     "owlroyaltysite-dashboard": "owlroyalty-screens",
     "owlroyaltysite-gifts": "owlroyalty-screens",
     "owlroyaltysite-linked-sites": "owlroyalty-screens",

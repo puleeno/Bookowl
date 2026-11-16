@@ -189,9 +189,9 @@ final class RoyaltyDashboardController
 
         // GET /api/owlroyalty/dashboard/stats?royalty_external_id=xxx&from=xxx&to=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
-            $from = (int) ($request->query->get('from', strtotime('-30 days')));
-            $to = (int) ($request->query->get('to', time()));
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
+            $from = (int) ($request->query('from', strtotime('-30 days')));
+            $to = (int) ($request->query('to', time()));
 
             if ($royaltyExternalId === '') {
                 return Response::json(['error' => 'royalty_external_id required'], 400);
@@ -246,7 +246,7 @@ final class RoyaltyDashboardController
 
         // GET /api/owlroyalty/dashboard/royalties
         if ($method === 'GET' && count($pathParts) === 4) {
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
                 return Response::json(['error' => 'royalty_external_id required'], 400);
@@ -304,7 +304,7 @@ final class RoyaltyDashboardController
 
         // GET /api/owlroyalty/dashboard/available-subsites?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
                 return Response::json(['error' => 'royalty_external_id required'], 400);
@@ -349,8 +349,8 @@ final class RoyaltyDashboardController
 
         // GET /api/owlroyalty/dashboard/available-products?royalty_external_id=xxx&subsite_id=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
-            $subsiteId = (string) $request->query->get('subsite_id', '');
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
+            $subsiteId = (string) $request->query('subsite_id', '');
 
             if ($royaltyExternalId === '' || $subsiteId === '') {
                 return Response::json(['error' => 'royalty_external_id and subsite_id required'], 400);

@@ -37,13 +37,13 @@ BookOwl bao gồm các module chính:
 | URL | Người Dùng | Chức Năng |
 |-----|------------|-----------|
 | `/dashboard/owlroyalty-dashboard` | **Root/Admin** | Thống kê hệ thống, tạo Royalty cho khách hàng |
-| `/bookpress/{siteId}/dashboard/bookpress-owlroyalty` | **Chủ BookPress** | Tạo Royalty site, liên kết BookPress khác |
+| `/bookpress/{siteId}/dashboard/owlroyalty/sites` | **Chủ BookPress** | Tạo Royalty site, liên kết BookPress khác |
 | `/owlroyalty/{siteId}` | **Royalty Site** | Dashboard riêng cho từng Royalty site |
 
 ### 2.3 Quy Trình Tạo & Quản Lý Royalty
 
 #### Bước 1: Tạo Royalty (Tại BookPress Dashboard)
-1. Vào `/bookpress/{siteId}/dashboard/bookpress-owlroyalty`
+1. Vào `/bookpress/{siteId}/dashboard/owlroyalty/sites`
 2. Click **"Tạo Royalty Mới"**
 3. Điền: Tên Royalty, Đơn vị tiền tệ, Tỷ lệ đổi, Điểm tối thiểu đổi quà
 4. Submit → Royalty được tạo với bạn là **Owner**

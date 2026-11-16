@@ -341,13 +341,15 @@ class Module extends WitalsModule
         ];
 
         // 2. BOOKPRESS SUBSITE DASHBOARD - only create OwlRoyalty + link BookPress
+        // Screen id is path-style so the sidebar URL reads
+        // /bookpress/{siteId}/dashboard/owlroyalty/sites.
         $bookpressScreens = [
             [
-                'id' => 'bookpress-owlroyalty',
+                'id' => 'owlroyalty/sites',
                 'title' => 'Quà tặng & Tích điểm',
                 'icon' => 'Gift',
                 'position' => 50,
-                'url' => '#/bookpress-owlroyalty',
+                'url' => '#/owlroyalty/sites',
                 'permission' => 'owlroyalty:view',
             ],
         ];

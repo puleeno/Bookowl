@@ -433,9 +433,11 @@ class Module extends WitalsModule
             RouteRegistryInterface::PRIORITY_MODULE,
         );
 
+        // Screen ids may be path-style ("owlroyalty/sites"), so the segment
+        // class also accepts "/" — single-level namespaced screens only.
         $registry->addRoute(
             'GET',
-            '/bookpress/{siteId}/dashboard/{screenId::[a-z0-9\\-]+}',
+            '/bookpress/{siteId}/dashboard/{screenId::[a-z0-9\\-/]+}',
             [SiteDashboardController::class, '__invoke'],
             RouteRegistryInterface::PRIORITY_MODULE,
         );

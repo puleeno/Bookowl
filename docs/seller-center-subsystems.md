@@ -165,6 +165,10 @@ Mảng này nằm trong `initialState.subsystems` (dòng 133, 370, 468 của `Sp
 
 Routing: click phân hệ → `navigateTo(screenId)` → kiểm tra `knownScreens`
 (không khớp → redirect `overview`) → `history.pushState('/dashboard/{screenId}')`.
+Screen id dạng path (vd `owlroyalty/sites`) được `screenFromPath(pathname, knownScreens)`
+giữ nguyên **toàn bộ** phần sau `/` khi nó nằm trong `knownScreens`; nếu không,
+fallback về segment đầu tiên như cũ (server route
+`/bookpress/{siteId}/dashboard/{screenId::[a-z0-9\-/]+}` cũng chấp nhận `/`).
 
 ## 6. Các file liên quan (tóm tắt)
 

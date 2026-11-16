@@ -10,7 +10,7 @@ function dashboardBaseForPath(pathname: string): string {
 }
 
 /** Extract the screen id from a dashboard path (`/dashboard/orders` → `orders`). */
-export function screenFromPath(pathname: string): string | null {
+export function screenFromPath(pathname: string, known?: Set<string>): string | null {
   const path = pathname.replace(/\/+$/, '') || '/';
   const base = dashboardBaseForPath(path);
   if (path === base) {
@@ -22,7 +22,15 @@ export function screenFromPath(pathname: string): string | null {
     return null;
   }
 
-  const segment = path.slice(prefix.length).split('/')[0] ?? '';
+  const rest = path.slice(prefix.length);
+  // Path-style screen ids ("owlroyalty/sites") keep every segment, but only
+  // when the whole remainder is a registered screen — otherwise fall back to
+  // the first segment so unknown deep links behave like before.
+  if (known?.has(rest)) {
+    return rest;
+  }
+
+  const segment = rest.split('/')[0] ?? '';
   return SCREEN_SEGMENT.test(segment) ? segment : 'overview';
 }
 

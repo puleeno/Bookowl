@@ -140,7 +140,9 @@ w.__moduleScreens['owlroyalty-redemptions'] = OwlRoyaltyRedemptions;
 w.__moduleScreens['owlroyalty-customers'] = OwlRoyaltyCustomers;
 w.__moduleScreens['owlroyalty-transactions'] = OwlRoyaltyTransactions;
 
-// BookPress subsite dashboard screens (bookpress- prefixed)
+// BookPress subsite dashboard screens — path-style id so the sidebar URL reads
+// /bookpress/{siteId}/dashboard/owlroyalty/sites
+w.__moduleScreens['owlroyalty/sites'] = OwlRoyaltyBookPressScreen;
 w.__moduleScreens['bookpress-owlroyalty'] = OwlRoyaltyBookPressScreen;
 
 // OwlRoyalty site owner dashboard screens (owlroyaltysite- prefixed) - 7 detailed screens

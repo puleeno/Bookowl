@@ -89,7 +89,7 @@ final class GiftController
 
         // GET /api/owlroyalty/gifts?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
                 return Response::json(['error' => 'royalty_external_id required'], 400);
@@ -100,10 +100,10 @@ final class GiftController
                 return Response::json(['error' => 'Forbidden'], 403);
             }
 
-            $offset = (int) ($request->query->get('offset', 0));
-            $size = (int) ($request->query->get('size', 20));
-            $filters = $this->parseFilters($request->query->get('filters', '{}'));
-            $sort = $this->parseSort($request->query->get('sort', '[]'));
+            $offset = (int) ($request->query('offset', 0));
+            $size = (int) ($request->query('size', 20));
+            $filters = $this->parseFilters($request->query('filters', '{}'));
+            $sort = $this->parseSort($request->query('sort', '[]'));
 
             $result = $this->giftRepository->search($businessId, $royaltyExternalId, $filters, $offset, $size, $sort);
             return Response::json($result);
@@ -126,7 +126,7 @@ final class GiftController
         // GET /api/owlroyalty/gifts/{externalId}?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
             $externalId = $pathParts[3];
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
                 return Response::json(['error' => 'royalty_external_id required'], 400);
@@ -166,7 +166,7 @@ final class GiftController
         // DELETE /api/owlroyalty/gifts/{externalId}?royalty_external_id=xxx
         if ($method === 'DELETE' && count($pathParts) === 4) {
             $externalId = $pathParts[3];
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
 
             // Check manage permission
             if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
@@ -189,7 +189,7 @@ final class GiftController
 
         // GET /api/owlroyalty/redemptions?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 3) {
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
                 return Response::json(['error' => 'royalty_external_id required'], 400);
@@ -200,10 +200,10 @@ final class GiftController
                 return Response::json(['error' => 'Forbidden'], 403);
             }
 
-            $offset = (int) ($request->query->get('offset', 0));
-            $size = (int) ($request->query->get('size', 20));
-            $filters = $this->parseFilters($request->query->get('filters', '{}'));
-            $sort = $this->parseSort($request->query->get('sort', '[]'));
+            $offset = (int) ($request->query('offset', 0));
+            $size = (int) ($request->query('size', 20));
+            $filters = $this->parseFilters($request->query('filters', '{}'));
+            $sort = $this->parseSort($request->query('sort', '[]'));
 
             $result = $this->redemptionRepository->search($businessId, $royaltyExternalId, $filters, $offset, $size, $sort);
 
@@ -216,7 +216,7 @@ final class GiftController
         // GET /api/owlroyalty/redemptions/{id}
         if ($method === 'GET' && count($pathParts) === 4) {
             $id = $pathParts[3];
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
 
             if ($royaltyExternalId === '') {
                 return Response::json(['error' => 'royalty_external_id required'], 400);
@@ -277,8 +277,8 @@ final class GiftController
 
         // GET /api/owlroyalty/customer/gifts?royalty_external_id=xxx&customer_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
-            $customerExternalId = (string) $request->query->get('customer_external_id', '');
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
+            $customerExternalId = (string) $request->query('customer_external_id', '');
 
             if ($royaltyExternalId === '' || $customerExternalId === '') {
                 return Response::json(['error' => 'royalty_external_id and customer_external_id required'], 400);
@@ -314,8 +314,8 @@ final class GiftController
 
         // GET /api/owlroyalty/customer/redemptions?royalty_external_id=xxx&customer_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
-            $royaltyExternalId = (string) $request->query->get('royalty_external_id', '');
-            $customerExternalId = (string) $request->query->get('customer_external_id', '');
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
+            $customerExternalId = (string) $request->query('customer_external_id', '');
 
             if ($royaltyExternalId === '' || $customerExternalId === '') {
                 return Response::json(['error' => 'royalty_external_id and customer_external_id required'], 400);
