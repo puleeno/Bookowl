@@ -161,24 +161,24 @@ export function OwlRoyaltyBookPressScreen() {
     staleTime: 30000,
   });
 
-  // Get gifts
-  const { data: giftsData } = useQuery<Gift[]>({
+  // Get gifts (API returns { items, total })
+  const { data: giftsData } = useQuery<{ items: Gift[] }>({
     queryKey: ['owlroyalty-bookpress-gifts', linkedRoyalty?.royalty?.external_id],
     queryFn: () => apiRequest(`${apiBase}/gifts?royalty_external_id=${linkedRoyalty!.royalty.external_id}&active_only=true`),
     enabled: !!linkedRoyalty?.royalty?.external_id,
     staleTime: 30000,
   });
 
-  // Get customers
-  const { data: customersData } = useQuery<CustomerPoints[]>({
+  // Get customers (API returns { items, total })
+  const { data: customersData } = useQuery<{ items: CustomerPoints[] }>({
     queryKey: ['owlroyalty-bookpress-customers', linkedRoyalty?.royalty?.external_id],
     queryFn: () => apiRequest(`${apiBase}/customers?royalty_external_id=${linkedRoyalty!.royalty.external_id}`),
     enabled: !!linkedRoyalty?.royalty?.external_id,
     staleTime: 30000,
   });
 
-  // Get redemptions
-  const { data: redemptionsData } = useQuery<any[]>({
+  // Get redemptions (API returns { items, total, pending_count })
+  const { data: redemptionsData } = useQuery<{ items: any[] }>({
     queryKey: ['owlroyalty-bookpress-redemptions', linkedRoyalty?.royalty?.external_id],
     queryFn: () => apiRequest(`${apiBase}/redemptions?royalty_external_id=${linkedRoyalty!.royalty.external_id}`),
     enabled: !!linkedRoyalty?.royalty?.external_id,
@@ -397,9 +397,9 @@ export function OwlRoyaltyBookPressScreen() {
               onOpenLinkModal={() => setShowLinkModal(true)}
             />
           )}
-          {activeTab === 'gifts' && <GiftsTab gifts={giftsData || []} currencyLabel={royalty.currency_label} />}
-          {activeTab === 'customers' && <CustomersTab customers={customersData || []} currencyLabel={royalty.currency_label} />}
-          {activeTab === 'redemptions' && <RedemptionsTab redemptions={redemptionsData || []} currencyLabel={royalty.currency_label} />}
+          {activeTab === 'gifts' && <GiftsTab gifts={giftsData?.items || []} currencyLabel={royalty.currency_label} />}
+          {activeTab === 'customers' && <CustomersTab customers={customersData?.items || []} currencyLabel={royalty.currency_label} />}
+          {activeTab === 'redemptions' && <RedemptionsTab redemptions={redemptionsData?.items || []} currencyLabel={royalty.currency_label} />}
         </div>
       </div>
 
