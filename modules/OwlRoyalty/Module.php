@@ -176,76 +176,92 @@ class Module extends WitalsModule
         $prefix = rtrim((string) $this->app->config('owlroyalty.route_prefix', '/owlroyalty'), '/');
         $apiPrefix = $prefix . '/api';
 
+        // Site-scoped alias: the BookPress sub-site dashboard talks to
+        // /bookpress/api/{site}/owlroyalty/… so every request of a site stays
+        // under /bookpress/… . Same handlers, same auth — only the namespace
+        // differs; the controllers normalise the path back to the canonical
+        // /owlroyalty/api/… segments (see Service\ApiPath).
+        $sitePrefix = rtrim((string) $this->app->config('bookpress.route_prefix', '/bookpress'), '/');
+        $scopedApiPrefix = $sitePrefix . '/api/{site}/owlroyalty';
+
+        $add = function (string $method, string $path, mixed $action, int $priority = RouteRegistryInterface::PRIORITY_MODULE) use ($registry, $apiPrefix, $scopedApiPrefix): void {
+            $registry->addRoute($method, $path, $action, $priority);
+
+            if (str_starts_with($path, $apiPrefix . '/')) {
+                $registry->addRoute($method, $scopedApiPrefix . substr($path, strlen($apiPrefix)), $action, $priority);
+            }
+        };
+
         // Main royalty API
         $royaltyController = RoyaltyController::class;
         $giftController = GiftController::class;
         $dashboardController = RoyaltyDashboardController::class;
 
         // Royalty CRUD
-        $registry->addRoute('GET', $apiPrefix . '/royalties', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('POST', $apiPrefix . '/royalties', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/royalties/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('PUT', $apiPrefix . '/royalties/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('PATCH', $apiPrefix . '/royalties/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('DELETE', $apiPrefix . '/royalties/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/royalties', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('POST', $apiPrefix . '/royalties', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/royalties/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PUT', $apiPrefix . '/royalties/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PATCH', $apiPrefix . '/royalties/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('DELETE', $apiPrefix . '/royalties/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Linked sites
-        $registry->addRoute('GET', $apiPrefix . '/linked-sites', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('POST', $apiPrefix . '/linked-sites', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('PUT', $apiPrefix . '/linked-sites/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('PATCH', $apiPrefix . '/linked-sites/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('DELETE', $apiPrefix . '/linked-sites/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/linked-sites', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('POST', $apiPrefix . '/linked-sites', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PUT', $apiPrefix . '/linked-sites/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PATCH', $apiPrefix . '/linked-sites/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('DELETE', $apiPrefix . '/linked-sites/{id}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Product credits
-        $registry->addRoute('GET', $apiPrefix . '/product-credits', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('POST', $apiPrefix . '/product-credits', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('PUT', $apiPrefix . '/product-credits/bulk', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('PUT', $apiPrefix . '/product-credits/{productExternalId}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('PATCH', $apiPrefix . '/product-credits/{productExternalId}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('DELETE', $apiPrefix . '/product-credits/{productExternalId}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/product-credits', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('POST', $apiPrefix . '/product-credits', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PUT', $apiPrefix . '/product-credits/bulk', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PUT', $apiPrefix . '/product-credits/{productExternalId}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PATCH', $apiPrefix . '/product-credits/{productExternalId}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('DELETE', $apiPrefix . '/product-credits/{productExternalId}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Customers & Points
-        $registry->addRoute('GET', $apiPrefix . '/customers', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/customers/{customerExternalId}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('POST', $apiPrefix . '/customers/{customerExternalId}/adjust', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/customers/leaderboard', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/customers', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/customers/{customerExternalId}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('POST', $apiPrefix . '/customers/{customerExternalId}/adjust', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/customers/leaderboard', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Transactions
-        $registry->addRoute('GET', $apiPrefix . '/transactions', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/transactions/summary', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/transactions', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/transactions/summary', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Context resolution
-        $registry->addRoute('GET', $apiPrefix . '/context/{slug}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/context/{slug}', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Points calculation & awarding (for order integration)
-        $registry->addRoute('POST', $apiPrefix . '/points/calculate', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('POST', $apiPrefix . '/points/award', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('POST', $apiPrefix . '/points/calculate', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('POST', $apiPrefix . '/points/award', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Gifts
-        $registry->addRoute('GET', $apiPrefix . '/gifts', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('POST', $apiPrefix . '/gifts', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/gifts/{externalId}', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('PUT', $apiPrefix . '/gifts/{externalId}', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('PATCH', $apiPrefix . '/gifts/{externalId}', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('DELETE', $apiPrefix . '/gifts/{externalId}', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/gifts', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('POST', $apiPrefix . '/gifts', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/gifts/{externalId}', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PUT', $apiPrefix . '/gifts/{externalId}', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PATCH', $apiPrefix . '/gifts/{externalId}', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('DELETE', $apiPrefix . '/gifts/{externalId}', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Redemptions
-        $registry->addRoute('GET', $apiPrefix . '/redemptions', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/redemptions/{id}', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('POST', $apiPrefix . '/redemptions/{id}/process', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/redemptions', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/redemptions/{id}', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('POST', $apiPrefix . '/redemptions/{id}/process', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Customer-facing APIs
-        $registry->addRoute('GET', $apiPrefix . '/customer/gifts', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/customer/redemptions', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('POST', $apiPrefix . '/customer/redeem', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/customer/gifts', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/customer/redemptions', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('POST', $apiPrefix . '/customer/redeem', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Dashboard APIs
-        $registry->addRoute('GET', $apiPrefix . '/dashboard', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/dashboard/stats', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/dashboard/royalties', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/dashboard/available-subsites', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/dashboard/available-products', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $apiPrefix . '/dashboard/site/{siteId}', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/dashboard', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/dashboard/stats', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/dashboard/royalties', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/dashboard/available-subsites', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/dashboard/available-products', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/dashboard/site/{siteId}', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // OwlRoyalty site owner admin dashboard (manage)
         $siteDashboardController = OwlRoyaltySiteDashboardController::class;

@@ -140,9 +140,19 @@ final class SiteDashboardController
         // Get module bundles that register menus (for preloading)
         $menuBundles = $this->getMenuBundles();
 
+        // Site-scoped OwlRoyalty API namespace, derived from the dashboard route
+        // prefix (bookpress.route_prefix) so a custom prefix keeps working: the
+        // screens of this site then call /bookpress/api/{siteId}/owlroyalty/…
+        // instead of the global /owlroyalty/api/… namespace.
+        $routeParts = explode('/', trim($request->path(), '/'));
+        $owlRoyaltyApiBase = '/' . ($routeParts[0] ?: 'bookpress')
+            . '/api/' . rawurlencode((string) ($subsite['subsite_id'] ?? ''))
+            . '/owlroyalty';
+
         $siteState = [
             'siteId' => (string) ($subsite['subsite_id'] ?? ''),
             'apiUrl' => '/bookpress/api/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
+            'owlRoyaltyApiUrl' => $owlRoyaltyApiBase,
             'store' => [
                 'id' => (string) ($subsite['subsite_id'] ?? ''),
                 'name' => (string) ($store['store_name'] ?? ''),
@@ -194,6 +204,7 @@ final class SiteDashboardController
         $html .= '<body data-bookpress-site="' . htmlspecialchars((string) ($subsite['subsite_id'] ?? ''), ENT_QUOTES) . '">' . "\n";
         $html .= '  <div id="root"></div>' . "\n";
         $html .= '  <script>window.__BOOKPRESS_SITE__ = ' . json_encode($siteState, JSON_UNESCAPED_UNICODE) . ';</script>' . "\n";
+        $html .= '  <script>window.__OWLROYALTY_API_BASE__ = ' . json_encode($owlRoyaltyApiBase) . ';</script>' . "\n";
         $html .= '  <script>window.__INITIAL_DASHBOARD_STATE__ = ' . json_encode($initialState, JSON_UNESCAPED_UNICODE) . ';</script>' . "\n";
 
         foreach ($jsFiles as $jsFile) {

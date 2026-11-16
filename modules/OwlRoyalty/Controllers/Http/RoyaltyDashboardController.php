@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\OwlRoyalty\Controllers\Http;
 
+use PrestoWorld\Modules\OwlRoyalty\Service\ApiPath;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\RoyaltyRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\GiftRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\LinkedSiteRepositoryInterface;
@@ -83,7 +84,7 @@ final class RoyaltyDashboardController
     {
         $method = $request->method();
         $path = $request->path();
-        $pathParts = array_filter(explode('/', trim($path, '/')));
+        $pathParts = ApiPath::canonicalSegments($path);
 
         if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'dashboard', 'site'])) {
             return $this->handleSiteDashboard($request, $pathParts, $siteId);

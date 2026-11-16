@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\OwlRoyalty\Controllers\Http;
 
+use PrestoWorld\Modules\OwlRoyalty\Service\ApiPath;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\RoyaltyRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\LinkedSiteRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\ProductCreditsRepositoryInterface;
@@ -66,7 +67,7 @@ final class RoyaltyController
         $path = $request->path();
 
         // Parse path to determine action
-        $pathParts = array_filter(explode('/', trim($path, '/')));
+        $pathParts = ApiPath::canonicalSegments($path);
 
         // /api/owlroyalty/royalties
         // /api/owlroyalty/royalties/{id}
