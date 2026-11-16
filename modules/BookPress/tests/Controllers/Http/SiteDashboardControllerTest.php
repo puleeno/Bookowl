@@ -40,7 +40,7 @@ class SiteDashboardControllerTest extends TestCase
         $this->db = (new DatabaseManager($config))->database('default');
 
         $root = dirname(__DIR__, 5);
-        foreach (['001_bookpress_stores', '002_bookpress_subsites'] as $name) {
+        foreach (['001_bookpress_subsites', '002_bookpress_subsites'] as $name) {
             $migration = require $root . '/modules/BookPress/Migrations/' . $name . '.php';
             $migration->up($this->db, self::PREFIX);
         }
@@ -59,7 +59,7 @@ class SiteDashboardControllerTest extends TestCase
         Container::setInstance($this->app);
 
         $now = time();
-        $this->db->insert(self::PREFIX . 'bookpress_stores')->values([
+        $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
             'id' => 1,
             'external_id' => 'store-1',
             'business_id' => 'biz-1',

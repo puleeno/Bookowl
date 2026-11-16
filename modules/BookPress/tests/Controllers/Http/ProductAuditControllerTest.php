@@ -54,7 +54,7 @@ class ProductAuditControllerTest extends TestCase
         if (!function_exists('auth_user')) {
             require $root . '/app/Support/helpers.php';
         }
-        foreach (['001_bookpress_stores', '002_bookpress_subsites'] as $name) {
+        foreach (['001_bookpress_subsites', '002_bookpress_subsites'] as $name) {
             $migration = require $root . '/modules/BookPress/Migrations/' . $name . '.php';
             $migration->up($this->db, self::PREFIX);
         }
@@ -329,7 +329,7 @@ class ProductAuditControllerTest extends TestCase
                 ['id' => 2, 'external_id' => 'ext-store-2', 'owner_id' => 'user-other', 'slug' => 'store-other'],
             ] as $store
         ) {
-            $this->db->insert(self::PREFIX . 'bookpress_stores')->values([
+            $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
                 'id' => $store['id'],
                 'external_id' => $store['external_id'],
                 'business_id' => 'biz-1',

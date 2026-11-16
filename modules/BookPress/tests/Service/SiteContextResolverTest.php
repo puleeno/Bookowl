@@ -38,8 +38,8 @@ class SiteContextResolverTest extends TestCase
         $this->db = (new DatabaseManager($config))->database('default');
 
         $root = dirname(__DIR__, 4);
-        $migration = require $root . '/modules/BookPress/Migrations/001_bookpress_stores.php';
-        if (is_file($root . '/modules/BookPress/Migrations/001_bookpress_stores.php')) {
+        $migration = require $root . '/modules/BookPress/Migrations/001_bookpress_subsites.php';
+        if (is_file($root . '/modules/BookPress/Migrations/001_bookpress_subsites.php')) {
             $migration->up($this->db, self::PREFIX);
         }
         $migration2 = require $root . '/modules/BookPress/Migrations/002_bookpress_subsites.php';
@@ -102,7 +102,7 @@ class SiteContextResolverTest extends TestCase
 
     private function seedStore(): void
     {
-        $this->db->insert(self::PREFIX . 'bookpress_stores')->values([
+        $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
             'id' => 1,
             'external_id' => 'ext-store-1',
             'business_id' => 'biz-1',

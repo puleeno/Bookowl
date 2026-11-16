@@ -179,7 +179,7 @@ BookPress có catalog SỰ RIÊNG, 100% độc lập với BookCatalog (`pw_prod
 - `pw_products` (bảng unified — chính là `pw_bookpress_products` cũ, do
   `008_unified_products_bow_products` tạo; `006` không tạo bảng products
   nữa): source `manual`|`nhanh`, `external_ref` (id Nhanh.vn khi import),
-  `store_id`/`subsite_id` cho phân vùng; ownership join `pw_bookpress_stores.owner_id`.
+  `store_id`/`subsite_id` cho phân vùng; ownership join `pw_bookpress_subsites.owner_id`.
 - `pw_bookpress_categories`: danh mục tự do, `system_category_id` nullable để liên kết hệ thống sau.
 - `pw_bookpress_tags`: tag tự do, `system_tag_id` nullable.
 - `pw_product_categories`, `pw_product_tags`: pivot many-to-many (unified từ `008`; `006` vẫn tạo pivot legacy làm fallback).
@@ -234,7 +234,7 @@ Response shape: `{success: true, data: …}` / `{success: false, error: …}`. L
 
 - `GET /bookpress` class-string action without `__invoke` → route bị xóa (không còn emit FQCN as HTML).
 - `BookPressRouteRegistrar` (asset route `/bookpress/assets/{path}`) vẫn là dead code — không đăng ký, assets được phục vụ bởi nginx / static handler.
-- `SubsiteController::fetchCatalogProducts` `owner_id` filter bây giờ được ghi vào catalog riêng (`pw_products` — ownership scope qua join `pw_bookpress_stores.owner_id`) thay vì đọc BookCatalog qua cột không tồn tại.
+- `SubsiteController::fetchCatalogProducts` `owner_id` filter bây giờ được ghi vào catalog riêng (`pw_products` — ownership scope qua join `pw_bookpress_subsites.owner_id`) thay vì đọc BookCatalog qua cột không tồn tại.
 
 ---
 

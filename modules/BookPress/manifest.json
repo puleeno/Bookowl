@@ -12,7 +12,7 @@
         "config/bookpress.php"
     ],
     "migrations": [
-        "Migrations/001_bookpress_stores.php",
+        "Migrations/001_bookpress_subsites.php",
         "Migrations/002_bookpress_subsites.php",
         "Migrations/003_bookpress_store_domains.php",
         "Migrations/004_bookpress_vouchers.php",

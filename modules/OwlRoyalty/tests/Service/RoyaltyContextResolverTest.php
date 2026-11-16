@@ -50,18 +50,23 @@ class RoyaltyContextResolverTest extends TestCase
             'owner_id' => 'user_001',
         ];
 
+        // After migration 009, subsite row IS the store row (contains owner_id, store_name/title)
         $subsite = [
+            'id' => 'subsite_001',  // subsite id is also the store id
             'site_id' => 'subsite_001',
-            'store_id' => 'store_001',
+            'store_id' => 'subsite_001', // store_id is same as subsite id after merge
             'business_id' => 'biz1',
-            'title' => 'My Subsite',
+            'title' => 'My Subsite',  // store_name is now 'title' in subsite
+            'owner_id' => 'user_001',
         ];
 
-        $store = [
-            'id' => 'store_001',
-            'owner_id' => 'user_001',
+        $expectedStore = [
+            'id' => 'subsite_001',
+            'site_id' => 'subsite_001',
+            'store_id' => 'subsite_001',
             'business_id' => 'biz1',
-            'name' => 'My Store',
+            'title' => 'My Subsite',
+            'owner_id' => 'user_001',
         ];
 
         $this->mockApp->method('config')
@@ -73,26 +78,15 @@ class RoyaltyContextResolverTest extends TestCase
         $this->mockRoyaltyRepo->method('findBySlug')->willReturn($royalty);
         $this->mockRouteResolver->method('resolveBySiteId')->willReturn($subsite);
 
-        // Mock db select for store
-        $mockStatement = $this->createMock(\Cycle\Database\StatementInterface::class);
-        $mockStatement->method('fetch')->willReturn($store);
-
-        $mockSelect = $this->createMock(\Cycle\Database\Query\SelectQuery::class);
-        $mockSelect->method('from')->willReturnSelf();
-        $mockSelect->method('where')->willReturnSelf();
-        $mockSelect->method('run')->willReturn($mockStatement);
-
-        $this->mockDb->method('select')->willReturn($mockSelect);
-
         $result = $this->resolver->resolveBySlug('my-loyalty');
 
         $this->assertNotNull($result);
         $this->assertSame($royalty, $result['royalty']);
         $this->assertSame($subsite, $result['subsite']);
-        $this->assertSame($store, $result['store']);
+        $this->assertSame($expectedStore, $result['store']);
         $this->assertSame('biz1', $result['business_id']);
         $this->assertSame('subsite_001', $result['subsite_id']);
-        $this->assertSame('store_001', $result['store_id']);
+        $this->assertSame('subsite_001', $result['store_id']); // store_id is now subsite id
         $this->assertSame('user_001', $result['owner_id']);
     }
 
@@ -124,7 +118,7 @@ class RoyaltyContextResolverTest extends TestCase
         $this->assertNull($result);
     }
 
-    public function test_resolve_by_slug_store_not_found(): void
+    public function test_resolve_by_slug_subsite_missing_owner(): void
     {
         $royalty = [
             'business_id' => 'biz1',
@@ -133,9 +127,10 @@ class RoyaltyContextResolverTest extends TestCase
             'subsite_id' => 'subsite_001',
         ];
 
+        // Subsite without owner_id
         $subsite = [
             'site_id' => 'subsite_001',
-            'store_id' => 'store_001',
+            'store_id' => 'subsite_001',
             'business_id' => 'biz1',
         ];
 
@@ -143,19 +138,10 @@ class RoyaltyContextResolverTest extends TestCase
         $this->mockRoyaltyRepo->method('findBySlug')->willReturn($royalty);
         $this->mockRouteResolver->method('resolveBySiteId')->willReturn($subsite);
 
-        $mockStatement = $this->createMock(\Cycle\Database\StatementInterface::class);
-        $mockStatement->method('fetch')->willReturn(false);
-
-        $mockSelect = $this->createMock(\Cycle\Database\Query\SelectQuery::class);
-        $mockSelect->method('from')->willReturnSelf();
-        $mockSelect->method('where')->willReturnSelf();
-        $mockSelect->method('run')->willReturn($mockStatement);
-
-        $this->mockDb->method('select')->willReturn($mockSelect);
-
         $result = $this->resolver->resolveBySlug('my-loyalty');
 
-        $this->assertNull($result);
+        $this->assertNotNull($result);
+        $this->assertSame('', $result['owner_id']); // Empty owner_id when subsite has no owner
     }
 
     public function test_resolve_by_royalty_id(): void

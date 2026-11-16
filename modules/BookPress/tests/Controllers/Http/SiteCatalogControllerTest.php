@@ -56,7 +56,7 @@ class SiteCatalogControllerTest extends TestCase
         if (!function_exists('auth_user')) {
             require $root . '/app/Support/helpers.php';
         }
-        foreach (['001_bookpress_stores', '002_bookpress_subsites'] as $name) {
+        foreach (['001_bookpress_subsites', '002_bookpress_subsites'] as $name) {
             $migration = require $root . '/modules/BookPress/Migrations/' . $name . '.php';
             $migration->up($this->db, self::PREFIX);
         }
@@ -308,7 +308,7 @@ class SiteCatalogControllerTest extends TestCase
     private function seedStoreAndSubsite(): void
     {
         $now = time();
-        $this->db->insert(self::PREFIX . 'bookpress_stores')->values([
+        $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
             'id' => 1,
             'external_id' => 'ext-store-1',
             'business_id' => 'biz-1',

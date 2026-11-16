@@ -12,7 +12,7 @@ final class StoreRepository extends AbstractRepository implements StoreRepositor
     public function findById(string $businessId, string $storeId): ?array
     {
         $row = $this->db->select('*')
-            ->from($this->table('bookpress_stores'))
+            ->from($this->table('bookpress_subsites'))
             ->where('business_id', $businessId)
             ->where('external_id', $storeId)
             ->run()
@@ -24,7 +24,7 @@ final class StoreRepository extends AbstractRepository implements StoreRepositor
     public function findBySlug(string $businessId, string $slug): ?array
     {
         $row = $this->db->select('*')
-            ->from($this->table('bookpress_stores'))
+            ->from($this->table('bookpress_subsites'))
             ->where('business_id', $businessId)
             ->where('slug', $slug)
             ->run()
@@ -36,7 +36,7 @@ final class StoreRepository extends AbstractRepository implements StoreRepositor
     public function findByOwnerId(string $businessId, string $ownerId): ?array
     {
         $row = $this->db->select('*')
-            ->from($this->table('bookpress_stores'))
+            ->from($this->table('bookpress_subsites'))
             ->where('business_id', $businessId)
             ->where('owner_id', $ownerId)
             ->run()
@@ -50,14 +50,14 @@ final class StoreRepository extends AbstractRepository implements StoreRepositor
         [$column, $direction] = $this->ordering($sort);
 
         $query = $this->applyFilters(
-            $this->db->select('*')->from($this->table('bookpress_stores')),
+            $this->db->select('*')->from($this->table('bookpress_subsites')),
             $businessId,
             $filters
         );
 
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
         $total = $this->applyFilters(
-            $this->db->select('COUNT(*)')->from($this->table('bookpress_stores')),
+            $this->db->select('COUNT(*)')->from($this->table('bookpress_subsites')),
             $businessId,
             $filters
         )->run()->fetchSingle();
@@ -101,18 +101,18 @@ final class StoreRepository extends AbstractRepository implements StoreRepositor
         ];
 
         $existing = $this->db->select('id')
-            ->from($this->table('bookpress_stores'))
+            ->from($this->table('bookpress_subsites'))
             ->where('business_id', $businessId)
             ->where('external_id', $externalId)
             ->run()
             ->fetch();
 
         if ($existing === false) {
-            $result = $this->db->insert($this->table('bookpress_stores'))->values($values)->run();
+            $result = $this->db->insert($this->table('bookpress_subsites'))->values($values)->run();
             $values['id'] = (int) $result;
         } else {
             $id = $this->toInt($existing, 'id');
-            $this->db->update($this->table('bookpress_stores'), $values, ['id' => $id])->run();
+            $this->db->update($this->table('bookpress_subsites'), $values, ['id' => $id])->run();
             $values['id'] = $id;
         }
 
@@ -123,7 +123,7 @@ final class StoreRepository extends AbstractRepository implements StoreRepositor
 
     public function delete(string $businessId, string $storeId): bool
     {
-        $result = $this->db->delete($this->table('bookpress_stores'))
+        $result = $this->db->delete($this->table('bookpress_subsites'))
             ->where('business_id', $businessId)
             ->where('external_id', $storeId)
             ->run();
@@ -133,7 +133,7 @@ final class StoreRepository extends AbstractRepository implements StoreRepositor
 
     public function updateStatus(string $businessId, string $storeId, string $status): bool
     {
-        $result = $this->db->update($this->table('bookpress_stores'), ['status' => $status, 'updated_at' => time()], [
+        $result = $this->db->update($this->table('bookpress_subsites'), ['status' => $status, 'updated_at' => time()], [
             'business_id' => $businessId,
             'external_id' => $storeId,
         ])->run();

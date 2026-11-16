@@ -48,7 +48,7 @@ final class SiteContextResolver
         $prefix = (string) ($this->app->config('bookpress.table_prefix') ?: ($this->app->config('pw.table_prefix') ?: 'pw_'));
         try {
             $row = $this->db->select('*')
-                ->from($prefix . 'bookpress_stores')
+                ->from($prefix . 'bookpress_subsites')
                 ->where('id', $storeId)
                 ->run()
                 ->fetch();
@@ -58,7 +58,7 @@ final class SiteContextResolver
             }
 
             $row = $this->db->select('*')
-                ->from($prefix . 'bookpress_stores')
+                ->from($prefix . 'bookpress_subsites')
                 ->where('store_id', $storeId)
                 ->run()
                 ->fetch();

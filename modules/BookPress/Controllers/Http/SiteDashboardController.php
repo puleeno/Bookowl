@@ -140,6 +140,7 @@ final class SiteDashboardController
             'siteId' => (string) ($subsite['subsite_id'] ?? ''),
             'apiUrl' => '/bookpress/api/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
             'store' => [
+                'id' => (string) ($subsite['subsite_id'] ?? ''),
                 'name' => (string) ($store['store_name'] ?? ''),
                 'theme' => (string) ($store['theme'] ?? 'amber'),
                 'logo' => (string) ($store['logo'] ?? ''),

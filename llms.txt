@@ -1,32 +1,146 @@
-# PrestoWorld CMS
+# BookOwl / PrestoWorld - LLM Context
 
-Premium Enterprise Management & Licensing Framework built on high-performance modern architecture.
+## Project Identity
+- **Name**: BookOwl Platform (PrestoWorld DigitalCore)
+- **Type**: Enterprise management framework for book retail
+- **Stack**: PHP 8.1+, Witals Framework, Cycle ORM, React/TypeScript, Vite, RoadRunner
+- **Architecture**: Modular monolith with module system
 
-## Overview
-PrestoWorld is designed to be a high-performance CMS that provides a bridge between the traditional WordPress ecosystem and modern software architecture. It utilizes the Witals Framework as its core engine.
+## Core Modules (modules/)
 
-A key feature is its **Gutenberg-like system**, which aims for full compatibility with the WordPress Gutenberg ecosystem, allowing for a seamless content editing experience while maintaining high performance.
+| Module | Purpose | Key Tables |
+|--------|---------|------------|
+| **BookPress** | Multi-store book management | bow_bookpress_stores, bow_bookpress_subsites, bow_bookpress_products |
+| **OwlRoyalty** | Loyalty points & rewards for BookPress groups | bow_owlroyalty_royalties, bow_owlroyalty_linked_sites, bow_owlroyalty_gifts, bow_owlroyalty_product_credits, bow_owlroyalty_customer_points, bow_owlroyalty_transactions, bow_owlroyalty_redemptions |
+| **OwlPress** | Multi-channel ecommerce websites (reuses BookPress tables) | bow_owlpress_settings |
+| **Ecommerce** | Cart, checkout, orders, inventory | ecommerce_* |
+| **Accounting** | Financial accounting, reports | accounting_* |
+| **MarketingCampaign** | Marketing campaigns, email/SMS/Zalo | marketing_* |
+| **SocialFeed** | Social posts, interactions | social_* |
+| **Inventory** | Stock management, warehouses | inventory_* |
+| **NhanhDataConnector** | Sync from Nhanh.vn POS | nhanh_* |
+| **Dashboard** | Seller Center admin UI | - |
+| **Identity** | Authentication, users, RBAC | users, roles, permissions |
+| **Organization** | Business, teams, hierarchy | organizations, teams |
+| **HeadlessCms** | Headless content API | - |
+| **GraphQL** | GraphQL API layer | - |
+| **Search** | Search engine | - |
+| **SchemaOrg** | Schema.org structured data | - |
+| **Suppliers** | Supplier management | suppliers_* |
+| **UserFollows** | User follow system | user_follows |
+| **WarehousePricing** | Warehouse-based pricing | warehouse_pricing_* |
+| **ZaloBusiness** | Zalo OA integration | zalo_* |
+| **BookAuction** | Book auctions | book_auction_* |
+| **BookCatalog** | Book catalog management | book_catalog_* |
+| **BookRental** | Book rental system | book_rental_* |
+| **BookSocial** | Social features for books | book_social_* |
+| **Omnichannel** | Omnichannel sales | omnichannel_* |
 
-## Core Packages
+## OwlRoyalty - Key Concepts
 
-- **prestoworld/marketplace-sdk**: Foundation interfaces and DTOs for marketplace interactions.
-- **prestoworld/wporg-marketplace**: WordPress.org specific implementation of the Marketplace SDK.
-- **prestoworld/wp-bridge**: Compatibility layer allowing WordPress themes and plugins to run within PrestoWorld.
-- **witals/framework**: The underlying high-performance SaaS/CMS framework.
+### Three Dashboard Contexts
+1. **Main Dashboard** (`/dashboard/owlroyalty-dashboard`): Root/admin - system stats, create Royalty for customers
+2. **BookPress Subsite** (`/bookpress/{siteId}/dashboard/bookpress-owlroyalty`): Store owner - create Royalty site, link BookPress sites
+3. **Royalty Site** (`/owlroyalty/{siteId}`): Separate Royalty site dashboard
 
-## Project Structure
+### Ceiling Price Logic (Fairness for Dropshipping)
+- Points calculated using **original store price** (ceiling price), not discounted price
+- Formula: `points = ceiling_price * rate * quantity` (or fixed/combined modes)
 
-- `app/`: Application specific logic.
-- `framework/`:
-    - `presto/`: Core PrestoWorld CMS foundation.
-    - `witals/`: Witals Framework (linked via path repository).
-- `vendor/prestoworld/`: Local development packages for PrestoWorld ecosystem.
-    - `marketplace-sdk/`
-    - `wporg-marketplace/`
-    - `wp-bridge/`
-- `public/`: Web server entry points.
+### RBAC
+- 11 permissions, 5 roles (admin, editor, viewer, owner, partner)
+- Owner auto-assigned when creating Royalty
+- AuthContextInterface extracts user_id from JWT
 
-## Technical Stack
-- **Language**: PHP 8.1+
-- **Architecture**: Modular, Interface-driven, PSR compliant.
-- **Compatibility**: WordPress transition layer.
+## JS Menu Registry System
+
+### Registration (Module src/index.tsx)
+```typescript
+window.__moduleScreens = { 'screen-id': ScreenComponent };
+registerModuleMenu(createMenuGroup(...));
+```
+
+### Discovery (Dashboard)
+- `SellerCenterPage` merges PHP navGroups with `__moduleMenus`
+- Listens for `presto:module-menu-registered` event
+- OwlRoyalty bundle preloaded, others loaded on-demand
+
+## Database Conventions
+
+### Table Prefix Chain
+```
+OWLROYALTY_TABLE_PREFIX → PW_TABLE_PREFIX → 'pw_'
+Actual: bow_ (BookOwl)
+```
+
+### OwlPress Table Reuse
+- OwlPress **does not create** own tables for stores, subsites, products, etc.
+- Reuses `bow_bookpress_*` tables
+- Only creates `bow_owlpress_settings` (key-value store)
+
+## Frontend Build (Vite)
+
+### Module Config Pattern
+```typescript
+build: {
+  lib: { entry: 'src/index.tsx', formats: ['iife'] },
+  rollupOptions: {
+    external: ['react', 'react-dom', 'antd', '@tanstack/react-query', '@ant-design/icons'],
+    output: { globals: { react: 'React', ... } }
+  },
+  define: { 'process.env.NODE_ENV': '"production"', global: 'globalThis' }
+}
+```
+
+## Key Files for LLM Navigation
+
+### Architecture & Conventions
+- `CLAUDE.md` - Behavioral guidelines (simplicity, surgical changes)
+- `ARCHITECTURE.md` - Namespace ownership, dependency flow
+- `docs/module-guide.md` - Module conventions, manifest.json spec
+- `framework/presto/README.md` - Business logic structure
+
+### Module Development
+- `modules/OwlRoyalty/Module.php` - Module entry point
+- `modules/OwlRoyalty/src/index.tsx` - Frontend registration
+- `modules/OwlRoyalty/vite.config.ts` - Build config
+- `modules/OwlRoyalty/README.md` - Module docs
+
+### Dashboard Integration
+- `modules/Dashboard/src/pages/SellerCenterPage.tsx` - Menu merging
+- `modules/Dashboard/src/shared/menu-registry.ts` - JS Menu Registry
+- `modules/BookPress/Controllers/Http/SiteDashboardController.php` - Subsite dashboard
+
+### OwlRoyalty Specific
+- `modules/OwlRoyalty/Service/PointsCalculator.php` - Ceiling price logic
+- `modules/OwlRoyalty/Service/RoyaltyContextResolver.php` - Context resolution
+- `modules/OwlRoyalty/Controllers/Http/*.php` - 4 controllers with AuthContext
+- `config/owlroyalty.php` - Config with fallbacks
+
+### Database
+- `modules/BookPress/Migrations/009_merge_stores_into_subsites.php` - Merged subsites table
+- `modules/OwlPress/Migrations/007_owlpress_settings.php` - Settings table
+- `specs/05-database.md` - Database schema docs
+
+## Common Commands
+```bash
+php witals serve --roadrunner    # Dev server
+php witals cache:clear           # Clear cache
+php witals migrate               # Run migrations
+./vendor/bin/phpunit             # Tests
+cd modules/OwlRoyalty && npm run build  # Frontend build
+```
+
+## Current State (as of last update)
+- ✅ All 7 BookPress migrations run
+- ✅ OwlRoyalty backend complete (7 repos, 3 services, 4 controllers, RBAC)
+- ✅ Ecommerce ProductVariantRepository: 4 methods implemented
+- ✅ All frontend builds pass (Dashboard, OwlRoyalty, Accounting, SocialFeed, MarketingCampaign, BookPress)
+- ✅ All PHPUnit tests pass: 233 tests, 744 assertions
+- ✅ JS Menu Registry working
+- ✅ 3 dashboard contexts implemented
+- ✅ AuthContextInterface injected in OwlRoyalty controllers
+- ✅ BookPress migration bugs fixed (trailing spaces, wrong table refs)
+- ✅ OwlPress tables dropped, reuses BookPress tables
+- ⚠️ `bookpress-owlroyalty` screen rendering issue (cache/routing)
+- ⚠️ 7 main dashboard screens not registered in OwlRoyalty/src/index.tsx

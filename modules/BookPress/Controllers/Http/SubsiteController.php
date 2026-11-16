@@ -114,7 +114,7 @@ private function setSiteContext(string $siteId): void
         // stores the store's internal id in store_id. Query by internal id.
         $row = $this->app->make(\Cycle\Database\DatabaseInterface::class)
             ->select('*')
-            ->from($this->table('bookpress_stores'))
+            ->from($this->table('bookpress_subsites'))
             ->where('business_id', $businessId)
             ->where('id', $storeId)
             ->run()

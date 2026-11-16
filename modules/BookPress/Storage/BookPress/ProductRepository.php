@@ -121,7 +121,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
     /**
      * Products of stores owned by $ownerId — account-scoped audit queues.
      *
-     * Joins bow_bookpress_stores on store_id so ownership is enforced in
+     * Joins bow_bookpress_subsites on store_id so ownership is enforced in
      * the query itself (stores.owner_id === auth user_id); only applies to
      * the unified products table (the legacy table has no audit columns).
      *
@@ -134,7 +134,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         if (
             $ownerId === ''
             || !$this->db->hasTable($this->table('products'))
-            || !$this->db->hasTable($this->table('bookpress_stores'))
+            || !$this->db->hasTable($this->table('bookpress_subsites'))
         ) {
             return ['items' => [], 'total' => 0];
         }
@@ -144,7 +144,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         $items = $this->applyOwnerFilters(
             $this->db->select('p.*')
                 ->from($this->table('products') . ' AS p')
-                ->join('INNER', $this->table('bookpress_stores'), 'st')
+                ->join('INNER', $this->table('bookpress_subsites'), 'st')
                 ->on('st.id', 'p.store_id'),
             $ownerId,
             $filters,
@@ -153,7 +153,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         $totalRow = $this->applyOwnerFilters(
             $this->db->select('COUNT(*)')
                 ->from($this->table('products') . ' AS p')
-                ->join('INNER', $this->table('bookpress_stores'), 'st')
+                ->join('INNER', $this->table('bookpress_subsites'), 'st')
                 ->on('st.id', 'p.store_id'),
             $ownerId,
             $filters,

@@ -45,13 +45,12 @@ use Witals\Framework\Application;
             return null;
         }
 
-        $storeId = (string) ($subsite['store_id'] ?? '');
         $businessId = (string) ($subsite['business_id'] ?? $businessId);
 
-        $store = $this->storeByInternalId($businessId, $storeId);
-        if ($store === null) {
-            return null;
-        }
+        // After migration 009, the subsite row IS the store row (contains store_name, owner_id, etc.)
+        // Use subsite directly as store
+        $store = $subsite;
+        $storeId = (string) ($subsite['id'] ?? $subsiteId);
 
         return [
             'royalty' => $royalty,
@@ -121,27 +120,6 @@ use Witals\Framework\Application;
 
         // Now resolve the full context using the slug
         return $this->resolveBySlug((string) ($royalty['slug'] ?? ''));
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function storeByInternalId(string $businessId, string $storeId): ?array
-    {
-        if ($storeId === '') {
-            return null;
-        }
-
-        $prefix = (string) ($this->app->config('bookpress.table_prefix', 'pw_') ?: 'pw_');
-
-        $row = $this->db->select('*')
-            ->from($prefix . 'bookpress_stores')
-            ->where('business_id', $businessId)
-            ->where('id', $storeId)
-            ->run()
-            ->fetch();
-
-        return $row === false ? null : (array) $row;
     }
 
     public function canManageRoyalty(string $userId, string $royaltyExternalId): bool

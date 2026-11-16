@@ -311,7 +311,7 @@ Nút disable + "Đang xử lý…" trong khi chờ phản hồi; lỗi chung (m�
 
 - **401** nếu không có session (`auth_user()` rỗng).
 - **Ownership enforced trong SQL**: `ProductRepository::searchForOwner()`
-  JOIN `bow_bookpress_stores ON st.id = p.store_id` và lọc
+  JOIN `bow_bookpress_subsites ON st.id = p.store_id` và lọc
   `st.owner_id = user_id` — client **không** gửi được siteId/ownerId để đọc
   hoặc unlock sp của người khác (unlock của người khác → `404`, không phải
   `403`, để không tiết lộ sự tồn tại).

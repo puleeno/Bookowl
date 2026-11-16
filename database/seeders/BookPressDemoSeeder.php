@@ -22,7 +22,7 @@ class BookPressDemoSeeder
     public function run(): void
     {
         $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
-        $storesTable = $prefix . 'bookpress_stores';
+        $storesTable = $prefix . 'bookpress_subsites';
         $subsitesTable = $prefix . 'bookpress_subsites';
 
         if (!$this->db->hasTable($storesTable) || !$this->db->hasTable($subsitesTable)) {
