@@ -110,93 +110,78 @@ class SettingsController
         $this->redirectWithNotice('/wp-admin/options-privacy.php', 'Settings saved.');
     }
 
-    public function getGeneral(Request )
+    public function getGeneral(Request $request): array
     {
         return [
-            "blogname" => ->options->get("blogname"),
-            "blogdescription" => ->options->get("blogdescription"),
-            "admin_email" => ->options->get("admin_email"),
-            "default_role" => ->options->get("default_role"),
-            "timezone_string" => ->options->get("timezone_string"),
-            "date_format" => ->options->get("date_format"),
-            "time_format" => ->options->get("time_format"),
-            "start_of_week" => ->options->get("start_of_week"),
-            "WPLANG" => ->options->get("WPLANG"),
+            'blogname' => $this->options->get('blogname'),
+            'blogdescription' => $this->options->get('blogdescription'),
+            'admin_email' => $this->options->get('admin_email'),
+            'default_role' => $this->options->get('default_role'),
+            'timezone_string' => $this->options->get('timezone_string'),
+            'date_format' => $this->options->get('date_format'),
+            'time_format' => $this->options->get('time_format'),
+            'start_of_week' => $this->options->get('start_of_week'),
+            'WPLANG' => $this->options->get('WPLANG'),
         ];
     }
 
-    public function getGeneral(Request )
+    public function getWriting(Request $request): array
     {
         return [
-            "blogname" => ->options->get("blogname"),
-            "blogdescription" => ->options->get("blogdescription"),
-            "admin_email" => ->options->get("admin_email"),
-            "default_role" => ->options->get("default_role"),
-            "timezone_string" => ->options->get("timezone_string"),
-            "date_format" => ->options->get("date_format"),
-            "time_format" => ->options->get("time_format"),
-            "start_of_week" => ->options->get("start_of_week"),
-            "WPLANG" => ->options->get("WPLANG"),
+            'default_category' => $this->options->get('default_category'),
+            'default_post_format' => $this->options->get('default_post_format'),
         ];
     }
 
-    public function getWriting(Request )
+    public function getReading(Request $request): array
     {
         return [
-            "default_category" => ->options->get("default_category"),
-            "default_post_format" => ->options->get("default_post_format"),
+            'show_on_front' => $this->options->get('show_on_front'),
+            'page_on_front' => $this->options->get('page_on_front'),
+            'page_for_posts' => $this->options->get('page_for_posts'),
+            'posts_per_page' => $this->options->get('posts_per_page'),
+            'rss_use_excerpt' => $this->options->get('rss_use_excerpt'),
+            'blog_public' => $this->options->get('blog_public'),
         ];
     }
 
-    public function getReading(Request )
+    public function getDiscussion(Request $request): array
     {
         return [
-            "show_on_front" => ->options->get("show_on_front"),
-            "page_on_front" => ->options->get("page_on_front"),
-            "page_for_posts" => ->options->get("page_for_posts"),
-            "posts_per_page" => ->options->get("posts_per_page"),
-            "rss_use_excerpt" => ->options->get("rss_use_excerpt"),
-            "blog_public" => ->options->get("blog_public"),
+            'default_comment_status' => $this->options->get('default_comment_status'),
+            'default_ping_status' => $this->options->get('default_ping_status'),
+            'comment_registration' => $this->options->get('comment_registration'),
+            'comment_moderation' => $this->options->get('comment_moderation'),
+            'comment_whitelist' => $this->options->get('comment_whitelist'),
         ];
     }
 
-    public function getDiscussion(Request )
+    public function getMedia(Request $request): array
     {
         return [
-            "default_comment_status" => ->options->get("default_comment_status"),
-            "default_ping_status" => ->options->get("default_ping_status"),
-            "comment_registration" => ->options->get("comment_registration"),
-            "comment_moderation" => ->options->get("comment_moderation"),
-            "comment_whitelist" => ->options->get("comment_whitelist"),
+            'thumbnail_size_w' => $this->options->get('thumbnail_size_w'),
+            'thumbnail_size_h' => $this->options->get('thumbnail_size_h'),
+            'medium_size_w' => $this->options->get('medium_size_w'),
+            'medium_size_h' => $this->options->get('medium_size_h'),
+            'large_size_w' => $this->options->get('large_size_w'),
+            'large_size_h' => $this->options->get('large_size_h'),
+            'upload_size_limit' => $this->options->get('upload_size_limit'),
         ];
     }
 
-    public function getMedia(Request )
+    public function getPermalink(Request $request): array
     {
         return [
-            "thumbnail_size_w" => ->options->get("thumbnail_size_w"),
-            "thumbnail_size_h" => ->options->get("thumbnail_size_h"),
-            "medium_size_w" => ->options->get("medium_size_w"),
-            "medium_size_h" => ->options->get("medium_size_h"),
-            "large_size_w" => ->options->get("large_size_w"),
-            "large_size_h" => ->options->get("large_size_h"),
-            "upload_size_limit" => ->options->get("upload_size_limit"),
+            'permalink_structure' => $this->options->get('permalink_structure'),
+            'category_base' => $this->options->get('category_base'),
+            'tag_base' => $this->options->get('tag_base'),
         ];
     }
 
-    public function getPermalink(Request )
+    public function getPrivacy(Request $request): array
     {
         return [
-            "permalink_structure" => ->options->get("permalink_structure"),
-            "category_base" => ->options->get("category_base"),
-            "tag_base" => ->options->get("tag_base"),
-        ];
-    }
-
-    public function getPrivacy(Request )
-    {
-        return [
-            "wp_page_for_privacy_policy" => ->options->get("wp_page_for_privacy_policy"),
+            'wp_page_for_privacy_policy' => $this->options->get('wp_page_for_privacy_policy'),
         ];
     }
 

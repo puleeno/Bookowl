@@ -152,4 +152,6 @@ export {
   buildNavGroups,
 } from './nav/menuConcept';
 
+export * from './types/domain';
+
 export {};

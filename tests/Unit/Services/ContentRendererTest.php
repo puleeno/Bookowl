@@ -43,7 +43,9 @@ class ContentRendererTest extends TestCase
 
         $this->assertInstanceOf(RenderedContent::class, $result);
         $this->assertSame('<p>Hello</p>', $result->body);
-        $this->assertTrue($result->complete);
+        // Block theme trả body dạng partial — HtmlComposer (PageRenderer) mới
+        // bọc thành document hoàn chỉnh, nên complete = false.
+        $this->assertFalse($result->complete);
     }
 
     public function test_render_uses_classic_engine_for_legacy_theme(): void

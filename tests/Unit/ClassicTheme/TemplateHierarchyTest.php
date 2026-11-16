@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\ClassicTheme;
 
 use PHPUnit\Framework\TestCase;
-use PrestoWorld\Modules\ClassicTheme\TemplateHierarchy;
+use Presto\Theme\Legacy\TemplateHierarchy;
 
 class TemplateHierarchyTest extends TestCase
 {

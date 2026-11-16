@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Admin\Dashboard;
 
 use PHPUnit\Framework\TestCase;
-use PrestoWorld\Modules\Admin\Dashboard\DashboardScreenRegistry;
-use PrestoWorld\Modules\Admin\Screen\Screen;
+use PrestoWorld\Admin\Dashboard\DashboardScreenRegistry;
+use PrestoWorld\Admin\Screen\Screen;
 
 class DashboardScreenRegistryTest extends TestCase
 {
@@ -37,6 +37,7 @@ class DashboardScreenRegistryTest extends TestCase
             'title' => 'Members',
             'parent' => null,
             'capability' => null,
+            'permission' => null,
             'icon' => 'Users',
             'position' => 30,
             'component' => 'MemberList',

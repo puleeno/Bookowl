@@ -232,7 +232,7 @@ export function buildNavGroupsFromSubsystems(
 
       const seenChildKeys = new Set<string>();
       const childItems: NavItem[] = [];
-      for (const child of asArray((sub as any).items)) {
+      for (const child of asArray(sub.items)) {
         const cId = child.screenId ?? child.id ?? '';
         const cLabel = child.label ?? '';
         const key = `${cId}|${cLabel}`;
@@ -355,19 +355,20 @@ export function mergeNavGroups(
       }
       for (const group of section.groups ?? []) {
         const groupKey = group.id;
-        let groupTarget = target.items.find((i) => i.id === groupKey);
-        if (!groupTarget) {
-          groupTarget = {
-            id: groupKey,
-            label: group.label,
-            iconName: group.icon,
-            screenId: group.screenId ?? groupKey,
-            url: group.url,
-            priority: group.priority ?? 10,
-            items: [],
-          };
+        const existingGroup = target.items.find((i) => i.id === groupKey);
+        const groupTarget: NavItem = existingGroup ?? {
+          id: groupKey,
+          label: group.label,
+          iconName: group.icon,
+          screenId: group.screenId ?? groupKey,
+          url: group.url,
+          priority: group.priority ?? 10,
+          items: [],
+        };
+        if (!existingGroup) {
           target.items.push(groupTarget);
         }
+        if (!groupTarget.items) groupTarget.items = [];
         for (const item of group.items ?? []) {
           const itemKey = `${item.id}|${item.label}`;
           if (!groupTarget.items.some((c) => `${c.id}|${c.label}` === itemKey)) {
@@ -461,7 +462,6 @@ export function mergeNavGroups(
   for (const g of merged) {
     sortItems(g.items);
   }
-  merged.sort((a, b) => (a.priority ?? 10) - (b.priority ?? 10));
 
   return merged;
 }

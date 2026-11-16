@@ -4,7 +4,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Home,
-  LayoutDashboard,
   Menu,
   X,
   Layers,

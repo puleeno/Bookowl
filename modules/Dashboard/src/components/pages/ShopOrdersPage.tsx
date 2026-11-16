@@ -540,6 +540,7 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
         createdAt: 'Vừa xong',
         confirmedAt: 'Vừa xong',
         paymentMethod: composePaymentMethod,
+        isPaid: false,
         shippingCode: `SHIP-${Math.floor(100000 + Math.random() * 900000)}`,
         shippingCarrier: 'Giao Hàng Nhanh (GHN)',
         notes: composeNotes,

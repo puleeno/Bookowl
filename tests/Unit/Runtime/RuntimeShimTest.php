@@ -29,9 +29,6 @@ final class RuntimeShimTest extends TestCase
 {
     protected function setUp(): void
     {
-        require_once dirname(__DIR__, 3) . '/app/src/Core/Legacy/wp-compatibility.php';
-        require_once dirname(__DIR__, 3) . '/app/src/Core/Legacy/wp-shims.php';
-
         $container = Container::getInstance();
         if ($container === null) {
             $container = new Container();

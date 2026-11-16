@@ -21,6 +21,9 @@
     "prestoworld/wordpress-shim": "dev-master"
   },
   "autoload": {
+    "files": [
+      "app/src/Core/Legacy/legacy-helpers.php"
+    ],
     "psr-4": {
       "App\\": "app/",
       "PrestoWorld\\": "framework/presto/",
@@ -28,6 +31,7 @@
       "PrestoWorld\\Core\\": "app/src/Core/",
       "PrestoWorld\\Core\\SyncCore\\": "framework/presto/SyncCore/",
       "PrestoWorld\\Modules\\": "modules/",
+      "PrestoWorld\\Modules\\ClassicTheme\\": "framework/presto/Theme/Legacy/",
       "PrestoWorld\\Modules\\BookRental\\": "modules/BookRental/",
       "PrestoWorld\\Modules\\HeadlessCMS\\": "modules/HeadlessCms/",
       "PrestoWorld\\Modules\\NhanhSync\\": "modules/NhanhDataConnector/",

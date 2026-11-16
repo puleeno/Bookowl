@@ -30,16 +30,25 @@ class SpaDashboardRenderer extends AbstractAdminRenderer
 
         $escAttr = function (string $value): string {
             if (function_exists('esc_attr')) {
-                return esc_attr($value);
+                $escaped = esc_attr($value);
+                if (is_string($escaped)) {
+                    return $escaped;
+                }
             }
             return htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         };
 
         $jsonEncode = function (array $value): string {
             if (function_exists('wp_json_encode')) {
-                return wp_json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+                $encoded = wp_json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+                if (is_string($encoded)) {
+                    return $encoded;
+                }
             }
-            return json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+
+            $fallback = json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT);
+
+            return is_string($fallback) ? $fallback : '{}';
         };
 
         echo '<div id="presto-dashboard-app" data-page="' . $escAttr($page->getSlug()) . '" data-component="' . $escAttr($component) . '"></div>';

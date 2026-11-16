@@ -9,12 +9,18 @@ parameters:
         - framework/witals/src
         - modules
     excludePaths:
-        - modules/Gutenberg/Pattern/wp-stubs.php
-        - modules/Ecommerce/tests/
-        - modules/NhanhApiReplacement/tests/
-        - modules/HeadlessCms/tests/
-        # Extends App\Support\ServiceProvider which comes back with app/Providers restore
-        - framework/presto/Plugin/PluginServiceProvider.php
+        analyse:
+            # `modules/*/node_modules` lẫn file PHP của bên thứ ba (flatted, ...)
+            # — không phải source của dự án.
+            - '**/node_modules/**'
+        analyseAndScan:
+            # không phải repo nào cũng có module Gutenberg (path optional)
+            - modules/Gutenberg/Pattern/wp-stubs.php (?)
+            - modules/Ecommerce/tests/
+            - modules/NhanhApiReplacement/tests/
+            - modules/HeadlessCms/tests/
+            # Extends App\Support\ServiceProvider which comes back with app/Providers restore
+            - framework/presto/Plugin/PluginServiceProvider.php
     tmpDir: storage/framework/cache/phpstan
     reportUnmatchedIgnoredErrors: false
     treatPhpDocTypesAsCertain: false
