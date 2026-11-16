@@ -110,11 +110,12 @@ private function setSiteContext(string $siteId): void
         // has their own business scope), falling back to config headless id.
         $businessId = (string) ($subsite['business_id'] ?? $this->app->config('bookpress.headless.business_id', ''));
 
-        // StoreRepository::findById() looks up by external_id, but subsite
-        // stores the store's internal id in store_id. Query by internal id.
+        // StoreRepository::findById() looks up by external_id, but the subsite
+        // keeps the owner row's internal id in store_id (1:1, migration010).
+        // Query bow_bookpress_owners by that internal id.
         $row = $this->app->make(\Cycle\Database\DatabaseInterface::class)
             ->select('*')
-            ->from($this->table('bookpress_subsites'))
+            ->from($this->table('bookpress_owners'))
             ->where('business_id', $businessId)
             ->where('id', $storeId)
             ->run()

@@ -47,10 +47,14 @@ use Witals\Framework\Application;
 
         $businessId = (string) ($subsite['business_id'] ?? $businessId);
 
-        // After migration 009, the subsite row IS the store row (contains store_name, owner_id, etc.)
-        // Use subsite directly as store
-        $store = $subsite;
-        $storeId = (string) ($subsite['id'] ?? $subsiteId);
+        // subsites.store_id → bow_bookpress_owners.id (1:1,
+        // migration010_split_bookpress_owners): ownership lives in its own
+        // table, not on the subsite row.
+        $storeId = (string) ($subsite['store_id'] ?? '');
+        $store = $storeId === '' ? null : $this->ownerRow($businessId, $storeId);
+        if ($store === null) {
+            return null;
+        }
 
         return [
             'royalty' => $royalty,
@@ -84,6 +88,26 @@ use Witals\Framework\Application;
     public function ownerId(array $store): string
     {
         return (string) ($store['owner_id'] ?? '');
+    }
+
+    /**
+     * bow_bookpress_owners.id is the subsite's own id (1:1), so this is an
+     * internal-id lookup — RoyaltyRepository has no equivalent.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function ownerRow(string $businessId, string $storeId): ?array
+    {
+        $prefix = (string) ($this->app->config('bookpress.table_prefix', 'pw_') ?: 'pw_');
+
+        $row = $this->db->select('*')
+            ->from($prefix . 'bookpress_owners')
+            ->where('business_id', $businessId)
+            ->where('id', $storeId)
+            ->run()
+            ->fetch();
+
+        return $row === false ? null : (array) $row;
     }
 
     /**

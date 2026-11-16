@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress\Service;
 
+use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
 use Witals\Framework\Application;
 
 /**
- * Resolve a BookPress sub-site and expose the owner id used for authorization
- * (subsites.owner_id → auth token user_id).
+ * Resolve a BookPress sub-site + its owning account and expose the owner id
+ * used for authorization (bookpress_owners.owner_id → auth token user_id).
  *
- * A subsite IS its store: since 009_merge_stores_into_subsites one
- * bow_bookpress_subsites row carries both the site config and the store/owner
- * columns, so ownership resolves in a single lookup instead of a join.
+ * Subsites and owners are1:1: bow_bookpress_subsites.store_id points at
+ * bow_bookpress_owners.id (migration010_split_bookpress_owners), so ownership
+ * is a single indexed lookup. The two tables stay separate because a subsite
+ * describes the site (theme, layout, custom domain) while an owner row
+ * describes who runs it and how that account presents itself.
  *
  * Every owner-scoped BookPress API resolves its site through this class so
  * the tenant/ownership boundary is enforced in exactly one place.
@@ -23,6 +26,7 @@ final class SiteContextResolver
     public function __construct(
         private Application $app,
         private RouteResolverInterface $resolver,
+        private DatabaseInterface $db,
     ) {
     }
 
@@ -37,17 +41,19 @@ final class SiteContextResolver
         }
 
         $businessId = (string) ($subsite['business_id'] ?? $this->app->config('bookpress.headless.business_id', ''));
+        $storeId = (string) ($subsite['store_id'] ?? '');
 
-        // The subsite row is also the store row, and subsites.id is the tenant
-        // key that products/categories/vouchers/... keep in their store_id column.
-        $storeId = (string) ($subsite['id'] ?? '');
+        $store = $storeId === '' ? null : $this->ownerRow($businessId, $storeId);
+        if ($store === null) {
+            return null;
+        }
 
         return [
             'subsite' => $subsite,
-            'store' => $subsite,
+            'store' => $store,
             'business_id' => $businessId,
             'store_id' => $storeId,
-            'owner_id' => (string) ($subsite['owner_id'] ?? ''),
+            'owner_id' => (string) ($store['owner_id'] ?? ''),
         ];
     }
 
@@ -57,5 +63,26 @@ final class SiteContextResolver
     public function ownerId(array $store): string
     {
         return (string) ($store['owner_id'] ?? '');
+    }
+
+    /**
+     * bow_bookpress_owners.id is the subsite's own id (1:1), so this is the
+     * internal-id lookup — StoreRepository::findById() instead keys on
+     * external_id and cannot be used here.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function ownerRow(string $businessId, string $storeId): ?array
+    {
+        $prefix = (string) ($this->app->config('bookpress.table_prefix', 'pw_') ?: 'pw_');
+
+        $row = $this->db->select('*')
+            ->from($prefix . 'bookpress_owners')
+            ->where('business_id', $businessId)
+            ->where('id', $storeId)
+            ->run()
+            ->fetch();
+
+        return $row === false ? null : (array) $row;
     }
 }

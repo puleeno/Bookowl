@@ -221,7 +221,7 @@ NNN_descriptive_name.php
 
 | Table | Mô Tả |
 |-------|-------|
-| `bow_owlroyalty_royalties` | Hệ thống Royalty |
+| `bow_royalty_sites` | Hệ thống Royalty (đổi tên từ `bow_owlroyalty_royalties`) |
 | `bow_owlroyalty_linked_sites` | BookPress liên kết |
 | `bow_owlroyalty_gifts` | Quà tặng |
 | `bow_owlroyalty_product_credits` | Cấu hình điểm sản phẩm |

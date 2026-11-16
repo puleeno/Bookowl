@@ -13,8 +13,11 @@ use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 
 /**
- * SiteContextResolver — resolves a sub-site + its owning store and exposes
+ * SiteContextResolver — resolves a sub-site + its owning account and exposes
  * owner_id for authorization.
+ *
+ * subsites và owners tách bảng (010_split_bookpress_owners) với khoá1:1
+ * subsites.store_id → owners.id, nên test dựng cả hai bảng và seed đúng khoá đó.
  */
 class SiteContextResolverTest extends TestCase
 {
@@ -38,12 +41,13 @@ class SiteContextResolverTest extends TestCase
         $this->db = (new DatabaseManager($config))->database('default');
 
         $root = dirname(__DIR__, 4);
-        $migration = require $root . '/modules/BookPress/Migrations/001_bookpress_subsites.php';
-        if (is_file($root . '/modules/BookPress/Migrations/001_bookpress_subsites.php')) {
-            $migration->up($this->db, self::PREFIX);
+        // Tạo bow_bookpress_subsites (kèm store_id), rồi tách owners ra bảng riêng.
+        foreach (['002_bookpress_subsites', '010_split_bookpress_owners'] as $name) {
+            $file = $root . '/modules/BookPress/Migrations/' . $name . '.php';
+            if (is_file($file)) {
+                (require $file)->up($this->db, self::PREFIX);
+            }
         }
-        $migration2 = require $root . '/modules/BookPress/Migrations/002_bookpress_subsites.php';
-        $migration2->up($this->db, self::PREFIX);
 
         $this->routeResolver = $this->createMock(RouteResolverInterface::class);
 
@@ -63,7 +67,7 @@ class SiteContextResolverTest extends TestCase
             $this->db,
         );
 
-        $this->seedStore();
+        $this->seedSubsiteAndOwner();
     }
 
     public function test_resolve_returns_context_with_owner_id(): void
@@ -80,6 +84,8 @@ class SiteContextResolverTest extends TestCase
         $this->assertSame('1', $context['store_id']);
         $this->assertSame('biz-1', $context['business_id']);
         $this->assertSame('user-42', $context['owner_id']);
+        // Khoá1:1: owners.id chính là subsites.store_id.
+        $this->assertSame('1', (string) $context['store']['id']);
     }
 
     public function test_resolve_returns_null_for_unknown_site(): void
@@ -89,7 +95,7 @@ class SiteContextResolverTest extends TestCase
         $this->assertNull($this->resolver->resolve('no-such-site'));
     }
 
-    public function test_resolve_returns_null_when_store_missing(): void
+    public function test_resolve_returns_null_when_owner_missing(): void
     {
         $this->routeResolver->method('resolveBySiteId')->willReturn([
             'subsite_id' => 'demo-bookpress',
@@ -100,21 +106,22 @@ class SiteContextResolverTest extends TestCase
         $this->assertNull($this->resolver->resolve('demo-bookpress'));
     }
 
-    private function seedStore(): void
+    public function test_resolve_returns_null_when_subsite_has_no_store_id(): void
     {
-        $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
-            'id' => 1,
-            'external_id' => 'ext-store-1',
+        $this->routeResolver->method('resolveBySiteId')->willReturn([
+            'subsite_id' => 'demo-bookpress',
+            'store_id' => '',
             'business_id' => 'biz-1',
-            'owner_id' => 'user-42',
-            'store_name' => 'Cửa hàng sách demo',
-            'slug' => 'demo-store',
-            'theme' => 'amber',
-            'status' => 'active',
-            'created_at' => time(),
-            'updated_at' => time(),
-        ])->run();
+        ]);
 
+        $this->assertNull($this->resolver->resolve('demo-bookpress'));
+    }
+
+    /**
+     * Seed subsite + owner theo khoá1:1: subsites.store_id === owners.id === 1.
+     */
+    private function seedSubsiteAndOwner(): void
+    {
         $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
             'id' => 1,
             'external_id' => 'ext-sub-1',
@@ -126,6 +133,20 @@ class SiteContextResolverTest extends TestCase
             'theme' => 'amber',
             'layout' => 'default',
             'is_active' => true,
+            'created_at' => time(),
+            'updated_at' => time(),
+        ])->run();
+
+        $this->db->insert(self::PREFIX . 'bookpress_owners')->values([
+            'id' => 1,
+            'external_id' => 'ext-store-1',
+            'business_id' => 'biz-1',
+            'subsite_id' => 'demo-bookpress',
+            'owner_id' => 'user-42',
+            'store_name' => 'Cửa hàng sách demo',
+            'slug' => 'demo-store',
+            'theme' => 'amber',
+            'status' => 'active',
             'created_at' => time(),
             'updated_at' => time(),
         ])->run();

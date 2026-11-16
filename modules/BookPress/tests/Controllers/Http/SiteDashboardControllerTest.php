@@ -40,48 +40,56 @@ class SiteDashboardControllerTest extends TestCase
         $this->db = (new DatabaseManager($config))->database('default');
 
         $root = dirname(__DIR__, 5);
-        foreach (['001_bookpress_subsites', '002_bookpress_subsites'] as $name) {
+        foreach (['002_bookpress_subsites', '010_split_bookpress_owners'] as $name) {
             $migration = require $root . '/modules/BookPress/Migrations/' . $name . '.php';
             $migration->up($this->db, self::PREFIX);
         }
 
-        $this->app = new class($root) extends Application {
-            public function __construct(string $basePath)
+        $prefix = self::PREFIX;
+        $this->app = new class($prefix, base_path()) extends Application {
+            public function __construct(private string $prefix, string $basePath)
             {
                 parent::__construct($basePath);
             }
 
             public function config(string $key, mixed $default = null): mixed
             {
+                if ($key === 'bookpress.table_prefix') {
+                    return $this->prefix;
+                }
                 return $default;
             }
         };
         Container::setInstance($this->app);
 
         $now = time();
+        // Subsite
         $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
             'id' => 1,
-            'external_id' => 'store-1',
+            'external_id' => 'ext-sub-1',
             'business_id' => 'biz-1',
-            'owner_id' => '1',
-            'store_name' => 'Demo Store',
-            'slug' => 'demo-store',
-            'theme' => 'amber',
-            'status' => 'active',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ])->run();
-        $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
-            'id' => 1,
-            'external_id' => 'subsite-1',
-            'business_id' => 'biz-1',
-            'store_id' => '1',
+            'store_id' => '1', // 1:1 with owners.id
             'subsite_id' => 'demo-bookpress',
             'slug' => 'demo-bookpress',
             'title' => 'Demo BookPress',
             'theme' => 'amber',
             'layout' => 'default',
             'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ])->run();
+
+        // Owner
+        $this->db->insert(self::PREFIX . 'bookpress_owners')->values([
+            'id' => 1,
+            'business_id' => 'biz-1',
+            'external_id' => 'ext-owner-1',
+            'subsite_id' => 'demo-bookpress',
+            'owner_id' => '1',
+            'store_name' => 'Demo Store',
+            'slug' => 'demo-store',
+            'theme' => 'amber',
+            'status' => 'active',
             'created_at' => $now,
             'updated_at' => $now,
         ])->run();

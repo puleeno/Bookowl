@@ -12,7 +12,7 @@ class RoyaltyRepositoryTest extends RepositoryTestCase
     {
         parent::setUp();
 
-        $this->createTable(self::PREFIX . 'owlroyalty_royalties', static function ($table): void {
+        $this->createTable(self::PREFIX . 'royalty_sites', static function ($table): void {
             $table->string('business_id', 64);
             $table->string('external_id', 128);
             $table->string('owner_id', 128);

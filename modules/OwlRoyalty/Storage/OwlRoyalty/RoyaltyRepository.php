@@ -11,7 +11,7 @@ final class RoyaltyRepository extends AbstractRepository implements RoyaltyRepos
     public function findById(string $businessId, string $externalId): ?array
     {
         $row = $this->db->select('*')
-            ->from($this->table('owlroyalty_royalties'))
+            ->from($this->table('royalty_sites'))
             ->where('business_id', $businessId)
             ->where('external_id', $externalId)
             ->run()
@@ -23,7 +23,7 @@ final class RoyaltyRepository extends AbstractRepository implements RoyaltyRepos
     public function findBySubsiteId(string $businessId, string $subsiteId): ?array
     {
         $row = $this->db->select('*')
-            ->from($this->table('owlroyalty_royalties'))
+            ->from($this->table('royalty_sites'))
             ->where('business_id', $businessId)
             ->where('subsite_id', $subsiteId)
             ->run()
@@ -35,7 +35,7 @@ final class RoyaltyRepository extends AbstractRepository implements RoyaltyRepos
     public function findBySlug(string $businessId, string $slug): ?array
     {
         $row = $this->db->select('*')
-            ->from($this->table('owlroyalty_royalties'))
+            ->from($this->table('royalty_sites'))
             ->where('business_id', $businessId)
             ->where('slug', $slug)
             ->run()
@@ -47,7 +47,7 @@ final class RoyaltyRepository extends AbstractRepository implements RoyaltyRepos
     public function findByOwnerId(string $businessId, string $ownerId): ?array
     {
         $row = $this->db->select('*')
-            ->from($this->table('owlroyalty_royalties'))
+            ->from($this->table('royalty_sites'))
             ->where('business_id', $businessId)
             ->where('owner_id', $ownerId)
             ->run()
@@ -61,14 +61,14 @@ final class RoyaltyRepository extends AbstractRepository implements RoyaltyRepos
         [$column, $direction] = $this->ordering($sort);
 
         $query = $this->applyFilters(
-            $this->db->select('*')->from($this->table('owlroyalty_royalties')),
+            $this->db->select('*')->from($this->table('royalty_sites')),
             $businessId,
             $filters
         );
 
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
         $total = $this->applyFilters(
-            $this->db->select('*')->from($this->table('owlroyalty_royalties')),
+            $this->db->select('*')->from($this->table('royalty_sites')),
             $businessId,
             $filters
         )->count();
@@ -106,18 +106,18 @@ final class RoyaltyRepository extends AbstractRepository implements RoyaltyRepos
         ];
 
         $existing = $this->db->select('id')
-            ->from($this->table('owlroyalty_royalties'))
+            ->from($this->table('royalty_sites'))
             ->where('business_id', $businessId)
             ->where('external_id', $externalId)
             ->run()
             ->fetch();
 
         if ($existing === false) {
-            $result = $this->db->insert($this->table('owlroyalty_royalties'))->values($values)->run();
+            $result = $this->db->insert($this->table('royalty_sites'))->values($values)->run();
             $values['id'] = (int) $result;
         } else {
             $id = $this->toInt($existing, 'id');
-            $this->db->update($this->table('owlroyalty_royalties'), $values, ['id' => $id])->run();
+            $this->db->update($this->table('royalty_sites'), $values, ['id' => $id])->run();
             $values['id'] = $id;
         }
 
@@ -129,7 +129,7 @@ final class RoyaltyRepository extends AbstractRepository implements RoyaltyRepos
 
     public function delete(string $businessId, string $externalId): bool
     {
-        $result = $this->db->delete($this->table('owlroyalty_royalties'))
+        $result = $this->db->delete($this->table('royalty_sites'))
             ->where('business_id', $businessId)
             ->where('external_id', $externalId)
             ->run();
@@ -139,7 +139,7 @@ final class RoyaltyRepository extends AbstractRepository implements RoyaltyRepos
 
     public function updateStatus(string $businessId, string $externalId, bool $isActive): bool
     {
-        $result = $this->db->update($this->table('owlroyalty_royalties'), [
+        $result = $this->db->update($this->table('royalty_sites'), [
             'is_active' => $isActive,
             'updated_at' => time(),
         ], [

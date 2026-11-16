@@ -655,6 +655,7 @@ class Module extends WitalsModule
             return new SiteContextResolver(
                 $app,
                 $this->resolve($app, RouteResolverInterface::class),
+                $this->resolveDatabase($app),
             );
         });
 

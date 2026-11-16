@@ -21,8 +21,8 @@ use Witals\Framework\Http\Response;
 
 /**
  * HTTP contract of the account-scoped BookPress product audit API:
- * locked/pending lists (owner-scoped via stores.owner_id) and the manual
- * unlock (re-validate → manual_audit=true).
+ * locked/pending lists (owner-scoped via bookpress_owners.owner_id) and the
+ * manual unlock (re-validate → manual_audit=true).
  */
 class ProductAuditControllerTest extends TestCase
 {
@@ -54,7 +54,7 @@ class ProductAuditControllerTest extends TestCase
         if (!function_exists('auth_user')) {
             require $root . '/app/Support/helpers.php';
         }
-        foreach (['001_bookpress_subsites', '002_bookpress_subsites'] as $name) {
+        foreach (['002_bookpress_subsites', '010_split_bookpress_owners'] as $name) {
             $migration = require $root . '/modules/BookPress/Migrations/' . $name . '.php';
             $migration->up($this->db, self::PREFIX);
         }
@@ -323,41 +323,51 @@ class ProductAuditControllerTest extends TestCase
     private function seedStores(): void
     {
         $now = time();
+        // Subsites (without owner_id - moved to bookpress_owners)
         foreach (
             [
-                ['id' => 1, 'external_id' => 'ext-store-1', 'owner_id' => 'user-42', 'slug' => 'store-42'],
-                ['id' => 2, 'external_id' => 'ext-store-2', 'owner_id' => 'user-other', 'slug' => 'store-other'],
-            ] as $store
+                ['id' => 1, 'external_id' => 'ext-sub-1', 'slug' => 'store-42', 'subsite_id' => 'demo-bookpress', 'title' => 'Demo BookPress'],
+                ['id' => 2, 'external_id' => 'ext-sub-2', 'slug' => 'store-other', 'subsite_id' => 'other-bookpress', 'title' => 'Other BookPress'],
+            ] as $sub
         ) {
             $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
-                'id' => $store['id'],
-                'external_id' => $store['external_id'],
+                'id' => $sub['id'],
+                'external_id' => $sub['external_id'],
                 'business_id' => 'biz-1',
-                'owner_id' => $store['owner_id'],
-                'store_name' => 'Cửa hàng ' . $store['owner_id'],
-                'slug' => $store['slug'],
+                'store_id' => (string) $sub['id'], // 1:1 with owners.id
+                'subsite_id' => $sub['subsite_id'],
+                'slug' => $sub['slug'],
+                'title' => $sub['title'],
+                'description' => '',
+                'theme' => 'amber',
+                'layout' => 'default',
+                'is_active' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->run();
+        }
+
+        // Owners (with owner_id)
+        foreach (
+            [
+                ['id' => 1, 'external_id' => 'ext-owner-1', 'owner_id' => 'user-42', 'store_name' => 'Cửa hàng user-42', 'slug' => 'store-42'],
+                ['id' => 2, 'external_id' => 'ext-owner-2', 'owner_id' => 'user-other', 'store_name' => 'Cửa hàng user-other', 'slug' => 'store-other'],
+            ] as $owner
+        ) {
+            $this->db->insert(self::PREFIX . 'bookpress_owners')->values([
+                'id' => $owner['id'],
+                'business_id' => 'biz-1',
+                'external_id' => $owner['external_id'],
+                'subsite_id' => $owner['id'] === 1 ? 'demo-bookpress' : 'other-bookpress',
+                'owner_id' => $owner['owner_id'],
+                'store_name' => $owner['store_name'],
+                'slug' => $owner['slug'],
                 'theme' => 'amber',
                 'status' => 'active',
                 'created_at' => $now,
                 'updated_at' => $now,
             ])->run();
         }
-
-        $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
-            'id' => 1,
-            'external_id' => 'ext-sub-1',
-            'business_id' => 'biz-1',
-            'store_id' => '1',
-            'subsite_id' => 'demo-bookpress',
-            'slug' => 'demo-bookpress',
-            'title' => 'Demo BookPress',
-            'description' => '',
-            'theme' => 'amber',
-            'layout' => 'default',
-            'is_active' => 1,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ])->run();
     }
 
     private function seedProducts(): void

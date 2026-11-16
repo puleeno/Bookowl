@@ -118,7 +118,7 @@ GET    /owlroyalty/api/dashboard/available-products?royalty_external_id=xxx&subs
 
 | Table | Mô tả |
 |-------|-------|
-| `owlroyalty_royalties` | Hệ thống Royalty |
+| `royalty_sites` | Hệ thống Royalty (đổi tên từ `owlroyalty_royalties`) |
 | `owlroyalty_linked_sites` | BookPress liên kết |
 | `owlroyalty_gifts` | Quà tặng |
 | `owlroyalty_product_credits` | Cấu hình tích điểm sản phẩm |

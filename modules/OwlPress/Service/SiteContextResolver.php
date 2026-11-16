@@ -43,12 +43,19 @@ final class SiteContextResolver
         return (string) ($store['owner_id'] ?? '');
     }
 
+    /**
+     * The BookPress side of an OwlPress site lives in bow_bookpress_owners
+     * (1:1 with bow_bookpress_subsites, migration010_split_bookpress_owners).
+     *
+     * Tries the internal id first, then the subsite business id, so callers can
+     * pass either key. Anything unresolved falls back to defaultStore().
+     */
     private function storeFromBookPress(string $businessId, string $storeId): ?array
     {
         $prefix = (string) ($this->app->config('bookpress.table_prefix') ?: ($this->app->config('pw.table_prefix') ?: 'pw_'));
         try {
             $row = $this->db->select('*')
-                ->from($prefix . 'bookpress_subsites')
+                ->from($prefix . 'bookpress_owners')
                 ->where('id', $storeId)
                 ->run()
                 ->fetch();
@@ -58,8 +65,8 @@ final class SiteContextResolver
             }
 
             $row = $this->db->select('*')
-                ->from($prefix . 'bookpress_subsites')
-                ->where('store_id', $storeId)
+                ->from($prefix . 'bookpress_owners')
+                ->where('subsite_id', $storeId)
                 ->run()
                 ->fetch();
 

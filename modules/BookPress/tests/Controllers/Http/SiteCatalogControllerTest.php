@@ -27,7 +27,8 @@ use Witals\Framework\Http\Response;
 
 /**
  * HTTP contract of the owner-scoped BookPress catalog API.
- * Scope/ownership come from the auth token's user_id vs stores.owner_id.
+ * Scope/ownership come from the auth token's user_id vs
+ * bow_bookpress_owners.owner_id (subsites.store_id → owners.id, 1:1).
  */
 class SiteCatalogControllerTest extends TestCase
 {
@@ -56,7 +57,7 @@ class SiteCatalogControllerTest extends TestCase
         if (!function_exists('auth_user')) {
             require $root . '/app/Support/helpers.php';
         }
-        foreach (['001_bookpress_subsites', '002_bookpress_subsites'] as $name) {
+        foreach (['002_bookpress_subsites', '010_split_bookpress_owners'] as $name) {
             $migration = require $root . '/modules/BookPress/Migrations/' . $name . '.php';
             $migration->up($this->db, self::PREFIX);
         }
@@ -308,29 +309,33 @@ class SiteCatalogControllerTest extends TestCase
     private function seedStoreAndSubsite(): void
     {
         $now = time();
-        $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
-            'id' => 1,
-            'external_id' => 'ext-store-1',
-            'business_id' => 'biz-1',
-            'owner_id' => 'user-42',
-            'store_name' => 'Cửa hàng sách demo',
-            'slug' => 'demo-store',
-            'theme' => 'amber',
-            'status' => 'active',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ])->run();
+        // Subsite
         $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
             'id' => 1,
             'external_id' => 'ext-sub-1',
             'business_id' => 'biz-1',
-            'store_id' => '1',
+            'store_id' => '1', // 1:1 with owners.id
             'subsite_id' => 'demo-bookpress',
             'slug' => 'demo-bookpress',
             'title' => 'Demo BookPress',
             'theme' => 'amber',
             'layout' => 'default',
             'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ])->run();
+
+        // Owner
+        $this->db->insert(self::PREFIX . 'bookpress_owners')->values([
+            'id' => 1,
+            'business_id' => 'biz-1',
+            'external_id' => 'ext-owner-1',
+            'subsite_id' => 'demo-bookpress',
+            'owner_id' => 'user-42',
+            'store_name' => 'Cửa hàng sách demo',
+            'slug' => 'demo-store',
+            'theme' => 'amber',
+            'status' => 'active',
             'created_at' => $now,
             'updated_at' => $now,
         ])->run();

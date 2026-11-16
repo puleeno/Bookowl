@@ -91,6 +91,11 @@ return new class implements MigrationInterface {
         // ---------- 2. backfill ----------
         $this->backfill($db, $subsites, $stores, $owners);
 
+        // ---------- 2'. trả store_id cho subsites ----------
+        // 009_merge_stores_into_subsites đã bỏ cột này;010 dựng lại schema gốc
+        // của002 nên subsites phải có store_id làm khoá trỏ tới owners.id.
+        $this->ensureStoreId($db, $subsites);
+
         // ---------- 3. nối lại store_id ----------
         // store_id trên subsites là FK trỏ tới bow_bookpress_owners.id. Với quan hệ1:1
         // đã chốt, giá trị đúng luôn là id của chính subsite — ép về id để không còn
@@ -195,23 +200,23 @@ return new class implements MigrationInterface {
         string $subsites,
         string $stores,
         string $owners,
-        bool $fromRoyalty = false,
+        bool $fromOwners = false,
     ): void {
         $existing = $db->select('id')->from($owners)->run()->fetchAll();
         if ($existing !== []) {
             return;
         }
 
-        $hasRoyaltyColumns = $this->hasColumn($db, $subsites, 'owner_id');
+        $hasOwnerColumns = $this->hasColumn($db, $subsites, 'owner_id');
 
         $source = null;
-        if ($hasRoyaltyColumns) {
+        if ($hasOwnerColumns) {
             $source = $subsites;
         } elseif ($db->hasTable($stores)) {
             $source = $stores;
         }
 
-        if ($fromRoyalty) {
+        if ($fromOwners) {
             $source = $owners;
         }
 
@@ -256,6 +261,29 @@ return new class implements MigrationInterface {
                 unset($values['id']);
                 $db->update($owners, $values, ['id' => $pk])->run();
             }
+        }
+    }
+
+    /**
+     * Đảm bảo subsites có store_id (khoá trỏ tới bow_bookpress_owners.id) —
+     * schema002 gồm17 cột, trong đó có store_id.
+     */
+    private function ensureStoreId(DatabaseInterface $db, string $subsites): void
+    {
+        $schema = $this->schema($db, $subsites);
+
+        $changed = false;
+        if (!$schema->hasColumn('store_id')) {
+            $schema->column('store_id')->string(64);
+            $changed = true;
+        }
+        if (!$this->hasIndex($schema, ['business_id', 'store_id'])) {
+            $schema->index(['business_id', 'store_id']);
+            $changed = true;
+        }
+
+        if ($changed) {
+            $schema->save();
         }
     }
 
