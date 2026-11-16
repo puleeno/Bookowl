@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import type { ComponentType } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { OwlRoyaltyDashboard } from './screens/OwlRoyaltyDashboard';
@@ -30,6 +31,20 @@ const queryClient = new QueryClient({
 });
 
 const apiBase = (window as any).__OWLROYALTY_API_BASE__ || '/owlroyalty/api';
+
+// The host Dashboard SPA renders __moduleScreens components directly — outside
+// this module's own <App>, so there is no ToastProvider (or router) around
+// them. Screens call context hooks such as useToast() at the top level, which
+// throws without a provider, so every registered screen is wrapped here.
+function withScreenProviders<P extends object>(Screen: ComponentType<P>) {
+  return function ScreenWithProviders(props: P) {
+    return (
+      <ToastProvider>
+        <Screen {...props} />
+      </ToastProvider>
+    );
+  };
+}
 
 function AdminLayout() {
   return (
@@ -132,24 +147,24 @@ if (container) {
 // Main dashboard screens (non-prefixed)
 const w = window as any;
 w.__moduleScreens = w.__moduleScreens || {};
-w.__moduleScreens['owlroyalty-dashboard'] = OwlRoyaltyDashboard;
-w.__moduleScreens['owlroyalty-gifts'] = OwlRoyaltyGifts;
-w.__moduleScreens['owlroyalty-linked-sites'] = OwlRoyaltyLinkedSites;
-w.__moduleScreens['owlroyalty-product-credits'] = OwlRoyaltyProductCredits;
-w.__moduleScreens['owlroyalty-redemptions'] = OwlRoyaltyRedemptions;
-w.__moduleScreens['owlroyalty-customers'] = OwlRoyaltyCustomers;
-w.__moduleScreens['owlroyalty-transactions'] = OwlRoyaltyTransactions;
+w.__moduleScreens['owlroyalty-dashboard'] = withScreenProviders(OwlRoyaltyDashboard);
+w.__moduleScreens['owlroyalty-gifts'] = withScreenProviders(OwlRoyaltyGifts);
+w.__moduleScreens['owlroyalty-linked-sites'] = withScreenProviders(OwlRoyaltyLinkedSites);
+w.__moduleScreens['owlroyalty-product-credits'] = withScreenProviders(OwlRoyaltyProductCredits);
+w.__moduleScreens['owlroyalty-redemptions'] = withScreenProviders(OwlRoyaltyRedemptions);
+w.__moduleScreens['owlroyalty-customers'] = withScreenProviders(OwlRoyaltyCustomers);
+w.__moduleScreens['owlroyalty-transactions'] = withScreenProviders(OwlRoyaltyTransactions);
 
 // BookPress subsite dashboard screens — path-style id so the sidebar URL reads
 // /bookpress/{siteId}/dashboard/owlroyalty/sites
-w.__moduleScreens['owlroyalty/sites'] = OwlRoyaltyBookPressScreen;
-w.__moduleScreens['bookpress-owlroyalty'] = OwlRoyaltyBookPressScreen;
+w.__moduleScreens['owlroyalty/sites'] = withScreenProviders(OwlRoyaltyBookPressScreen);
+w.__moduleScreens['bookpress-owlroyalty'] = withScreenProviders(OwlRoyaltyBookPressScreen);
 
 // OwlRoyalty site owner dashboard screens (owlroyaltysite- prefixed) - 7 detailed screens
-w.__moduleScreens['owlroyaltysite-dashboard'] = OwlRoyaltyDashboard;
-w.__moduleScreens['owlroyaltysite-gifts'] = OwlRoyaltyGifts;
-w.__moduleScreens['owlroyaltysite-linked-sites'] = OwlRoyaltyLinkedSites;
-w.__moduleScreens['owlroyaltysite-product-credits'] = OwlRoyaltyProductCredits;
-w.__moduleScreens['owlroyaltysite-redemptions'] = OwlRoyaltyRedemptions;
-w.__moduleScreens['owlroyaltysite-customers'] = OwlRoyaltyCustomers;
-w.__moduleScreens['owlroyaltysite-transactions'] = OwlRoyaltyTransactions;
+w.__moduleScreens['owlroyaltysite-dashboard'] = withScreenProviders(OwlRoyaltyDashboard);
+w.__moduleScreens['owlroyaltysite-gifts'] = withScreenProviders(OwlRoyaltyGifts);
+w.__moduleScreens['owlroyaltysite-linked-sites'] = withScreenProviders(OwlRoyaltyLinkedSites);
+w.__moduleScreens['owlroyaltysite-product-credits'] = withScreenProviders(OwlRoyaltyProductCredits);
+w.__moduleScreens['owlroyaltysite-redemptions'] = withScreenProviders(OwlRoyaltyRedemptions);
+w.__moduleScreens['owlroyaltysite-customers'] = withScreenProviders(OwlRoyaltyCustomers);
+w.__moduleScreens['owlroyaltysite-transactions'] = withScreenProviders(OwlRoyaltyTransactions);

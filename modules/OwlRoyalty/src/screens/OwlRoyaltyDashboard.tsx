@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 import { Gift, Link as LinkIcon, Plus, Search, Loader2, AlertCircle, CheckCircle, XCircle, Clock, Eye, Trash2, TrendingUp, TrendingDown } from 'lucide-react';
 import { formatNumber } from '../utils/formatters';
 import { apiRequest } from '../utils/api';
@@ -47,7 +46,6 @@ interface Props {
 }
 
 export function OwlRoyaltyDashboard({ apiBase }: Props) {
-  const navigate = useNavigate();
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('all');
@@ -266,13 +264,15 @@ export function OwlRoyaltyDashboard({ apiBase }: Props) {
                     </td>
                     <td className="px-4 py-4">
                       <div className="flex items-center justify-end gap-2">
-                        <button
-                          onClick={() => navigate(`/owlroyalty-dashboard?royalty=${royalty.external_id}`)}
-                          className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition"
+                        <a
+                          href={`/owlroyalty/${royalty.slug}/manage/dashboard`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition"
                           title="Xem chi tiết"
                         >
                           <Eye className="w-4 h-4" />
-                        </button>
+                        </a>
                         <button
                           onClick={() => handleToggleStatus(royalty)}
                           className={`p-2 rounded-lg transition ${
