@@ -8,22 +8,22 @@ use Cycle\Database\Table;
 use PrestoWorld\Database\MigrationInterface;
 
 /**
- * 010_split_royalty_sites
+ * 010_split_bookpress_owners
  *
  * Đảo ngược 009_merge_stores_into_subsites: 14 cột cửa hàng/owner được đưa
- * ra khỏi bow_bookpress_subsites vào bảng riêng bow_royalty_sites, để bảng
+ * ra khỏi bow_bookpress_subsites vào bảng riêng bow_bookpress_owners, để bảng
  * subsites chỉ còn schema của một site (theme, layout, custom_domain, ...).
  *
  * Quan hệ vẫn1:1 như đã chốt:
- *   - bow_royalty_sites.id        = bow_bookpress_subsites.id
- *   - bow_royalty_sites.subsite_id = bow_bookpress_subsites.subsite_id
+ *   - bow_bookpress_owners.id        = bow_bookpress_subsites.id
+ *   - bow_bookpress_owners.subsite_id = bow_bookpress_subsites.subsite_id
  *
  * Giữ id bằng nhau là bắt buộc: products/categories/vouchers/... đang giữ
  * store_id (= subsites.id sau migration009), nên join
- * `royalty_sites.id = p.store_id` vẫn đúng mà không phải migrate data thêm.
+ * `bookpress_owners.id = p.store_id` vẫn đúng mà không phải migrate data thêm.
  *
  * Các bước:
- *   1. tạo bow_royalty_sites (schema của bow_bookpress_stores cũ + subsite_id);
+ *   1. tạo bow_bookpress_owners (schema của bow_bookpress_stores cũ + subsite_id);
  *   2. backfill từ14 cột còn nằm trong subsites (nguồn dự phòng: bảng stores
  *      nếu009 chưa chạy);
  *   3. drop14 cột cùng2 index (business_id, owner_id)/(business_id, status)
@@ -33,8 +33,8 @@ use PrestoWorld\Database\MigrationInterface;
  * sẽ còn thấy cột — code không được đọc/ghi14 cột này trên bảng subsites.
  */
 return new class implements MigrationInterface {
-    /** 14 cột này thuộc bow_royalty_sites, không thuộc bow_bookpress_subsites. */
-    private const ROYALTY_COLUMNS = [
+    /** 14 cột này thuộc bow_bookpress_owners, không thuộc bow_bookpress_subsites. */
+    private const OWNER_COLUMNS = [
         'owner_id', 'store_name', 'slogan', 'logo', 'banner', 'rating',
         'reviews_count', 'followers_count', 'sales_count', 'location',
         'phone', 'email', 'status', 'verified_at',
@@ -44,15 +44,15 @@ return new class implements MigrationInterface {
     {
         $subsites = $prefix . 'bookpress_subsites';
         $stores = $prefix . 'bookpress_stores';
-        $royalty = $prefix . 'royalty_sites';
+        $owners = $prefix . 'bookpress_owners';
 
         if (!$db->hasTable($subsites)) {
             return;
         }
 
-        // ---------- 1. tạo bow_royalty_sites ----------
-        if (!$db->hasTable($royalty)) {
-            $table = $this->schema($db, $royalty);
+        // ---------- 1. tạo bow_bookpress_owners ----------
+        if (!$db->hasTable($owners)) {
+            $table = $this->schema($db, $owners);
             $table->primary('id');
             $table->column('business_id')->string(64);
             $table->column('external_id')->string(64);
@@ -89,10 +89,10 @@ return new class implements MigrationInterface {
         }
 
         // ---------- 2. backfill ----------
-        $this->backfill($db, $subsites, $stores, $royalty);
+        $this->backfill($db, $subsites, $stores, $owners);
 
         // ---------- 3. nối lại store_id ----------
-        // store_id trên subsites là FK trỏ tới bow_royalty_sites.id. Với quan hệ1:1
+        // store_id trên subsites là FK trỏ tới bow_bookpress_owners.id. Với quan hệ1:1
         // đã chốt, giá trị đúng luôn là id của chính subsite — ép về id để không còn
         // giá trị cũ trỏ sang bảng stores đã bị009 xoá.
         $this->syncStoreId($db, $subsites);
@@ -106,7 +106,7 @@ return new class implements MigrationInterface {
             }
         }
 
-        foreach (self::ROYALTY_COLUMNS as $name) {
+        foreach (self::OWNER_COLUMNS as $name) {
             if ($schema->hasColumn($name)) {
                 $schema->dropColumn($name);
             }
@@ -119,9 +119,9 @@ return new class implements MigrationInterface {
     {
         $subsites = $prefix . 'bookpress_subsites';
         $stores = $prefix . 'bookpress_stores';
-        $royalty = $prefix . 'royalty_sites';
+        $owners = $prefix . 'bookpress_owners';
 
-        if (!$db->hasTable($subsites) || !$db->hasTable($royalty)) {
+        if (!$db->hasTable($subsites) || !$db->hasTable($owners)) {
             return;
         }
 
@@ -160,7 +160,7 @@ return new class implements MigrationInterface {
         $schema->save();
 
         // ---------- 2. đẩy dữ liệu ngược lại ----------
-        $rows = $db->select('*')->from($royalty)->run()->fetchAll();
+        $rows = $db->select('*')->from($owners)->run()->fetchAll();
         foreach ($rows as $row) {
             $subsitePk = (int) ($row['id'] ?? 0);
             if ($subsitePk <= 0) {
@@ -168,7 +168,7 @@ return new class implements MigrationInterface {
             }
 
             $values = [];
-            foreach (self::ROYALTY_COLUMNS as $name) {
+            foreach (self::OWNER_COLUMNS as $name) {
                 $values[$name] = $row[$name] ?? null;
             }
 
@@ -178,13 +178,13 @@ return new class implements MigrationInterface {
         // ---------- 3. dựng lại bảng stores như trước009 ----------
         if (!$db->hasTable($stores)) {
             $this->createStoresTable($db, $stores);
-            $this->backfill($db, $subsites, $stores, $royalty, true);
+            $this->backfill($db, $subsites, $stores, $owners, true);
         }
 
-        // ---------- 4. bỏ bow_royalty_sites ----------
-        $royaltySchema = $this->schema($db, $royalty);
-        $royaltySchema->declareDropped();
-        $royaltySchema->save();
+        // ---------- 4. bỏ bow_bookpress_owners ----------
+        $ownersSchema = $this->schema($db, $owners);
+        $ownersSchema->declareDropped();
+        $ownersSchema->save();
     }
 
     /**
@@ -194,10 +194,10 @@ return new class implements MigrationInterface {
         DatabaseInterface $db,
         string $subsites,
         string $stores,
-        string $royalty,
+        string $owners,
         bool $fromRoyalty = false,
     ): void {
-        $existing = $db->select('id')->from($royalty)->run()->fetchAll();
+        $existing = $db->select('id')->from($owners)->run()->fetchAll();
         if ($existing !== []) {
             return;
         }
@@ -212,7 +212,7 @@ return new class implements MigrationInterface {
         }
 
         if ($fromRoyalty) {
-            $source = $royalty;
+            $source = $owners;
         }
 
         if ($source === null) {
@@ -223,8 +223,8 @@ return new class implements MigrationInterface {
         foreach ($rows as $row) {
             $subsiteId = (string) ($row['subsite_id'] ?? '');
 
-            // id của royalty_sites phải trùng id của subsites để store_id join được.
-            $pk = $source === $royalty
+            // id của bookpress_owners phải trùng id của subsites để store_id join được.
+            $pk = $source === $owners
                 ? (int) ($row['id'] ?? 0)
                 : $this->subsitePrimaryKey($db, $subsites, $subsiteId, (int) ($row['id'] ?? 0));
 
@@ -245,22 +245,22 @@ return new class implements MigrationInterface {
                 'updated_at' => (int) ($row['updated_at'] ?? 0),
             ];
 
-            foreach (self::ROYALTY_COLUMNS as $name) {
+            foreach (self::OWNER_COLUMNS as $name) {
                 $values[$name] = $row[$name] ?? null;
             }
 
-            $exists = $db->select('id')->from($royalty)->where('id', $pk)->run()->fetch();
+            $exists = $db->select('id')->from($owners)->where('id', $pk)->run()->fetch();
             if ($exists === false) {
-                $db->insert($royalty)->values($values)->run();
+                $db->insert($owners)->values($values)->run();
             } else {
                 unset($values['id']);
-                $db->update($royalty, $values, ['id' => $pk])->run();
+                $db->update($owners, $values, ['id' => $pk])->run();
             }
         }
     }
 
     /**
-     * Ép subsites.store_id = subsites.id — khoá trỏ tới bow_royalty_sites.id.
+     * Ép subsites.store_id = subsites.id — khoá trỏ tới bow_bookpress_owners.id.
      */
     private function syncStoreId(DatabaseInterface $db, string $subsites): void
     {
