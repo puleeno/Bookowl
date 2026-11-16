@@ -5,7 +5,7 @@ import {
   Truck, Clock, ChevronDown, Check
 } from 'lucide-react';
 import { formatNumber, formatDate } from '../utils/formatters';
-import { apiRequest } from '../utils/api';
+import { apiRequest, defaultApiBase } from '../utils/api';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
 
@@ -29,10 +29,10 @@ interface Redemption {
 }
 
 interface Props {
-  apiBase: string;
+  apiBase?: string;
 }
 
-export function OwlRoyaltyRedemptions({ apiBase }: Props) {
+export function OwlRoyaltyRedemptions({ apiBase = defaultApiBase() }: Props) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [search, setSearch] = useState('');

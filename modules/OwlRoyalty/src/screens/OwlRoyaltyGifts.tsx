@@ -5,7 +5,7 @@ import {
   Loader2, Tag, RotateCcw, Check, Settings, AlertCircle
 } from 'lucide-react';
 import { formatNumber } from '../utils/formatters';
-import { apiRequest } from '../utils/api';
+import { apiRequest, defaultApiBase } from '../utils/api';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
 
@@ -30,10 +30,10 @@ interface Gift {
 }
 
 interface Props {
-  apiBase: string;
+  apiBase?: string;
 }
 
-export function OwlRoyaltyGifts({ apiBase }: Props) {
+export function OwlRoyaltyGifts({ apiBase = defaultApiBase() }: Props) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [search, setSearch] = useState('');

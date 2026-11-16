@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Gift, Package, Users, ShoppingBag, Settings, Loader2, AlertCircle, ExternalLink, Plus, Link2, Crown, Zap, ChevronRight } from 'lucide-react';
 import { formatNumber } from '../utils/formatters';
-import { apiRequest } from '../utils/api';
+import { apiRequest, defaultApiBase } from '../utils/api';
 import { StatsGrid } from '../components/StatsGrid';
 
 interface RoyaltyContext {
@@ -121,7 +121,7 @@ export function OwlRoyaltyBookPressScreen() {
   });
 
   const queryClient = useQueryClient();
-  const apiBase = (window as any).__OWLROYALTY_API_BASE__ || '/owlroyalty/api';
+  const apiBase = defaultApiBase();
 
   useEffect(() => {
     const bookpressSite = (window as any).__BOOKPRESS_SITE__;

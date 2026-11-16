@@ -33,3 +33,16 @@ export function buildQueryParams(params: Record<string, any>): string {
   });
   return searchParams.toString();
 }
+
+/**
+ * API base of the OwlRoyalty screens.
+ *
+ * The BookPress sub-site shell injects a site-scoped namespace through
+ * window.__OWLROYALTY_API_BASE__, otherwise the global namespace is used.
+ * Screens mounted by the host Dashboard SPA receive no apiBase prop, so this
+ * default keeps their requests on a real endpoint instead of a relative
+ * "undefined/..." URL.
+ */
+export function defaultApiBase(): string {
+  return (window as any).__OWLROYALTY_API_BASE__ || '/owlroyalty/api';
+}

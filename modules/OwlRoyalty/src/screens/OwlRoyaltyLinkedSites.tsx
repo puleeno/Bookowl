@@ -4,7 +4,7 @@ import {
   Link as LinkIcon, Plus, Search, Loader2, UserCheck, UserX, AlertCircle, Clock, Trash2
 } from 'lucide-react';
 import { formatDate } from '../utils/formatters';
-import { apiRequest } from '../utils/api';
+import { apiRequest, defaultApiBase } from '../utils/api';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
 
@@ -23,10 +23,10 @@ interface LinkedSite {
 }
 
 interface Props {
-  apiBase: string;
+  apiBase?: string;
 }
 
-export function OwlRoyaltyLinkedSites({ apiBase }: Props) {
+export function OwlRoyaltyLinkedSites({ apiBase = defaultApiBase() }: Props) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [search, setSearch] = useState('');

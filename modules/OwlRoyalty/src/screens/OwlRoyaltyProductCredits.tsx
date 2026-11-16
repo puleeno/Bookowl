@@ -5,7 +5,7 @@ import {
   Tag, Package, Zap, RotateCcw, Check
 } from 'lucide-react';
 import { formatNumber } from '../utils/formatters';
-import { apiRequest } from '../utils/api';
+import { apiRequest, defaultApiBase } from '../utils/api';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
 
@@ -23,10 +23,10 @@ interface ProductCredit {
 }
 
 interface Props {
-  apiBase: string;
+  apiBase?: string;
 }
 
-export function OwlRoyaltyProductCredits({ apiBase }: Props) {
+export function OwlRoyaltyProductCredits({ apiBase = defaultApiBase() }: Props) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [search, setSearch] = useState('');

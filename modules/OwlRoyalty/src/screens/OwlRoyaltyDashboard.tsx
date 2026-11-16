@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Gift, Link as LinkIcon, Plus, Search, Loader2, AlertCircle, CheckCircle, XCircle, Clock, Eye, Trash2, TrendingUp, TrendingDown } from 'lucide-react';
 import { formatNumber } from '../utils/formatters';
-import { apiRequest } from '../utils/api';
+import { apiRequest, defaultApiBase } from '../utils/api';
 import { StatsGrid } from '../components/StatsGrid';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
@@ -42,10 +42,10 @@ interface DashboardResponse {
 }
 
 interface Props {
-  apiBase: string;
+  apiBase?: string;
 }
 
-export function OwlRoyaltyDashboard({ apiBase }: Props) {
+export function OwlRoyaltyDashboard({ apiBase = defaultApiBase() }: Props) {
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('all');

@@ -5,7 +5,7 @@ import {
   Minus, RotateCcw
 } from 'lucide-react';
 import { formatNumber, formatDate } from '../utils/formatters';
-import { apiRequest } from '../utils/api';
+import { apiRequest, defaultApiBase } from '../utils/api';
 
 interface Transaction {
   id: number;
@@ -22,10 +22,10 @@ interface Transaction {
 }
 
 interface Props {
-  apiBase: string;
+  apiBase?: string;
 }
 
-export function OwlRoyaltyTransactions({ apiBase }: Props) {
+export function OwlRoyaltyTransactions({ apiBase = defaultApiBase() }: Props) {
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<string>('all');
   const [filterCustomer, setFilterCustomer] = useState<string>('');
