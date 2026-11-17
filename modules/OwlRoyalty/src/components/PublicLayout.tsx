@@ -29,7 +29,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   const navItems = [
     { path: `/owlroyalty/${slug}`, label: 'Trang chủ', icon: Home },
     { path: `/owlroyalty/${slug}/products`, label: 'Sản phẩm', icon: Boxes },
-    { path: `/owlroyalty/${slug}/dashboard`, label: 'Bảng điểm', icon: User, auth: true },
+    { path: `/owlroyalty/${slug}/points`, label: 'Bảng điểm', icon: User, auth: true },
     { path: `/owlroyalty/${slug}/gifts`, label: 'Quà tặng', icon: Package },
     { path: `/owlroyalty/${slug}/redemptions`, label: 'Lịch sử đổi', icon: ShoppingBag, auth: true },
     { path: `/owlroyalty/${slug}/history`, label: 'Lịch sử giao dịch', icon: Clock, auth: true },
@@ -81,13 +81,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
             </nav>
 
             <div className="flex items-center gap-3 shrink-0">
-              {customerPoints && (
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-forest-soft rounded-lg text-sm font-semibold text-forest tabular-nums">
-                  {royalty?.currency_symbol} {formatNumber(customerPoints.current_points)}{' '}
-                  {royalty?.currency_label}
-                </span>
-              )}
-
+              {/* Balance lives in the dropdown menu — no header chip. */}
               <div className="relative">
                 <button
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
@@ -118,7 +112,7 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                               </p>
                             )}
                           </div>
-                          <a href={`/owlroyalty/${slug}/dashboard`} className="dropdown-item flex items-center gap-2">
+                          <a href={`/owlroyalty/${slug}/points`} className="dropdown-item flex items-center gap-2">
                             <User className="w-4 h-4" /> Bảng điểm
                           </a>
                           <a href={`/owlroyalty/${slug}/redemptions`} className="dropdown-item flex items-center gap-2">

@@ -279,7 +279,7 @@ class Module extends WitalsModule
         // Customer-facing royalty pages (public). Each serves the HTML shell
         // that mounts the React storefront; the pages fetch their data from
         // /owlroyalty/api/customer/* instead of the URL itself.
-        foreach (['', '/dashboard', '/gifts', '/redemptions', '/history', '/products'] as $pagePath) {
+        foreach (['', '/points', '/gifts', '/redemptions', '/history', '/products'] as $pagePath) {
             $registry->addRoute('GET', $prefix . '/{slug}' . $pagePath, [$royaltyPublicController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         }
     }

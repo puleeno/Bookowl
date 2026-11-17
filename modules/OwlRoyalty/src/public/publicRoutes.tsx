@@ -27,7 +27,7 @@ export function PublicRoutes({ apiBase }: { apiBase: string }) {
       <Route element={<PublicLayout />}>
         <Route path="/owlroyalty/:slug" element={<OwlRoyaltyPublicPage apiBase={apiBase} />} />
         <Route path="/owlroyalty/:slug/products" element={<OwlRoyaltyPublicProducts apiBase={apiBase} />} />
-        <Route path="/owlroyalty/:slug/dashboard" element={<OwlRoyaltyPublicDashboard apiBase={apiBase} />} />
+        <Route path="/owlroyalty/:slug/points" element={<OwlRoyaltyPublicDashboard apiBase={apiBase} />} />
         <Route path="/owlroyalty/:slug/gifts" element={<OwlRoyaltyPublicGifts apiBase={apiBase} />} />
         <Route path="/owlroyalty/:slug/redemptions" element={<OwlRoyaltyPublicRedemptions apiBase={apiBase} />} />
         <Route path="/owlroyalty/:slug/history" element={<OwlRoyaltyPublicHistory apiBase={apiBase} />} />

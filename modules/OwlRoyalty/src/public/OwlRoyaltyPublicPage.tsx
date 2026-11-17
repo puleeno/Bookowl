@@ -113,7 +113,7 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
             </a>
             {customer ? (
               <a
-                href={`/owlroyalty/${slug}/dashboard`}
+                href={`/owlroyalty/${slug}/points`}
                 className="inline-flex items-center justify-center px-6 py-3 border border-white/60 text-white font-medium rounded-lg hover:bg-white/10 transition-colors"
               >
                 <TrendingUp className="w-5 h-5 mr-2" />
@@ -138,7 +138,7 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
           <div className="flex items-center justify-between mb-6">
             <h2 className="text-xl font-semibold text-ink">Điểm của bạn</h2>
             <a
-              href={`/owlroyalty/${slug}/dashboard`}
+              href={`/owlroyalty/${slug}/points`}
               className="text-forest hover:text-forest-hover text-sm font-medium flex items-center gap-1"
             >
               Xem chi tiết <ChevronRight className="w-4 h-4" />
@@ -286,7 +286,7 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
       <div className="text-center py-6 border-t border-line">
         <p className="text-muted mb-2">
           Đã có tài khoản?{' '}
-          <a href={`/owlroyalty/${slug}/dashboard`} className="text-forest hover:underline font-medium">
+          <a href={`/owlroyalty/${slug}/points`} className="text-forest hover:underline font-medium">
             Đăng nhập để xem điểm
           </a>
         </p>

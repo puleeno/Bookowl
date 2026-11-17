@@ -34,7 +34,7 @@ use Witals\Framework\Http\Response;
  */
 final class RoyaltyPublicController
 {
-    private const PAGE_ACTIONS = ['home', '', 'dashboard', 'gifts', 'redemptions', 'history', 'products'];
+    private const PAGE_ACTIONS = ['home', '', 'points', 'gifts', 'redemptions', 'history', 'products'];
     private const CUSTOMER_API_ACTIONS = ['dashboard', 'history', 'products', 'posts'];
     /** Actions a guest may call — everything else needs the token cookie. */
     private const GUEST_API_ACTIONS = ['products', 'posts'];

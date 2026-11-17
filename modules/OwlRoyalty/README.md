@@ -43,7 +43,7 @@ Hệ thống tích điểm & đổi quà cho nhóm BookPress.
 
 ### 7. Giao diện khách hàng (Public Pages)
 - `/owlroyalty/{slug}/` - Trang chủ Royalty
-- `/owlroyalty/{slug}/dashboard` - Bảng điểm cá nhân
+- `/owlroyalty/{slug}/points` - Bảng điểm cá nhân
 - `/owlroyalty/{slug}/gifts` - Cửa hàng quà tặng
 - `/owlroyalty/{slug}/redemptions` - Lịch sử đổi quà
 - `/owlroyalty/{slug}/history` - Lịch sử giao dịch điểm

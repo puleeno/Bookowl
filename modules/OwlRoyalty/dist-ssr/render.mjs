@@ -8107,7 +8107,7 @@ function OwlRoyaltyPublicPage({ apiBase }) {
           customer ? /* @__PURE__ */ jsxRuntimeExports.jsxs(
             "a",
             {
-              href: `/owlroyalty/${slug}/dashboard`,
+              href: `/owlroyalty/${slug}/points`,
               className: "inline-flex items-center justify-center px-6 py-3 border border-white/60 text-white font-medium rounded-lg hover:bg-white/10 transition-colors",
               children: [
                 /* @__PURE__ */ jsxRuntimeExports.jsx(TrendingUp, { className: "w-5 h-5 mr-2" }),
@@ -8134,7 +8134,7 @@ function OwlRoyaltyPublicPage({ apiBase }) {
         /* @__PURE__ */ jsxRuntimeExports.jsxs(
           "a",
           {
-            href: `/owlroyalty/${slug}/dashboard`,
+            href: `/owlroyalty/${slug}/points`,
             className: "text-forest hover:text-forest-hover text-sm font-medium flex items-center gap-1",
             children: [
               "Xem chi tiết ",
@@ -8275,7 +8275,7 @@ function OwlRoyaltyPublicPage({ apiBase }) {
       /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-muted mb-2", children: [
         "Đã có tài khoản?",
         " ",
-        /* @__PURE__ */ jsxRuntimeExports.jsx("a", { href: `/owlroyalty/${slug}/dashboard`, className: "text-forest hover:underline font-medium", children: "Đăng nhập để xem điểm" })
+        /* @__PURE__ */ jsxRuntimeExports.jsx("a", { href: `/owlroyalty/${slug}/points`, className: "text-forest hover:underline font-medium", children: "Đăng nhập để xem điểm" })
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm text-muted", children: "Chưa tham gia? Mua hàng tại bất kỳ BookPress nào trong hệ thống để bắt đầu tích điểm ngay hôm nay!" })
     ] })
@@ -9433,7 +9433,7 @@ function PublicLayout({ children }) {
   const navItems = [
     { path: `/owlroyalty/${slug}`, label: "Trang chủ", icon: Home },
     { path: `/owlroyalty/${slug}/products`, label: "Sản phẩm", icon: Boxes },
-    { path: `/owlroyalty/${slug}/dashboard`, label: "Bảng điểm", icon: User, auth: true },
+    { path: `/owlroyalty/${slug}/points`, label: "Bảng điểm", icon: User, auth: true },
     { path: `/owlroyalty/${slug}/gifts`, label: "Quà tặng", icon: Package },
     { path: `/owlroyalty/${slug}/redemptions`, label: "Lịch sử đổi", icon: ShoppingBag, auth: true },
     { path: `/owlroyalty/${slug}/history`, label: "Lịch sử giao dịch", icon: Clock, auth: true }
@@ -9471,79 +9471,70 @@ function PublicLayout({ children }) {
             item.path
           );
         }) }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-3 shrink-0", children: [
-          customerPoints && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-forest-soft rounded-lg text-sm font-semibold text-forest tabular-nums", children: [
-            royalty == null ? void 0 : royalty.currency_symbol,
-            " ",
-            formatNumber(customerPoints.current_points),
-            " ",
-            royalty == null ? void 0 : royalty.currency_label
-          ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsxs(
-              "button",
-              {
-                onClick: () => setUserMenuOpen(!userMenuOpen),
-                className: "flex items-center gap-2 p-1.5 pr-2.5 rounded-lg hover:bg-sand transition-colors",
-                children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "w-8 h-8 rounded-full bg-forest-soft text-forest flex items-center justify-center", children: /* @__PURE__ */ jsxRuntimeExports.jsx(User, { className: "w-4 h-4" }) }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "hidden lg:block text-sm font-medium text-ink max-w-[120px] truncate", children: user ? user.name || "Tài khoản" : "Tài khoản" }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(ChevronDown, { className: "w-4 h-4 text-muted" })
-                ]
-              }
-            ),
-            userMenuOpen && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "fixed inset-0 z-40", onClick: () => setUserMenuOpen(false) }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-line py-1 z-50 animate-fade-in", children: user ? /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "px-4 py-3 border-b border-line", children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-ink truncate", children: user.name || "Khách hàng" }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted truncate", children: user.id }),
-                  customerPoints && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs font-semibold text-forest mt-1 tabular-nums", children: [
-                    royalty == null ? void 0 : royalty.currency_symbol,
-                    " ",
-                    formatNumber(customerPoints.current_points),
-                    " ",
-                    royalty == null ? void 0 : royalty.currency_label
-                  ] })
-                ] }),
-                /* @__PURE__ */ jsxRuntimeExports.jsxs("a", { href: `/owlroyalty/${slug}/dashboard`, className: "dropdown-item flex items-center gap-2", children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(User, { className: "w-4 h-4" }),
-                  " Bảng điểm"
-                ] }),
-                /* @__PURE__ */ jsxRuntimeExports.jsxs("a", { href: `/owlroyalty/${slug}/redemptions`, className: "dropdown-item flex items-center gap-2", children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(ShoppingBag, { className: "w-4 h-4" }),
-                  " Lịch sử đổi"
-                ] }),
-                /* @__PURE__ */ jsxRuntimeExports.jsxs("a", { href: `/owlroyalty/${slug}/history`, className: "dropdown-item flex items-center gap-2", children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsx(Clock, { className: "w-4 h-4" }),
-                  " Lịch sử giao dịch"
-                ] }),
-                /* @__PURE__ */ jsxRuntimeExports.jsx("hr", { className: "my-1 border-line" }),
-                /* @__PURE__ */ jsxRuntimeExports.jsxs(
-                  "a",
-                  {
-                    href: logoutUrl(),
-                    className: "dropdown-item dropdown-item-danger flex items-center gap-2",
-                    children: [
-                      /* @__PURE__ */ jsxRuntimeExports.jsx(LogOut, { className: "w-4 h-4" }),
-                      " Đăng xuất"
-                    ]
-                  }
-                )
-              ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "px-4 py-3 border-b border-line text-center text-sm text-muted", children: "Đăng nhập để tích điểm & đổi quà" }),
-                /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "p-2", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
-                  "a",
-                  {
-                    href: loginUrl(),
-                    className: "btn-primary w-full justify-center text-sm",
-                    children: "Đăng nhập"
-                  }
-                ) })
-              ] }) })
-            ] })
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center gap-3 shrink-0", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              onClick: () => setUserMenuOpen(!userMenuOpen),
+              className: "flex items-center gap-2 p-1.5 pr-2.5 rounded-lg hover:bg-sand transition-colors",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "w-8 h-8 rounded-full bg-forest-soft text-forest flex items-center justify-center", children: /* @__PURE__ */ jsxRuntimeExports.jsx(User, { className: "w-4 h-4" }) }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "hidden lg:block text-sm font-medium text-ink max-w-[120px] truncate", children: user ? user.name || "Tài khoản" : "Tài khoản" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx(ChevronDown, { className: "w-4 h-4 text-muted" })
+              ]
+            }
+          ),
+          userMenuOpen && /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "fixed inset-0 z-40", onClick: () => setUserMenuOpen(false) }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-line py-1 z-50 animate-fade-in", children: user ? /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "px-4 py-3 border-b border-line", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm font-semibold text-ink truncate", children: user.name || "Khách hàng" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-xs text-muted truncate", children: user.id }),
+                customerPoints && /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-xs font-semibold text-forest mt-1 tabular-nums", children: [
+                  royalty == null ? void 0 : royalty.currency_symbol,
+                  " ",
+                  formatNumber(customerPoints.current_points),
+                  " ",
+                  royalty == null ? void 0 : royalty.currency_label
+                ] })
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("a", { href: `/owlroyalty/${slug}/points`, className: "dropdown-item flex items-center gap-2", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(User, { className: "w-4 h-4" }),
+                " Bảng điểm"
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("a", { href: `/owlroyalty/${slug}/redemptions`, className: "dropdown-item flex items-center gap-2", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(ShoppingBag, { className: "w-4 h-4" }),
+                " Lịch sử đổi"
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("a", { href: `/owlroyalty/${slug}/history`, className: "dropdown-item flex items-center gap-2", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Clock, { className: "w-4 h-4" }),
+                " Lịch sử giao dịch"
+              ] }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("hr", { className: "my-1 border-line" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "a",
+                {
+                  href: logoutUrl(),
+                  className: "dropdown-item dropdown-item-danger flex items-center gap-2",
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(LogOut, { className: "w-4 h-4" }),
+                    " Đăng xuất"
+                  ]
+                }
+              )
+            ] }) : /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "px-4 py-3 border-b border-line text-center text-sm text-muted", children: "Đăng nhập để tích điểm & đổi quà" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "p-2", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+                "a",
+                {
+                  href: loginUrl(),
+                  className: "btn-primary w-full justify-center text-sm",
+                  children: "Đăng nhập"
+                }
+              ) })
+            ] }) })
           ] })
-        ] })
+        ] }) })
       ] }) }),
       mobileMenuOpen && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "lg:hidden border-t border-line py-3 animate-slide-in bg-white", children: /* @__PURE__ */ jsxRuntimeExports.jsx("nav", { className: "flex flex-col gap-1 px-3", children: navItems.map((item) => /* @__PURE__ */ jsxRuntimeExports.jsx(
         "a",
@@ -9572,7 +9563,7 @@ function PublicRoutes({ apiBase }) {
     /* @__PURE__ */ jsxRuntimeExports.jsxs(Route, { element: /* @__PURE__ */ jsxRuntimeExports.jsx(PublicLayout, {}), children: [
       /* @__PURE__ */ jsxRuntimeExports.jsx(Route, { path: "/owlroyalty/:slug", element: /* @__PURE__ */ jsxRuntimeExports.jsx(OwlRoyaltyPublicPage, { apiBase }) }),
       /* @__PURE__ */ jsxRuntimeExports.jsx(Route, { path: "/owlroyalty/:slug/products", element: /* @__PURE__ */ jsxRuntimeExports.jsx(OwlRoyaltyPublicProducts, { apiBase }) }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx(Route, { path: "/owlroyalty/:slug/dashboard", element: /* @__PURE__ */ jsxRuntimeExports.jsx(OwlRoyaltyPublicDashboard, { apiBase }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(Route, { path: "/owlroyalty/:slug/points", element: /* @__PURE__ */ jsxRuntimeExports.jsx(OwlRoyaltyPublicDashboard, { apiBase }) }),
       /* @__PURE__ */ jsxRuntimeExports.jsx(Route, { path: "/owlroyalty/:slug/gifts", element: /* @__PURE__ */ jsxRuntimeExports.jsx(OwlRoyaltyPublicGifts, { apiBase }) }),
       /* @__PURE__ */ jsxRuntimeExports.jsx(Route, { path: "/owlroyalty/:slug/redemptions", element: /* @__PURE__ */ jsxRuntimeExports.jsx(OwlRoyaltyPublicRedemptions, { apiBase }) }),
       /* @__PURE__ */ jsxRuntimeExports.jsx(Route, { path: "/owlroyalty/:slug/history", element: /* @__PURE__ */ jsxRuntimeExports.jsx(OwlRoyaltyPublicHistory, { apiBase }) })
