@@ -243,6 +243,31 @@ final class CustomerPointsRepository extends AbstractRepository implements Custo
         return $this->findById($businessId, $royaltyExternalId, $customerExternalId);
     }
 
+    public function getCustomerBalanceOrZero(string $businessId, string $royaltyExternalId, string $customerExternalId, string $customerName = ''): array
+    {
+        $row = $this->getCustomerBalance($businessId, $royaltyExternalId, $customerExternalId);
+        if ($row !== null) {
+            return $row;
+        }
+
+        // Same shape the table would hold after the first earn, so callers
+        // can't tell a fresh customer from an existing one.
+        return [
+            'business_id' => $businessId,
+            'royalty_external_id' => $royaltyExternalId,
+            'customer_external_id' => $customerExternalId,
+            'customer_name' => $customerName,
+            'customer_mobile' => '',
+            'customer_email' => '',
+            'current_points' => 0,
+            'lifetime_earned' => 0,
+            'lifetime_redeemed' => 0,
+            'tier' => 'bronze',
+            'created_at' => 0,
+            'updated_at' => 0,
+        ];
+    }
+
     public function getLeaderboard(string $businessId, string $royaltyExternalId, int $limit): array
     {
         $rows = $this->db->select('*')

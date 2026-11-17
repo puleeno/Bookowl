@@ -60,6 +60,38 @@ class CustomerPointsRepositoryTest extends RepositoryTestCase
         $this->assertSame('silver', $found['tier']);
     }
 
+    public function test_balance_or_zero_returns_existing_row(): void
+    {
+        $repo = $this->repo();
+        $repo->save('biz1', 'royalty_001', [
+            'customer_external_id' => 'cust_001',
+            'customer_name' => 'John Doe',
+            'current_points' => 5000,
+            'tier' => 'silver',
+        ]);
+
+        $balance = $repo->getCustomerBalanceOrZero('biz1', 'royalty_001', 'cust_001');
+
+        $this->assertSame(5000, $balance['current_points']);
+        $this->assertSame('silver', $balance['tier']);
+    }
+
+    public function test_balance_or_zero_synthesizes_zero_row_for_new_customer(): void
+    {
+        $repo = $this->repo();
+
+        $balance = $repo->getCustomerBalanceOrZero('biz1', 'royalty_001', 'cust_new', 'Jane');
+
+        $this->assertSame('cust_new', $balance['customer_external_id']);
+        $this->assertSame('Jane', $balance['customer_name']);
+        $this->assertSame(0, $balance['current_points']);
+        $this->assertSame(0, $balance['lifetime_earned']);
+        $this->assertSame(0, $balance['lifetime_redeemed']);
+        $this->assertSame('bronze', $balance['tier']);
+        // Never null for a logged-in customer: null reads as "guest" upstream.
+        $this->assertNotNull($balance);
+    }
+
     public function test_add_points_new_customer(): void
     {
         $repo = $this->repo();

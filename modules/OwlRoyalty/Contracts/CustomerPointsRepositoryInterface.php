@@ -22,5 +22,15 @@ interface CustomerPointsRepositoryInterface
 
     public function getCustomerBalance(string $businessId, string $royaltyExternalId, string $customerExternalId): ?array;
 
+    /**
+     * Balance for display contexts: a logged-in customer whose points record
+     * does not exist yet gets a zero-balance row (bronze, 0 xu) instead of
+     * null — otherwise the storefront mistakes "no record yet" for "guest"
+     * and shows the login CTA to an authenticated user.
+     *
+     * @return array<string, mixed>
+     */
+    public function getCustomerBalanceOrZero(string $businessId, string $royaltyExternalId, string $customerExternalId, string $customerName = ''): array;
+
     public function getLeaderboard(string $businessId, string $royaltyExternalId, int $limit): array;
 }

@@ -298,10 +298,12 @@ final class GiftController
 
             // The storefront has no auth of its own: the customer is derived
             // from the platform cookie. Guests can still browse the catalog —
-            // their gifts simply come back with can_redeem = false.
+            // their gifts simply come back with can_redeem = false. A logged-in
+            // customer without a points record yet is a zero-balance member,
+            // not a guest (otherwise the page shows the login CTA to them).
             $customerExternalId = $this->getUserId($request);
             $customerPoints = $customerExternalId !== ''
-                ? $this->customerPointsRepository->getCustomerBalance($businessId, $royaltyExternalId, $customerExternalId)
+                ? $this->customerPointsRepository->getCustomerBalanceOrZero($businessId, $royaltyExternalId, $customerExternalId)
                 : null;
 
             $gifts = $this->giftRepository->findByRoyalty($businessId, $royaltyExternalId, true);

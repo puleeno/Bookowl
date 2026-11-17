@@ -501,14 +501,17 @@ final class RoyaltyPublicController
 
         // The storefront has no auth of its own — the platform cookie identifies
         // the customer. Inject identity + balance so the header renders without
-        // an extra round-trip.
+        // an extra round-trip. A logged-in customer with no points record yet
+        // gets a zero balance — never null, or the UI would show the guest
+        // "Đăng nhập để đổi" state to someone who already logged in.
         $user = $this->resolveUser($request);
         $customerPoints = null;
         if ($user !== null) {
-            $customerPoints = $this->customerPointsRepository->getCustomerBalance(
+            $customerPoints = $this->customerPointsRepository->getCustomerBalanceOrZero(
                 (string) ($royalty['business_id'] ?? ''),
                 (string) ($royalty['external_id'] ?? ''),
                 $user['id'],
+                $user['name'],
             );
         }
 

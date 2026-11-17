@@ -219,6 +219,7 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
                 currencySymbol={currencySymbol}
                 currencyLabel={currencyLabel}
                 customerPoints={customer?.current_points || 0}
+                isLoggedIn={!!customer}
                 slug={slug}
               />
             ))}
@@ -316,7 +317,7 @@ function Step({ number, icon: Icon, title, desc }: any) {
   );
 }
 
-function GiftCard({ gift, currencySymbol, currencyLabel, customerPoints, slug }: any) {
+function GiftCard({ gift, currencySymbol, currencyLabel, customerPoints, isLoggedIn, slug }: any) {
   const canRedeem = customerPoints >= gift.points_cost;
   const shortfall = Math.max(0, gift.points_cost - customerPoints);
 
@@ -340,7 +341,9 @@ function GiftCard({ gift, currencySymbol, currencyLabel, customerPoints, slug }:
           </span>
           {gift.stock > 0 && <span className="text-xs text-muted">Còn {gift.stock}</span>}
         </div>
-        {!customerPoints ? (
+        {/* Logged-in ≠ has points: a customer with 0 xu must see the
+            shortfall, not the guest login CTA. */}
+        {!isLoggedIn ? (
           <span className="mt-3 w-full btn-secondary text-sm justify-center">Đăng nhập để đổi</span>
         ) : !canRedeem ? (
           <span className="mt-3 w-full btn-secondary text-sm justify-center">

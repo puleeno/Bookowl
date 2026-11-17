@@ -8224,6 +8224,7 @@ function OwlRoyaltyPublicPage({ apiBase }) {
           currencySymbol,
           currencyLabel,
           customerPoints: (customer == null ? void 0 : customer.current_points) || 0,
+          isLoggedIn: !!customer,
           slug
         },
         gift.external_id
@@ -8292,7 +8293,7 @@ function Step({ number, icon: Icon, title, desc }) {
     ] })
   ] });
 }
-function GiftCard({ gift, currencySymbol, currencyLabel, customerPoints, slug }) {
+function GiftCard({ gift, currencySymbol, currencyLabel, customerPoints, isLoggedIn, slug }) {
   const canRedeem = customerPoints >= gift.points_cost;
   const shortfall = Math.max(0, gift.points_cost - customerPoints);
   return /* @__PURE__ */ jsxRuntimeExports.jsxs("a", { href: `/owlroyalty/${slug}/gifts`, className: "card group hover:shadow-md transition-shadow h-full flex flex-col", children: [
@@ -8318,7 +8319,7 @@ function GiftCard({ gift, currencySymbol, currencyLabel, customerPoints, slug })
           gift.stock
         ] })
       ] }),
-      !customerPoints ? /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mt-3 w-full btn-secondary text-sm justify-center", children: "Đăng nhập để đổi" }) : !canRedeem ? /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "mt-3 w-full btn-secondary text-sm justify-center", children: [
+      !isLoggedIn ? /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "mt-3 w-full btn-secondary text-sm justify-center", children: "Đăng nhập để đổi" }) : !canRedeem ? /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "mt-3 w-full btn-secondary text-sm justify-center", children: [
         "Cần thêm ",
         formatNumber$1(shortfall),
         " ",
