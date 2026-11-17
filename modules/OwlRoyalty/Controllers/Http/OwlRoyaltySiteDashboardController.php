@@ -181,6 +181,13 @@ final class OwlRoyaltySiteDashboardController
             $html .= '  <link rel="stylesheet" href="' . htmlspecialchars($cssFile, ENT_QUOTES) . '" />' . "\n";
         }
 
+        // The OwlRoyalty bundle's own CSS (Tailwind build of the module) — the
+        // Dashboard CSS does not scan module sources, so its utilities and the
+        // .btn-*/.card component classes only exist here.
+        foreach ($this->moduleCssFiles() as $cssFile) {
+            $html .= '  <link rel="stylesheet" href="' . htmlspecialchars($cssFile, ENT_QUOTES) . '" />' . "\n";
+        }
+
         $html .= '</head>' . "\n";
         $html .= '<body data-owlroyalty-site="' . htmlspecialchars($slug, ENT_QUOTES) . '" data-owlroyalty-manage="true">' . "\n";
         $html .= '  <div id="root"></div>' . "\n";
@@ -265,6 +272,52 @@ final class OwlRoyaltySiteDashboardController
         }
 
         return null;
+    }
+
+    /**
+     * Entry CSS files of the OwlRoyalty bundle (from the Vite manifest).
+     *
+     * @return list<string>
+     */
+    private function moduleCssFiles(): array
+    {
+        $manifestPath = base_path('public/assets/modules/OwlRoyalty/.vite/manifest.json');
+        if (!is_file($manifestPath)) {
+            return [];
+        }
+
+        $manifest = json_decode((string) file_get_contents($manifestPath), true);
+        if (!is_array($manifest)) {
+            return [];
+        }
+
+        $cssFiles = [];
+        foreach ($manifest as $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+
+            // The entry's `css[]` list plus standalone style nodes — Vite lib
+            // mode emits the stylesheet as its own manifest entry.
+            $candidates = (array) ($node['css'] ?? []);
+            $file = ltrim((string) ($node['file'] ?? ''), '/');
+            if ($file !== '' && str_ends_with($file, '.css')) {
+                $candidates[] = $file;
+            }
+
+            foreach ($candidates as $css) {
+                $relative = ltrim((string) $css, '/');
+                if ($relative === '' || isset($cssFiles[$relative])) {
+                    continue;
+                }
+                $absolute = base_path('public/assets/modules/OwlRoyalty/' . $relative);
+                if (is_file($absolute)) {
+                    $cssFiles[$relative] = '/assets/modules/OwlRoyalty/' . $relative . '?v=' . filemtime($absolute);
+                }
+            }
+        }
+
+        return array_values($cssFiles);
     }
 
     /**

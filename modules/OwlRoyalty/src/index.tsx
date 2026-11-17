@@ -15,6 +15,7 @@ import { OwlRoyaltyPublicDashboard } from './public/OwlRoyaltyPublicDashboard';
 import { OwlRoyaltyPublicGifts } from './public/OwlRoyaltyPublicGifts';
 import { OwlRoyaltyPublicRedemptions } from './public/OwlRoyaltyPublicRedemptions';
 import { OwlRoyaltyPublicHistory } from './public/OwlRoyaltyPublicHistory';
+import { OwlRoyaltyPublicProducts } from './public/OwlRoyaltyPublicProducts';
 import { PublicLayout } from './components/PublicLayout';
 import { ToastProvider } from './components/Toast';
 
@@ -110,6 +111,7 @@ export function App() {
             {/* Public Customer-Facing Routes */}
             <Route element={<PublicLayout />}>
               <Route path="/owlroyalty/:slug" element={<OwlRoyaltyPublicPage apiBase={apiBase} />} />
+              <Route path="/owlroyalty/:slug/products" element={<OwlRoyaltyPublicProducts apiBase={apiBase} />} />
               <Route path="/owlroyalty/:slug/dashboard" element={<OwlRoyaltyPublicDashboard apiBase={apiBase} />} />
               <Route path="/owlroyalty/:slug/gifts" element={<OwlRoyaltyPublicGifts apiBase={apiBase} />} />
               <Route path="/owlroyalty/:slug/redemptions" element={<OwlRoyaltyPublicRedemptions apiBase={apiBase} />} />

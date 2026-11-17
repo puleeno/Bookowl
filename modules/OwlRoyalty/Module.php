@@ -196,6 +196,7 @@ class Module extends WitalsModule
         $royaltyController = RoyaltyController::class;
         $giftController = GiftController::class;
         $dashboardController = RoyaltyDashboardController::class;
+        $royaltyPublicController = \PrestoWorld\Modules\OwlRoyalty\Controllers\Http\RoyaltyPublicController::class;
 
         // Royalty CRUD
         $add('GET', $apiPrefix . '/royalties', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
@@ -254,6 +255,9 @@ class Module extends WitalsModule
         $add('GET', $apiPrefix . '/customer/gifts', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $add('GET', $apiPrefix . '/customer/redemptions', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $add('POST', $apiPrefix . '/customer/redeem', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/customer/dashboard', [$royaltyPublicController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/customer/history', [$royaltyPublicController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/customer/products', [$royaltyPublicController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Dashboard APIs
         $add('GET', $apiPrefix . '/dashboard', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
@@ -268,9 +272,12 @@ class Module extends WitalsModule
         $registry->addRoute('GET', $prefix . '/{slug}/manage/dashboard', [$siteDashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('GET', $prefix . '/{slug}/manage/dashboard/{screen}', [$siteDashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
-        // Customer-facing royalty page (public)
-        $registry->addRoute('GET', $prefix . '/{slug}', [\PrestoWorld\Modules\OwlRoyalty\Controllers\Http\RoyaltyPublicController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
-        $registry->addRoute('GET', $prefix . '/{slug}/dashboard', [\PrestoWorld\Modules\OwlRoyalty\Controllers\Http\RoyaltyPublicController::class, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        // Customer-facing royalty pages (public). Each serves the HTML shell
+        // that mounts the React storefront; the pages fetch their data from
+        // /owlroyalty/api/customer/* instead of the URL itself.
+        foreach (['', '/dashboard', '/gifts', '/redemptions', '/history', '/products'] as $pagePath) {
+            $registry->addRoute('GET', $prefix . '/{slug}' . $pagePath, [$royaltyPublicController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        }
     }
 
     private function registerPermissions(): void

@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\OwlRoyalty\Controllers\Http;
 
+use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Models\Subsite;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\LinkedSiteRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\RoyaltyRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\GiftRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\CustomerPointsRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\RedemptionRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Service\ApiPath;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\GiftService;
 use Witals\Framework\Application;
@@ -16,11 +21,23 @@ use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
 /**
- * Public-facing controller for customer royalty pages.
- * Handles the customer-facing UI at /owlroyalty/{slug}/
+ * Public-facing controller for the customer royalty storefront.
+ *
+ * Page routes (/owlroyalty/{slug}[/dashboard|/gifts|/redemptions|/history])
+ * serve the HTML shell that mounts the React storefront at #owlroyalty-root;
+ * the shell injects window.__OWLROYALTY_PUBLIC__ (slug, royalty, user,
+ * customerPoints) so the first paint needs no round-trip.
+ *
+ * The customer data APIs (/owlroyalty/api/customer/dashboard|history) are
+ * served from the same controller and reuse the handlers below.
  */
 final class RoyaltyPublicController
 {
+    private const PAGE_ACTIONS = ['home', '', 'dashboard', 'gifts', 'redemptions', 'history', 'products'];
+    private const CUSTOMER_API_ACTIONS = ['dashboard', 'history', 'products'];
+    /** Actions a guest may call — everything else needs the token cookie. */
+    private const GUEST_API_ACTIONS = ['products'];
+
     public function __construct(
         private Application $app,
         private RoyaltyRepositoryInterface $royaltyRepository,
@@ -29,127 +46,261 @@ final class RoyaltyPublicController
         private RedemptionRepositoryInterface $redemptionRepository,
         private RoyaltyContextResolver $contextResolver,
         private GiftService $giftService,
+        private LinkedSiteRepositoryInterface $linkedSiteRepository,
+        private ProductRepositoryInterface $productRepository,
+        private SubsiteRepositoryInterface $subsiteRepository,
         private ?AuthContextInterface $auth = null,
     ) {
     }
 
-    private function getUserId(Request $request): string
-    {
-        $payload = $this->auth?->getToken()?->getPayload();
-        $payload = is_array($payload) ? $payload : [];
-
-        // ModuleRouter::dispatch() bypasses AuthMiddleware, so AuthContext holds
-        // no token even when the auth cookie is present. Fall back to loading the
-        // cookie directly (same as AbstractSiteController::authorize()).
-        if (($payload['user_id'] ?? '') === '') {
-            $tokenId = $request->cookie('token');
-            if ($tokenId !== null) {
-                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
-                $token = $tokenStorage->load($tokenId);
-                if ($token !== null && is_array($loaded = $token->getPayload())) {
-                    $payload = $loaded;
-                }
-            }
-        }
-
-        return trim((string) ($payload['user_id'] ?? ''));
-    }
-
     public function handle(Request $request): Response
     {
-        $method = $request->method();
-        $path = $request->path();
-        $pathParts = array_filter(explode('/', trim($path, '/')));
+        $pathParts = ApiPath::canonicalSegments($request->path());
 
-        // /owlroyalty/{slug}
-        // /owlroyalty/{slug}/dashboard
-        // /owlroyalty/{slug}/gifts
-        // /owlroyalty/{slug}/redemptions
-        // /owlroyalty/{slug}/history
+        // API: /owlroyalty/api/customer/{dashboard|history}
+        if (($pathParts[1] ?? '') === 'api' && ($pathParts[2] ?? '') === 'customer') {
+            return $this->handleCustomerApi($request, $pathParts);
+        }
 
+        // Pages: /owlroyalty/{slug}[/{action}]
         if (count($pathParts) < 2 || $pathParts[0] !== 'owlroyalty') {
             return Response::json(['error' => 'Not found'], 404);
         }
 
-        $slug = $pathParts[1] ?? '';
-        $action = $pathParts[2] ?? 'home';
+        $action = (string) ($pathParts[2] ?? 'home');
+        if (!in_array($action, self::PAGE_ACTIONS, true)) {
+            return Response::json(['error' => 'Not found'], 404);
+        }
 
-        $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $context = $this->contextResolver->resolveBySlug($slug);
-
+        $context = $this->contextResolver->resolveBySlug((string) $pathParts[1]);
         if ($context === null) {
             return Response::json(['error' => 'Royalty not found'], 404);
+        }
+
+        if (!($context['royalty']['is_active'] ?? false)) {
+            return Response::json(['error' => 'Royalty is not active'], 403);
+        }
+
+        return Response::html($this->shell($request, $context), 200, ['Cache-Control' => 'no-cache']);
+    }
+
+    /**
+     * GET /owlroyalty/api/customer/dashboard
+     * GET /owlroyalty/api/customer/history
+     * GET /owlroyalty/api/customer/products  (guest OK)
+     *
+     * @param list<string> $pathParts
+     */
+    private function handleCustomerApi(Request $request, array $pathParts): Response
+    {
+        $action = (string) ($pathParts[3] ?? '');
+        if ($request->method() !== 'GET' || count($pathParts) !== 4 || !in_array($action, self::CUSTOMER_API_ACTIONS, true)) {
+            return Response::json(['error' => 'Not found'], 404);
+        }
+
+        $identifier = trim((string) $request->query('royalty_external_id', ''));
+        if ($identifier === '') {
+            return Response::json(['error' => 'royalty_external_id required'], 400);
+        }
+
+        // The storefront passes the slug; fall back to the external id so both
+        // spellings resolve.
+        $context = $this->resolveContext($identifier);
+        if ($context === null) {
+            return Response::json(['error' => 'Royalty not found'], 404);
+        }
+
+        if (!($context['royalty']['is_active'] ?? false)) {
+            return Response::json(['error' => 'Royalty is not active'], 403);
         }
 
         $royalty = $context['royalty'];
         $royaltyExternalId = (string) ($royalty['external_id'] ?? '');
 
-        // Check if royalty is active
-        if (!($royalty['is_active'] ?? false)) {
-            return Response::json(['error' => 'Royalty is not active'], 403);
+        if (in_array($action, self::GUEST_API_ACTIONS, true)) {
+            return $this->handleProducts($request, $context);
         }
 
-        $userId = $this->getUserId($request);
-        $customerExternalId = $userId; // Assuming user_id maps to customer_external_id
+        $customerExternalId = $this->getUserId($request);
 
-        switch ($action) {
-            case 'home':
-            case '':
-                return $this->handleHome($royalty, $royaltyExternalId, $customerExternalId);
-            case 'dashboard':
-                return $this->handleDashboard($royalty, $royaltyExternalId, $customerExternalId);
-            case 'gifts':
-                return $this->handleGifts($royalty, $royaltyExternalId, $customerExternalId);
-            case 'redemptions':
-                return $this->handleRedemptions($royalty, $royaltyExternalId, $customerExternalId);
-            case 'history':
-                return $this->handleHistory($royalty, $royaltyExternalId, $customerExternalId);
-            default:
-                return Response::json(['error' => 'Not found'], 404);
+        if ($customerExternalId === '') {
+            return Response::json(['error' => 'Authentication required'], 401);
         }
+
+        if ($action === 'dashboard') {
+            return $this->handleDashboard($royalty, $royaltyExternalId, $customerExternalId);
+        }
+
+        return $this->handleHistory($royalty, $royaltyExternalId, $customerExternalId);
     }
 
-    private function handleHome(array $royalty, string $royaltyExternalId, string $customerExternalId): Response
+    /**
+     * GET /owlroyalty/api/customer/products?royalty_external_id=…&offset=&limit=
+     *
+     * Every active product of the BookPress sub-sites linked to this royalty
+     * site — the same catalog the customer would see on the sub-site itself.
+     * Each item links back to the original BookPress product URL (custom
+     * domain included). Guests may call this.
+     */
+    private function handleProducts(Request $request, array $context): Response
     {
+        $royalty = $context['royalty'];
         $businessId = (string) ($royalty['business_id'] ?? '');
+        $royaltyExternalId = (string) ($royalty['external_id'] ?? '');
 
-        // Get customer points if logged in
-        $customerPoints = null;
-        if ($customerExternalId !== '') {
-            $customerPoints = $this->customerPointsRepository->getCustomerBalance($businessId, $royaltyExternalId, $customerExternalId);
+        $offset = max(0, (int) $request->query('offset', 0));
+        $limit = min(48, max(1, (int) $request->query('limit', 12)));
+        $keyword = trim((string) $request->query('q', ''));
+
+        $linkedSites = $this->linkedSiteRepository->getActiveLinkedSites($businessId, $royaltyExternalId);
+
+        // Sub-site rows carry the custom domain (if any) used to rebuild the
+        // original product URL; site titles give the card its store label.
+        //
+        // linked_sites.bookpress_subsite_id stores the subsite_id column
+        // (e.g. "cheephub"), while SubsiteRepository::findById() matches on
+        // external_id — so findBySiteId() is the correct lookup. The business
+        // id differs per row (royalty rows may be single-tenant/empty), so
+        // fall back through the known candidates.
+        $businessCandidates = array_values(array_unique(array_filter([
+            $businessId,
+            (string) ($context['business_id'] ?? ''),
+            (string) $this->app->config('bookpress.headless.business_id', ''),
+        ])));
+
+        $subsites = [];
+        foreach ($linkedSites as $linked) {
+            $subsiteId = (string) ($linked['bookpress_subsite_id'] ?? '');
+            if ($subsiteId === '' || isset($subsites[$subsiteId])) {
+                continue;
+            }
+
+            $row = null;
+            foreach ($businessCandidates as $candidate) {
+                $row = $this->subsiteRepository->findBySiteId($candidate, $subsiteId);
+                if ($row !== null) {
+                    break;
+                }
+            }
+            $subsites[$subsiteId] = $row;
         }
 
-        // Get featured gifts (active, low points cost)
-        $gifts = $this->giftRepository->findByRoyalty($businessId, $royaltyExternalId, true);
-        $featuredGifts = array_slice($gifts, 0, 6);
+        // ProductRepository::search() filters one subsite at a time, so query
+        // each linked site and merge before slicing. Every search here is
+        // bounded (small linked-site sets) — fine for a storefront list.
+        $baseUrl = $this->requestBaseUrl($request);
+        $items = [];
+        $total = 0;
 
-        // Get linked sites count
-        // This would come from LinkedSiteRepository
+        foreach ($subsites as $subsiteId => $subsiteRow) {
+            if (!is_array($subsiteRow)) {
+                continue;
+            }
+
+            // Multi-tenancy: products live under the sub-site's own business
+            // (same rule as SubsiteController) — the royalty row's business_id
+            // may be empty on single-tenant installs.
+            $productBusinessId = trim((string) ($subsiteRow['business_id'] ?? ''));
+            if ($productBusinessId === '') {
+                $productBusinessId = $businessId;
+            }
+
+            $filters = ['subsite_id' => $subsiteId, 'is_active' => 1];
+            if ($keyword !== '') {
+                $filters['keyword'] = $keyword;
+            }
+
+            // Pull the full active set per site (offset slicing happens once
+            // after the merge so pagination stays stable across sites).
+            $result = $this->productRepository->search($productBusinessId, $filters, 0, 500);
+            $total += (int) ($result['total'] ?? 0);
+
+            $subsiteModel = Subsite::fromArray($subsiteRow);
+            $siteTitle = trim((string) ($subsiteRow['title'] ?? ''));
+            if ($siteTitle === '') {
+                $siteTitle = $subsiteModel->slug;
+            }
+
+            foreach (($result['items'] ?? []) as $product) {
+                $items[] = $this->mapProduct($product, $subsiteModel, $baseUrl, $siteTitle);
+            }
+        }
+
+        usort($items, static fn (array $a, array $b): int => ($b['created_at'] ?? 0) <=> ($a['created_at'] ?? 0));
+
+        $page = array_slice($items, $offset, $limit);
 
         return Response::json([
             'royalty' => [
                 'title' => $royalty['title'] ?? '',
-                'description' => $royalty['description'] ?? '',
                 'currency_label' => $royalty['currency_label'] ?? 'xu',
                 'currency_symbol' => $royalty['currency_symbol'] ?? '🪙',
-                'points_per_currency' => $royalty['points_per_currency'] ?? 1000,
-                'min_redemption_points' => $royalty['min_redemption_points'] ?? 1000,
             ],
-            'customer_points' => $customerPoints,
-            'featured_gifts' => $featuredGifts,
-            'stats' => [
-                'total_gifts' => count($gifts),
-            ],
+            'products' => $page,
+            'total' => $total,
+            'offset' => $offset,
+            'limit' => $limit,
+            'sites' => count($subsites),
         ]);
+    }
+
+    /**
+     * @param array<string, mixed> $product
+     * @return array<string, mixed>
+     */
+    private function mapProduct(array $product, Subsite $subsite, string $baseUrl, string $siteTitle): array
+    {
+        $sku = trim((string) ($product['sku'] ?? ''));
+        $slug = trim((string) ($product['slug'] ?? ''));
+        $path = 'product/' . ($sku !== '' ? $sku : $slug);
+
+        $price = (int) ($product['price'] ?? 0);
+        $salePrice = $product['sale_price'] ?? null;
+        $salePrice = ($salePrice === null || $salePrice === '') ? null : (int) $salePrice;
+
+        return [
+            'external_id' => (string) ($product['external_id'] ?? ''),
+            'name' => (string) ($product['name'] ?? ''),
+            'slug' => $slug,
+            'sku' => $sku,
+            'price' => $price,
+            'sale_price' => $salePrice,
+            'currency' => (string) ($product['currency'] ?? 'VND'),
+            'image' => (string) ($product['image'] ?? ''),
+            'site_title' => $siteTitle,
+            'subsite_id' => $subsite->subsiteId,
+            'created_at' => (int) ($product['created_at'] ?? 0),
+            // Original BookPress URL — honours the sub-site's custom domain.
+            'url' => $subsite->getSubsiteUrl($baseUrl, $path),
+        ];
+    }
+
+    /**
+     * Scheme + host of the current request — the base used to rebuild
+     * /bookpress/{siteId}/product/{sku} links when no custom domain applies.
+     */
+    private function requestBaseUrl(Request $request): string
+    {
+        $scheme = 'http';
+        $https = (string) ($request->server('HTTPS') ?? '');
+        if ($https !== '' && strtolower($https) !== 'off') {
+            $scheme = 'https';
+        } elseif ((string) ($request->server('HTTP_X_FORWARDED_PROTO') ?? '') === 'https') {
+            $scheme = 'https';
+        }
+
+        $host = trim((string) ($request->header('Host') ?? $request->server('HTTP_HOST') ?? ''));
+        if ($host === '') {
+            $host = (string) ($this->app->config('app.url', '') ?? '');
+            $host = preg_replace('#^https?://#i', '', $host) ?? '';
+        }
+
+        return $scheme . '://' . $host;
     }
 
     private function handleDashboard(array $royalty, string $royaltyExternalId, string $customerExternalId): Response
     {
         $businessId = (string) ($royalty['business_id'] ?? '');
-
-        if ($customerExternalId === '') {
-            return Response::json(['error' => 'Authentication required'], 401);
-        }
 
         $customerPoints = $this->customerPointsRepository->getCustomerBalance($businessId, $royaltyExternalId, $customerExternalId);
 
@@ -176,7 +327,7 @@ final class RoyaltyPublicController
             'diamond' => ['label' => 'Kim Cương', 'color' => '#B9F2FF', 'icon' => '💠'],
         ];
 
-        $tier = $customerPoints['tier'] ?? 'bronze';
+        $tier = (string) ($customerPoints['tier'] ?? 'bronze');
         $tierInfo = $tierLabels[$tier] ?? $tierLabels['bronze'];
 
         return Response::json([
@@ -186,9 +337,13 @@ final class RoyaltyPublicController
                 'currency_symbol' => $royalty['currency_symbol'] ?? '🪙',
             ],
             'customer' => [
-                'points' => $customerPoints['current_points'],
-                'lifetime_earned' => $customerPoints['lifetime_earned'],
-                'lifetime_redeemed' => $customerPoints['lifetime_redeemed'],
+                'customer_external_id' => (string) ($customerPoints['customer_external_id'] ?? $customerExternalId),
+                'customer_name' => (string) ($customerPoints['customer_name'] ?? ''),
+                'customer_mobile' => (string) ($customerPoints['customer_mobile'] ?? ''),
+                'customer_email' => (string) ($customerPoints['customer_email'] ?? ''),
+                'current_points' => (int) ($customerPoints['current_points'] ?? 0),
+                'lifetime_earned' => (int) ($customerPoints['lifetime_earned'] ?? 0),
+                'lifetime_redeemed' => (int) ($customerPoints['lifetime_redeemed'] ?? 0),
                 'tier' => $tier,
                 'tier_label' => $tierInfo['label'],
                 'tier_color' => $tierInfo['color'],
@@ -196,88 +351,13 @@ final class RoyaltyPublicController
             ],
             'available_gifts' => $availableGifts,
             'redemptions' => $redemptions,
-            'recent_transactions' => $transactions['items'],
-        ]);
-    }
-
-    private function handleGifts(array $royalty, string $royaltyExternalId, string $customerExternalId): Response
-    {
-        $businessId = (string) ($royalty['business_id'] ?? '');
-
-        $filters = [];
-        $offset = 0;
-        $size = 50;
-
-        $result = $this->giftRepository->search($businessId, $royaltyExternalId, $filters, $offset, $size, ['sort_order' => 'ASC', 'points_cost' => 'ASC']);
-
-        $customerPoints = null;
-        if ($customerExternalId !== '') {
-            $customerPoints = $this->customerPointsRepository->getCustomerBalance($businessId, $royaltyExternalId, $customerExternalId);
-        }
-
-        // Add can_redeem flag for each gift
-        foreach ($result['items'] as &$gift) {
-            $gift['can_redeem'] = $customerPoints !== null
-                && (int) $customerPoints['current_points'] >= (int) ($gift['points_cost'] ?? 0)
-                && ($gift['is_active'] ?? false);
-
-            if ($customerPoints !== null) {
-                $gift['points_shortfall'] = max(0, (int) ($gift['points_cost'] ?? 0) - (int) $customerPoints['current_points']);
-            }
-        }
-
-        return Response::json([
-            'royalty' => [
-                'title' => $royalty['title'] ?? '',
-                'currency_label' => $royalty['currency_label'] ?? 'xu',
-                'currency_symbol' => $royalty['currency_symbol'] ?? '🪙',
-            ],
-            'customer_points' => $customerPoints,
-            'gifts' => $result,
-        ]);
-    }
-
-    private function handleRedemptions(array $royalty, string $royaltyExternalId, string $customerExternalId): Response
-    {
-        $businessId = (string) ($royalty['business_id'] ?? '');
-
-        if ($customerExternalId === '') {
-            return Response::json(['error' => 'Authentication required'], 401);
-        }
-
-        $redemptions = $this->redemptionRepository->getCustomerRedemptions($businessId, $royaltyExternalId, $customerExternalId);
-
-        $statusLabels = [
-            'pending' => ['label' => 'Chờ xử lý', 'color' => '#F59E0B'],
-            'confirmed' => ['label' => 'Đã xác nhận', 'color' => '#3B82F6'],
-            'shipped' => ['label' => 'Đang giao', 'color' => '#8B5CF6'],
-            'delivered' => ['label' => 'Đã nhận', 'color' => '#10B981'],
-            'cancelled' => ['label' => 'Đã hủy', 'color' => '#EF4444'],
-            'rejected' => ['label' => 'Từ chối', 'color' => '#EF4444'],
-        ];
-
-        foreach ($redemptions as &$redemption) {
-            $status = $redemption['status'] ?? 'pending';
-            $redemption['status_label'] = $statusLabels[$status]['label'] ?? $status;
-            $redemption['status_color'] = $statusLabels[$status]['color'] ?? '#6B7280';
-        }
-
-        return Response::json([
-            'royalty' => [
-                'title' => $royalty['title'] ?? '',
-                'currency_label' => $royalty['currency_label'] ?? 'xu',
-            ],
-            'redemptions' => $redemptions,
+            'recent_transactions' => $transactions['items'] ?? [],
         ]);
     }
 
     private function handleHistory(array $royalty, string $royaltyExternalId, string $customerExternalId): Response
     {
         $businessId = (string) ($royalty['business_id'] ?? '');
-
-        if ($customerExternalId === '') {
-            return Response::json(['error' => 'Authentication required'], 401);
-        }
 
         $transactions = $this->app->make(\PrestoWorld\Modules\OwlRoyalty\Contracts\TransactionRepositoryInterface::class)
             ->findByCustomer($businessId, $royaltyExternalId, $customerExternalId, 0, 100);
@@ -290,12 +370,14 @@ final class RoyaltyPublicController
             'adjust' => ['label' => 'Điều chỉnh', 'color' => '#8B5CF6', 'icon' => '⚖️'],
         ];
 
-        foreach ($transactions['items'] as &$txn) {
-            $type = $txn['type'] ?? '';
+        $items = $transactions['items'] ?? [];
+        foreach ($items as &$txn) {
+            $type = (string) ($txn['type'] ?? '');
             $txn['type_label'] = $typeLabels[$type]['label'] ?? $type;
             $txn['type_color'] = $typeLabels[$type]['color'] ?? '#6B7280';
             $txn['type_icon'] = $typeLabels[$type]['icon'] ?? '📝';
         }
+        unset($txn);
 
         return Response::json([
             'royalty' => [
@@ -303,7 +385,217 @@ final class RoyaltyPublicController
                 'currency_label' => $royalty['currency_label'] ?? 'xu',
                 'currency_symbol' => $royalty['currency_symbol'] ?? '🪙',
             ],
-            'transactions' => $transactions,
+            // The storefront renders a flat list (filter/slice), not the
+            // {items, total} envelope the admin APIs use.
+            'transactions' => $items,
         ]);
+    }
+
+    /**
+     * @return array{royalty: array<string, mixed>, subsite: array<string, mixed>, store: array<string, mixed>, business_id: string, subsite_id: string, store_id: string, owner_id: string}|null
+     */
+    private function resolveContext(string $identifier): ?array
+    {
+        $context = $this->contextResolver->resolveBySlug($identifier);
+        if ($context === null) {
+            $context = $this->contextResolver->resolveByRoyaltyId($identifier);
+        }
+
+        return $context;
+    }
+
+    /**
+     * @param array<string, mixed> $context
+     */
+    private function shell(Request $request, array $context): string
+    {
+        $royalty = $context['royalty'];
+        $slug = (string) ($royalty['slug'] ?? '');
+        $title = trim((string) ($royalty['title'] ?? ''));
+        if ($title === '') {
+            $title = $slug;
+        }
+
+        [$cssFiles, $jsFiles] = $this->collectAssets();
+
+        $description = trim((string) ($royalty['description'] ?? ''));
+        if ($description === '') {
+            $description = 'Tích điểm mỗi khi mua sắm và đổi quà tại ' . $title . '.';
+        }
+
+        $royaltyState = [
+            'title' => $title,
+            'description' => $description,
+            'currency_label' => (string) ($royalty['currency_label'] ?? 'xu'),
+            'currency_symbol' => (string) ($royalty['currency_symbol'] ?? '🪙'),
+            'points_per_currency' => (int) ($royalty['points_per_currency'] ?? 1000),
+            'min_redemption_points' => (int) ($royalty['min_redemption_points'] ?? 1000),
+        ];
+
+        // The storefront has no auth of its own — the platform cookie identifies
+        // the customer. Inject identity + balance so the header renders without
+        // an extra round-trip.
+        $user = $this->resolveUser($request);
+        $customerPoints = null;
+        if ($user !== null) {
+            $customerPoints = $this->customerPointsRepository->getCustomerBalance(
+                (string) ($royalty['business_id'] ?? ''),
+                (string) ($royalty['external_id'] ?? ''),
+                $user['id'],
+            );
+        }
+
+        $state = [
+            'slug' => $slug,
+            'apiUrl' => '/owlroyalty/api',
+            'royalty' => $royaltyState,
+            'user' => $user,
+            'customerPoints' => $customerPoints,
+        ];
+
+        $pageTitle = $title . ' — Tích điểm & Đổi quà';
+        $html = '<!DOCTYPE html>' . "\n";
+        $html .= '<html lang="vi">' . "\n";
+        $html .= '<head>' . "\n";
+        $html .= '  <meta charset="UTF-8" />' . "\n";
+        $html .= '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />' . "\n";
+        $html .= '  <title>' . htmlspecialchars($pageTitle, ENT_QUOTES) . '</title>' . "\n";
+        $html .= '  <meta name="description" content="' . htmlspecialchars($description, ENT_QUOTES) . '" />' . "\n";
+        $html .= '  <meta property="og:type" content="website" />' . "\n";
+        $html .= '  <meta property="og:title" content="' . htmlspecialchars($pageTitle, ENT_QUOTES) . '" />' . "\n";
+        $html .= '  <meta property="og:description" content="' . htmlspecialchars($description, ENT_QUOTES) . '" />' . "\n";
+        $html .= '  <link rel="preconnect" href="https://fonts.googleapis.com" />' . "\n";
+        $html .= '  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />' . "\n";
+        $html .= '  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />' . "\n";
+
+        foreach ($cssFiles as $cssFile) {
+            $html .= '  <link rel="stylesheet" href="' . htmlspecialchars($cssFile, ENT_QUOTES) . '" />' . "\n";
+        }
+
+        $html .= '</head>' . "\n";
+        $html .= '<body class="owlroyalty-public">' . "\n";
+        $html .= '  <div id="owlroyalty-root"></div>' . "\n";
+        $html .= '  <script>window.__OWLROYALTY_PUBLIC__ = ' . json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ';</script>' . "\n";
+
+        foreach ($jsFiles as $jsFile) {
+            $html .= '  <script src="' . htmlspecialchars($jsFile, ENT_QUOTES) . '" defer></script>' . "\n";
+        }
+
+        $html .= '</body>' . "\n";
+        $html .= '</html>';
+
+        return $html;
+    }
+
+    /**
+     * Entry JS + CSS of the storefront bundle, resolved from the Vite manifest.
+     *
+     * @return array{0: list<string>, 1: list<string>}
+     */
+    private function collectAssets(): array
+    {
+        $moduleDir = 'public/assets/modules/OwlRoyalty';
+        $manifestPath = base_path($moduleDir . '/.vite/manifest.json');
+        if (!is_file($manifestPath)) {
+            return [[], []];
+        }
+
+        $manifest = json_decode((string) file_get_contents($manifestPath), true);
+        if (!is_array($manifest)) {
+            return [[], []];
+        }
+
+        $cssFiles = [];
+        $jsFiles = [];
+        $seenCss = [];
+
+        foreach ($manifest as $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+
+            // Entry JS — the storefront bundle.
+            if (($node['isEntry'] ?? false) === true) {
+                $entry = ltrim((string) ($node['file'] ?? ''), '/');
+                if ($entry !== '' && is_file(base_path($moduleDir . '/' . $entry))) {
+                    $jsFiles[] = '/assets/modules/OwlRoyalty/' . $entry . '?v=' . filemtime(base_path($moduleDir . '/' . $entry));
+                }
+            }
+
+            // CSS: the entry's `css[]` list plus standalone style nodes — Vite
+            // lib mode emits the stylesheet as its own manifest entry
+            // ({"style.css": {...}}) instead of linking it from the entry.
+            $candidates = (array) ($node['css'] ?? []);
+            $file = ltrim((string) ($node['file'] ?? ''), '/');
+            if ($file !== '' && str_ends_with($file, '.css')) {
+                $candidates[] = $file;
+            }
+
+            foreach ($candidates as $css) {
+                $relative = ltrim((string) $css, '/');
+                if ($relative === '' || isset($seenCss[$relative])) {
+                    continue;
+                }
+                $seenCss[$relative] = true;
+                if (is_file(base_path($moduleDir . '/' . $relative))) {
+                    $cssFiles[] = '/assets/modules/OwlRoyalty/' . $relative . '?v=' . filemtime(base_path($moduleDir . '/' . $relative));
+                }
+            }
+        }
+
+        return [$cssFiles, $jsFiles];
+    }
+
+    /**
+     * ModuleRouter::dispatch() bypasses AuthMiddleware, so AuthContext holds
+     * no token even when the auth cookie is present. Fall back to loading the
+     * cookie directly (same as AbstractSiteController::authorize()).
+     *
+     * @return array<string, mixed>
+     */
+    private function resolvePayload(Request $request): array
+    {
+        $payload = $this->auth?->getToken()?->getPayload();
+        $payload = is_array($payload) ? $payload : [];
+
+        if (($payload['user_id'] ?? '') === '') {
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null) {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null && is_array($loaded = $token->getPayload())) {
+                    $payload = $loaded;
+                }
+            }
+        }
+
+        return $payload;
+    }
+
+    private function getUserId(Request $request): string
+    {
+        return trim((string) ($this->resolvePayload($request)['user_id'] ?? ''));
+    }
+
+    /**
+     * @return array{id: string, name: string}|null
+     */
+    private function resolveUser(Request $request): ?array
+    {
+        $payload = $this->resolvePayload($request);
+        $id = trim((string) ($payload['user_id'] ?? ''));
+        if ($id === '') {
+            return null;
+        }
+
+        $name = '';
+        foreach (['name', 'full_name', 'email'] as $key) {
+            if (!empty($payload[$key]) && is_string($payload[$key])) {
+                $name = $payload[$key];
+                break;
+            }
+        }
+
+        return ['id' => $id, 'name' => $name];
     }
 }

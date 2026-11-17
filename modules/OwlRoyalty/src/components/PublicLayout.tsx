@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { useLocation, Link as RouterLink } from 'react-router-dom';
-import { Gift, Home, Package, ShoppingBag, Clock, User, LogOut, ChevronDown, Menu, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { Gift, Home, Package, ShoppingBag, Clock, User, LogOut, ChevronDown, Menu, X, Boxes } from 'lucide-react';
+import { getPublicState, loginUrl, logoutUrl } from '../public/publicState';
 
 function formatNumber(num: number): string {
   if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
@@ -16,25 +17,18 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [royalty, setRoyalty] = useState<any>(null);
-  const [customer] = useState<any>(null);
 
-  useEffect(() => {
-    const pathParts = location.pathname.split('/').filter(Boolean);
-    const slug = pathParts[1];
-    if (slug) {
-      fetch(`/owlroyalty/api/context/${slug}`)
-        .then(r => r.json())
-        .then(data => { if (data.royalty) setRoyalty(data.royalty); })
-        .catch(() => {});
-    }
-  }, [location.pathname]);
-
+  const state = getPublicState();
   const pathParts = location.pathname.split('/').filter(Boolean);
-  const slug = pathParts[1];
+  const slug = state?.slug || pathParts[1] || '';
+
+  const royalty = state?.royalty || null;
+  const user = state?.user || null;
+  const customerPoints = state?.customerPoints || null;
 
   const navItems = [
     { path: `/owlroyalty/${slug}`, label: 'Trang chủ', icon: Home },
+    { path: `/owlroyalty/${slug}/products`, label: 'Sản phẩm', icon: Boxes },
     { path: `/owlroyalty/${slug}/dashboard`, label: 'Bảng điểm', icon: User, auth: true },
     { path: `/owlroyalty/${slug}/gifts`, label: 'Quà tặng', icon: Package },
     { path: `/owlroyalty/${slug}/redemptions`, label: 'Lịch sử đổi', icon: ShoppingBag, auth: true },
@@ -42,95 +36,122 @@ export function PublicLayout({ children }: PublicLayoutProps) {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm border-b border-gray-200 sticky top-0 z-40">
+    <div className="min-h-screen bg-cream">
+      <header className="bg-white border-b border-line sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-4">
-              <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="lg:hidden p-2 text-gray-500 hover:text-gray-700">
+          <div className="flex items-center justify-between h-16 gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="lg:hidden p-2 text-muted hover:text-ink"
+                aria-label="Mở menu"
+              >
                 {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
-              <RouterLink to={`/owlroyalty/${slug}`} className="flex items-center gap-2">
-                <Gift className="w-8 h-8 text-purple-600" />
-                <span className="text-xl font-bold text-gray-900">{royalty?.title || 'Royalty'}</span>
-              </RouterLink>
+              <a href={`/owlroyalty/${slug}`} className="flex items-center gap-2.5 min-w-0">
+                <span className="w-9 h-9 rounded-full bg-forest text-white flex items-center justify-center shrink-0">
+                  <Gift className="w-5 h-5" />
+                </span>
+                <span className="font-serif text-lg font-semibold text-ink truncate">
+                  {royalty?.title || 'Royalty'}
+                </span>
+              </a>
             </div>
 
             <nav className="hidden lg:flex items-center gap-1">
               {navItems.map(item => {
-                const isActive = location.pathname === item.path || (item.path !== `/owlroyalty/${slug}` && location.pathname.startsWith(item.path + '/'));
+                const isActive =
+                  location.pathname === item.path ||
+                  (item.path !== `/owlroyalty/${slug}` && location.pathname.startsWith(item.path + '/'));
                 return (
-                  <RouterLink
+                  <a
                     key={item.path}
-                    to={item.path}
+                    href={item.path}
                     className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                      isActive
-                        ? 'bg-purple-50 text-purple-700'
-                        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                      isActive ? 'bg-forest-soft text-forest' : 'text-muted hover:bg-sand hover:text-ink'
                     }`}
                   >
                     <span className="flex items-center gap-2">
                       <item.icon className="w-4 h-4" />
                       {item.label}
                     </span>
-                  </RouterLink>
+                  </a>
                 );
               })}
             </nav>
 
-            <div className="flex items-center gap-4">
-              {royalty && customer && (
-                <div className="hidden lg:flex items-center gap-3 px-3 py-1 bg-purple-50 rounded-lg">
-                  <span className="text-sm text-purple-700 font-medium">
-                    {royalty.currency_symbol} {formatNumber(customer.current_points)} {royalty.currency_label}
-                  </span>
-                </div>
+            <div className="flex items-center gap-3 shrink-0">
+              {customerPoints && (
+                <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-forest-soft rounded-lg text-sm font-semibold text-forest tabular-nums">
+                  {royalty?.currency_symbol} {formatNumber(customerPoints.current_points)}{' '}
+                  {royalty?.currency_label}
+                </span>
               )}
 
               <div className="relative">
                 <button
                   onClick={() => setUserMenuOpen(!userMenuOpen)}
-                  className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-100"
+                  className="flex items-center gap-2 p-1.5 pr-2.5 rounded-lg hover:bg-sand transition-colors"
                 >
-                  <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
-                    <User className="w-5 h-5 text-purple-600" />
-                  </div>
-                  <span className="hidden lg:block text-sm font-medium text-gray-700">Tài khoản</span>
-                  <ChevronDown className="w-4 h-4 text-gray-500" />
+                  <span className="w-8 h-8 rounded-full bg-forest-soft text-forest flex items-center justify-center">
+                    <User className="w-4 h-4" />
+                  </span>
+                  <span className="hidden lg:block text-sm font-medium text-ink max-w-[120px] truncate">
+                    {user ? user.name || 'Tài khoản' : 'Tài khoản'}
+                  </span>
+                  <ChevronDown className="w-4 h-4 text-muted" />
                 </button>
 
                 {userMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50 animate-fade-in">
-                    {customer ? (
-                      <>
-                        <div className="px-4 py-3 border-b border-gray-100">
-                          <p className="text-sm font-medium text-gray-900">{customer.customer_name || 'Khách hàng'}</p>
-                          <p className="text-xs text-gray-500">{customer.customer_external_id}</p>
-                          <p className="text-xs text-purple-600 mt-1">{royalty?.currency_symbol} {formatNumber(customer.current_points)} {royalty?.currency_label}</p>
-                        </div>
-                        <RouterLink to={`/owlroyalty/${slug}/dashboard`} className="dropdown-item flex items-center gap-2">
-                          <User className="w-4 h-4" /> Bảng điểm
-                        </RouterLink>
-                        <RouterLink to={`/owlroyalty/${slug}/redemptions`} className="dropdown-item flex items-center gap-2">
-                          <ShoppingBag className="w-4 h-4" /> Lịch sử đổi
-                        </RouterLink>
-                        <RouterLink to={`/owlroyalty/${slug}/history`} className="dropdown-item flex items-center gap-2">
-                          <Clock className="w-4 h-4" /> Lịch sử giao dịch
-                        </RouterLink>
-                        <hr className="my-1 border-gray-100" />
-                        <button className="dropdown-item dropdown-item-danger flex items-center gap-2 w-full text-left" onClick={() => { /* logout */ }}>
-                          <LogOut className="w-4 h-4" /> Đăng xuất
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <div className="px-4 py-3 border-b border-gray-100 text-center text-sm text-gray-500">Chưa đăng nhập</div>
-                        <button className="dropdown-item flex items-center gap-2 w-full justify-center bg-purple-600 text-white hover:bg-purple-700" onClick={() => { /* login */ }}>
-                          <LogOut className="w-4 h-4" /> Đăng nhập
-                        </button>
-                      </>
-                    )}
-                  </div>
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setUserMenuOpen(false)} />
+                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-line py-1 z-50 animate-fade-in">
+                      {user ? (
+                        <>
+                          <div className="px-4 py-3 border-b border-line">
+                            <p className="text-sm font-semibold text-ink truncate">{user.name || 'Khách hàng'}</p>
+                            <p className="text-xs text-muted truncate">{user.id}</p>
+                            {customerPoints && (
+                              <p className="text-xs font-semibold text-forest mt-1 tabular-nums">
+                                {royalty?.currency_symbol} {formatNumber(customerPoints.current_points)}{' '}
+                                {royalty?.currency_label}
+                              </p>
+                            )}
+                          </div>
+                          <a href={`/owlroyalty/${slug}/dashboard`} className="dropdown-item flex items-center gap-2">
+                            <User className="w-4 h-4" /> Bảng điểm
+                          </a>
+                          <a href={`/owlroyalty/${slug}/redemptions`} className="dropdown-item flex items-center gap-2">
+                            <ShoppingBag className="w-4 h-4" /> Lịch sử đổi
+                          </a>
+                          <a href={`/owlroyalty/${slug}/history`} className="dropdown-item flex items-center gap-2">
+                            <Clock className="w-4 h-4" /> Lịch sử giao dịch
+                          </a>
+                          <hr className="my-1 border-line" />
+                          <a
+                            href={logoutUrl()}
+                            className="dropdown-item dropdown-item-danger flex items-center gap-2"
+                          >
+                            <LogOut className="w-4 h-4" /> Đăng xuất
+                          </a>
+                        </>
+                      ) : (
+                        <>
+                          <div className="px-4 py-3 border-b border-line text-center text-sm text-muted">
+                            Đăng nhập để tích điểm & đổi quà
+                          </div>
+                          <div className="p-2">
+                            <a
+                              href={loginUrl()}
+                              className="btn-primary w-full justify-center text-sm"
+                            >
+                              Đăng nhập
+                            </a>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </>
                 )}
               </div>
             </div>
@@ -138,31 +159,29 @@ export function PublicLayout({ children }: PublicLayoutProps) {
         </div>
 
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-gray-200 py-4 animate-slide-in">
-            <nav className="flex flex-col gap-1">
+          <div className="lg:hidden border-t border-line py-3 animate-slide-in bg-white">
+            <nav className="flex flex-col gap-1 px-3">
               {navItems.map(item => (
-                <RouterLink
+                <a
                   key={item.path}
-                  to={item.path}
+                  href={item.path}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
-                    location.pathname === item.path ? 'bg-purple-50 text-purple-700' : 'text-gray-600 hover:bg-gray-100'
+                    location.pathname === item.path ? 'bg-forest-soft text-forest' : 'text-muted hover:bg-sand'
                   }`}
                 >
                   <span className="flex items-center gap-3">
                     <item.icon className="w-5 h-5" />
                     {item.label}
                   </span>
-                </RouterLink>
+                </a>
               ))}
             </nav>
           </div>
         )}
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {children}
-      </main>
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">{children}</main>
     </div>
   );
 }

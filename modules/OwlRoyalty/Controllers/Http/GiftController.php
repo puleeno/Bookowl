@@ -274,33 +274,51 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = $this->getUserId($request);
 
-        // GET /api/owlroyalty/customer/gifts?royalty_external_id=xxx&customer_external_id=xxx
+        // GET /api/owlroyalty/customer/gifts?royalty_external_id=xxx
+        // royalty_external_id accepts the storefront slug or the external id.
         if ($method === 'GET' && count($pathParts) === 4) {
-            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
-            $customerExternalId = (string) $request->query('customer_external_id', '');
+            $identifier = trim((string) $request->query('royalty_external_id', ''));
 
-            if ($royaltyExternalId === '' || $customerExternalId === '') {
-                return Response::json(['error' => 'royalty_external_id and customer_external_id required'], 400);
+            if ($identifier === '') {
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
-            // Check if customer can access this royalty (they must be logged in and match customer_external_id)
-            // For customer-facing API, we verify the logged-in user matches the customer
-            // In a real implementation, this would check authentication token
-            // For now, we allow access if user_id matches customer_external_id or has view permission
-            if ($userId !== $customerExternalId && !$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return Response::json(['error' => 'Forbidden'], 403);
+            $context = $this->resolveContext($identifier);
+            if ($context === null) {
+                return Response::json(['error' => 'Royalty not found'], 404);
             }
 
-            $gifts = $this->giftService->getAvailableGifts($businessId, $royaltyExternalId, $customerExternalId);
+            if (!($context['royalty']['is_active'] ?? false)) {
+                return Response::json(['error' => 'Royalty is not active'], 403);
+            }
 
-            // Get customer points
-            $customerPoints = $this->customerPointsRepository->getCustomerBalance($businessId, $royaltyExternalId, $customerExternalId);
+            $royalty = $context['royalty'];
+            $royaltyExternalId = (string) ($royalty['external_id'] ?? '');
+
+            // The storefront has no auth of its own: the customer is derived
+            // from the platform cookie. Guests can still browse the catalog —
+            // their gifts simply come back with can_redeem = false.
+            $customerExternalId = $this->getUserId($request);
+            $customerPoints = $customerExternalId !== ''
+                ? $this->customerPointsRepository->getCustomerBalance($businessId, $royaltyExternalId, $customerExternalId)
+                : null;
+
+            $gifts = $this->giftRepository->findByRoyalty($businessId, $royaltyExternalId, true);
+
+            foreach ($gifts as &$gift) {
+                $cost = (int) ($gift['points_cost'] ?? 0);
+                $balance = $customerPoints !== null ? (int) $customerPoints['current_points'] : 0;
+
+                $gift['can_redeem'] = $customerPoints !== null && $balance >= $cost;
+                $gift['points_shortfall'] = $customerPoints === null ? $cost : max(0, $cost - $balance);
+            }
+            unset($gift);
 
             return Response::json([
-                'gifts' => $gifts,
+                'royalty' => $this->royaltySummary($royalty),
                 'customer_points' => $customerPoints,
+                'gifts' => $gifts,
             ]);
         }
 
@@ -311,25 +329,41 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = $this->getUserId($request);
 
-        // GET /api/owlroyalty/customer/redemptions?royalty_external_id=xxx&customer_external_id=xxx
+        // GET /api/owlroyalty/customer/redemptions?royalty_external_id=xxx
         if ($method === 'GET' && count($pathParts) === 4) {
-            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
-            $customerExternalId = (string) $request->query('customer_external_id', '');
+            $identifier = trim((string) $request->query('royalty_external_id', ''));
 
-            if ($royaltyExternalId === '' || $customerExternalId === '') {
-                return Response::json(['error' => 'royalty_external_id and customer_external_id required'], 400);
+            if ($identifier === '') {
+                return Response::json(['error' => 'royalty_external_id required'], 400);
             }
 
-            // Check access
-            if ($userId !== $customerExternalId && !$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
-                return Response::json(['error' => 'Forbidden'], 403);
+            $context = $this->resolveContext($identifier);
+            if ($context === null) {
+                return Response::json(['error' => 'Royalty not found'], 404);
             }
 
-            $redemptions = $this->giftService->getCustomerRedemptions($businessId, $royaltyExternalId, $customerExternalId);
+            if (!($context['royalty']['is_active'] ?? false)) {
+                return Response::json(['error' => 'Royalty is not active'], 403);
+            }
 
-            return Response::json(['redemptions' => $redemptions]);
+            // Own redemptions only, derived from the auth cookie.
+            $customerExternalId = $this->getUserId($request);
+            if ($customerExternalId === '') {
+                return Response::json(['error' => 'Authentication required'], 401);
+            }
+
+            $royalty = $context['royalty'];
+            $redemptions = $this->giftService->getCustomerRedemptions(
+                $businessId,
+                (string) ($royalty['external_id'] ?? ''),
+                $customerExternalId,
+            );
+
+            return Response::json([
+                'royalty' => $this->royaltySummary($royalty),
+                'redemptions' => $redemptions,
+            ]);
         }
 
         return Response::json(['error' => 'Method not allowed'], 405);
@@ -339,30 +373,43 @@ final class GiftController
     {
         $method = $request->method();
         $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $userId = $this->getUserId($request);
 
         // POST /api/owlroyalty/customer/redeem
         if ($method === 'POST' && count($pathParts) === 4) {
-            $data = $request->getJson() ?? [];
-            $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
-            $customerExternalId = (string) ($data['customer_external_id'] ?? '');
-            $giftExternalId = (string) ($data['gift_external_id'] ?? '');
-            $quantity = (int) ($data['quantity'] ?? 1);
-            $shippingInfo = $data['shipping_info'] ?? [];
-
-            if ($royaltyExternalId === '' || $customerExternalId === '' || $giftExternalId === '') {
-                return Response::json(['error' => 'royalty_external_id, customer_external_id, and gift_external_id required'], 400);
+            // Identity comes from the auth cookie — check it before anything
+            // else so a guest always gets 401 (never a confusing 400).
+            $customerExternalId = $this->getUserId($request);
+            if ($customerExternalId === '') {
+                return Response::json(['error' => 'Authentication required'], 401);
             }
 
-            // Check access - customer can only redeem for themselves
-            if ($userId !== $customerExternalId) {
-                return Response::json(['error' => 'Forbidden'], 403);
+            $data = $request->getJson() ?? [];
+            $identifier = trim((string) ($data['royalty_external_id'] ?? ''));
+            $giftExternalId = (string) ($data['gift_external_id'] ?? '');
+            $quantity = (int) ($data['quantity'] ?? 1);
+            $shippingInfo = is_array($data['shipping_info'] ?? null) ? $data['shipping_info'] : [];
+
+            if ($identifier === '' || $giftExternalId === '') {
+                return Response::json(['error' => 'royalty_external_id and gift_external_id required'], 400);
+            }
+
+            $context = $this->resolveContext($identifier);
+            if ($context === null) {
+                return Response::json(['error' => 'Royalty not found'], 404);
+            }
+
+            if (!($context['royalty']['is_active'] ?? false)) {
+                return Response::json(['error' => 'Royalty is not active'], 403);
+            }
+
+            if ($quantity < 1) {
+                return Response::json(['error' => 'quantity must be at least 1'], 400);
             }
 
             try {
                 $redemption = $this->giftService->createRedemption(
                     $businessId,
-                    $royaltyExternalId,
+                    (string) ($context['royalty']['external_id'] ?? ''),
                     $customerExternalId,
                     $giftExternalId,
                     $quantity,
@@ -376,6 +423,34 @@ final class GiftController
         }
 
         return Response::json(['error' => 'Method not allowed'], 405);
+    }
+
+    /**
+     * Resolve a royalty by slug first (storefront URLs), then by external id.
+     *
+     * @return array{royalty: array<string, mixed>, subsite: array<string, mixed>, store: array<string, mixed>, business_id: string, subsite_id: string, store_id: string, owner_id: string}|null
+     */
+    private function resolveContext(string $identifier): ?array
+    {
+        $context = $this->contextResolver->resolveBySlug($identifier);
+        if ($context === null) {
+            $context = $this->contextResolver->resolveByRoyaltyId($identifier);
+        }
+
+        return $context;
+    }
+
+    /**
+     * @param array<string, mixed> $royalty
+     * @return array{title: string, currency_label: string, currency_symbol: string}
+     */
+    private function royaltySummary(array $royalty): array
+    {
+        return [
+            'title' => (string) ($royalty['title'] ?? ''),
+            'currency_label' => (string) ($royalty['currency_label'] ?? 'xu'),
+            'currency_symbol' => (string) ($royalty['currency_symbol'] ?? '🪙'),
+        ];
     }
 
     private function matchPath(array $pathParts, array $expected): bool
