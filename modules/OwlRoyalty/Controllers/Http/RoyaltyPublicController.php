@@ -488,13 +488,17 @@ final class RoyaltyPublicController
     }
 
     /**
-     * Entry JS + CSS of the storefront bundle, resolved from the Vite manifest.
+     * Entry JS + CSS of the standalone storefront bundle, resolved from its
+     * own Vite manifest (public/.vite/manifest.json — NOT the admin bundle's;
+     * that one externalises react/react-query globals only the dashboard SPA
+     * provides, and crashes public pages with "ReactJSXRuntime is not
+     * defined").
      *
      * @return array{0: list<string>, 1: list<string>}
      */
     private function collectAssets(): array
     {
-        $moduleDir = 'public/assets/modules/OwlRoyalty';
+        $moduleDir = 'public/assets/modules/OwlRoyalty/public';
         $manifestPath = base_path($moduleDir . '/.vite/manifest.json');
         if (!is_file($manifestPath)) {
             return [[], []];
@@ -518,7 +522,7 @@ final class RoyaltyPublicController
             if (($node['isEntry'] ?? false) === true) {
                 $entry = ltrim((string) ($node['file'] ?? ''), '/');
                 if ($entry !== '' && is_file(base_path($moduleDir . '/' . $entry))) {
-                    $jsFiles[] = '/assets/modules/OwlRoyalty/' . $entry . '?v=' . filemtime(base_path($moduleDir . '/' . $entry));
+                    $jsFiles[] = '/assets/modules/OwlRoyalty/public/' . $entry . '?v=' . filemtime(base_path($moduleDir . '/' . $entry));
                 }
             }
 
@@ -538,7 +542,7 @@ final class RoyaltyPublicController
                 }
                 $seenCss[$relative] = true;
                 if (is_file(base_path($moduleDir . '/' . $relative))) {
-                    $cssFiles[] = '/assets/modules/OwlRoyalty/' . $relative . '?v=' . filemtime(base_path($moduleDir . '/' . $relative));
+                    $cssFiles[] = '/assets/modules/OwlRoyalty/public/' . $relative . '?v=' . filemtime(base_path($moduleDir . '/' . $relative));
                 }
             }
         }
