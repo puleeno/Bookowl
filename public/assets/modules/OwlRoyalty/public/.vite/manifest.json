@@ -1,0 +1,12 @@
+{
+  "src/publicEntry.tsx": {
+    "file": "js/public-D6NsyMJT.js",
+    "name": "publicEntry",
+    "src": "src/publicEntry.tsx",
+    "isEntry": true
+  },
+  "style.css": {
+    "file": "css/public-BUftGeGI.css",
+    "src": "style.css"
+  }
+}
