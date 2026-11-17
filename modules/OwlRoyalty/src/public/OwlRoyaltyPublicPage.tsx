@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Package, TrendingUp, ShoppingBag, ChevronRight, LogIn } from 'lucide-react';
 import { formatNumber } from '../utils/formatters';
-import { getPublicState, loginUrl } from './publicState';
+import { getPublicState, getInitialData, loginUrl } from './publicState';
 import { ProductCard } from './OwlRoyaltyPublicProducts';
 
 interface Props {
@@ -14,11 +14,20 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
   const royalty = state?.royalty || null;
   const customer = state?.customerPoints || null;
 
-  const [featuredGifts, setFeaturedGifts] = useState<any[]>([]);
-  const [giftsLoaded, setGiftsLoaded] = useState(false);
-  const [featuredProducts, setFeaturedProducts] = useState<any[]>([]);
+  // Hybrid render: the shell server-renders this page from injected data —
+  // start from that snapshot so hydration matches, and skip the mount fetch
+  // (it would only flash a spinner over identical content).
+  const initial = getInitialData();
+  const [featuredGifts, setFeaturedGifts] = useState<any[]>(initial?.gifts ?? []);
+  const [giftsLoaded, setGiftsLoaded] = useState(Array.isArray(initial?.gifts));
+  const [featuredProducts, setFeaturedProducts] = useState<any[]>(initial?.products ?? []);
+  const skipMountRef = useRef(initial !== null);
 
   useEffect(() => {
+    if (skipMountRef.current) {
+      skipMountRef.current = false;
+      return;
+    }
     if (!slug) return;
     fetch(`${apiBase}/customer/gifts?royalty_external_id=${encodeURIComponent(slug)}`)
       .then(r => (r.ok ? r.json() : null))

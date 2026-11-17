@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Package, Search, ExternalLink, Store } from 'lucide-react';
 import { formatNumber } from '../utils/formatters';
-import { getPublicState } from './publicState';
+import { getPublicState, getInitialData } from './publicState';
 
 interface Props {
   apiBase: string;
@@ -14,15 +14,24 @@ export function OwlRoyaltyPublicProducts({ apiBase }: Props) {
   const slug = state?.slug || '';
   const fallbackRoyalty = state?.royalty || null;
 
-  const [products, setProducts] = useState<any[]>([]);
-  const [total, setTotal] = useState(0);
-  const [sites, setSites] = useState(0);
+  // Hybrid render: the shell injects the list it server-rendered, keyed by
+  // the offset/keyword it was built for — start from it so hydration matches.
+  const initial = getInitialData();
+  const [products, setProducts] = useState<any[]>(initial?.products ?? []);
+  const [total, setTotal] = useState(Number(initial?.total) || 0);
+  const [sites, setSites] = useState(Number(initial?.sites) || 0);
   const [royalty, setRoyalty] = useState<any>(fallbackRoyalty);
-  const [offset, setOffset] = useState(0);
-  const [keyword, setKeyword] = useState('');
-  const [query, setQuery] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [offset, setOffset] = useState(Number(initial?.offset) || 0);
+  const [keyword, setKeyword] = useState(initial?.keyword ?? '');
+  const [query, setQuery] = useState(initial?.keyword ?? '');
+  const [loading, setLoading] = useState(initial ? false : true);
   const [error, setError] = useState<string | null>(null);
+
+  // Skip the mount fetch only when the injected snapshot covers the current
+  // offset/keyword; any mismatch (or a later user action) fetches normally.
+  const skipKeyRef = useRef<string | null>(
+    initial ? `${Number(initial.offset) || 0}|${initial.keyword ?? ''}` : null,
+  );
 
   const load = useCallback(() => {
     if (!slug) return;
@@ -55,8 +64,14 @@ export function OwlRoyaltyPublicProducts({ apiBase }: Props) {
   }, [slug, apiBase, offset, query]);
 
   useEffect(() => {
+    const key = `${offset}|${query}`;
+    if (skipKeyRef.current !== null) {
+      const matches = skipKeyRef.current === key;
+      skipKeyRef.current = null;
+      if (matches) return; // server-rendered snapshot already covers this key
+    }
     load();
-  }, [load]);
+  }, [load, offset, query]);
 
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();

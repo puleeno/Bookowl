@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Outlet } from 'react-router-dom';
 import { Gift, Home, Package, ShoppingBag, Clock, User, LogOut, ChevronDown, Menu, X, Boxes } from 'lucide-react';
 import { getPublicState, loginUrl, logoutUrl } from '../public/publicState';
 
@@ -181,7 +181,9 @@ export function PublicLayout({ children }: PublicLayoutProps) {
         )}
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">{children}</main>
+      {/* Nested storefront routes render through the outlet; an explicitly
+          passed children still wins (both entries render the same tree). */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">{children ?? <Outlet />}</main>
     </div>
   );
 }

@@ -81,7 +81,9 @@ final class RoyaltyPublicController
             return Response::json(['error' => 'Royalty is not active'], 403);
         }
 
-        return Response::html($this->shell($request, $context), 200, ['Cache-Control' => 'no-cache']);
+        $action = $action === '' ? 'home' : $action;
+
+        return Response::html($this->shell($request, $context, $action), 200, ['Cache-Control' => 'no-cache']);
     }
 
     /**
@@ -407,7 +409,7 @@ final class RoyaltyPublicController
     /**
      * @param array<string, mixed> $context
      */
-    private function shell(Request $request, array $context): string
+    private function shell(Request $request, array $context, string $action): string
     {
         $royalty = $context['royalty'];
         $slug = (string) ($royalty['slug'] ?? '');
@@ -451,7 +453,22 @@ final class RoyaltyPublicController
             'royalty' => $royaltyState,
             'user' => $user,
             'customerPoints' => $customerPoints,
+            // Full request location + render clock: the SSR bundle and the
+            // client must compute identical login redirects and relative
+            // times, or hydrateRoot would see mismatched text.
+            'pathname' => $this->requestLocation($request),
+            'now' => (int) round(microtime(true) * 1000),
         ];
+
+        // Hybrid render: server-render this page's data (same customer API
+        // handlers the client would call) so the HTML ships complete and
+        // React hydrates it instead of fetching into an empty shell.
+        $initialData = $this->buildInitialData($request, $action, $slug);
+        if ($initialData !== null) {
+            $state['initialData'] = $initialData;
+        }
+
+        $ssrHtml = $this->renderServerSide($state['pathname'], $state);
 
         $pageTitle = $title . ' — Tích điểm & Đổi quà';
         $html = '<!DOCTYPE html>' . "\n";
@@ -474,8 +491,11 @@ final class RoyaltyPublicController
 
         $html .= '</head>' . "\n";
         $html .= '<body class="owlroyalty-public">' . "\n";
-        $html .= '  <div id="owlroyalty-root"></div>' . "\n";
-        $html .= '  <script>window.__OWLROYALTY_PUBLIC__ = ' . json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ';</script>' . "\n";
+        $html .= '  <div id="owlroyalty-root">' . $ssrHtml . '</div>' . "\n";
+        // Escape "</" so a payload value can never close the inline script.
+        $stateJson = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $stateJson = is_string($stateJson) ? str_replace('</', '<\/', $stateJson) : '{}';
+        $html .= '  <script>window.__OWLROYALTY_PUBLIC__ = ' . $stateJson . ';</script>' . "\n";
 
         foreach ($jsFiles as $jsFile) {
             $html .= '  <script src="' . htmlspecialchars($jsFile, ENT_QUOTES) . '" defer></script>' . "\n";
@@ -548,6 +568,254 @@ final class RoyaltyPublicController
         }
 
         return [$cssFiles, $jsFiles];
+    }
+
+    /**
+     * Path + query string of the current request — the location the SSR
+     * bundle renders and the login redirect target.
+     */
+    private function requestLocation(Request $request): string
+    {
+        $query = $request->query();
+        return $request->path() . (is_array($query) && $query !== [] ? '?' . http_build_query($query) : '');
+    }
+
+    /**
+     * Per-page snapshot for hybrid rendering: runs this module's own customer
+     * API handlers in-process (same auth, same shaping as the HTTP APIs), so
+     * the injected data is byte-identical to what the client would fetch and
+     * hydrateRoot sees no difference. Null → the shell still serves, the page
+     * falls back to client-side fetching.
+     *
+     * @param array<string, mixed> $queryExtra
+     * @return array<string, mixed>|null
+     */
+    private function apiSnapshot(Request $request, string $path, array $query): ?array
+    {
+        $response = $this->customerApiResponse($request, $path, $query);
+        if ($response->getStatusCode() !== 200) {
+            return null;
+        }
+
+        $data = json_decode($response->getContent(), true);
+        return is_array($data) ? $data : null;
+    }
+
+    /**
+     * Dispatch a customer API path through the owning controller with a
+     * synthetic GET request — cookies (identity) and server/headers (product
+     * base URL) are carried over from the real page request.
+     *
+     * @param array<string, mixed> $query
+     */
+    private function customerApiResponse(Request $original, string $path, array $query): Response
+    {
+        $sub = new Request(
+            method: 'GET',
+            uri: $path . '?' . http_build_query($query),
+            query: $query,
+            server: $original->server(),
+            cookies: $original->cookies(),
+        );
+
+        // gifts/redemptions live in GiftController; dashboard/history/products
+        // are handled by this controller.
+        if (str_ends_with($path, '/customer/gifts') || str_ends_with($path, '/customer/redemptions')) {
+            return $this->app->make(GiftController::class)->handle($sub);
+        }
+
+        return $this->handle($sub);
+    }
+
+    /**
+     * Server-rendered snapshot of the requested storefront page.
+     *
+     * @param array<string, mixed> $context
+     * @return array<string, mixed>|null
+     */
+    private function buildInitialData(Request $request, string $action, string $identifier): ?array
+    {
+        try {
+            return match ($action) {
+                'home' => $this->initialHome($request, $identifier),
+                'products' => $this->initialProducts($request, $identifier),
+                'gifts' => $this->apiSnapshot(
+                    $request,
+                    '/owlroyalty/api/customer/gifts',
+                    ['royalty_external_id' => $identifier],
+                ),
+                'dashboard' => $this->initialAuthPage(
+                    $request,
+                    '/owlroyalty/api/customer/dashboard',
+                    $identifier,
+                    fn (int $status, ?array $data): ?array => match ($status) {
+                        401 => ['view' => 'guest'],
+                        404 => ['view' => 'no-points'],
+                        200 => $data !== null ? ['view' => 'ready', 'data' => $data] : null,
+                        default => null,
+                    },
+                ),
+                'history' => $this->initialAuthPage(
+                    $request,
+                    '/owlroyalty/api/customer/history',
+                    $identifier,
+                    fn (int $status, ?array $data): ?array => match ($status) {
+                        401 => ['view' => 'guest'],
+                        200 => $data !== null ? ['view' => 'ready', 'data' => $data] : null,
+                        default => null,
+                    },
+                ),
+                'redemptions' => $this->initialAuthPage(
+                    $request,
+                    '/owlroyalty/api/customer/redemptions',
+                    $identifier,
+                    fn (int $status, ?array $data): ?array => match ($status) {
+                        401 => ['view' => 'guest'],
+                        200 => $data !== null ? ['view' => 'ready', 'data' => $data] : null,
+                        default => null,
+                    },
+                ),
+                default => null,
+            };
+        } catch (\Throwable) {
+            // Never let snapshot building break the shell — CSR fallback.
+            return null;
+        }
+    }
+
+    /** Home: featured gifts (6) + featured products (8), like the client fetches. */
+    private function initialHome(Request $request, string $identifier): ?array
+    {
+        $gifts = $this->apiSnapshot($request, '/owlroyalty/api/customer/gifts', [
+            'royalty_external_id' => $identifier,
+        ]);
+        $products = $this->apiSnapshot($request, '/owlroyalty/api/customer/products', [
+            'royalty_external_id' => $identifier,
+            'limit' => 8,
+        ]);
+
+        if ($gifts === null || $products === null) {
+            return null;
+        }
+
+        return [
+            'gifts' => array_slice((array) ($gifts['gifts'] ?? []), 0, 6),
+            'products' => (array) ($products['products'] ?? []),
+        ];
+    }
+
+    /**
+     * Products page: list envelope keyed by the offset/keyword it was built
+     * for (limit 12 = PAGE_SIZE in OwlRoyaltyPublicProducts.tsx).
+     */
+    private function initialProducts(Request $request, string $identifier): ?array
+    {
+        $offset = max(0, (int) $request->query('offset', 0));
+        $keyword = trim((string) $request->query('q', ''));
+
+        $query = [
+            'royalty_external_id' => $identifier,
+            'offset' => $offset,
+            'limit' => 12,
+        ];
+        if ($keyword !== '') {
+            $query['q'] = $keyword;
+        }
+
+        $data = $this->apiSnapshot($request, '/owlroyalty/api/customer/products', $query);
+        if ($data === null) {
+            return null;
+        }
+
+        return [
+            'products' => (array) ($data['products'] ?? []),
+            'total' => (int) ($data['total'] ?? 0),
+            'sites' => (int) ($data['sites'] ?? 0),
+            'offset' => $offset,
+            'keyword' => $keyword,
+        ];
+    }
+
+    /**
+     * Auth-gated pages (dashboard/history/redemptions): map the API status
+     * onto the view the client component renders — guest / no-points / ready.
+     *
+     * @param array<string, mixed> $query
+     * @param callable(int, ?array<string, mixed>): ?array<string, mixed> $map
+     * @return array<string, mixed>|null
+     */
+    private function initialAuthPage(Request $request, string $path, string $identifier, callable $map): ?array
+    {
+        $response = $this->customerApiResponse($request, $path, ['royalty_external_id' => $identifier]);
+
+        $data = null;
+        if ($response->getStatusCode() === 200) {
+            $decoded = json_decode($response->getContent(), true);
+            $data = is_array($decoded) ? $decoded : null;
+            if ($data === null) {
+                return null;
+            }
+        }
+
+        return $map($response->getStatusCode(), $data);
+    }
+
+    /**
+     * Hybrid render: spawn Node to renderToString() the storefront route and
+     * inline the HTML into #owlroyalty-root — React then hydrates it instead
+     * of rendering from scratch. Every failure mode (no Node binary, no SSR
+     * bundle, render error, bad payload) yields '' and the page degrades to
+     * the previous client-rendered behaviour.
+     */
+    private function renderServerSide(string $location, array $state): string
+    {
+        $node = getenv('OWLRSSR_NODE');
+        if (!is_string($node) || $node === '') {
+            $node = is_executable('/opt/homebrew/bin/node')
+                ? '/opt/homebrew/bin/node'
+                : '/usr/local/bin/node';
+        }
+        if ($node === 'off' || !is_executable($node)) {
+            return '';
+        }
+
+        $runner = base_path('modules/OwlRoyalty/scripts/ssr-render.mjs');
+        $bundle = base_path('modules/OwlRoyalty/dist-ssr/render.mjs');
+        if (!is_file($runner) || !is_file($bundle)) {
+            return '';
+        }
+
+        $payloadFile = tempnam(sys_get_temp_dir(), 'owlssr');
+        if ($payloadFile === false) {
+            return '';
+        }
+
+        $payload = json_encode(
+            ['location' => $location, 'state' => $state],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        );
+        if ($payload === false || file_put_contents($payloadFile, $payload) === false) {
+            @unlink($payloadFile);
+            return '';
+        }
+
+        $command = escapeshellarg($node) . ' ' . escapeshellarg($runner)
+            . ' ' . escapeshellarg($payloadFile) . ' 2>/dev/null';
+        $html = shell_exec($command);
+
+        // The runner unlinks the payload itself; clean up if it never ran.
+        if (is_file($payloadFile)) {
+            @unlink($payloadFile);
+        }
+
+        if (!is_string($html)) {
+            return '';
+        }
+
+        $html = trim($html);
+        // Only accept real markup — an error trace on stdout would break the
+        // document, while an empty result simply means "render client-side".
+        return $html !== '' && str_starts_with($html, '<') ? $html : '';
     }
 
     /**

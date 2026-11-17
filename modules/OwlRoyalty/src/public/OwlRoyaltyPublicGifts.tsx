@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Gift, Package, Clock, Tag, LogIn } from 'lucide-react';
 import { formatNumber } from '../utils/formatters';
-import { getPublicState, loginUrl } from './publicState';
+import { getPublicState, getInitialData, loginUrl } from './publicState';
 import { RedeemModal } from './RedeemModal';
 
 interface Props {
@@ -13,11 +13,14 @@ export function OwlRoyaltyPublicGifts({ apiBase }: Props) {
   const slug = state?.slug || '';
   const fallbackRoyalty = state?.royalty || null;
 
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  // Hybrid render: start from the shell's snapshot and skip the mount fetch.
+  const initial = getInitialData();
+  const [data, setData] = useState<any>(initial ?? null);
+  const [loading, setLoading] = useState(initial ? false : true);
   const [error, setError] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<string>('all');
   const [redeemGift, setRedeemGift] = useState<any>(null);
+  const skipMountRef = useRef(initial !== null);
 
   const load = useCallback(() => {
     if (!slug) return;
@@ -40,6 +43,10 @@ export function OwlRoyaltyPublicGifts({ apiBase }: Props) {
   }, [slug, apiBase]);
 
   useEffect(() => {
+    if (skipMountRef.current) {
+      skipMountRef.current = false;
+      return;
+    }
     load();
   }, [load]);
 

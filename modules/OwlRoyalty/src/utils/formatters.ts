@@ -1,3 +1,5 @@
+import { publicNow } from '../public/publicState';
+
 export function formatNumber(num: number): string {
   if (num === null || num === undefined) return '0';
   if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
@@ -37,7 +39,9 @@ export function formatDateOnly(timestamp: number): string {
 
 export function formatRelativeTime(timestamp: number): string {
   if (!timestamp) return '-';
-  const now = Date.now();
+  // Use the server-issued clock when present so SSR HTML and the client's
+  // first render produce the same "x phút trước" string (hydration parity).
+  const now = publicNow();
   const diff = now - timestamp;
   const seconds = Math.floor(diff / 1000);
   const minutes = Math.floor(seconds / 60);

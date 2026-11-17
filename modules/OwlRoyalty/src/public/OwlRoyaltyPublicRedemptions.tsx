@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ShoppingBag, Package, Clock, CheckCircle, XCircle, Truck, LogIn } from 'lucide-react';
 import { formatNumber, formatDate } from '../utils/formatters';
-import { getPublicState, loginUrl } from './publicState';
+import { getPublicState, getInitialData, loginUrl } from './publicState';
 
 interface Props {
   apiBase: string;
@@ -12,10 +12,13 @@ export function OwlRoyaltyPublicRedemptions({ apiBase }: Props) {
   const slug = state?.slug || '';
   const fallbackRoyalty = state?.royalty || null;
 
-  const [data, setData] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [needsLogin, setNeedsLogin] = useState(false);
+  // Hybrid render: adopt the shell's snapshot (guest flag or payload).
+  const initial = getInitialData();
+  const [data, setData] = useState<any>(initial?.data ?? null);
+  const [loading, setLoading] = useState(initial ? false : true);
+  const [needsLogin, setNeedsLogin] = useState(initial?.view === 'guest');
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const skipMountRef = useRef(!!initial && (initial.view === 'guest' || !!initial.data));
 
   const load = useCallback(() => {
     if (!slug) return;
@@ -37,6 +40,10 @@ export function OwlRoyaltyPublicRedemptions({ apiBase }: Props) {
   }, [slug, apiBase]);
 
   useEffect(() => {
+    if (skipMountRef.current) {
+      skipMountRef.current = false;
+      return;
+    }
     load();
   }, [load]);
 
@@ -159,7 +166,10 @@ export function OwlRoyaltyPublicRedemptions({ apiBase }: Props) {
                           {cfg.label}
                         </span>
                       </td>
-                      <td className="px-4 py-4 text-sm text-muted">
+                      {/* Date renders in the viewer's timezone — allow the
+                          client to patch the text without a hydration
+                          warning when server/client zones differ. */}
+                      <td className="px-4 py-4 text-sm text-muted" suppressHydrationWarning>
                         {formatDate(r.created_at * 1000)}
                       </td>
                       <td className="px-4 py-4 text-sm text-muted">
