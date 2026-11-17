@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation, Outlet } from 'react-router-dom';
-import { Gift, Home, Package, ShoppingBag, Clock, User, LogOut, ChevronDown, Menu, X, Boxes } from 'lucide-react';
+import { Gift, Home, Package, ShoppingBag, Clock, User, LogOut, ChevronDown, Menu, X, Boxes, LayoutDashboard } from 'lucide-react';
 import { getPublicState, loginUrl, logoutUrl } from '../public/publicState';
 
 function formatNumber(num: number): string {
@@ -112,6 +112,11 @@ export function PublicLayout({ children }: PublicLayoutProps) {
                               </p>
                             )}
                           </div>
+                          {state?.canManage && (
+                            <a href={`/owlroyalty/${slug}/dashboard`} className="dropdown-item flex items-center gap-2">
+                              <LayoutDashboard className="w-4 h-4" /> Dashboard
+                            </a>
+                          )}
                           <a href={`/owlroyalty/${slug}/points`} className="dropdown-item flex items-center gap-2">
                             <User className="w-4 h-4" /> Bảng điểm
                           </a>

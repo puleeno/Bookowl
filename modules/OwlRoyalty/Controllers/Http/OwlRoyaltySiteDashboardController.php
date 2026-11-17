@@ -32,7 +32,10 @@ final class OwlRoyaltySiteDashboardController
     ) {
     }
 
-    public function handle(Request $request, string $slug, ?string $screenId = null): Response
+    // Param name must match the route placeholder {screen} — Container::call
+    // binds route params to method args BY NAME, so $screenId would stay null
+    // and every deep link would fall back to the default screen.
+    public function handle(Request $request, string $slug, ?string $screen = null): Response
     {
         $this->payload = $this->resolvePayload($request);
         $userId = trim((string) ($this->payload['user_id'] ?? ''));
@@ -58,7 +61,7 @@ final class OwlRoyaltySiteDashboardController
             return Response::html('<!DOCTYPE html><html><body><h1>403 — Forbidden</h1><p>Bạn không có quyền truy cập dashboard của Royalty này.</p></body></html>', 403);
         }
 
-        return Response::html($this->shell($request, $context, $screenId), 200, ['Cache-Control' => 'no-cache']);
+        return Response::html($this->shell($request, $context, $screen), 200, ['Cache-Control' => 'no-cache']);
     }
 
     /**
@@ -107,7 +110,7 @@ final class OwlRoyaltySiteDashboardController
                 ? $screenId
                 : $defaultScreenId;
 
-        $dashboardUrl = "/owlroyalty/{$slug}/manage/dashboard";
+        $dashboardUrl = "/owlroyalty/{$slug}/dashboard";
         $menuItems = array_map(
             fn(array $screen): array => [
                 'id' => $screen['id'],

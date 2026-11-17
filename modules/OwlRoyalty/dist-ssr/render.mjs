@@ -7560,6 +7560,18 @@ const Home = createLucideIcon("Home", [
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
+const LayoutDashboard = createLucideIcon("LayoutDashboard", [
+  ["rect", { width: "7", height: "9", x: "3", y: "3", rx: "1", key: "10lvy0" }],
+  ["rect", { width: "7", height: "5", x: "14", y: "3", rx: "1", key: "16une8" }],
+  ["rect", { width: "7", height: "9", x: "14", y: "12", rx: "1", key: "1hutg5" }],
+  ["rect", { width: "7", height: "5", x: "3", y: "16", rx: "1", key: "ldoo1y" }]
+]);
+/**
+ * @license lucide-react v0.294.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
 const LogIn = createLucideIcon("LogIn", [
   ["path", { d: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4", key: "u53s6r" }],
   ["polyline", { points: "10 17 15 12 10 7", key: "1ail0h" }],
@@ -9497,6 +9509,10 @@ function PublicLayout({ children }) {
                   " ",
                   royalty == null ? void 0 : royalty.currency_label
                 ] })
+              ] }),
+              (state == null ? void 0 : state.canManage) && /* @__PURE__ */ jsxRuntimeExports.jsxs("a", { href: `/owlroyalty/${slug}/dashboard`, className: "dropdown-item flex items-center gap-2", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(LayoutDashboard, { className: "w-4 h-4" }),
+                " Dashboard"
               ] }),
               /* @__PURE__ */ jsxRuntimeExports.jsxs("a", { href: `/owlroyalty/${slug}/points`, className: "dropdown-item flex items-center gap-2", children: [
                 /* @__PURE__ */ jsxRuntimeExports.jsx(User, { className: "w-4 h-4" }),

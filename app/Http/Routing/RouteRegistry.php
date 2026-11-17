@@ -80,9 +80,9 @@ class RouteRegistry implements RouteRegistryInterface
     public function addRoute(string $method, string $path, mixed $action, int $priority = self::PRIORITY_NATIVE, array $options = []): void
     {
         $path = '/' . ltrim($path, '/');
+        $path = rtrim($path, '/') ?: '/';
         $method = strtoupper($method);
         $name = $options['name'] ?? null;
-
         $entry = [
             'method' => $method,
             'path' => $path,

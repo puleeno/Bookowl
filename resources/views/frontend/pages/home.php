@@ -49,28 +49,25 @@ $posts = $home['posts'];
             <!-- Post Creation Box (SSR) -->
             <?= $view->partial('composer', ['currentUser' => $home['currentUser']]) ?>
 
+            <?php if (!empty($home['featuredBooks'])): ?>
+                <?= $view->partial('feed-books', [
+                    'books' => $home['featuredBooks'],
+                    'title' => 'Sách Mới & Nổi Bật',
+                    'home' => $home,
+                ]) ?>
+            <?php endif; ?>
+
             <!-- SSR Feed Posts — renders real data from FeedDataProvider -->
-            <?php
-            $hasFeaturedBooks = false;
-            foreach ($posts as $post):
+            <?php foreach ($posts as $post):
                 $postType = (string) ($post['type'] ?? 'status');
                 $hasMediaUrl = !empty($post['media_url']);
                 $hasEmbedUrl = !empty($post['embed_url']);
-                $isBooks = $postType === 'books' || !empty($post['books']) || !empty($post['payload']['books']);
                 $isAudio = $postType === 'audio' || !empty($post['payload']['audio_title']) || ($hasMediaUrl && !$hasEmbedUrl);
                 $isVideo = $postType === 'video' || !empty($post['payload']['subtitle']) || $hasEmbedUrl;
                 $isQuote = $postType === 'quote' || !empty($post['payload']['quote_author']);
                 $isAd    = $postType === 'ad' || !empty($post['payload']['is_ad']);
             ?>
-                <?php if ($isBooks):
-                    $hasFeaturedBooks = true;
-                ?>
-                    <?= $view->partial('feed-books', [
-                        'books' => !empty($post['books']) ? $post['books'] : ($post['payload']['books'] ?? $home['featuredBooks']),
-                        'title' => !empty($post['title']) ? $post['title'] : ($post['content'] ?? 'Sách Mới & Nổi Bật'),
-                        'home' => $home,
-                    ]) ?>
-                <?php elseif ($isAudio): ?>
+                <?php if ($isAudio): ?>
                     <?= $view->partial('feed-audio', ['post' => $post]) ?>
                 <?php elseif ($isVideo): ?>
                     <?= $view->partial('feed-video', ['post' => $post]) ?>
@@ -93,13 +90,8 @@ $posts = $home['posts'];
                 </div>
             <?php endif; ?>
 
-            <!-- CSR mount point — islands.js / future SolidJS can hydrate this -->
-            <div id="csr-app"></div>
-
-            <?php if (!$hasFeaturedBooks): ?>
-                <!-- Featured Books Section (Fallback when not in feed stream) -->
-                <?= $view->partial('feed-books', ['home' => $home]) ?>
-            <?php endif; ?>
+            <!-- CSR mount point — SSR renders initial posts for SEO, CSR appends more via /graphql -->
+            <div id="csr-app" data-feed-offset="<?= (int) ($home['feedOffset'] ?? count($posts)) ?>" data-feed-limit="8" class="space-y-4"></div>
         </main>
 
         <!-- RIGHT COLUMN -->

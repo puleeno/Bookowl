@@ -68,6 +68,8 @@ final class FeedDataProvider
         $stories = $this->queryFollowedStories($currentUser['id'], $prefix);
         $featuredBooks = $this->queryFeaturedBooks($prefix);
 
+        $posts = $this->feed(8, 0);
+
         return [
             'greeting' => $currentUser['name'] !== ''
                 ? $this->greetingByTime() . ', ' . $currentUser['name'] . '!'
@@ -79,7 +81,8 @@ final class FeedDataProvider
             'hotBooks' => $hotBooks !== [] ? $hotBooks : $demo['hotBooks'],
             'events' => $events !== [] ? $events : $demo['events'],
             'featuredBooks' => $featuredBooks !== [] ? $featuredBooks : $demo['featuredBooks'],
-            'posts' => $this->feed(8),
+            'posts' => $posts,
+            'feedOffset' => count($posts),
             'notificationCount' => $notificationCount,
             'cartCount' => $cartCount,
             'currentUser' => $currentUser,
@@ -92,19 +95,22 @@ final class FeedDataProvider
      *
      * @return list<array<string, mixed>>
      */
-    public function feed(int $limit = 3): array
+    public function feed(int $limit = 3, int $offset = 0): array
     {
-        $social = $this->socialFeedPosts($limit);
-        if ($social !== []) {
+        $limit = max(1, min(50, $limit));
+        $offset = max(0, $offset);
+
+        $social = $this->socialFeedPosts($limit, $offset);
+        if ($social !== [] || $offset > 0) {
             return $social;
         }
 
-        $dbPosts = $this->databasePosts($limit);
-        if ($dbPosts !== []) {
+        $dbPosts = $this->databasePosts($limit, $offset);
+        if ($dbPosts !== [] || $offset > 0) {
             return $dbPosts;
         }
 
-        return array_slice($this->demoPosts(), 0, $limit);
+        return array_slice($this->demoPosts(), $offset, $limit);
     }
 
     /**
@@ -472,7 +478,7 @@ final class FeedDataProvider
      *
      * @return list<array<string, mixed>>
      */
-    private function databasePosts(int $limit): array
+    private function databasePosts(int $limit, int $offset = 0): array
     {
         if ($this->posts === null) {
             return [];
@@ -483,6 +489,7 @@ final class FeedDataProvider
                 'post_type' => 'post',
                 'status' => 'publish',
                 'per_page' => $limit,
+                'offset' => $offset,
             ]);
         } catch (\Throwable) {
             return [];
@@ -1127,7 +1134,7 @@ final class FeedDataProvider
         }
     }
 
-    private function socialFeedPosts(int $limit): array
+    private function socialFeedPosts(int $limit, int $offset = 0): array
     {
         if ($this->db === null) {
             return [];
@@ -1138,12 +1145,13 @@ final class FeedDataProvider
             if (!$this->db->hasTable($table)) {
                 return [];
             }
+            $fetch = max($limit + $offset + 10, ($limit + $offset) * 2);
             $rows = $this->db->select('*')
                 ->from($table)
                 ->where('status', 'published')
                 ->where('business_id', '')
                 ->orderBy('created_at', 'DESC')
-                ->limit($limit * 2)
+                ->limit($fetch)
                 ->fetchAll();
         } catch (\Throwable) {
             return [];
@@ -1155,6 +1163,7 @@ final class FeedDataProvider
         }
 
         $posts = [];
+        $skipped = 0;
         foreach ($rows as $row) {
             if (!is_array($row)) {
                 continue;
@@ -1202,15 +1211,18 @@ final class FeedDataProvider
             $hasQuote = ($row['type'] ?? '') === 'quote' || !empty($payload['quote_author']) || $extId === 'social-quote-1';
             $hasVideo = ($row['type'] ?? '') === 'video' || !empty($payload['subtitle']) || $extId === 'social-video-1';
 
+            // "Sách Mới & Nổi Bật" is a curated collection block, not a feed post.
+            if ($extId === 'social-books-1' || $hasBooks) {
+                continue;
+            }
+
             // Skip stub rows with no meaningful display data
-            if ($content === '' && $bookCard === null && !$hasBooks && !$hasAudio && !$hasQuote && !$hasVideo) {
+            if ($content === '' && $bookCard === null && !$hasAudio && !$hasQuote && !$hasVideo) {
                 continue;
             }
 
             $postType = (string) ($row['type'] ?? 'status');
-            if ($hasBooks) {
-                $postType = 'books';
-            } elseif ($hasAudio) {
+            if ($hasAudio) {
                 $postType = 'audio';
             } elseif ($hasQuote) {
                 $postType = 'quote';
@@ -1267,6 +1279,12 @@ final class FeedDataProvider
                     'isSaved' => (bool) ($demoFallback['stats']['isSaved'] ?? false),
                 ],
             ];
+
+            if ($skipped < $offset) {
+                array_pop($posts);
+                $skipped++;
+                continue;
+            }
 
             if (count($posts) >= $limit) {
                 break;

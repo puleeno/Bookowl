@@ -43,6 +43,8 @@ export interface PublicState {
   royalty: PublicRoyalty;
   user: PublicUser | null;
   customerPoints: Record<string, any> | null;
+  /** True when the customer may open the owner console (/{slug}/dashboard). */
+  canManage?: boolean;
   /** Full request path (+query) — used for login redirects during SSR. */
   pathname?: string;
   /** Server clock in ms at render time — keeps relative-time text identical

@@ -276,6 +276,13 @@ class Module extends WitalsModule
         $registry->addRoute('GET', $prefix . '/{slug}/manage/dashboard', [$siteDashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('GET', $prefix . '/{slug}/manage/dashboard/{screen}', [$siteDashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
+        // Owner console at the short URL /{slug}/dashboard[/{screen}] — same
+        // handler as /manage/dashboard (kept as a legacy alias): BookPress-style
+        // dashboard managing the royalty site's content (gifts, redemptions,
+        // linked sites, customers, transactions…).
+        $registry->addRoute('GET', $prefix . '/{slug}/dashboard', [$siteDashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $prefix . '/{slug}/dashboard/{screen}', [$siteDashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+
         // Customer-facing royalty pages (public). Each serves the HTML shell
         // that mounts the React storefront; the pages fetch their data from
         // /owlroyalty/api/customer/* instead of the URL itself.

@@ -7,6 +7,7 @@ namespace PrestoWorld\Modules\OwlRoyalty\Controllers\Http;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Models\Subsite;
+use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\LinkedSiteRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\RoyaltyRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\GiftRepositoryInterface;
@@ -515,12 +516,22 @@ final class RoyaltyPublicController
             );
         }
 
+        // May this customer open the owner console (/{slug}/dashboard)? Same
+        // rule as OwlRoyaltySiteDashboardController: royalty owner or root.
+        // Guests and regular customers never see the menu link (they'd get a 403).
+        $canManage = false;
+        if ($user !== null) {
+            $canManage = ($royalty['owner_id'] ?? '') === $user['id']
+                || BookPressAccess::isRootUser(['user_id' => $user['id']]);
+        }
+
         $state = [
             'slug' => $slug,
             'apiUrl' => '/owlroyalty/api',
             'royalty' => $royaltyState,
             'user' => $user,
             'customerPoints' => $customerPoints,
+            'canManage' => $canManage,
             // Full request location + render clock: the SSR bundle and the
             // client must compute identical login redirects and relative
             // times, or hydrateRoot would see mismatched text.
