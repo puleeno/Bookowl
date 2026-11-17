@@ -7849,19 +7849,15 @@ function OwlRoyaltyPublicProducts({ apiBase }) {
   const state = getPublicState();
   const slug = (state == null ? void 0 : state.slug) || "";
   const fallbackRoyalty = (state == null ? void 0 : state.royalty) || null;
-  const initial = getInitialData();
-  const [products, setProducts] = reactExports.useState((initial == null ? void 0 : initial.products) ?? []);
-  const [total, setTotal] = reactExports.useState(Number(initial == null ? void 0 : initial.total) || 0);
-  const [sites, setSites] = reactExports.useState(Number(initial == null ? void 0 : initial.sites) || 0);
+  const [products, setProducts] = reactExports.useState([]);
+  const [total, setTotal] = reactExports.useState(0);
+  const [sites, setSites] = reactExports.useState(0);
   const [royalty, setRoyalty] = reactExports.useState(fallbackRoyalty);
-  const [offset, setOffset] = reactExports.useState(Number(initial == null ? void 0 : initial.offset) || 0);
-  const [keyword, setKeyword] = reactExports.useState((initial == null ? void 0 : initial.keyword) ?? "");
-  const [query, setQuery] = reactExports.useState((initial == null ? void 0 : initial.keyword) ?? "");
-  const [loading, setLoading] = reactExports.useState(initial ? false : true);
+  const [offset, setOffset] = reactExports.useState(0);
+  const [keyword, setKeyword] = reactExports.useState("");
+  const [query, setQuery] = reactExports.useState("");
+  const [loading, setLoading] = reactExports.useState(true);
   const [error, setError] = reactExports.useState(null);
-  const skipKeyRef = reactExports.useRef(
-    initial ? `${Number(initial.offset) || 0}|${initial.keyword ?? ""}` : null
-  );
   const load = reactExports.useCallback(() => {
     if (!slug) return;
     setLoading(true);
@@ -7888,14 +7884,8 @@ function OwlRoyaltyPublicProducts({ apiBase }) {
     });
   }, [slug, apiBase, offset, query]);
   reactExports.useEffect(() => {
-    const key = `${offset}|${query}`;
-    if (skipKeyRef.current !== null) {
-      const matches = skipKeyRef.current === key;
-      skipKeyRef.current = null;
-      if (matches) return;
-    }
     load();
-  }, [load, offset, query]);
+  }, [load]);
   const submitSearch = (e) => {
     e.preventDefault();
     setOffset(0);
@@ -8041,6 +8031,7 @@ function ProductCard({
     }
   );
 }
+const HOME_GIFTS_LIMIT = 12;
 function OwlRoyaltyPublicPage({ apiBase }) {
   const state = getPublicState();
   const slug = (state == null ? void 0 : state.slug) || "";
@@ -8050,21 +8041,30 @@ function OwlRoyaltyPublicPage({ apiBase }) {
   const [featuredGifts, setFeaturedGifts] = reactExports.useState((initial == null ? void 0 : initial.gifts) ?? []);
   const [giftsLoaded, setGiftsLoaded] = reactExports.useState(Array.isArray(initial == null ? void 0 : initial.gifts));
   const [featuredProducts, setFeaturedProducts] = reactExports.useState((initial == null ? void 0 : initial.products) ?? []);
-  const skipMountRef = reactExports.useRef(initial !== null);
+  const productsInjected = Array.isArray(initial == null ? void 0 : initial.products);
+  const giftsPartial = Boolean(initial == null ? void 0 : initial.gifts_partial);
   reactExports.useEffect(() => {
-    if (skipMountRef.current) {
-      skipMountRef.current = false;
-      return;
-    }
     if (!slug) return;
+    if (!productsInjected) {
+      fetch(`${apiBase}/customer/products?royalty_external_id=${encodeURIComponent(slug)}&limit=8`).then((r2) => r2.ok ? r2.json() : null).then((d) => {
+        if (d && Array.isArray(d.products)) setFeaturedProducts(d.products);
+      }).catch(() => {
+      });
+    }
+    if (initial !== null && !giftsPartial) return;
     fetch(`${apiBase}/customer/gifts?royalty_external_id=${encodeURIComponent(slug)}`).then((r2) => r2.ok ? r2.json() : null).then((d) => {
-      if (d && Array.isArray(d.gifts)) setFeaturedGifts(d.gifts.slice(0, 6));
+      if (d && Array.isArray(d.gifts)) setFeaturedGifts(d.gifts.slice(0, HOME_GIFTS_LIMIT));
       setGiftsLoaded(true);
     }).catch(() => setGiftsLoaded(true));
-    fetch(`${apiBase}/customer/products?royalty_external_id=${encodeURIComponent(slug)}&limit=8`).then((r2) => r2.ok ? r2.json() : null).then((d) => {
-      if (d && Array.isArray(d.products)) setFeaturedProducts(d.products);
-    }).catch(() => {
-    });
+  }, [slug, apiBase]);
+  const [posts, setPosts] = reactExports.useState([]);
+  const [postsLoaded, setPostsLoaded] = reactExports.useState(false);
+  reactExports.useEffect(() => {
+    if (!slug) return;
+    fetch(`${apiBase}/customer/posts?royalty_external_id=${encodeURIComponent(slug)}`).then((r2) => r2.ok ? r2.json() : null).then((d) => {
+      if (d && Array.isArray(d.posts)) setPosts(d.posts);
+      setPostsLoaded(true);
+    }).catch(() => setPostsLoaded(true));
   }, [slug, apiBase]);
   if (!royalty) {
     return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-center py-20", children: [
@@ -8254,6 +8254,22 @@ function OwlRoyaltyPublicPage({ apiBase }) {
         product.external_id || product.url
       )) })
     ] }),
+    postsLoaded && posts.length > 0 && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center justify-between mb-6", children: /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "text-xl font-semibold text-ink", children: "Bài viết" }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4", children: posts.map((post) => /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "a",
+        {
+          href: post.url,
+          className: "card group hover:shadow-md transition-shadow h-full flex flex-col",
+          children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "p-4 flex-1 flex flex-col", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx("h3", { className: "font-semibold text-ink line-clamp-2 mb-2 group-hover:text-forest transition-colors", children: post.title }),
+            post.excerpt && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { className: "text-sm text-muted line-clamp-3 mb-3 flex-1", children: post.excerpt }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "pt-3 border-t border-line text-xs text-muted tabular-nums", children: post.published_at ? formatRelativeTime(post.published_at * 1e3) : "" })
+          ] })
+        },
+        post.id
+      )) })
+    ] }),
     /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-center py-6 border-t border-line", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("p", { className: "text-muted mb-2", children: [
         "Đã có tài khoản?",
@@ -8321,10 +8337,8 @@ const TIER_NEXT_POINTS = {
 function OwlRoyaltyPublicDashboard({ apiBase }) {
   const state = getPublicState();
   const slug = (state == null ? void 0 : state.slug) || "";
-  const initial = getInitialData();
-  const [view, setView] = reactExports.useState((initial == null ? void 0 : initial.view) || "loading");
-  const [data, setData] = reactExports.useState((initial == null ? void 0 : initial.data) ?? null);
-  const skipMountRef = reactExports.useRef(!!initial && !!initial.view);
+  const [view, setView] = reactExports.useState("loading");
+  const [data, setData] = reactExports.useState(null);
   const load = reactExports.useCallback(() => {
     if (!slug) return;
     setView("loading");
@@ -8347,10 +8361,6 @@ function OwlRoyaltyPublicDashboard({ apiBase }) {
     }).catch(() => setView("error"));
   }, [slug, apiBase]);
   reactExports.useEffect(() => {
-    if (skipMountRef.current) {
-      skipMountRef.current = false;
-      return;
-    }
     load();
   }, [load]);
   if (view === "loading") {
@@ -8538,7 +8548,7 @@ function OwlRoyaltyPublicDashboard({ apiBase }) {
                 ]
               }
             ),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-4 py-3 text-sm text-muted", suppressHydrationWarning: true, children: txn.created_at ? formatRelativeTime(txn.created_at * 1e3) : "—" })
+            /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-4 py-3 text-sm text-muted", children: txn.created_at ? formatRelativeTime(txn.created_at * 1e3) : "—" })
           ] }, i);
         }) })
       ] }) })
@@ -8942,13 +8952,11 @@ function OwlRoyaltyPublicGifts({ apiBase }) {
   const state = getPublicState();
   const slug = (state == null ? void 0 : state.slug) || "";
   const fallbackRoyalty = (state == null ? void 0 : state.royalty) || null;
-  const initial = getInitialData();
-  const [data, setData] = reactExports.useState(initial ?? null);
-  const [loading, setLoading] = reactExports.useState(initial ? false : true);
+  const [data, setData] = reactExports.useState(null);
+  const [loading, setLoading] = reactExports.useState(true);
   const [error, setError] = reactExports.useState(null);
   const [filterType, setFilterType] = reactExports.useState("all");
   const [redeemGift, setRedeemGift] = reactExports.useState(null);
-  const skipMountRef = reactExports.useRef(initial !== null);
   const load = reactExports.useCallback(() => {
     if (!slug) return;
     setLoading(true);
@@ -8966,10 +8974,6 @@ function OwlRoyaltyPublicGifts({ apiBase }) {
     });
   }, [slug, apiBase]);
   reactExports.useEffect(() => {
-    if (skipMountRef.current) {
-      skipMountRef.current = false;
-      return;
-    }
     load();
   }, [load]);
   if (loading) {
@@ -9150,12 +9154,10 @@ function OwlRoyaltyPublicRedemptions({ apiBase }) {
   const state = getPublicState();
   const slug = (state == null ? void 0 : state.slug) || "";
   const fallbackRoyalty = (state == null ? void 0 : state.royalty) || null;
-  const initial = getInitialData();
-  const [data, setData] = reactExports.useState((initial == null ? void 0 : initial.data) ?? null);
-  const [loading, setLoading] = reactExports.useState(initial ? false : true);
-  const [needsLogin, setNeedsLogin] = reactExports.useState((initial == null ? void 0 : initial.view) === "guest");
+  const [data, setData] = reactExports.useState(null);
+  const [loading, setLoading] = reactExports.useState(true);
+  const [needsLogin, setNeedsLogin] = reactExports.useState(false);
   const [filterStatus, setFilterStatus] = reactExports.useState("all");
-  const skipMountRef = reactExports.useRef(!!initial && (initial.view === "guest" || !!initial.data));
   const load = reactExports.useCallback(() => {
     if (!slug) return;
     setLoading(true);
@@ -9172,10 +9174,6 @@ function OwlRoyaltyPublicRedemptions({ apiBase }) {
     }).catch(() => setLoading(false));
   }, [slug, apiBase]);
   reactExports.useEffect(() => {
-    if (skipMountRef.current) {
-      skipMountRef.current = false;
-      return;
-    }
     load();
   }, [load]);
   if (loading) {
@@ -9278,7 +9276,7 @@ function OwlRoyaltyPublicRedemptions({ apiBase }) {
               ]
             }
           ) }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-4 py-4 text-sm text-muted", suppressHydrationWarning: true, children: formatDate(r2.created_at * 1e3) }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-4 py-4 text-sm text-muted", children: formatDate(r2.created_at * 1e3) }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("td", { className: "px-4 py-4 text-sm text-muted", children: [
             r2.shipping_name && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { children: r2.shipping_name }),
             r2.shipping_mobile && /* @__PURE__ */ jsxRuntimeExports.jsx("p", { children: r2.shipping_mobile }),
@@ -9296,12 +9294,10 @@ function OwlRoyaltyPublicHistory({ apiBase }) {
   const state = getPublicState();
   const slug = (state == null ? void 0 : state.slug) || "";
   const fallbackRoyalty = (state == null ? void 0 : state.royalty) || null;
-  const initial = getInitialData();
-  const [data, setData] = reactExports.useState((initial == null ? void 0 : initial.data) ?? null);
-  const [loading, setLoading] = reactExports.useState(initial ? false : true);
-  const [needsLogin, setNeedsLogin] = reactExports.useState((initial == null ? void 0 : initial.view) === "guest");
+  const [data, setData] = reactExports.useState(null);
+  const [loading, setLoading] = reactExports.useState(true);
+  const [needsLogin, setNeedsLogin] = reactExports.useState(false);
   const [filterType, setFilterType] = reactExports.useState("all");
-  const skipMountRef = reactExports.useRef(!!initial && (initial.view === "guest" || !!initial.data));
   const load = reactExports.useCallback(() => {
     if (!slug) return;
     setLoading(true);
@@ -9318,10 +9314,6 @@ function OwlRoyaltyPublicHistory({ apiBase }) {
     }).catch(() => setLoading(false));
   }, [slug, apiBase]);
   reactExports.useEffect(() => {
-    if (skipMountRef.current) {
-      skipMountRef.current = false;
-      return;
-    }
     load();
   }, [load]);
   if (loading) {
@@ -9416,7 +9408,7 @@ function OwlRoyaltyPublicHistory({ apiBase }) {
             }
           ),
           /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-4 py-4 text-right text-sm text-muted tabular-nums", children: formatNumber$1(txn.balance_after) }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-4 py-4 text-sm text-muted", suppressHydrationWarning: true, children: formatDate(txn.created_at * 1e3) })
+          /* @__PURE__ */ jsxRuntimeExports.jsx("td", { className: "px-4 py-4 text-sm text-muted", children: formatDate(txn.created_at * 1e3) })
         ] }, txn.id ?? i);
       }) })
     ] }) }) })

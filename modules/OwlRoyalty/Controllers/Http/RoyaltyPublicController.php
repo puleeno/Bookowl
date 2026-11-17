@@ -12,6 +12,7 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\RoyaltyRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\GiftRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\CustomerPointsRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\RedemptionRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\PostLinkRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Service\ApiPath;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\GiftService;
@@ -34,9 +35,11 @@ use Witals\Framework\Http\Response;
 final class RoyaltyPublicController
 {
     private const PAGE_ACTIONS = ['home', '', 'dashboard', 'gifts', 'redemptions', 'history', 'products'];
-    private const CUSTOMER_API_ACTIONS = ['dashboard', 'history', 'products'];
+    private const CUSTOMER_API_ACTIONS = ['dashboard', 'history', 'products', 'posts'];
     /** Actions a guest may call — everything else needs the token cookie. */
-    private const GUEST_API_ACTIONS = ['products'];
+    private const GUEST_API_ACTIONS = ['products', 'posts'];
+    /** Home gifts: how many the SSR chunk ships; the rest loads CSR after hydration. */
+    private const HOME_GIFTS_SSR = 6;
 
     public function __construct(
         private Application $app,
@@ -49,6 +52,7 @@ final class RoyaltyPublicController
         private LinkedSiteRepositoryInterface $linkedSiteRepository,
         private ProductRepositoryInterface $productRepository,
         private SubsiteRepositoryInterface $subsiteRepository,
+        private PostLinkRepositoryInterface $postLinkRepository,
         private ?AuthContextInterface $auth = null,
     ) {
     }
@@ -120,7 +124,9 @@ final class RoyaltyPublicController
         $royaltyExternalId = (string) ($royalty['external_id'] ?? '');
 
         if (in_array($action, self::GUEST_API_ACTIONS, true)) {
-            return $this->handleProducts($request, $context);
+            return $action === 'posts'
+                ? $this->handlePosts($request, $context)
+                : $this->handleProducts($request, $context);
         }
 
         $customerExternalId = $this->getUserId($request);
@@ -243,6 +249,65 @@ final class RoyaltyPublicController
             'offset' => $offset,
             'limit' => $limit,
             'sites' => count($subsites),
+        ]);
+    }
+
+    /**
+     * GET /owlroyalty/api/customer/posts?royalty_external_id=…
+     *
+     * Published platform posts (bow_posts) linked to this royalty site via
+     * owlroyalty_post_links — the storefront home's "Bài viết" section.
+     * Guests may call it; the section renders client-side after hydration.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function handlePosts(Request $request, array $context): Response
+    {
+        $royalty = $context['royalty'];
+        $royaltyExternalId = (string) ($royalty['external_id'] ?? '');
+        $limit = min(48, max(1, (int) $request->query('limit', 12)));
+
+        $rows = $this->postLinkRepository->getActivePosts($royaltyExternalId, $limit);
+        $baseUrl = $this->requestBaseUrl($request);
+
+        $posts = [];
+        foreach ($rows as $row) {
+            $slug = trim((string) ($row['slug'] ?? ''));
+            if ($slug === '') {
+                continue;
+            }
+
+            $excerpt = trim((string) ($row['excerpt'] ?? ''));
+            if ($excerpt === '') {
+                $excerpt = trim(preg_replace('/\s+/', ' ', strip_tags((string) ($row['content'] ?? ''))) ?? '');
+                if (mb_strlen($excerpt) > 160) {
+                    $excerpt = rtrim(mb_substr($excerpt, 0, 160)) . '…';
+                }
+            }
+
+            $published = (string) ($row['published_at'] ?? '');
+            if ($published === '') {
+                $published = (string) ($row['created_at'] ?? '');
+            }
+
+            $posts[] = [
+                'id' => (int) ($row['id'] ?? 0),
+                'title' => (string) ($row['title'] ?? ''),
+                'slug' => $slug,
+                'excerpt' => $excerpt,
+                // SmartRouter resolves /{slug} to the single post.
+                'url' => $baseUrl . '/' . $slug,
+                'published_at' => strtotime($published) ?: 0,
+            ];
+        }
+
+        return Response::json([
+            'royalty' => [
+                'title' => $royalty['title'] ?? '',
+            ],
+            'posts' => $posts,
+            'total' => count($posts),
+            'limit' => $limit,
         ]);
     }
 
@@ -460,15 +525,19 @@ final class RoyaltyPublicController
             'now' => (int) round(microtime(true) * 1000),
         ];
 
-        // Hybrid render: server-render this page's data (same customer API
-        // handlers the client would call) so the HTML ships complete and
-        // React hydrates it instead of fetching into an empty shell.
-        $initialData = $this->buildInitialData($request, $action, $slug);
-        if ($initialData !== null) {
-            $state['initialData'] = $initialData;
-        }
+        // Hybrid render — home page only: server-render the products section
+        // and the first chunk of the gifts list so the HTML ships complete and
+        // React hydrates it instead of fetching into an empty shell. The other
+        // five pages stay pure CSR (empty root → createRoot).
+        $ssrHtml = '';
+        if ($action === 'home') {
+            $initialData = $this->buildInitialData($request, $slug);
+            if ($initialData !== null) {
+                $state['initialData'] = $initialData;
+            }
 
-        $ssrHtml = $this->renderServerSide($state['pathname'], $state);
+            $ssrHtml = $this->renderServerSide($state['pathname'], $state);
+        }
 
         $pageTitle = $title . ' — Tích điểm & Đổi quà';
         $html = '<!DOCTYPE html>' . "\n";
@@ -628,62 +697,27 @@ final class RoyaltyPublicController
     }
 
     /**
-     * Server-rendered snapshot of the requested storefront page.
+     * Server-rendered snapshot of the home page (the only hybrid page).
      *
-     * @param array<string, mixed> $context
      * @return array<string, mixed>|null
      */
-    private function buildInitialData(Request $request, string $action, string $identifier): ?array
+    private function buildInitialData(Request $request, string $identifier): ?array
     {
         try {
-            return match ($action) {
-                'home' => $this->initialHome($request, $identifier),
-                'products' => $this->initialProducts($request, $identifier),
-                'gifts' => $this->apiSnapshot(
-                    $request,
-                    '/owlroyalty/api/customer/gifts',
-                    ['royalty_external_id' => $identifier],
-                ),
-                'dashboard' => $this->initialAuthPage(
-                    $request,
-                    '/owlroyalty/api/customer/dashboard',
-                    $identifier,
-                    fn (int $status, ?array $data): ?array => match ($status) {
-                        401 => ['view' => 'guest'],
-                        404 => ['view' => 'no-points'],
-                        200 => $data !== null ? ['view' => 'ready', 'data' => $data] : null,
-                        default => null,
-                    },
-                ),
-                'history' => $this->initialAuthPage(
-                    $request,
-                    '/owlroyalty/api/customer/history',
-                    $identifier,
-                    fn (int $status, ?array $data): ?array => match ($status) {
-                        401 => ['view' => 'guest'],
-                        200 => $data !== null ? ['view' => 'ready', 'data' => $data] : null,
-                        default => null,
-                    },
-                ),
-                'redemptions' => $this->initialAuthPage(
-                    $request,
-                    '/owlroyalty/api/customer/redemptions',
-                    $identifier,
-                    fn (int $status, ?array $data): ?array => match ($status) {
-                        401 => ['view' => 'guest'],
-                        200 => $data !== null ? ['view' => 'ready', 'data' => $data] : null,
-                        default => null,
-                    },
-                ),
-                default => null,
-            };
+            return $this->initialHome($request, $identifier);
         } catch (\Throwable) {
             // Never let snapshot building break the shell — CSR fallback.
             return null;
         }
     }
 
-    /** Home: featured gifts (6) + featured products (8), like the client fetches. */
+    /**
+     * Home: featured gifts (first chunk only — the rest loads client-side
+     * after hydration) + featured products, like the client fetches.
+     *
+     * gifts_partial tells the client there is more to load; products is the
+     * full section so the client skips its own fetch when injected.
+     */
     private function initialHome(Request $request, string $identifier): ?array
     {
         $gifts = $this->apiSnapshot($request, '/owlroyalty/api/customer/gifts', [
@@ -698,66 +732,14 @@ final class RoyaltyPublicController
             return null;
         }
 
+        $allGifts = (array) ($gifts['gifts'] ?? []);
+        $chunk = self::HOME_GIFTS_SSR;
+
         return [
-            'gifts' => array_slice((array) ($gifts['gifts'] ?? []), 0, 6),
+            'gifts' => array_slice($allGifts, 0, $chunk),
+            'gifts_partial' => count($allGifts) > $chunk,
             'products' => (array) ($products['products'] ?? []),
         ];
-    }
-
-    /**
-     * Products page: list envelope keyed by the offset/keyword it was built
-     * for (limit 12 = PAGE_SIZE in OwlRoyaltyPublicProducts.tsx).
-     */
-    private function initialProducts(Request $request, string $identifier): ?array
-    {
-        $offset = max(0, (int) $request->query('offset', 0));
-        $keyword = trim((string) $request->query('q', ''));
-
-        $query = [
-            'royalty_external_id' => $identifier,
-            'offset' => $offset,
-            'limit' => 12,
-        ];
-        if ($keyword !== '') {
-            $query['q'] = $keyword;
-        }
-
-        $data = $this->apiSnapshot($request, '/owlroyalty/api/customer/products', $query);
-        if ($data === null) {
-            return null;
-        }
-
-        return [
-            'products' => (array) ($data['products'] ?? []),
-            'total' => (int) ($data['total'] ?? 0),
-            'sites' => (int) ($data['sites'] ?? 0),
-            'offset' => $offset,
-            'keyword' => $keyword,
-        ];
-    }
-
-    /**
-     * Auth-gated pages (dashboard/history/redemptions): map the API status
-     * onto the view the client component renders — guest / no-points / ready.
-     *
-     * @param array<string, mixed> $query
-     * @param callable(int, ?array<string, mixed>): ?array<string, mixed> $map
-     * @return array<string, mixed>|null
-     */
-    private function initialAuthPage(Request $request, string $path, string $identifier, callable $map): ?array
-    {
-        $response = $this->customerApiResponse($request, $path, ['royalty_external_id' => $identifier]);
-
-        $data = null;
-        if ($response->getStatusCode() === 200) {
-            $decoded = json_decode($response->getContent(), true);
-            $data = is_array($decoded) ? $decoded : null;
-            if ($data === null) {
-                return null;
-            }
-        }
-
-        return $map($response->getStatusCode(), $data);
     }
 
     /**

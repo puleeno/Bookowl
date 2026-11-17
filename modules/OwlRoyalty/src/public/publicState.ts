@@ -23,22 +23,17 @@ export interface PublicUser {
   name: string;
 }
 
-/** Per-page snapshot the shell computed in-process (same handlers as the APIs). */
+/**
+ * Per-page snapshot the shell computed in-process (same handlers as the APIs).
+ * Only the home page gets one — the other five pages stay pure CSR.
+ */
 export interface PublicInitialData {
-  /** Home: featured gifts (sliced) + featured products. */
+  /** Home: first chunk of the gifts list (SSR); the rest loads CSR. */
   gifts?: any[];
+  /** Home: true when more gifts exist beyond the injected chunk. */
+  gifts_partial?: boolean;
+  /** Home: featured products — injected means the client skips its fetch. */
   products?: any[];
-  /** Products page: list envelope + the search/pagination key it was built for. */
-  total?: number;
-  sites?: number;
-  offset?: number;
-  keyword?: string;
-  /** Gifts page: full /customer/gifts payload. */
-  royalty?: any;
-  customer_points?: any;
-  /** Auth pages: 'guest' | 'no-points' | 'ready' (+ payload when ready). */
-  view?: 'guest' | 'no-points' | 'ready';
-  data?: any;
   [key: string]: any;
 }
 

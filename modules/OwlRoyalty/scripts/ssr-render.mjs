@@ -18,7 +18,7 @@ try {
   const { render } = await import('../dist-ssr/render.mjs');
   process.stdout.write(render(String(payload.location ?? '/'), payload.state ?? null));
 } catch (err) {
-  process.stderr.write(String((err as Error)?.stack || err) + '\n');
+  process.stderr.write(String(err?.stack || err) + '\n');
   process.exitCode = 1;
 } finally {
   if (target) {

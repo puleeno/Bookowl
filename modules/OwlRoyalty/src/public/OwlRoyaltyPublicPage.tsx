@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Package, TrendingUp, ShoppingBag, ChevronRight, LogIn } from 'lucide-react';
-import { formatNumber } from '../utils/formatters';
+import { formatNumber, formatRelativeTime } from '../utils/formatters';
 import { getPublicState, getInitialData, loginUrl } from './publicState';
 import { ProductCard } from './OwlRoyaltyPublicProducts';
 
@@ -8,42 +8,67 @@ interface Props {
   apiBase: string;
 }
 
+/** Home gifts: SSR ships the first chunk; the list caps at this client-side. */
+const HOME_GIFTS_LIMIT = 12;
+
 export function OwlRoyaltyPublicPage({ apiBase }: Props) {
   const state = getPublicState();
   const slug = state?.slug || '';
   const royalty = state?.royalty || null;
   const customer = state?.customerPoints || null;
 
-  // Hybrid render: the shell server-renders this page from injected data —
-  // start from that snapshot so hydration matches, and skip the mount fetch
-  // (it would only flash a spinner over identical content).
+  // Hybrid render (home only): the shell server-renders products + the first
+  // chunk of the gifts list — start from that snapshot so hydration matches.
+  // gifts_partial means more gifts exist than the injected chunk: the
+  // remainder fetches after hydration and appends (no spinner, no flash).
   const initial = getInitialData();
   const [featuredGifts, setFeaturedGifts] = useState<any[]>(initial?.gifts ?? []);
   const [giftsLoaded, setGiftsLoaded] = useState(Array.isArray(initial?.gifts));
   const [featuredProducts, setFeaturedProducts] = useState<any[]>(initial?.products ?? []);
-  const skipMountRef = useRef(initial !== null);
+  const productsInjected = Array.isArray(initial?.products);
+  const giftsPartial = Boolean(initial?.gifts_partial);
 
+  // Fill the gaps after hydration: products only when NOT injected, the
+  // gifts remainder only when the snapshot was partial (or absent → CSR).
   useEffect(() => {
-    if (skipMountRef.current) {
-      skipMountRef.current = false;
-      return;
-    }
     if (!slug) return;
+
+    if (!productsInjected) {
+      fetch(`${apiBase}/customer/products?royalty_external_id=${encodeURIComponent(slug)}&limit=8`)
+        .then(r => (r.ok ? r.json() : null))
+        .then(d => {
+          if (d && Array.isArray(d.products)) setFeaturedProducts(d.products);
+        })
+        .catch(() => {});
+    }
+
+    if (initial !== null && !giftsPartial) return;
+
     fetch(`${apiBase}/customer/gifts?royalty_external_id=${encodeURIComponent(slug)}`)
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
-        if (d && Array.isArray(d.gifts)) setFeaturedGifts(d.gifts.slice(0, 6));
+        if (d && Array.isArray(d.gifts)) setFeaturedGifts(d.gifts.slice(0, HOME_GIFTS_LIMIT));
         setGiftsLoaded(true);
       })
       .catch(() => setGiftsLoaded(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, apiBase]);
 
-    // Compact product strip: the same linked-BookPress catalog as /products.
-    fetch(`${apiBase}/customer/products?royalty_external_id=${encodeURIComponent(slug)}&limit=8`)
+  // Posts of this royalty site (linked bow_posts): always fetched after
+  // mount, never server-rendered — the section renders only once content
+  // exists, so it's absent from the SSR HTML (no hydration mismatch).
+  const [posts, setPosts] = useState<any[]>([]);
+  const [postsLoaded, setPostsLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!slug) return;
+    fetch(`${apiBase}/customer/posts?royalty_external_id=${encodeURIComponent(slug)}`)
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
-        if (d && Array.isArray(d.products)) setFeaturedProducts(d.products);
+        if (d && Array.isArray(d.posts)) setPosts(d.posts);
+        setPostsLoaded(true);
       })
-      .catch(() => {});
+      .catch(() => setPostsLoaded(true));
   }, [slug, apiBase]);
 
   if (!royalty) {
@@ -221,6 +246,36 @@ export function OwlRoyaltyPublicPage({ apiBase }: Props) {
                 currencySymbol={currencySymbol}
                 currencyLabel={currencyLabel}
               />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Posts of this royalty site — client-rendered after hydration */}
+      {postsLoaded && posts.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-semibold text-ink">Bài viết</h2>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {posts.map(post => (
+              <a
+                key={post.id}
+                href={post.url}
+                className="card group hover:shadow-md transition-shadow h-full flex flex-col"
+              >
+                <div className="p-4 flex-1 flex flex-col">
+                  <h3 className="font-semibold text-ink line-clamp-2 mb-2 group-hover:text-forest transition-colors">
+                    {post.title}
+                  </h3>
+                  {post.excerpt && (
+                    <p className="text-sm text-muted line-clamp-3 mb-3 flex-1">{post.excerpt}</p>
+                  )}
+                  <div className="pt-3 border-t border-line text-xs text-muted tabular-nums">
+                    {post.published_at ? formatRelativeTime(post.published_at * 1000) : ''}
+                  </div>
+                </div>
+              </a>
             ))}
           </div>
         </div>

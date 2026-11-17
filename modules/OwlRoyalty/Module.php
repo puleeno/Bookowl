@@ -20,6 +20,7 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\ProductCreditsRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\CustomerPointsRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\RedemptionRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\TransactionRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Contracts\PostLinkRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Controllers\Http\RoyaltyController;
 use PrestoWorld\Modules\OwlRoyalty\Controllers\Http\GiftController;
 use PrestoWorld\Modules\OwlRoyalty\Controllers\Http\RoyaltyDashboardController;
@@ -35,6 +36,7 @@ use PrestoWorld\Modules\OwlRoyalty\Storage\OwlRoyalty\ProductCreditsRepository;
 use PrestoWorld\Modules\OwlRoyalty\Storage\OwlRoyalty\CustomerPointsRepository;
 use PrestoWorld\Modules\OwlRoyalty\Storage\OwlRoyalty\RedemptionRepository;
 use PrestoWorld\Modules\OwlRoyalty\Storage\OwlRoyalty\TransactionRepository;
+use PrestoWorld\Modules\OwlRoyalty\Storage\OwlRoyalty\PostLinkRepository;
 use Witals\Framework\Application;
 use Witals\Framework\Module\Module as WitalsModule;
 
@@ -84,6 +86,7 @@ class Module extends WitalsModule
             CustomerPointsRepositoryInterface::class => CustomerPointsRepository::class,
             RedemptionRepositoryInterface::class => RedemptionRepository::class,
             TransactionRepositoryInterface::class => TransactionRepository::class,
+            PostLinkRepositoryInterface::class => PostLinkRepository::class,
         ];
 
         foreach ($bindings as $abstract => $concrete) {
@@ -258,6 +261,7 @@ class Module extends WitalsModule
         $add('GET', $apiPrefix . '/customer/dashboard', [$royaltyPublicController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $add('GET', $apiPrefix . '/customer/history', [$royaltyPublicController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $add('GET', $apiPrefix . '/customer/products', [$royaltyPublicController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('GET', $apiPrefix . '/customer/posts', [$royaltyPublicController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
         // Dashboard APIs
         $add('GET', $apiPrefix . '/dashboard', [$dashboardController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);

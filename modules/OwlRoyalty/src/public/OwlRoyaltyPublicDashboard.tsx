@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Package, TrendingUp, TrendingDown, ChevronRight, User, Target, LogIn, RefreshCw } from 'lucide-react';
 import { formatNumber, formatRelativeTime } from '../utils/formatters';
-import { getPublicState, getInitialData, loginUrl } from './publicState';
+import { getPublicState, loginUrl } from './publicState';
 
 interface Props {
   apiBase: string;
@@ -22,15 +22,8 @@ export function OwlRoyaltyPublicDashboard({ apiBase }: Props) {
   const state = getPublicState();
   const slug = state?.slug || '';
 
-  // Hybrid render: the shell resolves the auth state server-side (guest /
-  // no-points / ready) exactly like the API would — adopt it and skip the
-  // mount fetch so hydration doesn't flash the spinner.
-  const initial = getInitialData();
-  const [view, setView] = useState<ViewState>((initial?.view as ViewState) || 'loading');
-  const [data, setData] = useState<any>(initial?.data ?? null);
-  // Only skip the mount fetch when the snapshot actually resolved a view —
-  // otherwise we'd sit on the spinner with nothing to recover it.
-  const skipMountRef = useRef(!!initial && !!initial.view);
+  const [view, setView] = useState<ViewState>('loading');
+  const [data, setData] = useState<any>(null);
 
   const load = useCallback(() => {
     if (!slug) return;
@@ -57,10 +50,6 @@ export function OwlRoyaltyPublicDashboard({ apiBase }: Props) {
   }, [slug, apiBase]);
 
   useEffect(() => {
-    if (skipMountRef.current) {
-      skipMountRef.current = false;
-      return;
-    }
     load();
   }, [load]);
 
@@ -270,7 +259,7 @@ export function OwlRoyaltyPublicDashboard({ apiBase }: Props) {
                         {positive ? '+' : ''}
                         {formatNumber(txn.points)}
                       </td>
-                      <td className="px-4 py-3 text-sm text-muted" suppressHydrationWarning>
+                      <td className="px-4 py-3 text-sm text-muted">
                         {txn.created_at ? formatRelativeTime(txn.created_at * 1000) : '—'}
                       </td>
                     </tr>
