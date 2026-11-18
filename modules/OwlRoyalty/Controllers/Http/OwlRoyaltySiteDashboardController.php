@@ -263,14 +263,20 @@ final class OwlRoyaltySiteDashboardController
         $html .= '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />' . "\n";
         $html .= '  <title>Royalty — ' . htmlspecialchars((string) ($royalty['title'] ?? 'Dashboard'), ENT_QUOTES) . '</title>' . "\n";
 
-        foreach ($cssFiles as $cssFile) {
+        // CSS order matters: BOTH sheets are full Tailwind builds in one
+        // document, so at equal specificity the LAST stylesheet wins. The
+        // Dashboard build scans OwlRoyalty sources too (@source in its
+        // index.css), so dashboard.css is a superset and must come LAST —
+        // otherwise its responsive rules (hidden md:flex, md:flex-row, …)
+        // lose to the module sheet's base rules and the whole SPA frame
+        // collapses (invisible sidebar, column wrapper). The module sheet
+        // still provides its own component classes (.btn-*, .card, …) that
+        // the Dashboard build does not define.
+        foreach ($this->moduleCssFiles() as $cssFile) {
             $html .= '  <link rel="stylesheet" href="' . htmlspecialchars($cssFile, ENT_QUOTES) . '" />' . "\n";
         }
 
-        // The OwlRoyalty bundle's own CSS (Tailwind build of the module) — the
-        // Dashboard CSS does not scan module sources, so its utilities and the
-        // .btn-*/.card component classes only exist here.
-        foreach ($this->moduleCssFiles() as $cssFile) {
+        foreach ($cssFiles as $cssFile) {
             $html .= '  <link rel="stylesheet" href="' . htmlspecialchars($cssFile, ENT_QUOTES) . '" />' . "\n";
         }
 

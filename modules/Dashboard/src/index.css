@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* OwlRoyalty's console screens render inside this SPA but are styled by the
+   module's own stylesheet too — both sheets live in one document, so any
+   class the module uses MUST also exist here (dashboard.css loads last and
+   decides every conflict). Scanning the module source makes this build a
+   superset: responsive/hover variants like `sm:w-64` or `hover:bg-gray-50`
+   used only by OwlRoyalty are generated here as well. Module-only design
+   tokens (forest/cream/ink…) stay undefined on purpose: those classes are
+   emitted only by the module sheet and cannot conflict. */
+@source "../../OwlRoyalty/src";
+
 @theme {
   --color-primary: #3b82f6;
   --color-primary-hover: #2563eb;
