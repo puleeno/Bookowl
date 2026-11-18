@@ -393,6 +393,7 @@ return [[], []];
             'bookpress-owlroyalty', 'bookpress-owlroyalty-dashboard', 'bookpress-owlroyalty-gifts', 'bookpress-owlroyalty-linked-sites', 'bookpress-owlroyalty-product-credits', 'bookpress-owlroyalty-redemptions', 'bookpress-owlroyalty-customers', 'bookpress-owlroyalty-transactions', 'owlroyalty/sites' => 'loyalty',
             'bookpress-promotions', 'bookpress-marketing' => 'marketing',
             'bookpress-nhanh' => 'tools',
+            'bookpress-facebook' => 'tools',
             'bookpress-layout' => 'interface',
             'bookpress-audit' => 'analytics',
             'bookpress-settings' => 'settings',

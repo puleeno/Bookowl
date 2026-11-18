@@ -22,6 +22,7 @@ use PrestoWorld\Modules\BookPress\Contracts\TagRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\VoucherRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Controllers\Http\BookPressController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\FacebookAccountController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\NhanhAccountController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\ProductAuditController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SiteCatalogController;
@@ -298,6 +299,13 @@ class Module extends WitalsModule
                 'url' => '#/bookpress-nhanh',
             ],
             [
+                'id' => 'bookpress-facebook',
+                'title' => 'Kết nối Facebook',
+                'icon' => 'Share2',
+                'position' => 65,
+                'url' => '#/bookpress-facebook',
+            ],
+            [
                 'id' => 'bookpress-layout',
                 'title' => 'Giao diện & Trình chỉnh sửa',
                 'icon' => 'Edit',
@@ -421,6 +429,9 @@ class Module extends WitalsModule
 
         // Account-scoped product audit API (no siteId in the path either).
         $this->registerAuditRoutes($registry);
+
+        // Account-scoped Facebook Graph API (OAuth callback + connection CRUD).
+        $this->registerFacebookRoutes($registry);
 
         // Per-subsite BookPress site dashboard + owner-scoped APIs. These must
         // be registered BEFORE the /bookpress/{siteId} catch-all routes below.
@@ -629,6 +640,34 @@ class Module extends WitalsModule
         }
     }
 
+    /**
+     * Per-account Facebook Graph API endpoints (connection CRUD, OAuth
+     * callback, pages, posts, comments). Account-scoped like the Nhanh API.
+     */
+    private function registerFacebookRoutes(RouteRegistryInterface $registry): void
+    {
+        $prefix = rtrim((string) $this->app->config('bookpress.route_prefix', '/bookpress'), '/');
+        $base = $prefix . '/api/facebook';
+        $action = [FacebookAccountController::class, 'handle'];
+
+        $routes = [
+            ['GET', $base . '/connection'],
+            ['POST', $base . '/connection'],
+            ['PUT', $base . '/connection'],
+            ['DELETE', $base . '/connection'],
+            ['POST', $base . '/connection/test'],
+            ['GET', $base . '/oauth-callback'],
+            ['GET', $base . '/pages'],
+            ['GET', $base . '/posts'],
+            ['GET', $base . '/comments'],
+            ['POST', $base . '/posts/{postId}/comment'],
+        ];
+
+        foreach ($routes as [$method, $path]) {
+            $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
+        }
+    }
+
     private function bindRepositories(): void
     {
         $prefix = fn (Application $app): string => (string) ($app->config('bookpress.table_prefix', 'pw_') ?: 'pw_');
@@ -767,6 +806,7 @@ private function registerSharedAdminBridge(): void
                 ['slug' => 'bookpress-layout', 'title' => 'Giao diện & Trình chỉnh sửa', 'menuTitle' => 'Giao diện & Trình chỉnh sửa', 'icon' => 'dashicons-edit', 'position' => 64, 'component' => 'bookpress-layout'],
                 ['slug' => 'bookpress-settings', 'title' => 'Thông tin cửa hàng & Voucher', 'menuTitle' => 'Thông tin cửa hàng & Voucher', 'icon' => 'dashicons-admin-settings', 'position' => 65, 'component' => 'bookpress-settings'],
                 ['slug' => 'bookpress-nhanh', 'title' => 'Kết nối Nhanh.vn', 'menuTitle' => 'Kết nối Nhanh.vn', 'icon' => 'dashicons-update', 'position' => 66, 'component' => 'bookpress-nhanh'],
+                ['slug' => 'bookpress-facebook', 'title' => 'Kết nối Facebook', 'menuTitle' => 'Kết nối Facebook', 'icon' => 'dashicons-share', 'position' => 67, 'component' => 'bookpress-facebook'],
                 ['slug' => 'bookpress-rental', 'title' => 'Cho thuê sách', 'menuTitle' => 'Cho thuê sách', 'icon' => 'dashicons-book-alt', 'position' => 67, 'component' => 'bookpress-rental'],
             ];
 
