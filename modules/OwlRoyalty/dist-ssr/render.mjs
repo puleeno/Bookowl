@@ -8348,6 +8348,7 @@ const TIER_NEXT_POINTS = {
   diamond: 0
 };
 function OwlRoyaltyPublicDashboard({ apiBase }) {
+  var _a2;
   const state = getPublicState();
   const slug = (state == null ? void 0 : state.slug) || "";
   const [view, setView] = reactExports.useState("loading");
@@ -8420,7 +8421,9 @@ function OwlRoyaltyPublicDashboard({ apiBase }) {
   const tier = customer.tier || "bronze";
   const tierLabel = customer.tier_label || "Đồng";
   const tierIcon = customer.tier_icon || "🥉";
-  const nextThreshold = TIER_NEXT_POINTS[tier] ?? 0;
+  const ORDER = ["bronze", "silver", "gold", "platinum", "diamond"];
+  const nextTier = ORDER[ORDER.indexOf(tier) + 1];
+  const nextThreshold = nextTier ? ((_a2 = data == null ? void 0 : data.tier_thresholds) == null ? void 0 : _a2[nextTier]) ?? TIER_NEXT_POINTS[tier] ?? 0 : 0;
   const isMaxTier = tier === "diamond" || nextThreshold === 0;
   const toNextTier = isMaxTier ? 0 : Math.max(0, nextThreshold - customer.current_points);
   return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-8", children: [

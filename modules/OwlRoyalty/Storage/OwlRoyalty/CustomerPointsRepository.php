@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PrestoWorld\Modules\OwlRoyalty\Storage\OwlRoyalty;
 
 use PrestoWorld\Modules\OwlRoyalty\Contracts\CustomerPointsRepositoryInterface;
+use PrestoWorld\Modules\OwlRoyalty\Service\TierThresholds;
 
 final class CustomerPointsRepository extends AbstractRepository implements CustomerPointsRepositoryInterface
 {
@@ -170,6 +171,7 @@ final class CustomerPointsRepository extends AbstractRepository implements Custo
     public function addPoints(string $businessId, string $royaltyExternalId, string $customerExternalId, int $points, string $customerName = '', string $customerMobile = '', string $customerEmail = ''): array
     {
         $now = time();
+        $thresholds = $this->tierThresholds($businessId, $royaltyExternalId);
 
         $existing = $this->findById($businessId, $royaltyExternalId, $customerExternalId);
 
@@ -182,7 +184,7 @@ final class CustomerPointsRepository extends AbstractRepository implements Custo
                 'current_points' => $points,
                 'lifetime_earned' => $points,
                 'lifetime_redeemed' => 0,
-                'tier' => $this->calculateTier($points),
+                'tier' => $this->calculateTier($points, $thresholds),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -194,7 +196,7 @@ final class CustomerPointsRepository extends AbstractRepository implements Custo
         $values = [
             'current_points' => $newBalance,
             'lifetime_earned' => $newLifetimeEarned,
-            'tier' => $this->calculateTier($newLifetimeEarned),
+            'tier' => $this->calculateTier($newLifetimeEarned, $thresholds),
             'updated_at' => $now,
         ];
 
@@ -282,13 +284,63 @@ final class CustomerPointsRepository extends AbstractRepository implements Custo
         return $this->rows($rows);
     }
 
-    private function calculateTier(int $lifetimeEarned): string
+    /**
+     * Re-derive the stored tier of every customer of a royalty from its
+     * current config thresholds. Called right after the owner saves new
+     * thresholds so existing rows match what calculateTier would produce.
+     *
+     * @return int number of rows whose tier changed
+     */
+    public function recalculateTiers(string $businessId, string $royaltyExternalId): int
     {
-        if ($lifetimeEarned >= 1000000) return 'diamond';
-        if ($lifetimeEarned >= 500000) return 'platinum';
-        if ($lifetimeEarned >= 100000) return 'gold';
-        if ($lifetimeEarned >= 10000) return 'silver';
-        return 'bronze';
+        $thresholds = $this->tierThresholds($businessId, $royaltyExternalId);
+
+        $rows = $this->db->select('id, lifetime_earned, tier')
+            ->from($this->table('owlroyalty_customer_points'))
+            ->where('business_id', $businessId)
+            ->where('royalty_external_id', $royaltyExternalId)
+            ->run()
+            ->fetchAll();
+
+        $changed = 0;
+        foreach ($rows as $row) {
+            $tier = $this->calculateTier((int) $row['lifetime_earned'], $thresholds);
+            if ($tier === (string) $row['tier']) {
+                continue;
+            }
+
+            $this->db->update($this->table('owlroyalty_customer_points'), ['tier' => $tier], ['id' => (int) $row['id']])->run();
+            $changed++;
+        }
+
+        return $changed;
+    }
+
+    /**
+     * Tier thresholds of a royalty from its config (defaults when unset).
+     *
+     * @return array<string, int>
+     */
+    private function tierThresholds(string $businessId, string $royaltyExternalId): array
+    {
+        $row = $this->db->select('config')
+            ->from($this->table('royalty_sites'))
+            ->where('business_id', $businessId)
+            ->where('external_id', $royaltyExternalId)
+            ->run()
+            ->fetch();
+
+        $config = $row === false ? null : $this->decode((string) ($row['config'] ?? ''));
+
+        return TierThresholds::fromConfig($config);
+    }
+
+    /**
+     * @param array<string, int> $thresholds
+     */
+    private function calculateTier(int $lifetimeEarned, array $thresholds): string
+    {
+        return TierThresholds::tierFor($lifetimeEarned, $thresholds);
     }
 
     private function ordering(array $sort): array

@@ -4,7 +4,7 @@ import {
   Link as LinkIcon, Plus, Search, Loader2, UserCheck, UserX, AlertCircle, Clock, Trash2
 } from 'lucide-react';
 import { formatDate } from '../utils/formatters';
-import { apiRequest, defaultApiBase } from '../utils/api';
+import { apiRequest, defaultApiBase, resolveRoyaltyId } from '../utils/api';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
 
@@ -35,9 +35,7 @@ export function OwlRoyaltyLinkedSites({ apiBase = defaultApiBase() }: Props) {
   const [royaltyId, setRoyaltyId] = useState<string>('');
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get('royalty');
-    if (id) setRoyaltyId(id);
+    setRoyaltyId(resolveRoyaltyId());
   }, []);
 
   const { data, isLoading, error, refetch } = useQuery({

@@ -8,6 +8,7 @@ import { OwlRoyaltyLinkedSites } from './screens/OwlRoyaltyLinkedSites';
 import { OwlRoyaltyProductCredits } from './screens/OwlRoyaltyProductCredits';
 import { OwlRoyaltyRedemptions } from './screens/OwlRoyaltyRedemptions';
 import { OwlRoyaltyCustomers } from './screens/OwlRoyaltyCustomers';
+import { OwlRoyaltyTiers } from './screens/OwlRoyaltyTiers';
 import { OwlRoyaltyTransactions } from './screens/OwlRoyaltyTransactions';
 import { OwlRoyaltyBookPressScreen } from './screens/OwlRoyaltyBookPressScreen';
 import { OwlRoyaltyPublicPage } from './public/OwlRoyaltyPublicPage';
@@ -169,4 +170,5 @@ w.__moduleScreens['owlroyaltysite-linked-sites'] = withScreenProviders(OwlRoyalt
 w.__moduleScreens['owlroyaltysite-product-credits'] = withScreenProviders(OwlRoyaltyProductCredits);
 w.__moduleScreens['owlroyaltysite-redemptions'] = withScreenProviders(OwlRoyaltyRedemptions);
 w.__moduleScreens['owlroyaltysite-customers'] = withScreenProviders(OwlRoyaltyCustomers);
+w.__moduleScreens['owlroyaltysite-tiers'] = withScreenProviders(OwlRoyaltyTiers);
 w.__moduleScreens['owlroyaltysite-transactions'] = withScreenProviders(OwlRoyaltyTransactions);

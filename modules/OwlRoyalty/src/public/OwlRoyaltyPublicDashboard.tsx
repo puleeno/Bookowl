@@ -113,7 +113,15 @@ export function OwlRoyaltyPublicDashboard({ apiBase }: Props) {
   const tier = customer.tier || 'bronze';
   const tierLabel = customer.tier_label || 'Đồng';
   const tierIcon = customer.tier_icon || '🥉';
-  const nextThreshold = TIER_NEXT_POINTS[tier] ?? 0;
+  // Thresholds come from the owner console (config.tier_thresholds): each key
+  // is that tier's own minimum, so "points to next tier" = the NEXT tier's
+  // threshold. Fall back to the historical defaults when the API response
+  // predates that field.
+  const ORDER = ['bronze', 'silver', 'gold', 'platinum', 'diamond'];
+  const nextTier = ORDER[ORDER.indexOf(tier) + 1];
+  const nextThreshold = nextTier
+    ? (data?.tier_thresholds?.[nextTier] ?? TIER_NEXT_POINTS[tier] ?? 0)
+    : 0;
   const isMaxTier = tier === 'diamond' || nextThreshold === 0;
   const toNextTier = isMaxTier ? 0 : Math.max(0, nextThreshold - customer.current_points);
 

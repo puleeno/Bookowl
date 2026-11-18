@@ -12,6 +12,7 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\CustomerPointsRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Contracts\TransactionRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\PointsCalculator;
+use PrestoWorld\Modules\OwlRoyalty\Service\TierThresholds;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use Witals\Framework\Application;
@@ -112,7 +113,114 @@ final class RoyaltyController
             return $this->handleAwardPoints($request, $pathParts);
         }
 
+        if ($this->matchPath($pathParts, ['owlroyalty', 'api', 'tier-thresholds'])) {
+            return $this->handleTierThresholds($request);
+        }
+
         return Response::json(['error' => 'Not found'], 404);
+    }
+
+    /**
+     * GET  /api/owlroyalty/tier-thresholds?royalty_external_id=…  (view)
+     * PUT  /api/owlroyalty/tier-thresholds                        (manage)
+     *
+     * Thresholds live in the royalty's config JSON; saving them also
+     * recalculates every existing customer's stored tier.
+     */
+    private function handleTierThresholds(Request $request): Response
+    {
+        $method = $request->method();
+        $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
+        $userId = $this->getUserId($request);
+
+        if ($method === 'GET') {
+            $royaltyExternalId = (string) $request->query('royalty_external_id', '');
+
+            if ($royaltyExternalId === '') {
+                return Response::json(['error' => 'royalty_external_id required'], 400);
+            }
+
+            if (!$this->contextResolver->canViewRoyalty($userId, $royaltyExternalId)) {
+                return Response::json(['error' => 'Forbidden'], 403);
+            }
+
+            $royalty = $this->royaltyRepository->findById($businessId, $royaltyExternalId);
+            if ($royalty === null) {
+                return Response::json(['error' => 'Not found'], 404);
+            }
+
+            $thresholds = TierThresholds::fromConfig($royalty['config'] ?? null);
+
+            return Response::json([
+                'thresholds' => $thresholds,
+                'tiers' => $this->tierList($thresholds),
+            ]);
+        }
+
+        if (in_array($method, ['PUT', 'PATCH'], true)) {
+            $data = $request->getJson() ?? [];
+            $royaltyExternalId = (string) ($data['royalty_external_id'] ?? '');
+
+            if ($royaltyExternalId === '') {
+                return Response::json(['error' => 'royalty_external_id required'], 400);
+            }
+
+            if (!$this->contextResolver->canManageRoyalty($userId, $royaltyExternalId)) {
+                return Response::json(['error' => 'Forbidden'], 403);
+            }
+
+            $royalty = $this->royaltyRepository->findById($businessId, $royaltyExternalId);
+            if ($royalty === null) {
+                return Response::json(['error' => 'Not found'], 404);
+            }
+
+            try {
+                $thresholds = TierThresholds::normalize(is_array($data['thresholds'] ?? null) ? $data['thresholds'] : []);
+            } catch (\InvalidArgumentException $e) {
+                return Response::json(['error' => $e->getMessage()], 422);
+            }
+
+            $config = is_array($royalty['config'] ?? null) ? $royalty['config'] : [];
+            $config['tier_thresholds'] = $thresholds;
+            $royalty['config'] = $config;
+            $this->royaltyRepository->save($businessId, $royalty);
+
+            $recalculated = $this->customerPointsRepository->recalculateTiers($businessId, $royaltyExternalId);
+
+            return Response::json([
+                'thresholds' => $thresholds,
+                'tiers' => $this->tierList($thresholds),
+                'recalculated_customers' => $recalculated,
+            ]);
+        }
+
+        return Response::json(['error' => 'Method not allowed'], 405);
+    }
+
+    /**
+     * The 5 tiers with their fixed presentation metadata and current
+     * minimum-points threshold.
+     *
+     * @param array<string, int> $thresholds
+     *
+     * @return list<array{key: string, label: string, color: string, icon: string, min_points: int}>
+     */
+    private function tierList(array $thresholds): array
+    {
+        $meta = TierThresholds::meta();
+
+        $list = [];
+        foreach (TierThresholds::ORDER as $key) {
+            $list[] = [
+                'key' => $key,
+                'label' => $meta[$key]['label'],
+                'color' => $meta[$key]['color'],
+                'icon' => $meta[$key]['icon'],
+                'min_points' => $thresholds[$key],
+            ];
+        }
+
+        return $list;
     }
 
     private function handleRoyalties(Request $request, array $pathParts): Response

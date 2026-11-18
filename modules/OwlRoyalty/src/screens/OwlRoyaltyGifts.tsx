@@ -5,7 +5,7 @@ import {
   Loader2, Tag, RotateCcw, Check, Settings, AlertCircle
 } from 'lucide-react';
 import { formatNumber } from '../utils/formatters';
-import { apiRequest, defaultApiBase } from '../utils/api';
+import { apiRequest, defaultApiBase, resolveRoyaltyId } from '../utils/api';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
 
@@ -45,9 +45,7 @@ export function OwlRoyaltyGifts({ apiBase = defaultApiBase() }: Props) {
   const [royaltyId, setRoyaltyId] = useState<string>('');
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get('royalty');
-    if (id) setRoyaltyId(id);
+    setRoyaltyId(resolveRoyaltyId());
   }, []);
 
   const { data, isLoading, error, refetch } = useQuery({

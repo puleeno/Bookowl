@@ -17,6 +17,7 @@ use PrestoWorld\Modules\OwlRoyalty\Contracts\PostLinkRepositoryInterface;
 use PrestoWorld\Modules\OwlRoyalty\Service\ApiPath;
 use PrestoWorld\Modules\OwlRoyalty\Service\RoyaltyContextResolver;
 use PrestoWorld\Modules\OwlRoyalty\Service\GiftService;
+use PrestoWorld\Modules\OwlRoyalty\Service\TierThresholds;
 use Witals\Framework\Application;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
@@ -397,6 +398,7 @@ final class RoyaltyPublicController
 
         $tier = (string) ($customerPoints['tier'] ?? 'bronze');
         $tierInfo = $tierLabels[$tier] ?? $tierLabels['bronze'];
+        $tierThresholds = TierThresholds::fromConfig($royalty['config'] ?? null);
 
         return Response::json([
             'royalty' => [
@@ -404,6 +406,7 @@ final class RoyaltyPublicController
                 'currency_label' => $royalty['currency_label'] ?? 'xu',
                 'currency_symbol' => $royalty['currency_symbol'] ?? '🪙',
             ],
+            'tier_thresholds' => $tierThresholds,
             'customer' => [
                 'customer_external_id' => (string) ($customerPoints['customer_external_id'] ?? $customerExternalId),
                 'customer_name' => (string) ($customerPoints['customer_name'] ?? ''),

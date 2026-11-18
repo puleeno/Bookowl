@@ -30,6 +30,22 @@ class CustomerPointsRepositoryTest extends RepositoryTestCase
             $table->index(['business_id', 'royalty_external_id', 'current_points']);
             $table->index(['business_id', 'royalty_external_id', 'tier']);
         });
+
+        // addPoints() reads the royalty's config for tier thresholds.
+        $this->createTable(self::PREFIX . 'royalty_sites', static function ($table): void {
+            $table->string('business_id', 64);
+            $table->string('external_id', 128);
+            $table->text('config');
+        });
+    }
+
+    private function seedRoyaltyConfig(array $config): void
+    {
+        $this->db->insert(self::PREFIX . 'royalty_sites')->values([
+            'business_id' => 'biz1',
+            'external_id' => 'royalty_001',
+            'config' => json_encode($config),
+        ])->run();
     }
 
     private function repo(): CustomerPointsRepository
@@ -178,6 +194,58 @@ class CustomerPointsRepositoryTest extends RepositoryTestCase
         // Diamond (1,000,000+)
         $result = $repo->addPoints('biz1', 'royalty_001', 'cust_diamond', 1500000);
         $this->assertSame('diamond', $result['tier']);
+    }
+
+    public function test_tier_calculation_respects_config_thresholds(): void
+    {
+        $this->seedRoyaltyConfig([
+            'tier_thresholds' => [
+                'bronze' => 0,
+                'silver' => 100,
+                'gold' => 500,
+                'platinum' => 2000,
+                'diamond' => 9000,
+            ],
+        ]);
+        $repo = $this->repo();
+
+        $result = $repo->addPoints('biz1', 'royalty_001', 'cust_1', 400);
+        $this->assertSame('silver', $result['tier']);
+
+        $result = $repo->addPoints('biz1', 'royalty_001', 'cust_2', 600);
+        $this->assertSame('gold', $result['tier']);
+
+        $result = $repo->addPoints('biz1', 'royalty_001', 'cust_3', 9500);
+        $this->assertSame('diamond', $result['tier']);
+    }
+
+    public function test_recalculate_tiers_after_threshold_change(): void
+    {
+        $repo = $this->repo();
+        // 15,000 earned under the defaults → silver.
+        $repo->addPoints('biz1', 'royalty_001', 'cust_a', 15000);
+        $repo->addPoints('biz1', 'royalty_001', 'cust_b', 5000);
+        $this->assertSame('silver', $repo->findById('biz1', 'royalty_001', 'cust_a')['tier']);
+
+        // Owner raises silver's threshold above 15,000.
+        $this->seedRoyaltyConfig([
+            'tier_thresholds' => [
+                'bronze' => 0,
+                'silver' => 20000,
+                'gold' => 100000,
+                'platinum' => 500000,
+                'diamond' => 1000000,
+            ],
+        ]);
+
+        $changed = $repo->recalculateTiers('biz1', 'royalty_001');
+
+        $this->assertSame(1, $changed);
+        $this->assertSame('bronze', $repo->findById('biz1', 'royalty_001', 'cust_a')['tier']);
+        $this->assertSame('bronze', $repo->findById('biz1', 'royalty_001', 'cust_b')['tier']);
+
+        // Second run with no further config change → nothing changes.
+        $this->assertSame(0, $repo->recalculateTiers('biz1', 'royalty_001'));
     }
 
     public function test_get_leaderboard(): void

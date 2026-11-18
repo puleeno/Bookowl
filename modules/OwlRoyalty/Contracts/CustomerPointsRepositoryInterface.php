@@ -33,4 +33,12 @@ interface CustomerPointsRepositoryInterface
     public function getCustomerBalanceOrZero(string $businessId, string $royaltyExternalId, string $customerExternalId, string $customerName = ''): array;
 
     public function getLeaderboard(string $businessId, string $royaltyExternalId, int $limit): array;
+
+    /**
+     * Re-derive every customer's stored tier from the royalty's current
+     * config thresholds (called after thresholds are saved).
+     *
+     * @return int number of rows whose tier changed
+     */
+    public function recalculateTiers(string $businessId, string $royaltyExternalId): int;
 }

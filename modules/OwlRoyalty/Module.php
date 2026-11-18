@@ -241,6 +241,11 @@ class Module extends WitalsModule
         $add('POST', $apiPrefix . '/points/calculate', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $add('POST', $apiPrefix . '/points/award', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
 
+        // Membership tier thresholds (owner console "Hạng Thành Viên")
+        $add('GET', $apiPrefix . '/tier-thresholds', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PUT', $apiPrefix . '/tier-thresholds', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+        $add('PATCH', $apiPrefix . '/tier-thresholds', [$royaltyController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
+
         // Gifts
         $add('GET', $apiPrefix . '/gifts', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
         $add('POST', $apiPrefix . '/gifts', [$giftController, 'handle'], RouteRegistryInterface::PRIORITY_MODULE);
@@ -436,6 +441,14 @@ class Module extends WitalsModule
                 'icon' => 'Users',
                 'position' => 60,
                 'url' => '#/owlroyaltysite-customers',
+                'permission' => 'owlroyalty:view',
+            ],
+            [
+                'id' => 'owlroyaltysite-tiers',
+                'title' => 'Hạng Thành Viên',
+                'icon' => 'Sparkles',
+                'position' => 65,
+                'url' => '#/owlroyaltysite-tiers',
                 'permission' => 'owlroyalty:view',
             ],
             [
