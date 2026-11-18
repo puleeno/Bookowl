@@ -5,7 +5,12 @@ const MARKETING_SUB_TABS = ['marketing', 'bookpress', 'promotions', 'events'];
 const SCREEN_SEGMENT = /^[a-z0-9-]+$/i;
 
 function dashboardBaseForPath(pathname: string): string {
-  const siteDashboard = pathname.match(/^(\/bookpress\/[^/]+\/dashboard)(?:\/|$)/);
+  const siteDashboard =
+    pathname.match(/^(\/bookpress\/[^/]+\/dashboard)(?:\/|$)/) ??
+    // OwlRoyalty owner console: /owlroyalty/{slug}/dashboard (+ legacy alias
+    // /owlroyalty/{slug}/manage/dashboard). Without this the console fell back
+    // to '/dashboard', so every menu click pushed the MAIN dashboard URL.
+    pathname.match(/^(\/owlroyalty\/[^/]+\/(?:manage\/)?dashboard)(?:\/|$)/);
   return siteDashboard?.[1] ?? DASHBOARD_BASE;
 }
 
@@ -14,7 +19,12 @@ export function screenFromPath(pathname: string, known?: Set<string>): string | 
   const path = pathname.replace(/\/+$/, '') || '/';
   const base = dashboardBaseForPath(path);
   if (path === base) {
-    return base === DASHBOARD_BASE ? null : 'bookpress-site-dashboard';
+    if (base === DASHBOARD_BASE) return null;
+    // OwlRoyalty console lands on the server-chosen screen (page.screenId —
+    // 'overview'), so a bare base resolves to nothing here; only BookPress has
+    // a built-in landing id.
+    if (base.startsWith('/owlroyalty/')) return null;
+    return 'bookpress-site-dashboard';
   }
 
   const prefix = base + '/';

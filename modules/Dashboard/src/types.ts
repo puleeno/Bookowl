@@ -60,6 +60,8 @@ export interface DashboardWidget {
   props: {
     content: string;
     column: number;
+    /** Module widgets may carry extra data (e.g. shortcut `items`). */
+    [key: string]: unknown;
   };
 }
 

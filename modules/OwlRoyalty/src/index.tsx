@@ -9,6 +9,8 @@ import { OwlRoyaltyProductCredits } from './screens/OwlRoyaltyProductCredits';
 import { OwlRoyaltyRedemptions } from './screens/OwlRoyaltyRedemptions';
 import { OwlRoyaltyCustomers } from './screens/OwlRoyaltyCustomers';
 import { OwlRoyaltyTiers } from './screens/OwlRoyaltyTiers';
+import { OwlRoyaltyStatsWidget } from './widgets/OwlRoyaltyStatsWidget';
+import { OwlRoyaltyShortcutsWidget } from './widgets/OwlRoyaltyShortcutsWidget';
 import { OwlRoyaltyTransactions } from './screens/OwlRoyaltyTransactions';
 import { OwlRoyaltyBookPressScreen } from './screens/OwlRoyaltyBookPressScreen';
 import { OwlRoyaltyPublicPage } from './public/OwlRoyaltyPublicPage';
@@ -172,3 +174,11 @@ w.__moduleScreens['owlroyaltysite-redemptions'] = withScreenProviders(OwlRoyalty
 w.__moduleScreens['owlroyaltysite-customers'] = withScreenProviders(OwlRoyaltyCustomers);
 w.__moduleScreens['owlroyaltysite-tiers'] = withScreenProviders(OwlRoyaltyTiers);
 w.__moduleScreens['owlroyaltysite-transactions'] = withScreenProviders(OwlRoyaltyTransactions);
+
+// Overview widgets for the site-scoped console — rendered by the Dashboard
+// SPA's OverviewPage from window.__moduleWidgets (see OverviewPage.tsx).
+// NOT wrapped in providers: widget components must use plain fetch/hooks.
+w.__moduleWidgets = w.__moduleWidgets || {};
+w.__moduleWidgets['OwlRoyaltyStats'] = OwlRoyaltyStatsWidget;
+w.__moduleWidgets['OwlRoyaltyShortcuts'] = OwlRoyaltyShortcutsWidget;
+window.dispatchEvent(new Event('presto:module-widgets-registered'));

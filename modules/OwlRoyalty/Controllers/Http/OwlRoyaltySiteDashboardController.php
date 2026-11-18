@@ -104,24 +104,106 @@ final class OwlRoyaltySiteDashboardController
         $slug = (string) ($royalty['slug'] ?? '');
 
         $screens = $this->siteScreens($royaltyExternalId, $businessId);
-        $defaultScreenId = 'owlroyaltysite-dashboard';
-        $activeScreenId = $screenId !== null
-            && in_array($screenId, array_column($screens, 'id'), true)
-                ? $screenId
-                : $defaultScreenId;
 
         $dashboardUrl = "/owlroyalty/{$slug}/dashboard";
+        // Landing is 'overview' (the bare base path), so every menu screen
+        // deep-links as {base}/{screenId}.
         $menuItems = array_map(
             fn(array $screen): array => [
                 'id' => $screen['id'],
                 'label' => $screen['title'],
-                'url' => $dashboardUrl . ($screen['id'] === $defaultScreenId ? '' : '/' . rawurlencode($screen['id'])),
+                'url' => $dashboardUrl . '/' . rawurlencode((string) $screen['id']),
                 'priority' => $screen['position'],
                 'icon' => $screen['icon'],
                 'screenId' => $screen['id'],
             ],
             $screens,
         );
+
+        // Landing = the Dashboard SPA's shared "overview" screen — the same
+        // first screen as /dashboard (stat widgets + shortcut grid), scoped to
+        // this Royalty's screens.
+        $defaultScreenId = 'overview';
+
+        // One 'owlroyalty' subsystem: the sidebar rail then resolves through
+        // NAV_GROUP_CONFIGS exactly like /dashboard (rail = "Tổng Quan" +
+        // "Tích Điểm & Đổi Quà", Level-2 drawer = the console's screens).
+        $subsystems = [
+            [
+                'id' => 'owlroyalty',
+                'label' => 'Tích Điểm & Đổi Quà',
+                'subLabel' => 'Royalty: ' . (string) ($royalty['title'] ?? $slug),
+                'icon' => 'Gift',
+                'screenId' => 'owlroyalty-dashboard',
+                'priority' => 26,
+                'section' => 'loyalty',
+                'items' => $menuItems,
+            ],
+        ];
+
+        // Alias for the rail group's screenId (NAV_GROUP_CONFIGS loyalty
+        // primaryScreenId = 'owlroyalty-dashboard'): without it the SPA's
+        // unknown-screen fallback would bounce the click back to overview.
+        // Same component as the "Tổng quan" menu screen.
+        if (($bundleUrl = $this->owlRoyaltyBundleUrl()) !== null) {
+            $screens[] = [
+                'id' => 'owlroyalty-dashboard',
+                'title' => 'Tổng Quan Royalty',
+                'icon' => 'Gift',
+                'position' => 5,
+                'component' => null,
+                'componentUrl' => $bundleUrl,
+                'source' => 'module',
+                'settings' => [],
+            ];
+        }
+
+        // Overview widgets (rendered by the SPA's OverviewPage from
+        // window.__moduleWidgets — registered by the OwlRoyalty bundle).
+        $widgets = [
+            [
+                'id' => 'owlroyalty-stats',
+                'title' => 'Số liệu Royalty',
+                'component' => 'OwlRoyaltyStats',
+                'grid' => 'full',
+                'priority' => 10,
+                'visible' => true,
+                'props' => ['content' => '', 'column' => 0],
+            ],
+            [
+                'id' => 'owlroyalty-shortcuts',
+                'title' => 'Chức năng Royalty',
+                'component' => 'OwlRoyaltyShortcuts',
+                'grid' => 'full',
+                'priority' => 20,
+                'visible' => true,
+                'props' => [
+                    'content' => '',
+                    'column' => 0,
+                    'items' => array_map(
+                        fn(array $item): array => [
+                            'id' => (string) $item['screenId'],
+                            'label' => (string) $item['label'],
+                            'icon' => (string) $item['icon'],
+                        ],
+                        $menuItems,
+                    ),
+                ],
+            ],
+        ];
+
+        $validScreenIds = array_merge(array_column($screens, 'id'), ['overview']);
+        $activeScreenId = $screenId !== null && in_array($screenId, $validScreenIds, true)
+            ? $screenId
+            : $defaultScreenId;
+
+        $screenTitle = 'Tổng Quan';
+        foreach ($screens as $screen) {
+            if (($screen['id'] ?? '') === $activeScreenId) {
+                $screenTitle = (string) ($screen['title'] ?? $screenTitle);
+                break;
+            }
+        }
 
         // Build menu sections - single group for OwlRoyalty site owner
         $menuSections = [
@@ -162,13 +244,14 @@ final class OwlRoyaltySiteDashboardController
             ],
             'screens' => $screens,
             'menuSections' => $menuSections,
-            'widgets' => [],
+            'subsystems' => $subsystems,
+            'widgets' => $widgets,
             'screenOptions' => [],
             'adminBar' => ['items' => []],
             'menuBundles' => $menuBundles,
             'page' => [
                 'path' => $request->path(),
-                'title' => 'Royalty — ' . ($royalty['title'] ?? $slug),
+                'title' => $screenTitle,
                 'screenId' => $activeScreenId,
             ],
         ];

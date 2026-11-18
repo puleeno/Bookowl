@@ -225,9 +225,21 @@ final class RoyaltyDashboardController
             // Points trend (daily for the period)
             $pointsTrend = $this->getPointsTrend($businessId, $royaltyExternalId, $from, $to);
 
+            // All-time summary for the console overview widget (the period
+            // figures above are window-scoped, the widget shows lifetime state).
+            $customers = $this->customerPointsRepository->search($businessId, $royaltyExternalId, [], 0, 1);
+            $allTime = $this->transactionRepository->getSummary($businessId, $royaltyExternalId, 0, time());
+
             return Response::json([
                 'royalty' => $royalty,
                 'period' => ['from' => $from, 'to' => $to],
+                'summary' => [
+                    'customers' => (int) ($customers['total'] ?? 0),
+                    'points_issued' => (int) ($allTime['earned'] ?? 0),
+                    'points_redeemed' => (int) ($allTime['redeemed'] ?? 0),
+                    'pending_redemptions' => $this->redemptionRepository->getPendingCount($businessId, $royaltyExternalId),
+                    'linked_sites' => count($linkedSites),
+                ],
                 'transactions' => $txnSummary,
                 'redemptions' => $redemptionStats,
                 'top_customers' => $leaderboard,
