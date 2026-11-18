@@ -49,8 +49,39 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
   setShowMobileMoreMenu,
   onBackToMain,
 }) => {
+  const groupHasItems = (g: NavGroup) => (g.items?.length ?? 0) > 0;
+
+  /**
+   * Which Level-1 group the drawer should point at for a screen.
+   *
+   * The built-in 'overview' group matches the overview landing screen but has
+   * no menu items of its own on site-scoped consoles (e.g. the Royalty
+   * console only registers an 'owlroyalty' subsystem) — in that case fall
+   * back to the first group that actually has items, so the drawer shows a
+   * real menu instead of "Không có mục con."
+   */
+  const pickGroupKey = (screenId: string): string | null => {
+    const match = groups.find((g) => {
+      if (g.screenId && screenId === g.screenId) return true;
+      return containsActive(g.items, (id) => screenId === id);
+    });
+    if (match && groupHasItems(match)) return match.key;
+    return groups.find(groupHasItems)?.key ?? match?.key ?? groups[0]?.key ?? null;
+  };
+
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
-  const [isLevel2Open, setIsLevel2Open] = useState<boolean>(() => activeScreenId !== 'overview');
+  const [isLevel2Open, setIsLevel2Open] = useState<boolean>(() => {
+    if (activeScreenId !== 'overview') return true;
+    // Landing on overview: keep the drawer closed when that screen's own
+    // group has a menu (main /dashboard), but open it on site consoles whose
+    // overview has no items of its own so the sidebar menu is visible.
+    const overviewMatch = groups.find((g) => {
+      if (g.screenId && activeScreenId === g.screenId) return true;
+      return containsActive(g.items, (id) => activeScreenId === id);
+    });
+    if (overviewMatch && groupHasItems(overviewMatch)) return false;
+    return groups.some(groupHasItems);
+  });
   const [groupTooltip, setGroupTooltip] = useState<{
     title: string;
     top: number;
@@ -67,18 +98,16 @@ export const SellerCenterSidebar: React.FC<SellerCenterSidebarProps> = ({
   }, [activeScreenId]);
 
   useEffect(() => {
-    const next = groups.find((g) => {
-      if (g.screenId && activeScreenId === g.screenId) return true;
-      return containsActive(g.items, (id) => activeScreenId === id);
-    });
-    setActiveGroupKey(next ? next.key : groups[0]?.key ?? null);
+    setActiveGroupKey(pickGroupKey(activeScreenId));
   }, [activeScreenId, groups]);
 
   const activeGroup = groups.find((g) => g.key === activeGroupKey) ?? groups[0] ?? null;
 
   const handleGroupClick = (group: NavGroup) => {
     if (group.key === 'overview') {
-      setActiveGroupKey(group.key);
+      // Point the drawer at the first group that has items when the overview
+      // group itself has none (site consoles), so reopening it is never empty.
+      setActiveGroupKey(pickGroupKey(group.screenId ?? 'overview'));
       setIsLevel2Open(false);
       if (group.screenId) {
         onSelectScreen(group.screenId);
