@@ -94,19 +94,16 @@ class BookPressWpAdminController extends WpAdminController
 
         // 2.5. Fire WordPress admin_menu hook(s) so plugins (Yoast SEO, etc.)
         // can register admin pages via add_menu_page()/add_submenu_page()
-        // shims. Chỉ fire 1 lần/request (static cache) để tránh reprocessing.
-        // Plugin lazy-loading qua HookDispatcher sẽ tự kích hoạt khi hook
-        // được trigger — không cần eager-load toàn bộ plugins trước.
-        static $adminMenuFired = false;
-        if (!$adminMenuFired) {
-            $adminMenuFired = true;
-
-            if (function_exists('do_action')) {
-                do_action('admin_menu');
-            }
-            if (function_exists('apply_filters')) {
-                apply_filters('admin_menu', []);
-            }
+        // shims. Plugins may use add_action() or add_filter() on 'admin_menu'.
+        //
+        // NOTE: Không dùng static cache — với Roadrunner worker process sống
+        // dài qua nhiều request, static biến sẽ bị ghi đè và admin_menu chỉ
+        // fire một lần per process lifetime. Fire mỗi request là đúng.
+        if (function_exists('do_action')) {
+            do_action('admin_menu');
+        }
+        if (function_exists('apply_filters')) {
+            apply_filters('admin_menu', []);
         }
 
         // 3. Build BookPress-specific menu + screens, then render via WordPress skin
