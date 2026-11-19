@@ -21,7 +21,7 @@ use Witals\Framework\Application;
  * Every owner-scoped BookPress API resolves its site through this class so
  * the tenant/ownership boundary is enforced in exactly one place.
  */
-final class SiteContextResolver
+class SiteContextResolver
 {
     public function __construct(
         private Application $app,

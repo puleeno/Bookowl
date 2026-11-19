@@ -6,6 +6,7 @@ namespace PrestoWorld\Modules\BookPress;
 
 use App\Http\Routing\Contracts\RouteRegistryInterface;
 use Cycle\Database\DatabaseInterface;
+use PrestoWorld\Contracts\Admin\Dashboard\DashboardWidgetRepository;
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenRegistryInterface;
 use PrestoWorld\Contracts\Admin\Menu\MenuContextRepository;
 use PrestoWorld\Foundation\Admin\DashboardSubsystem;
@@ -22,6 +23,7 @@ use PrestoWorld\Modules\BookPress\Contracts\TagRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\VoucherRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Controllers\Http\BookPressController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\BookPressWpAdminController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\FacebookAccountController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\NhanhAccountController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\ProductAuditController;
@@ -106,6 +108,36 @@ class Module extends WitalsModule
         });
 
         $this->registerContextBuilder();
+
+        // Bind BookPressWpAdminController so it can be resolved by the router.
+        $this->app->singleton(BookPressWpAdminController::class, function (Application $app): BookPressWpAdminController {
+            $widgetRepo = $app->has(DashboardWidgetRepository::class)
+                ? $app->make(DashboardWidgetRepository::class)
+                : $app->make(\PrestoWorld\Admin\WidgetRepository::class);
+            $auth = $app->has(\Witals\Framework\Contracts\Auth\AuthContextInterface::class)
+                ? $app->make(\Witals\Framework\Contracts\Auth\AuthContextInterface::class)
+                : null;
+            $contextRepo = $app->has(\PrestoWorld\Modules\BookPress\Contracts\ContextRepositoryInterface::class)
+                ? $app->make(\PrestoWorld\Modules\BookPress\Contracts\ContextRepositoryInterface::class)
+                : null;
+            $themeRepo = $app->has(ThemeRepositoryInterface::class)
+                ? $app->make(ThemeRepositoryInterface::class)
+                : null;
+            $subsiteRepo = $app->has(SubsiteRepositoryInterface::class)
+                ? $app->make(SubsiteRepositoryInterface::class)
+                : null;
+
+            return new BookPressWpAdminController(
+                $app,
+                $this->resolve($app, MenuContextRepository::class),
+                $widgetRepo,
+                $this->resolve($app, SiteContextResolver::class),
+                $auth,
+                $contextRepo,
+                $themeRepo,
+                $subsiteRepo,
+            );
+        });
 
         // Always register BookPressContextLoader — context-builder may or may not
         // be loaded, but BookPress needs its own context loader regardless.
@@ -306,6 +338,13 @@ class Module extends WitalsModule
                 'url' => '#/bookpress-facebook',
             ],
             [
+                'id' => 'bookpress-facebook-crawl',
+                'title' => 'Facebook Crawl (CDP)',
+                'icon' => 'Browser',
+                'position' => 66,
+                'url' => '#/bookpress-facebook-crawl',
+            ],
+            [
                 'id' => 'bookpress-layout',
                 'title' => 'Giao diện & Trình chỉnh sửa',
                 'icon' => 'Edit',
@@ -453,6 +492,11 @@ class Module extends WitalsModule
             RouteRegistryInterface::PRIORITY_MODULE,
         );
 
+        // WordPress-style admin at /bookpress/{siteId}/wp-admin (and sub-routes).
+        // Must be registered BEFORE the generic /bookpress/{siteId}/{pageType}
+        // catch-all so "wp-admin" is not captured as a pageType.
+        $this->registerWpAdminRoutes($registry);
+
         // BookPress subsite site editor — must be registered BEFORE the generic
         // /bookpress/{siteId}/{pageType}/{slug} catch-all, otherwise
         // /bookpress/<siteId>/site-editor/<pageType> is captured as
@@ -528,6 +572,117 @@ class Module extends WitalsModule
         );
 
         $this->registerApiRoutes($registry);
+    }
+
+    /**
+     * Register WordPress-style wp-admin routes scoped to a BookPress sub-site.
+     *
+     * URL patterns:
+     *   /bookpress/{siteId}/wp-admin
+     *   /bookpress/{siteId}/wp-admin/index.php
+     *   /bookpress/{siteId}/wp-admin/edit.php
+     *   /bookpress/{siteId}/wp-admin/post-new.php
+     *   ... (same screens as the global /wp-admin from wp-bridge)
+     *
+     * These routes are registered BEFORE the generic /bookpress/{siteId}/{pageType}
+     * catch-all so that "wp-admin" is not captured as a pageType.
+     */
+    private function registerWpAdminRoutes(RouteRegistryInterface $registry): void
+    {
+        $action = [BookPressWpAdminController::class, '__invoke'];
+
+        // Canonical wp-admin URL without trailing slash
+        $registry->addRoute(
+            'GET',
+            '/bookpress/{siteId}/wp-admin',
+            $action,
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+
+        // All WordPress admin sub-routes — same paths as the global /wp-admin group.
+        $routes = [
+            '/wp-admin/',
+            '/wp-admin/index.php',
+            '/wp-admin/admin.php',
+            '/wp-admin/edit.php',
+            '/wp-admin/post-new.php',
+            '/wp-admin/post.php',
+            '/wp-admin/upload.php',
+            '/wp-admin/media-new.php',
+            '/wp-admin/edit-pages.php',
+            '/wp-admin/edit-comments.php',
+            '/wp-admin/themes.php',
+            '/wp-admin/widgets.php',
+            '/wp-admin/nav-menus.php',
+            '/wp-admin/customize.php',
+            '/wp-admin/theme-editor.php',
+            '/wp-admin/plugins.php',
+            '/wp-admin/plugin-install.php',
+            '/wp-admin/plugin-editor.php',
+            '/wp-admin/users.php',
+            '/wp-admin/user-new.php',
+            '/wp-admin/user-edit.php',
+            '/wp-admin/profile.php',
+            '/wp-admin/tools.php',
+            '/wp-admin/import.php',
+            '/wp-admin/export.php',
+            '/wp-admin/site-health.php',
+            '/wp-admin/site-health-info.php',
+            '/wp-admin/options-general.php',
+            '/wp-admin/options-writing.php',
+            '/wp-admin/options-reading.php',
+            '/wp-admin/options-discussion.php',
+            '/wp-admin/options-media.php',
+            '/wp-admin/options-permalink.php',
+            '/wp-admin/options-privacy.php',
+            '/wp-admin/update-core.php',
+        ];
+
+        foreach ($routes as $route) {
+            $registry->addRoute(
+                'GET',
+                '/bookpress/{siteId}' . $route,
+                $action,
+                RouteRegistryInterface::PRIORITY_MODULE,
+            );
+        }
+
+        // POST routes (same as global wp-admin)
+        $postRoutes = [
+            '/wp-admin/post-new.php',
+            '/wp-admin/post.php',
+            '/wp-admin/themes.php',
+            '/wp-admin/options-general.php',
+            '/wp-admin/options-writing.php',
+            '/wp-admin/options-reading.php',
+            '/wp-admin/options-discussion.php',
+            '/wp-admin/options-media.php',
+            '/wp-admin/options-permalink.php',
+            '/wp-admin/options-privacy.php',
+        ];
+
+        foreach ($postRoutes as $route) {
+            $registry->addRoute(
+                'POST',
+                '/bookpress/{siteId}' . $route,
+                $action,
+                RouteRegistryInterface::PRIORITY_MODULE,
+            );
+        }
+
+        // AJAX
+        $registry->addRoute(
+            'GET',
+            '/bookpress/{siteId}/wp-admin/admin-ajax.php',
+            [BookPressWpAdminController::class, 'adminAjax'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+        $registry->addRoute(
+            'POST',
+            '/bookpress/{siteId}/wp-admin/admin-ajax.php',
+            [BookPressWpAdminController::class, 'adminAjax'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
     }
 
     /**
@@ -807,6 +962,7 @@ private function registerSharedAdminBridge(): void
                 ['slug' => 'bookpress-settings', 'title' => 'Thông tin cửa hàng & Voucher', 'menuTitle' => 'Thông tin cửa hàng & Voucher', 'icon' => 'dashicons-admin-settings', 'position' => 65, 'component' => 'bookpress-settings'],
                 ['slug' => 'bookpress-nhanh', 'title' => 'Kết nối Nhanh.vn', 'menuTitle' => 'Kết nối Nhanh.vn', 'icon' => 'dashicons-update', 'position' => 66, 'component' => 'bookpress-nhanh'],
                 ['slug' => 'bookpress-facebook', 'title' => 'Kết nối Facebook', 'menuTitle' => 'Kết nối Facebook', 'icon' => 'dashicons-share', 'position' => 67, 'component' => 'bookpress-facebook'],
+                ['slug' => 'bookpress-facebook-crawl', 'title' => 'Facebook Crawl (CDP)', 'menuTitle' => 'Facebook Crawl (CDP)', 'icon' => 'dashicons-browser', 'position' => 68, 'component' => 'bookpress-facebook-crawl'],
                 ['slug' => 'bookpress-rental', 'title' => 'Cho thuê sách', 'menuTitle' => 'Cho thuê sách', 'icon' => 'dashicons-book-alt', 'position' => 67, 'component' => 'bookpress-rental'],
             ];
 
