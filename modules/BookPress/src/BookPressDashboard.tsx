@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 const palette = {
   bg: '#f8fafc',
@@ -33,6 +33,12 @@ const s: Record<string, React.CSSProperties> = {
   button: { border: `1px solid ${palette.border}`, background: '#fff', color: palette.text, borderRadius: 8, padding: '8px 14px', fontSize: 13, cursor: 'pointer', fontWeight: 600 },
   buttonPrimary: { border: `1px solid ${palette.primary}`, background: palette.primary, color: '#fff' },
   empty: { color: '#94a3b8', fontSize: 14, textAlign: 'center', padding: 24 },
+  badge: { display: 'inline-flex', alignItems: 'center', padding: '2px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700 },
+  tableWrap: { overflowX: 'auto', border: `1px solid ${palette.border}`, borderRadius: 10 },
+  table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
+  th: { textAlign: 'left', padding: '10px 10px', borderBottom: `1px solid ${palette.border}`, color: palette.muted, fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', background: '#f8fafc' } as React.CSSProperties,
+  td: { padding: '10px 10px', borderBottom: '1px solid #f1f5f9', verticalAlign: 'top' },
+  mono: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace' } as React.CSSProperties,
 };
 
 function StatCard({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
@@ -41,6 +47,143 @@ function StatCard({ label, value, hint }: { label: string; value: React.ReactNod
       <div style={s.statValue}>{value}</div>
       <div style={s.statLabel}>{label}</div>
       {hint ? <div style={{ ...s.statLabel, marginTop: 2 }}>{hint}</div> : null}
+    </div>
+  );
+}
+
+function statusStyle(status: string): React.CSSProperties {
+  const map: Record<string, { bg: string; color: string }> = {
+    completed: { bg: palette.greenBg, color: palette.green },
+    running: { bg: palette.primaryBg, color: palette.primary },
+    pending: { bg: palette.amberBg, color: palette.amber },
+    error: { bg: palette.redBg, color: palette.red },
+    cancelled: { bg: '#f1f5f9', color: palette.muted },
+  };
+  return { ...s.badge, ...(map[status] || { bg: '#f1f5f9', color: palette.muted }) };
+}
+
+function fmtTime(value?: number | null): string {
+  if (!value) return '—';
+  const d = new Date(value * 1000);
+  return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString('vi-VN');
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch('/api/facebook' + path, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    ...init,
+  });
+  let payload: any = null;
+  try { payload = await res.json(); } catch { payload = null; }
+  if (!res.ok) {
+    throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
+  }
+  return payload?.data ?? payload;
+}
+
+type CrawlJob = {
+  id: number;
+  business_id: string;
+  profile_id: number | null;
+  profile_url: string;
+  crawl_method: string;
+  headless: boolean;
+  max_posts: number;
+  status: string;
+  posts_found: number;
+  posts_saved: number;
+  posts_skipped_sold: number;
+  posts_skipped_no_image: number;
+  posts_skipped_no_book: number;
+  error_message: string | null;
+  store_id: string | null;
+  store_name: string | null;
+  warehouse_id: number | null;
+  started_at: number | null;
+  finished_at: number | null;
+  created_at: number | null;
+  updated_at: number | null;
+};
+
+function CrawlStatusWidget() {
+  const [jobs, setJobs] = useState<CrawlJob[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true); setError(null);
+    try {
+      const data: CrawlJob[] = await request('/crawl/jobs?business_id=default');
+      setJobs(Array.isArray(data) ? data : []);
+    } catch (e: any) {
+      setError(e?.message ?? 'Không tải được trạng thái crawl');
+      setJobs([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const running = jobs.some((j) => j.status === 'pending' || j.status === 'running');
+    if (!running) return;
+    const t = window.setInterval(load, 5000);
+    return () => window.clearInterval(t);
+  }, [jobs, load]);
+
+  const runningCount = jobs.filter((j) => j.status === 'pending' || j.status === 'running').length;
+  const errorCount = jobs.filter((j) => j.status === 'error').length;
+  const completedCount = jobs.filter((j) => j.status === 'completed').length;
+  const recent = jobs.slice(0, 5);
+
+  return (
+    <div style={s.card}>
+      <div style={{ ...s.hero, marginBottom: 12 }}>
+        <div>
+          <p style={s.cardTitle}>Facebook Crawl (CDP)</p>
+          <p style={s.cardHint}>Trạng thái crawl sách từ Facebook profile/Fanpage qua Chrome/CDP.</p>
+        </div>
+        <button style={{ ...s.button, ...s.buttonPrimary }} onClick={() => { window.location.hash = '#/bookpress-facebook-crawl'; }}>{error ? 'Thử lại' : 'Xem chi tiết'}</button>
+      </div>
+
+      {error && <div style={{ marginBottom: 12 }}><div style={{ ...s.alert, background: palette.redBg, color: palette.red, borderColor: '#fecaca', fontSize: 13, padding: '8px 12px' }}>{error}</div></div>}
+
+      <div style={s.grid}>
+        <StatCard label="Đang chạy / Chờ" value={runningCount} hint={runningCount > 0 ? 'Có job đang xử lý' : 'Không có job nào đang chạy'} />
+        <StatCard label="Hoàn tất" value={completedCount} hint="Sách đã lưu vào master products" />
+        <StatCard label="Lỗi" value={errorCount} hint={errorCount > 0 ? 'Có job thất bại — xem chi tiết' : 'Không có lỗi'} />
+        <StatCard label="Tổng job" value={jobs.length} hint="Tất cả crawl jobs" />
+      </div>
+
+      {jobs.length === 0 && !loading ? (
+        <div style={s.empty}>Chưa có crawl job nào. Tạo job đầu tiên tại màn hình Facebook Crawl.</div>
+      ) : (
+        <div style={{ marginTop: 12 }}>
+          <div style={s.cardTitle}>Những job gần đây</div>
+          <div style={s.tableWrap}>
+            <table style={s.table}>
+              <thead><tr>
+                <th style={s.th}>#</th><th style={s.th}>URL profile</th><th style={s.th}>Trạng thái</th><th style={s.th}>Bài tìm thấy</th><th style={s.th}>Đã lưu</th><th style={s.th}>Lỗi</th><th style={s.th}>Cập nhật</th>
+              </tr></thead>
+              <tbody>
+                {recent.map((job) => (
+                  <tr key={job.id}>
+                    <td style={{ ...s.td, ...s.mono }}>{job.id}</td>
+                    <td style={{ ...s.td, ...s.mono, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{job.profile_url}</td>
+                    <td style={s.td}><span style={statusStyle(job.status)}>{job.status}</span></td>
+                    <td style={s.td}>{job.posts_found}</td>
+                    <td style={s.td}>{job.posts_saved}</td>
+                    <td style={{ ...s.td, color: job.error_message ? palette.red : palette.muted, fontSize: 12, maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis' }}>{job.error_message || '—'}</td>
+                    <td style={s.td}>{fmtTime(job.updated_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {jobs.length > 5 && <div style={{ fontSize: 12, color: palette.muted, marginTop: 6 }}>Hiển thị 5 job gần nhất. Xem tất cả tại màn hình Facebook Crawl.</div>}
+        </div>
+      )}
     </div>
   );
 }
@@ -63,6 +206,7 @@ export function BookPressDashboard({ siteState }: { siteState: any }) {
         <StatCard label="Sub-site ID" value={siteState?.siteId || '—'} />
         <StatCard label="Theme" value={store?.theme || subsite?.theme || 'amber'} />
         <StatCard label="Trạng thái" value={subsite?.isActive ? 'Hoạt động' : 'Chưa kích hoạt'} />
+        <CrawlStatusWidget />
       </div>
 
       <div style={s.card}>
@@ -71,6 +215,7 @@ export function BookPressDashboard({ siteState }: { siteState: any }) {
         <div style={s.row}>
           <button style={{ ...s.button, ...s.buttonPrimary }} onClick={() => { window.location.hash = '#/bookpress-catalog'; }}>Quản lý sản phẩm</button>
           <button style={s.button} onClick={() => { window.location.hash = '#/bookpress-nhanh'; }}>Đồng bộ Nhanh.vn</button>
+          <button style={s.button} onClick={() => { window.location.hash = '#/bookpress-facebook-crawl'; }}>Facebook Crawl (CDP)</button>
           <button style={s.button} onClick={() => { window.location.hash = '#/bookpress-layout'; }}>Giao diện & Trình chỉnh sửa</button>
           <button style={s.button} onClick={() => { window.location.hash = '#/bookpress-settings'; }}>Cài đặt</button>
         </div>

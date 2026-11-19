@@ -302,6 +302,13 @@ Dùng `bookowl_db.save_book()` (PyO3) để ghi vào `bow_product_masters` + `bo
 | `modules/BookPress/Controllers/Http/SiteDashboardController.php` | Thêm `bookpress-facebook` vào group 'tools' của menu |
 | `modules/BookPress/src/BookPressFacebookScreen.tsx` | React component 5 tab (Tổng quan, Kết nối, Chọn trang, Bài đăng, Bình luận) |
 | `modules/BookPress/src/index.tsx` | Đăng ký `w.__moduleScreens['bookpress-facebook']` |
+| `modules/BookPress/src/BookPressFacebookCrawlScreen.tsx` | React component read-only: hiển thị tiến độ crawl Facebook qua CDP (không tạo/sửa job) |
+| `modules/BookPress/src/index.tsx` | Đăng ký `w.__moduleScreens['bookpress-facebook-crawl']` |
+| `agents/panel/src/pages/FacebookCrawl.tsx` | Agent Panel UI: quản lý kho hàng + tạo/xem crawl jobs CDP (thực thi thực tế) |
+| `agents/python/crawlers/facebook_cdp_crawl.py` | Crawler Python: Chrome/CDP → Gemini → save_book (master products) |
+| `modules/BookPress/Migrations/012_facebook_crawl_jobs.php` | Migration tạo bảng `bow_facebook_crawl_jobs` + `bow_facebook_crawl_job_results` |
+| `agents/service/src/api_server.rs` | Endpoints `/v1/facebook/crawl/jobs` (create/list/get/finish/results) |
+| `agents/panel/src/main.rs` | Endpoints `/api/facebook/crawl/jobs*` (mirror cho React SPA agent) |
 
 ---
 
@@ -332,6 +339,83 @@ cd modules/BookPress
 npm run build
 ```
 Nếu thiếu `node_modules`, chạy `npm install` trước.
+
+---
+
+## 10.5 Crawl sách từ Facebook qua Chrome/CDP (Python crawler)
+
+Ngoài Graph API (OAuth), BookPress hỗ trợ crawl sách từ Facebook profile/Fanpage qua **Chrome DevTools Protocol (CDP)** — không cần access_token, hoạt động với profile công khai. Crawler Python gọi Rust PyO3 (`scrape_facebook_profile`) để điều khiển Chrome, cuộn và trích xuất post, ảnh, bình luận; sau đó dùng **Gemini AI** để trích xuất tên sách/tác giả/NXB/giá và lưu vào `bow_product_masters`.
+
+**Kiến trúc phân công:**
+- **BookPress (PHP module)**: Chỉ nơi user xác thực Facebook API (OAuth App ID/Secret, lưu access_token) và **xem tiến độ crawl** (read-only). Không thực thi crawl.
+- **Agent Panel (React, cổng 8888)**: Nơi quản lý crawl jobs và kho hàng (tạo job, chọn kho, xem kết quả, hủy job).
+- **Agents (Rust daemon + Python crawler)**: Nơi thực thi crawl thực tế qua Chrome/CDP + Gemini, lưu vào `bow_product_masters`.
+
+Bắt buộc các biến môi trường trên máy chạy agents:
+
+```
+CHROME_EXECUTABLE=/usr/bin/google-chrome-stable      # hoặc chromium
+CHROME_USER_DATA_DIR=/tmp/bookowl-chrome-profile
+FB_PROFILE_URL=https://www.facebook.com/ten-trang-sach
+FB_MAX_POSTS=20
+FB_SCROLL_COUNT=3
+FB_REQUEST_DELAY_SEC=2.0
+FB_HEADLESS=true
+GEMINI_API_KEY=AIza...                                # bắt buộc để trích xuất sách
+GEMINI_MODEL=gemini-1.5-flash-latest
+API_BASE_URL=http://localhost:8888
+CRAWL_BUSINESS_ID=default
+FB_STORE_ID=                                          # tùy chọn
+FB_STORE_NAME=                                        # tùy chọn
+```
+
+Chạy crawler:
+
+```bash
+cd agents/python
+source .venv/bin/activate
+export CHROME_EXECUTABLE=/usr/bin/google-chrome-stable
+export FB_PROFILE_URL=https://www.facebook.com/ten-trang
+export GEMINI_API_KEY=...
+python -m crawlers.facebook_cdp_crawl
+```
+
+Luồng dữ liệu:
+
+```
+Chrome (CDP) ──► Rust scrape_facebook_profile() ──► JSON (post, ảnh, bình luận)
+                                                  │
+                                                  ▼
+                                         Gemini AI (extract book info)
+                                                  │
+                                                  ▼
+                                         Rust save_book() → bow_product_masters
+                                                  │
+                                                  ▼
+                                         bow_facebook_crawl_jobs / _results
+```
+
+Tính năng chính:
+
+- **Chrome/CDP**: Điều khiển trình duyệt thật, đăng nhập nếu cần (`FB_EMAIL`/`FB_PASSWORD`), cuộn để load thêm bài đăng.
+- **Skip đã bán**: Kiểm tra bình luận chứa từ khóa "đặt hàng", "chốt", "mua", "đã bán" → bỏ qua post đó.
+- **Gemini extraction**: Trích xuất `title`, `author`, `publisher`, `price`, `isbn`, `description`, `confidence` từ nội dung post.
+- **Lưu master**: Gọi `bookowl_db.save_book()` để ghi vào `bow_product_masters` + `bow_product_variants`.
+- **Job tracking**: Mỗi crawl tạo bản ghi trong `bow_facebook_crawl_jobs` (trạng thái, số bài tìm thấy/lưu/bỏ qua) và `bow_facebook_crawl_job_results` (chi tiết từng post, master_id nếu đã link).
+
+Endpoints API (Rust panel, `/api/facebook/crawl/*`):
+
+| Method | Path | Mô tả |
+|--------|------|-------|
+| POST | `/api/facebook/crawl/jobs` | Tạo crawl job mới |
+| GET | `/api/facebook/crawl/jobs` | Liệt kê crawl jobs |
+| GET | `/api/facebook/crawl/jobs/{id}` | Xem chi tiết một job |
+| POST | `/api/facebook/crawl/jobs/{id}/finish` | Đánh dấu job hoàn tất / lỗi / hủy |
+| GET | `/api/facebook/crawl/jobs/results?job_id=X` | Lấy kết quả chi tiết của job |
+
+Màn hình quản lý: `BookPressFacebookCrawlScreen` (screen id `bookpress-facebook-crawl`) — tạo job, xem danh sách jobs, xem chi tiết kết quả. Đăng ký trong `Module.php` (menu 'marketing', position 66) và shared admin bridge.
+
+Migration: `modules/BookPress/Migrations/012_facebook_crawl_jobs.php` tạo bảng `bow_facebook_crawl_jobs` + `bow_facebook_crawl_job_results`.
 
 ---
 

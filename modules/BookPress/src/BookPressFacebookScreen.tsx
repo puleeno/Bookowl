@@ -239,6 +239,8 @@ function ConnectionCard({ connection, onSaved, onDisconnected, appId, setAppId }
     window.location.href = `https://www.facebook.com/v18.0/dialog/oauth?${params.toString()}`;
   };
 
+  const lastTestStatus = connection?.last_test_ok === true ? ' · OK' : connection?.last_test_message ? ' · ' + connection.last_test_message : '';
+
   return (
     <div style={s.card}>
       <p style={s.cardTitle}>Kết nối Facebook Graph API</p>
@@ -285,7 +287,7 @@ function ConnectionCard({ connection, onSaved, onDisconnected, appId, setAppId }
             <div style={s.kvItem}><div style={s.label}>Trang (Page)</div><div style={{ fontSize: 13 }}>{connection.page_name || '—'}</div></div>
             <div style={s.kvItem}><div style={s.label}>Page ID</div><div style={{ fontSize: 13, ...s.mono }}>{connection.page_id || '—'}</div></div>
             <div style={s.kvItem}><div style={s.label}>Trạng thái</div><div style={{ fontSize: 13 }}>{connection.status === 'active' ? 'Hoạt động' : connection.status}</div></div>
-            <div style={s.kvItem}><div style={s.label}Lần kiểm tra</div><div style={{ fontSize: 13 }}>{fmtTime(String(connection.last_test_at))} {connection.last_test_ok ? '· OK' : connection.last_test_message ? '· ' + connection.last_test_message : ''}</div></div>
+            <div style={s.kvItem}><div style={s.label}>Kiem tra cuoi</div><div style={{ fontSize: 13 }}>{fmtTime(String(connection.last_test_at)) + lastTestStatus}</div></div>
           </div>
         </div>
       )}
@@ -332,14 +334,14 @@ function PageSelectorCard({ connection, onPageSelected }: { connection: Connecti
                   </button>
                 ))}
               </div>
-            )}
+            )
           )}
           {pages.length > 0 && (
             <div style={{ marginTop: 12 }}>
               <div style={s.tableWrap}>
                 <table style={s.table}>
                   <thead><tr>
-                    <th style={s.th}>Tên trang</th><th style={s.th}>Danh mục</th><th style={s.th}>Quyền</th><th style={s.th></th>
+                    <th style={s.th}>Tên trang</th><th style={s.th}>Danh mục</th><th style={s.th}>Quyền</th><th style={s.th}></th>
                   </tr></thead>
                   <tbody>
                     {pages.map((page) => (
@@ -412,7 +414,7 @@ function PostsCard({ connection, selectedPage }: { connection: Connection | null
               <div style={s.tableWrap}>
                 <table style={s.table}>
                   <thead><tr>
-                    <th style={s.th}>Nội dung</th><th style={s.th}>Ngày tạo</th><th style={s.th}>Bình luận</th><th style={s.th>Reaction</th><th style={s.th>Link</th>
+                    <th style={s.th}>Nội dung</th><th style={s.th}>Ngày tạo</th><th style={s.th}>Bình luận</th><th style={s.th}>Reaction</th><th style={s.th}>Link</th>
                   </tr></thead>
                   <tbody>
                     {posts.map((post) => (
@@ -493,7 +495,7 @@ function CommentsCard({ connection, selectedPage }: { connection: Connection | n
               <div style={s.tableWrap}>
                 <table style={s.table}>
                   <thead><tr>
-                    <th style={s.th}>Người bình luận</th><th style={s.th}>Nội dung</th><th style={s.th}>Ngày tạo</th><th style={s.th>Replies/Likes</th>
+                    <th style={s.th}>Người bình luận</th><th style={s.th}>Nội dung</th><th style={s.th}>Ngày tạo</th><th style={s.th}>Replies/Likes</th>
                   </tr></thead>
                   <tbody>
                     {comments.map((c) => (
