@@ -7,6 +7,7 @@ namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 use PrestoWorld\Bridge\WordPress\Admin\Controllers\WpAdminController;
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardWidgetRepository;
 use PrestoWorld\Contracts\Admin\Menu\MenuContextRepository;
+use PrestoWorld\Core\Admin\Contracts\CurrentScreenInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ContextRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
@@ -38,6 +39,7 @@ class BookPressWpAdminController extends WpAdminController
         private ?ContextRepositoryInterface $contextRepo = null,
         private ?ThemeRepositoryInterface $themeRepo = null,
         private ?SubsiteRepositoryInterface $subsiteRepo = null,
+        private ?CurrentScreenInterface $currentScreen = null,
     ) {
         parent::__construct($container, $menu, $widgets);
     }
@@ -90,6 +92,17 @@ class BookPressWpAdminController extends WpAdminController
 
         if ($context['owner_id'] !== $userId && !BookPressAccess::isRootUser($payload)) {
             return Response::html('<!DOCTYPE html><html><body><h1>403 — Forbidden</h1><p>Bạn không có quyền truy cập wp-admin của sub-site này.</p></body></html>', 403);
+        }
+
+        // Set WordPress-compatible current screen so get_current_screen() shim
+        // works for plugins (Yoast SEO, etc.) rendering in wp-admin context.
+        if ($this->currentScreen !== null) {
+            $screenId = $this->resolveWpScreenId($request);
+            $this->currentScreen->setScreen($screenId, [
+                'base' => $this->resolveWpScreenBase($request),
+                'action' => $request->query('action', null),
+                'post_type' => $request->query('post_type', null),
+            ]);
         }
 
         // 2.5. Fire WordPress admin_menu hook(s) so plugins (Yoast SEO, etc.)
@@ -229,6 +242,61 @@ class BookPressWpAdminController extends WpAdminController
             'role' => 'seller',
             'avatar' => null,
         ];
+    }
+
+    /**
+     * Resolve WordPress screen id from request path.
+     * e.g. /wp-admin/edit.php → edit, /wp-admin/users.php → users,
+     *      /wp-admin/edit.php?post_type=page → page, /wp-admin/ → dashboard.
+     */
+    protected function resolveWpScreenId(Request $request): ?string
+    {
+        $path = $request->path();
+        $script = basename($path);
+
+        $map = [
+            'index.php' => 'dashboard',
+            'admin.php' => 'dashboard',
+            'edit.php' => null, // resolved by post_type query
+            'post.php' => 'post',
+            'post-new.php' => 'post-new',
+            'upload.php' => 'media',
+            'media-new.php' => 'media-new',
+            'themes.php' => 'themes',
+            'plugins.php' => 'plugins',
+            'users.php' => 'users',
+            'tools.php' => 'tools',
+            'options-general.php' => 'settings',
+        ];
+
+        if (isset($map[$script])) {
+            return $map[$script];
+        }
+
+        if ($script === 'edit.php') {
+            $postType = $request->query('post_type', null);
+            if ($postType !== null && $postType !== '') {
+                return $postType;
+            }
+            return 'posts';
+        }
+
+        if (in_array($path, ['/wp-admin', '/wp-admin/'], true)) {
+            return 'dashboard';
+        }
+
+        // Strip .php and use as screen id as fallback.
+        if (str_ends_with($script, '.php')) {
+            return substr($script, 0, -4);
+        }
+
+        return $script;
+    }
+
+    protected function resolveWpScreenBase(Request $request): ?string
+    {
+        $script = basename($request->path());
+        return str_ends_with($script, '.php') ? $script : null;
     }
 
     private function mainDomain(): string
