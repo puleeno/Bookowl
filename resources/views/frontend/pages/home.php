@@ -49,15 +49,9 @@ $posts = $home['posts'];
             <!-- Post Creation Box (SSR) -->
             <?= $view->partial('composer', ['currentUser' => $home['currentUser']]) ?>
 
-            <?php if (!empty($home['featuredBooks'])): ?>
-                <?= $view->partial('feed-books', [
-                    'books' => $home['featuredBooks'],
-                    'title' => 'Sách Mới & Nổi Bật',
-                    'home' => $home,
-                ]) ?>
-            <?php endif; ?>
-
-            <!-- SSR Feed Posts — renders real data from FeedDataProvider -->
+            <!-- SSR Feed Posts — real data from FeedDataProvider, with
+                 "Sách Mới & Nổi Bật" book blocks interleaved after every
+                 4th post (same cadence as the CSR /api/feed pages). -->
             <?php foreach ($posts as $post):
                 $postType = (string) ($post['type'] ?? 'status');
                 $hasMediaUrl = !empty($post['media_url']);
@@ -67,7 +61,14 @@ $posts = $home['posts'];
                 $isQuote = $postType === 'quote' || !empty($post['payload']['quote_author']);
                 $isAd    = $postType === 'ad' || !empty($post['payload']['is_ad']);
             ?>
-                <?php if ($isAudio): ?>
+                <?php if ($postType === 'books_block'): ?>
+                    <?= $view->partial('feed-books', [
+                        'post' => $post,
+                        'books' => $post['books'] ?? [],
+                        'title' => $post['title'] ?? 'Sách Mới & Nổi Bật',
+                        'home' => $home,
+                    ]) ?>
+                <?php elseif ($isAudio): ?>
                     <?= $view->partial('feed-audio', ['post' => $post]) ?>
                 <?php elseif ($isVideo): ?>
                     <?= $view->partial('feed-video', ['post' => $post]) ?>
@@ -90,7 +91,9 @@ $posts = $home['posts'];
                 </div>
             <?php endif; ?>
 
-            <!-- CSR mount point — SSR renders initial posts for SEO, CSR appends more via /graphql -->
+            <!-- CSR mount point — SSR renders the first feed page for SEO,
+                 the SolidJS app continues from data-feed-offset via GET
+                 /api/feed (same block cadence, appended below). -->
             <div id="csr-app" data-feed-offset="<?= (int) ($home['feedOffset'] ?? count($posts)) ?>" data-feed-limit="8" class="space-y-4"></div>
         </main>
 

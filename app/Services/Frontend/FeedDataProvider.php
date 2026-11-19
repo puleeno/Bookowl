@@ -27,6 +27,12 @@ final class FeedDataProvider
      */
     private static array $storiesCache = [];
 
+    /**
+     * Distinct shop IDs for interleaved book blocks (null = not loaded yet).
+     * @var list<string>|null
+     */
+    private static ?array $blockShops = null;
+
     public function __construct(
         private readonly ?PostRepository $posts = null,
         private readonly ?DatabaseInterface $db = null,
@@ -68,7 +74,14 @@ final class FeedDataProvider
         $stories = $this->queryFollowedStories($currentUser['id'], $prefix);
         $featuredBooks = $this->queryFeaturedBooks($prefix);
 
-        $posts = $this->feed(8, 0);
+        // Community feed with "Sách Mới & Nổi Bật" blocks interleaved after
+        // every 4th post. feedOffset counts RAW posts only — the CSR client
+        // advances its pagination cursor by post count, blocks are extra.
+        $posts = $this->feedWithBlocks(8, 0);
+        $feedOffset = count(array_filter(
+            $posts,
+            static fn (array $post): bool => ($post['type'] ?? '') !== 'books_block',
+        ));
 
         return [
             'greeting' => $currentUser['name'] !== ''
@@ -82,7 +95,7 @@ final class FeedDataProvider
             'events' => $events !== [] ? $events : $demo['events'],
             'featuredBooks' => $featuredBooks !== [] ? $featuredBooks : $demo['featuredBooks'],
             'posts' => $posts,
-            'feedOffset' => count($posts),
+            'feedOffset' => $feedOffset,
             'notificationCount' => $notificationCount,
             'cartCount' => $cartCount,
             'currentUser' => $currentUser,
@@ -111,6 +124,243 @@ final class FeedDataProvider
         }
 
         return array_slice($this->demoPosts(), $offset, $limit);
+    }
+
+    /**
+     * Community feed with "Sách Mới & Nổi Bật" book blocks interleaved.
+     *
+     * A 3-card book block is inserted after every 4th post of the GLOBAL
+     * feed (block after global index g when g % 4 === 3), so the SSR first
+     * page and each CSR "load more" page agree on block positions without
+     * any shared state. Blocks never count towards $limit/$offset — those
+     * paginate raw posts only (callers advance by the returned post count).
+     *
+     * Book sources rotate server-side: each block index pulls from a
+     * different shop (product_masters.business_id). No shop name is shown.
+     *
+     * @return list<array<string, mixed>> posts with 'books_block' items mixed in
+     */
+    public function feedWithBlocks(int $limit = 8, int $offset = 0): array
+    {
+        $limit = max(1, min(50, $limit));
+        $offset = max(0, $offset);
+
+        $posts = $this->feed($limit, $offset);
+        if ($posts === []) {
+            return [];
+        }
+
+        $items = [];
+        $blockCount = 0;
+        foreach ($posts as $i => $post) {
+            $items[] = $post;
+            $globalIndex = $offset + $i;
+            if ($globalIndex % 4 === 3) {
+                $items[] = $this->makeBooksBlock($globalIndex);
+                $blockCount++;
+            }
+        }
+
+        // Short last page (fewer posts than $limit) with no block yet — still
+        // introduce products once so every feed tail carries a book block.
+        if ($blockCount === 0 && count($posts) < $limit) {
+            $items[] = $this->makeBooksBlock($offset + count($posts) - 1);
+        }
+
+        return $items;
+    }
+
+    /**
+     * One interleaved block item: title + 3 books of a rotating shop.
+     *
+     * @return array{id: string, type: string, title: string, books: list<array<string, mixed>>}
+     */
+    private function makeBooksBlock(int $globalIndex): array
+    {
+        return [
+            'id' => 'books-block-' . $globalIndex,
+            'type' => 'books_block',
+            'title' => 'Sách Mới & Nổi Bật',
+            'books' => $this->bookBlockBooks(intdiv($globalIndex, 4)),
+        ];
+    }
+
+    /**
+     * Books for one block: 3 books of a single shop, shops rotating by block
+     * index (product_masters.business_id). Falls back to the global featured
+     * list, then to demo content, when shop data is unavailable.
+     *
+     * Data realities handled here: product status may be 'publish' or
+     * 'active' depending on the import pipeline, and channel_products can
+     * be empty (price then falls back to the standard default), so neither
+     * is used as a hard SQL filter.
+     *
+     * @return list<array{id: string, title: string, author: string, price: int, image: string}>
+     */
+    private function bookBlockBooks(int $blockIndex): array
+    {
+        $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+        $mastersTable = $prefix . 'product_masters';
+        $channelTable = $prefix . 'channel_products';
+
+        if ($this->db !== null) {
+            try {
+                if ($this->db->hasTable($mastersTable)) {
+                    $shops = $this->blockShops($mastersTable);
+
+                    if ($shops !== []) {
+                        $hasChannel = $this->db->hasTable($channelTable);
+                        $books = [];
+                        $seen = [];
+                        // Walk shops starting at the rotating one so a block
+                        // prefers one shop but can borrow neighbours when it
+                        // has fewer than 3 published products.
+                        for ($step = 0; $step < count($shops) && count($books) < 3; $step++) {
+                            $shop = $shops[($blockIndex + $step) % count($shops)];
+
+                            $columns = ['pm.id', 'pm.title', 'pm.authors', 'pm.cover_image', 'pm.status'];
+                            if ($hasChannel) {
+                                $columns[] = 'cp.sale_price';
+                            }
+                            $query = $this->db->select(...$columns)
+                                ->from($mastersTable . ' as pm');
+                            if ($hasChannel) {
+                                // Cycle: leftJoin(table, alias) + on(col, col).
+                                $query = $query
+                                    ->leftJoin($channelTable, 'cp')
+                                    ->on('cp.master_id', 'pm.id');
+                            }
+                            $rows = $query
+                                ->where('pm.business_id', $shop)
+                                ->orderBy('pm.created_at', 'DESC')
+                                ->orderBy('pm.id', 'DESC')
+                                ->limit(50)
+                                ->fetchAll();
+
+                            $pool = [];
+                            foreach ($rows as $row) {
+                                if (in_array((string) ($row['status'] ?? ''), ['publish', 'active'], true)) {
+                                    $pool[] = $row;
+                                }
+                            }
+                            if ($pool === []) {
+                                continue;
+                            }
+
+                            // Window that shifts with the block index so two
+                            // blocks of the SAME shop still show different
+                            // books (wraps around when the pool is small).
+                            $start = ($blockIndex * 3) % count($pool);
+                            for ($i = 0; $i < count($pool) && count($books) < 3; $i++) {
+                                $row = $pool[($start + $i) % count($pool)];
+                                $key = (string) ($row['id'] ?? ($row['title'] ?? ''));
+                                if ($key === '' || isset($seen[$key])) {
+                                    continue;
+                                }
+                                $seen[$key] = true;
+                                $books[] = $this->mapMasterRow($row);
+                            }
+                        }
+
+                        if ($books !== []) {
+                            return $books;
+                        }
+                    }
+                }
+            } catch (\Throwable $e) {
+                error_log('[feed-books-block] bookBlockBooks: ' . $e->getMessage());
+                // Fall through to the global/demo lists below.
+            }
+        }
+
+        return $this->blockFallbackBooks($prefix);
+    }
+
+    /**
+     * Distinct shop IDs (business_id) of publishable products, cached per
+     * request — several blocks share this list on one feed page.
+     *
+     * @return list<string>
+     */
+    private function blockShops(string $mastersTable): array
+    {
+        if (self::$blockShops !== null) {
+            return self::$blockShops;
+        }
+
+        $shops = [];
+        try {
+            $rows = $this->db->select('business_id', 'status')
+                ->from($mastersTable)
+                ->limit(1000)
+                ->fetchAll();
+            foreach ($rows as $row) {
+                if (!in_array((string) ($row['status'] ?? ''), ['publish', 'active'], true)) {
+                    continue;
+                }
+                $businessId = trim((string) ($row['business_id'] ?? ''));
+                if ($businessId !== '' && !in_array($businessId, $shops, true)) {
+                    $shops[] = $businessId;
+                }
+            }
+        } catch (\Throwable) {
+            $shops = [];
+        }
+
+        self::$blockShops = $shops;
+
+        return $shops;
+    }
+
+    /**
+     * Global featured list (or demo content) used when no shop data exists.
+     *
+     * @return list<array{id: string, title: string, author: string, price: int, image: string}>
+     */
+    private function blockFallbackBooks(string $prefix): array
+    {
+        $books = array_slice($this->queryFeaturedBooks($prefix), 0, 3);
+        if ($books !== []) {
+            return $books;
+        }
+
+        return array_slice($this->demoHome()['featuredBooks'] ?? [], 0, 3);
+    }
+
+    /**
+     * Map a product_masters (+ channel_products) row to a feed book card.
+     *
+     * @param array<string, mixed> $row
+     * @return array{id: string, title: string, author: string, price: int, image: string}
+     */
+    private function mapMasterRow(array $row): array
+    {
+        $authors = (string) ($row['authors'] ?? '');
+        $author = 'Tác giả';
+        if ($authors !== '') {
+            $decoded = json_decode($authors, true);
+            if (is_array($decoded) && isset($decoded[0])) {
+                $author = (string) $decoded[0];
+            }
+        }
+
+        $price = (int) ($row['sale_price'] ?? 0);
+        if ($price === 0) {
+            $price = 169000;
+        }
+
+        $image = (string) ($row['cover_image'] ?? '');
+        if ($image === '') {
+            $image = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400';
+        }
+
+        return [
+            'id' => 'bk-' . (string) ($row['id'] ?? md5((string) ($row['title'] ?? ''))),
+            'title' => (string) ($row['title'] ?? 'Sách mới'),
+            'author' => $author,
+            'price' => $price,
+            'image' => $image,
+        ];
     }
 
     /**
@@ -907,12 +1157,16 @@ final class FeedDataProvider
             // 1. Try finding books payload from bow_social_posts (e.g. social-books-1)
             $socialTable = $prefix . 'social_posts';
             if ($this->db->hasTable($socialTable)) {
-                $row = $this->db->select('payload', 'content')
+                // NB: SelectQuery has no fetch() (that is a statement method —
+                // the codebase pattern is ->run()->fetch()); calling it here
+                // threw and made this whole method return [] silently.
+                $rows = $this->db->select('payload', 'content')
                     ->from($socialTable)
                     ->where('external_id', 'social-books-1')
                     ->where('status', 'published')
                     ->limit(1)
-                    ->fetch();
+                    ->fetchAll();
+                $row = $rows[0] ?? null;
 
                 if ($row && !empty($row['payload'])) {
                     $payload = is_string($row['payload']) ? json_decode($row['payload'], true) : $row['payload'];
@@ -927,57 +1181,65 @@ final class FeedDataProvider
             $channelTable = $prefix . 'channel_products';
 
             if ($this->db->hasTable($mastersTable)) {
-                $query = $this->db->select(
-                    'pm.id',
-                    'pm.title',
-                    'pm.authors',
-                    'pm.cover_image',
-                    'cp.sale_price',
-                )
-                    ->from($mastersTable . ' as pm')
-                    ->leftJoin($channelTable . ' as cp', 'cp.master_id', 'pm.id')
-                    ->where('pm.status', 'publish')
-                    ->orderBy('pm.created_at', 'DESC')
-                    ->limit(3);
-
-                if ($this->db->hasTable($channelTable)) {
-                    $query->where('cp.status', 'publish');
+                $hasChannel = $this->db->hasTable($channelTable);
+                $columns = ['pm.id', 'pm.title', 'pm.authors', 'pm.cover_image', 'pm.status'];
+                if ($hasChannel) {
+                    $columns[] = 'cp.sale_price';
                 }
+                $query = $this->db->select(...$columns)
+                    ->from($mastersTable . ' as pm');
+                if ($hasChannel) {
+                    // Cycle signature is leftJoin(table, alias)->on(col, col);
+                    // the old 3-arg call emitted invalid SQL and always threw,
+                    // silently making this method return [] in production.
+                    $query = $query
+                        ->leftJoin($channelTable, 'cp')
+                        ->on('cp.master_id', 'pm.id');
+                }
+                $rows = $query
+                    ->orderBy('pm.created_at', 'DESC')
+                    ->orderBy('pm.id', 'DESC')
+                    ->limit(50)
+                    ->fetchAll();
 
-                $rows = $query->fetchAll();
-                if (!empty($rows)) {
-                    $books = [];
-                    foreach ($rows as $row) {
-                        $authors = (string) ($row['authors'] ?? '');
-                        $author = 'Tác giả';
-                        if ($authors !== '') {
-                            $decoded = json_decode($authors, true);
-                            if (is_array($decoded) && isset($decoded[0])) {
-                                $author = (string) $decoded[0];
-                            }
-                        }
-
-                        $price = (int) ($row['sale_price'] ?? 0);
-                        if ($price === 0) {
-                            $price = 169000;
-                        }
-
-                        $image = (string) ($row['cover_image'] ?? '');
-                        if ($image === '') {
-                            $image = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400';
-                        }
-
-                        $books[] = [
-                            'id' => 'bk-' . (string) ($row['id'] ?? count($books)),
-                            'title' => (string) ($row['title'] ?? 'Sách mới'),
-                            'author' => $author,
-                            'price' => $price,
-                            'image' => $image,
-                        ];
+                $books = [];
+                foreach ($rows as $row) {
+                    // Import pipelines write either 'publish' or 'active'.
+                    if (!in_array((string) ($row['status'] ?? ''), ['publish', 'active'], true)) {
+                        continue;
                     }
-                    if ($books !== []) {
-                        return $books;
+                    $authors = (string) ($row['authors'] ?? '');
+                    $author = 'Tác giả';
+                    if ($authors !== '') {
+                        $decoded = json_decode($authors, true);
+                        if (is_array($decoded) && isset($decoded[0])) {
+                            $author = (string) $decoded[0];
+                        }
                     }
+
+                    $price = (int) ($row['sale_price'] ?? 0);
+                    if ($price === 0) {
+                        $price = 169000;
+                    }
+
+                    $image = (string) ($row['cover_image'] ?? '');
+                    if ($image === '') {
+                        $image = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400';
+                    }
+
+                    $books[] = [
+                        'id' => 'bk-' . (string) ($row['id'] ?? count($books)),
+                        'title' => (string) ($row['title'] ?? 'Sách mới'),
+                        'author' => $author,
+                        'price' => $price,
+                        'image' => $image,
+                    ];
+                    if (count($books) === 3) {
+                        break;
+                    }
+                }
+                if ($books !== []) {
+                    return $books;
                 }
             }
 

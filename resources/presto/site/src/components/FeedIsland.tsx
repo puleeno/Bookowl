@@ -14,28 +14,44 @@ interface FeedIslandProps {
   apiBase: string;
 }
 
+/** Raw posts already rendered by PHP SSR — CSR continues from here. */
+function readFeedOffset(): number {
+  if (typeof document === 'undefined') return 0;
+  const raw = parseInt(document.getElementById('csr-app')?.getAttribute('data-feed-offset') ?? '', 10);
+  return Number.isFinite(raw) && raw > 0 ? raw : 0;
+}
+
 export function FeedIsland(props: FeedIslandProps) {
   const [posts, setPosts] = createSignal<Post[]>(props.initialPosts);
   const [books, setBooks] = createSignal<BookDetail[]>(props.initialBooks);
   const [loading, setLoading] = createSignal(false);
-  const [page, setPage] = createSignal(1);
+  const [offset, setOffset] = createSignal<number>(readFeedOffset());
   const [hasMore, setHasMore] = createSignal(true);
 
-  const fetchPosts = async (pageNum: number = 1, append = false) => {
-    if (loading() || (!hasMore() && append)) return;
+  const PAGE_SIZE = 10;
+
+  const fetchPosts = async () => {
+    if (loading() || !hasMore()) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/feed?page=${pageNum}&limit=10`);
+      // offset = raw post count (blocks never advance pagination); the
+      // server interleaves "Sách Mới & Nổi Bật" blocks on the same global
+      // cadence as SSR (after every 4th post).
+      const res = await fetch(`/api/feed?limit=${PAGE_SIZE}&offset=${offset()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      if (data.posts && data.posts.length > 0) {
-        setPosts(prev => append ? [...prev, ...data.posts] : data.posts);
-        setPage(pageNum);
-        setHasMore(data.posts.length >= 10);
-      } else {
-        setHasMore(false);
+      const batch: Post[] = Array.isArray(data.posts) ? data.posts : [];
+      const postCount = typeof data.postCount === 'number'
+        ? data.postCount
+        : batch.filter((p: any) => p?.type !== 'books_block').length;
+      if (batch.length > 0) {
+        setPosts(prev => [...prev, ...batch]);
       }
+      setOffset(prev => prev + postCount);
+      if (postCount < PAGE_SIZE) setHasMore(false);
     } catch (e) {
       console.error('Failed to fetch posts:', e);
+      setHasMore(false);
     } finally {
       setLoading(false);
     }
@@ -58,7 +74,7 @@ export function FeedIsland(props: FeedIslandProps) {
     if (sentinel) {
       const observer = new IntersectionObserver((entries) => {
         if (entries[0].isIntersecting && !loading() && hasMore()) {
-          fetchPosts(page() + 1, true);
+          fetchPosts();
         }
       }, { rootMargin: '200px' });
       observer.observe(sentinel);
@@ -108,7 +124,9 @@ export function FeedIsland(props: FeedIslandProps) {
       {/* Posts Feed */}
       <div id="feed-posts" class="space-y-4">
         <For each={posts()}>
-          {(post) => <PostCard post={post} />}
+          {(post) => (post as any)?.type === 'books_block'
+            ? <BooksBlock post={post} />
+            : <PostCard post={post} />}
         </For>
         <div id="feed-sentinel" style={{ height: '20px' }} />
         {loading() && (
@@ -125,6 +143,53 @@ export function FeedIsland(props: FeedIslandProps) {
         {!hasMore() && !loading() && (
           <div class="text-center py-4 text-slate-500 text-sm">Hết bài viết</div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * "Sách Mới & Nổi Bật" — interleaved 3-card book block. CSR mirror of
+ * resources/views/frontend/partials/feed-books.php (FORMAT 3).
+ */
+function BooksBlock(props: { post: any }) {
+  const post = props.post;
+  const books = () => (Array.isArray(post?.books) ? post.books : []);
+  const formatPrice = (n: number) => `${Number(n).toLocaleString('vi-VN')}đ`;
+
+  return (
+    <div class="space-y-3 pt-1">
+      <h2 class="text-lg font-black text-slate-900 tracking-tight">{post?.title ?? 'Sách Mới & Nổi Bật'}</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-3.5">
+        <For each={books()}>
+          {(book) => (
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex sm:flex-col justify-between gap-3 group hover:border-blue-300 transition-colors">
+              <div class="w-20 h-28 sm:w-full sm:aspect-[4/5] rounded-xl overflow-hidden bg-slate-100 relative flex-shrink-0">
+                <img src={book.image ?? ''} alt={book.title ?? ''} loading="lazy"
+                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+              </div>
+
+              <div class="flex-1 flex flex-col justify-between min-w-0">
+                <div class="space-y-1">
+                  <h4 class="font-bold text-sm text-slate-900 leading-tight truncate">{book.title ?? ''}</h4>
+                  <p class="text-xs text-slate-500 font-medium">{book.author ?? ''}</p>
+                  <div class="flex text-amber-400 text-xs">
+                    {[1, 2, 3, 4, 5].map(() => <Star class="w-3 h-3 fill-amber-400 text-amber-400" />)}
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-2">
+                  <span class="font-bold text-blue-600 text-sm tabular-nums">{book.price ? formatPrice(book.price) : ''}</span>
+                  <button type="button" data-island="toast" data-toast={`Mua ngay: ${book.title ?? ''}`}
+                          class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer">
+                    Mua Ngay
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </For>
       </div>
     </div>
   );

@@ -1,11 +1,16 @@
 /**
  * BookOwl Social Feed CSR Client
- * SSR renders initial posts for SEO; this script appends additional posts via /graphql.
+ * SSR renders the first feed page for SEO — including the interleaved
+ * "Sách Mới & Nổi Bật" book blocks (one after every 4th post). This script
+ * continues appending from GET /api/feed, which repeats the same GLOBAL
+ * cadence, so blocks stay evenly spaced no matter where a page boundary
+ * falls. Pagination advances by raw post count (postCount); book blocks
+ * never move the offset.
  */
 (function () {
     'use strict';
 
-    var GRAPHQL_ENDPOINT = '/graphql';
+    var FEED_ENDPOINT = '/api/feed';
     var CSR_APP_ID = 'csr-app';
     var DEFAULT_LIMIT = 8;
 
@@ -33,7 +38,58 @@
             .replace(/>/g, '&gt;');
     }
 
+    /**
+     * "Sách Mới & Nổi Bật" block — CSR mirror of
+     * resources/views/frontend/partials/feed-books.php (FORMAT 3).
+     */
+    function renderBooksBlock(post) {
+        var books = Array.isArray(post.books) ? post.books : [];
+        if (!books.length) {
+            return '';
+        }
+
+        var starSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-star w-3 h-3 fill-amber-400 text-amber-400" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"></path></svg>';
+        var stars = '';
+        for (var i = 0; i < 5; i++) {
+            stars += starSvg;
+        }
+
+        var html = [
+            '<div class="space-y-3 pt-1">',
+            '<h2 class="text-lg font-black text-slate-900 tracking-tight">' + escapeHtml(post.title || 'Sách Mới & Nổi Bật') + '</h2>',
+            '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-3.5">'
+        ];
+
+        books.forEach(function (book) {
+            var price = Number(book.price || 0);
+            html.push(
+                '<div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex sm:flex-col justify-between gap-3 group hover:border-blue-300 transition-colors">',
+                '<div class="w-20 h-28 sm:w-full sm:aspect-[4/5] rounded-xl overflow-hidden bg-slate-100 relative flex-shrink-0">',
+                '<img src="' + escapeAttr(book.image || '') + '" alt="' + escapeHtml(book.title || '') + '" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">',
+                '</div>',
+                '<div class="flex-1 flex flex-col justify-between min-w-0">',
+                '<div class="space-y-1">',
+                '<h4 class="font-bold text-sm text-slate-900 leading-tight truncate">' + escapeHtml(book.title || '') + '</h4>',
+                '<p class="text-xs text-slate-500 font-medium">' + escapeHtml(book.author || '') + '</p>',
+                '<div class="flex text-amber-400 text-xs">' + stars + '</div>',
+                '</div>',
+                '<div class="flex items-center justify-between pt-2">',
+                '<span class="font-bold text-blue-600 text-sm tabular-nums">' + (price > 0 ? price.toLocaleString('vi-VN') + 'đ' : '') + '</span>',
+                '<button type="button" data-island="toast" data-toast="Mua ngay: ' + escapeAttr(book.title || '') + '" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs rounded-xl shadow-xs transition-all cursor-pointer">Mua Ngay</button>',
+                '</div>',
+                '</div>',
+                '</div>'
+            );
+        });
+
+        html.push('</div>', '</div>');
+        return html.join('');
+    }
+
     function renderPost(post) {
+        if (post && post.type === 'books_block') {
+            return renderBooksBlock(post);
+        }
         var author = post.author || {};
         var stats = post.stats || {};
         var bookCard = post.bookCard;
@@ -116,7 +172,9 @@
         var list = document.getElementById('csr-feed-list');
         if (!list) return;
         var html = posts.map(renderPost).join('');
-        list.insertAdjacentHTML('beforeend', html);
+        if (html) {
+            list.insertAdjacentHTML('beforeend', html);
+        }
     }
 
     function loadMore() {
@@ -124,30 +182,24 @@
         loading = true;
         setStatus('loading');
 
-        var query = 'query($limit:Int,$offset:Int){ feed(limit:$limit, offset:$offset) { id content author { name avatar verified badge } stats { likes commentsCount shares isLiked isSaved } bookCard { title author price image } timeAgo } }';
-        fetch(GRAPHQL_ENDPOINT, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ query: query, variables: { limit: limit, offset: offset } }),
-            credentials: 'same-origin'
-        })
+        var url = FEED_ENDPOINT + '?limit=' + encodeURIComponent(limit) + '&offset=' + encodeURIComponent(offset);
+        fetch(url, { credentials: 'same-origin' })
             .then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.json();
             })
             .then(function (data) {
-                if (data && data.errors && data.errors.length) {
-                    throw new Error((data.errors[0] && data.errors[0].message) || 'GraphQL error');
-                }
-                var posts = (data && data.data && data.data.feed) || [];
+                var posts = (data && data.posts) || [];
+                // postCount = raw posts only (book blocks don't paginate).
+                var postCount = typeof data.postCount === 'number' ? data.postCount : posts.length;
                 if (!posts.length) {
                     done = true;
                     setStatus(offset > 0 ? 'done' : 'idle');
                     return;
                 }
                 appendPosts(posts);
-                offset += posts.length;
-                if (posts.length < limit) {
+                offset += postCount;
+                if (postCount < limit) {
                     done = true;
                     setStatus('done');
                 } else {

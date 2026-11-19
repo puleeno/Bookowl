@@ -96,6 +96,30 @@ $router->post('/graphql', function ($request) {
     $controller = app()->make(\PrestoWorld\Modules\GraphQL\Http\GraphQLController::class);
     return $controller->handle($request);
 });
+// Community feed for the CSR infinite scroll: posts with "Sách Mới & Nổi
+// Bật" book blocks interleaved after every 4th post (same cadence as SSR).
+// postCount = raw posts in this page — the client advances its offset by
+// that, blocks do not affect pagination.
+$router->get('/api/feed', function ($request) {
+    $feed = app()->make(\App\Services\Frontend\FeedDataProvider::class);
+
+    $limit = (int) $request->query('limit', 10);
+    $offset = (int) $request->query('offset', 0);
+
+    $items = $feed->feedWithBlocks($limit, $offset);
+
+    $postCount = 0;
+    foreach ($items as $item) {
+        if (($item['type'] ?? '') !== 'books_block') {
+            $postCount++;
+        }
+    }
+
+    return \Witals\Framework\Http\Response::json([
+        'posts' => $items,
+        'postCount' => $postCount,
+    ]);
+});
 $router->get('/api/admin/context/types', [\App\Http\Controllers\ContextApiController::class, 'types']);
 $router->get('/api/admin/context/blocks', [\App\Http\Controllers\ContextApiController::class, 'blocks']);
 $router->get('/api/admin/context/layout/{contextType::[a-z0-9\-]+}', [\App\Http\Controllers\ContextApiController::class, 'getLayout']);

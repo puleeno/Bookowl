@@ -125,11 +125,93 @@ class FeedDataProviderTest extends TestCase
         $provider = new FeedDataProvider($repo, $db);
         
         $feed = $provider->feed(1);
-        
+
         $this->assertSame('social-video-1', $feed[0]['id']);
         $this->assertSame('video', $feed[0]['type']);
         $this->assertSame('https://youtube.com/watch?v=test', $feed[0]['media_url']);
         $this->assertSame('https://example.com/thumb.jpg', $feed[0]['thumbnail_url']);
         $this->assertSame('Test subtitle', $feed[0]['payload']['subtitle']);
+    }
+
+    public function testFeedWithBlocksInterleavesBookBlocksAfterEveryFourthPost(): void
+    {
+        $rows = [];
+        for ($i = 1; $i <= 9; $i++) {
+            $rows[] = [
+                'id' => $i,
+                'external_id' => 'social-block-' . $i,
+                'user_name' => 'Reader ' . $i,
+                'user_avatar' => '',
+                'content' => 'Post ' . $i,
+                'type' => 'status',
+                'images' => '[]',
+                'payload' => '{}',
+                'like_count' => 0,
+                'comment_count' => 0,
+                'share_count' => 0,
+                'created_at' => time() - ($i * 60),
+            ];
+        }
+
+        $db = $this->createMock(DatabaseInterface::class);
+        $db->method('hasTable')->willReturn(true);
+
+        $query = $this->createMock(SelectQuery::class);
+        $query->method('from')->willReturnSelf();
+        $query->method('where')->willReturnSelf();
+        $query->method('orderBy')->willReturnSelf();
+        $query->method('limit')->willReturnSelf();
+        $query->method('fetchAll')->willReturn($rows);
+        $db->method('select')->willReturn($query);
+
+        $repo = $this->createMock(PostRepository::class);
+        $provider = new FeedDataProvider($repo, $db);
+
+        $items = $provider->feedWithBlocks(8, 0);
+
+        // Blocks after global indexes 3 and 7 → item positions 4 and 9.
+        $blockPositions = [];
+        foreach ($items as $position => $item) {
+            if (($item['type'] ?? '') === 'books_block') {
+                $blockPositions[] = $position;
+            }
+        }
+        $this->assertSame([4, 9], $blockPositions);
+
+        $block = $items[4];
+        $this->assertSame('Sách Mới & Nổi Bật', $block['title']);
+        $this->assertNotEmpty($block['books']);
+        $this->assertArrayHasKey('title', $block['books'][0]);
+        $this->assertArrayHasKey('price', $block['books'][0]);
+
+        // Blocks never advance pagination: raw post count is unchanged
+        // (page limit 8 — socialFeedPosts stops at the limit).
+        $postCount = count(array_filter(
+            $items,
+            static fn (array $item): bool => ($item['type'] ?? '') !== 'books_block',
+        ));
+        $this->assertSame(8, $postCount);
+        $this->assertCount(10, $items);
+    }
+
+    public function testFeedWithBlocksAppendsSingleTailBlockOnShortLastPage(): void
+    {
+        $repo = $this->createMock(PostRepository::class);
+        $provider = new FeedDataProvider($repo, null);
+
+        // No DB → demo feed (3 posts): shorter than the page limit and no
+        // block lands on index 3, so exactly ONE tail block is appended.
+        $items = $provider->feedWithBlocks(8, 0);
+
+        $this->assertCount(4, $items);
+        $this->assertNotSame('books_block', $items[0]['type'] ?? 'status');
+        $this->assertSame('books_block', $items[3]['type']);
+        $this->assertNotEmpty($items[3]['books']);
+
+        $blockCount = count(array_filter(
+            $items,
+            static fn (array $item): bool => ($item['type'] ?? '') === 'books_block',
+        ));
+        $this->assertSame(1, $blockCount);
     }
 }
