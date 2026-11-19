@@ -6,6 +6,7 @@ namespace App\Foundation;
 
 use Witals\Framework\Application as BaseApplication;
 use PrestoWorld\Foundation\Config\ConfigRepository;
+use PrestoWorld\Modules\WooCommerceApp\Controllers\Http\WooCommerceAppController;
 use \Psr\Log\LoggerInterface;
 use Witals\Framework\Log\Drivers\StandardLogger;
 use Witals\Framework\Http\Request;
@@ -469,12 +470,26 @@ class Application extends BaseApplication
             // Admin auth only applies to admin routes — lazy-load
             $registry->addMiddlewareFor(
                 \App\Http\Middleware\AdminAuthMiddleware::class,
-                only: ['/dashboard', '/api/admin', '/site-editor', '/wp-json', '/wp-admin'],
+                only: ['/dashboard', '/api/admin', '/site-editor', '/wp-json'],
             );
             // Global middleware runs on all matched routes
             $registry->addMiddleware(\App\Http\Middleware\EnsureInstalledMiddleware::class);
             $registry->addMiddleware(\App\Http\Middleware\CorsMiddleware::class);
             $registry->addMiddleware(\App\Http\Middleware\LocaleMiddleware::class);
+        }
+
+        // Register WooCommerceApp subsite login/admin routes BEFORE parent::boot()
+        // so they are matched before BookPress's /bookpress/{siteId}/{pageType}
+        // catch-all. These must register first to win the dynamic-route branch
+        // alternation against BookPress's catch-all.
+        if ($this->has(\App\Http\Routing\Contracts\RouteRegistryInterface::class)) {
+            $reg = $this->make(\App\Http\Routing\Contracts\RouteRegistryInterface::class);
+            $p = \App\Http\Routing\Contracts\RouteRegistryInterface::PRIORITY_MODULE;
+            $ctrl = WooCommerceAppController::class;
+            $reg->addRoute('GET',  '/bookpress/{siteId}/wp-login.php',                                  [$ctrl, 'wpLoginSubsite'], $p);
+            $reg->addRoute('POST', '/bookpress/{siteId}/wp-login.php',                                  [$ctrl, 'wpLoginPostSubsite'], $p);
+            $reg->addRoute('GET',  '/bookpress/{siteId}/wp-admin/admin-ajax.php',                       [$ctrl, 'wpAdminAjaxSubsite'], $p);
+            $reg->addRoute('POST', '/bookpress/{siteId}/wp-admin/admin-ajax.php',                       [$ctrl, 'wpAdminAjaxSubsite'], $p);
         }
 
         parent::boot();

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://prestoworld.pages.dev/schemas/module-manifest/v1.json",
+  "name": "woocommerce-app",
+  "version": "1.0.0",
+  "description": "WooCommerce iOS app compatibility — exposes /wp-json/wc/v3 REST endpoints and cookie-nonce auth for the official WooCommerce app.",
+  "author": "BookOwl Team",
+  "namespace": "PrestoWorld\\Modules\\WooCommerceApp",
+  "providers": [
+    "PrestoWorld\\Modules\\WooCommerceApp\\Module"
+  ],
+  "config": [
+    "config/woocommerce-app.php"
+  ],
+  "migrations": [
+    "Migrations/001_woocommerce_app_domains.php"
+  ],
+  "dependencies": {
+    "ecommerce": "^1.0.0"
+  },
+  "priority": 10,
+  "provides": [
+    "woocommerce.app",
+    "woocommerce.rest",
+    "woocommerce.auth"
+  ],
+  "autoload": {
+    "psr-4": {
+      "PrestoWorld\\Modules\\WooCommerceApp\\": "."
+    }
+  }
+}

@@ -46,7 +46,7 @@ class AdminAuthMiddleware
         // namespace the Site Editor talks to. The editor is also reachable
         // under BookPress subsite URLs (/bookpress/<siteId>/site-editor[/<ct>]),
         // so match those too — but only the editor, not every subsite page.
-        $protectedPrefixes = ['/dashboard', '/api/admin', '/site-editor', '/wp-json'];
+        $protectedPrefixes = ['/dashboard', '/api/admin', '/site-editor', '/wp-json', '/wp-admin'];
         $isProtected = false;
         foreach ($protectedPrefixes as $prefix) {
             if (str_starts_with($path, $prefix)) {

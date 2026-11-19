@@ -1,0 +1,22 @@
+{
+  "name": "woocommerce-app",
+  "version": "1.0.0",
+  "description": "WooCommerce iOS app compatibility — exposes /wp-json/wc/v3 REST endpoints and cookie-nonce auth so store owners can log into the official WooCommerce app and track sales without building a separate app.",
+  "type": "feature",
+  "priority": 25,
+  "enabled": true,
+  "namespace": "PrestoWorld\\Modules\\WooCommerceApp",
+  "entry": "Module.php",
+  "requires": { "php": ">=8.1" },
+  "dependencies": { "ecommerce": "^1.0.0", "bookpress": "^1.0.0" },
+  "provides": ["woocommerce.app", "woocommerce.rest", "woocommerce.auth"],
+  "providers": ["PrestoWorld\\Modules\\WooCommerceApp\\Module"],
+  "route_prefix": "",
+  "config": ["config/woocommerce-app.php"],
+  "migrations": ["Migrations/001_woocommerce_app_domains.php"],
+  "autoload": {
+    "psr-4": {
+      "PrestoWorld\\Modules\\WooCommerceApp\\": "."
+    }
+  }
+}
