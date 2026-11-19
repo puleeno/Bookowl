@@ -42,6 +42,12 @@ $router->get('/install/{any}', [App\Http\Controllers\InstallController::class, '
 // Frontend — Status detail
 $router->get('/status/{id::[A-Za-z0-9_\-]+}', [\App\Http\Controllers\StatusController::class, 'show']);
 
+// Frontend — Book (master product) detail, e.g. /books/de-kiem-tra-hoc-ki-1.
+// The slug is left unconstrained (default [^/]+): legacy URLs may still carry
+// diacritics, which the controller normalizes and 301-redirects to the
+// canonical ASCII slug.
+$router->get('/books/{slug}', [\App\Http\Controllers\BookController::class, 'show']);
+
 // Routes are dynamically injected by modules and service providers.
 
 // Agents API

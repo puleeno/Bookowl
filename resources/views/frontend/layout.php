@@ -7,12 +7,20 @@
  * @var int $notificationCount
  * @var int $cartCount
  * @var array<string, mixed> $currentUser
+ * @var string $canonical Optional canonical URL (SEO).
+ * @var string $ogImage Optional Open Graph image (SEO).
+ * @var string $ogType Optional Open Graph type (default "website").
+ * @var string $jsonLd Optional pre-encoded JSON-LD payload for <script type="application/ld+json">.
  */
 $title = $title ?? 'BookOwl';
 $description = $description ?? '';
 $notificationCount = $notificationCount ?? 0;
 $cartCount = $cartCount ?? 0;
 $currentUser = $currentUser ?? ['id' => '', 'name' => '', 'avatar' => ''];
+$canonical = $canonical ?? '';
+$ogImage = $ogImage ?? '';
+$ogType = $ogType ?? 'website';
+$jsonLd = $jsonLd ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="vi">
@@ -23,6 +31,17 @@ $currentUser = $currentUser ?? ['id' => '', 'name' => '', 'avatar' => ''];
     <meta name="description" content="<?= $view->e($description) ?>">
     <meta property="og:title" content="<?= $view->e($title) ?>">
     <meta property="og:description" content="<?= $view->e($description) ?>">
+    <meta property="og:type" content="<?= $view->e($ogType) ?>">
+    <?php if ($ogImage !== ''): ?>
+        <meta property="og:image" content="<?= $view->e($ogImage) ?>">
+    <?php endif; ?>
+    <?php if ($canonical !== ''): ?>
+        <link rel="canonical" href="<?= $view->e($canonical) ?>">
+        <meta property="og:url" content="<?= $view->e($canonical) ?>">
+    <?php endif; ?>
+    <?php if ($jsonLd !== ''): ?>
+        <script type="application/ld+json"><?= $jsonLd ?></script>
+    <?php endif; ?>
     <link rel="stylesheet" href="/assets/frontend/bookowl.css">
     <script src="/assets/frontend/islands.js" defer></script>
     <script src="/assets/frontend/social-feed.js" defer></script>

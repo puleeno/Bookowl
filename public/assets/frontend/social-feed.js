@@ -62,14 +62,20 @@
 
         books.forEach(function (book) {
             var price = Number(book.price || 0);
+            var href = book.slug ? '/books/' + book.slug : '';
+            var coverClass = 'w-20 h-28 sm:w-full sm:aspect-[4/5] rounded-xl overflow-hidden bg-slate-100 relative flex-shrink-0';
+            var coverImg = '<img src="' + escapeAttr(book.image || '') + '" alt="' + escapeHtml(book.title || '') + '" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">';
+            var titleHtml = href
+                ? '<a href="' + escapeAttr(href) + '" class="hover:text-blue-600 transition-colors">' + escapeHtml(book.title || '') + '</a>'
+                : escapeHtml(book.title || '');
             html.push(
                 '<div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex sm:flex-col justify-between gap-3 group hover:border-blue-300 transition-colors">',
-                '<div class="w-20 h-28 sm:w-full sm:aspect-[4/5] rounded-xl overflow-hidden bg-slate-100 relative flex-shrink-0">',
-                '<img src="' + escapeAttr(book.image || '') + '" alt="' + escapeHtml(book.title || '') + '" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">',
-                '</div>',
+                href
+                    ? '<a href="' + escapeAttr(href) + '" class="' + coverClass + ' block">' + coverImg + '</a>'
+                    : '<div class="' + coverClass + '">' + coverImg + '</div>',
                 '<div class="flex-1 flex flex-col justify-between min-w-0">',
                 '<div class="space-y-1">',
-                '<h4 class="font-bold text-sm text-slate-900 leading-tight truncate">' + escapeHtml(book.title || '') + '</h4>',
+                '<h4 class="font-bold text-sm text-slate-900 leading-tight truncate">' + titleHtml + '</h4>',
                 '<p class="text-xs text-slate-500 font-medium">' + escapeHtml(book.author || '') + '</p>',
                 '<div class="flex text-amber-400 text-xs">' + stars + '</div>',
                 '</div>',

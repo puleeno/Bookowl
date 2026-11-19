@@ -218,7 +218,7 @@ final class FeedDataProvider
                         for ($step = 0; $step < count($shops) && count($books) < 3; $step++) {
                             $shop = $shops[($blockIndex + $step) % count($shops)];
 
-                            $columns = ['pm.id', 'pm.title', 'pm.authors', 'pm.cover_image', 'pm.status'];
+                            $columns = ['pm.id', 'pm.slug', 'pm.title', 'pm.authors', 'pm.cover_image', 'pm.status'];
                             if ($hasChannel) {
                                 $columns[] = 'cp.sale_price';
                             }
@@ -356,6 +356,7 @@ final class FeedDataProvider
 
         return [
             'id' => 'bk-' . (string) ($row['id'] ?? md5((string) ($row['title'] ?? ''))),
+            'slug' => (string) ($row['slug'] ?? ''),
             'title' => (string) ($row['title'] ?? 'Sách mới'),
             'author' => $author,
             'price' => $price,
@@ -1182,7 +1183,7 @@ final class FeedDataProvider
 
             if ($this->db->hasTable($mastersTable)) {
                 $hasChannel = $this->db->hasTable($channelTable);
-                $columns = ['pm.id', 'pm.title', 'pm.authors', 'pm.cover_image', 'pm.status'];
+                $columns = ['pm.id', 'pm.slug', 'pm.title', 'pm.authors', 'pm.cover_image', 'pm.status'];
                 if ($hasChannel) {
                     $columns[] = 'cp.sale_price';
                 }

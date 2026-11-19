@@ -2,7 +2,7 @@ import { createSignal, createEffect, onMount } from 'solid-js';
 import { PostActionsIsland } from '../islands/PostActionsIsland.tsx';
 import { PomodoroTimerIsland } from '../islands/PomodoroTimerIsland.tsx';
 import { AudioPlayerIsland } from '../islands/AudioPlayerIsland.tsx';
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { Home, Compass, Library, ShoppingBag, Users, FolderHeart, Plus, Quote, Star, BookOpen, Search, Sparkles, Globe, Store, Bell, ShoppingCart, BookOpen as BookOpenIcon, Palette, Clock, Play, Pause, Volume2, Share2, MessageCircle, Heart, Bookmark, Check, MoreHorizontal, Calendar, RotateCcw } from 'lucide-solid';
 import type { Post, BookDetail, TabType } from '../types';
 
@@ -163,16 +163,32 @@ function BooksBlock(props: { post: any }) {
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-3.5">
         <For each={books()}>
-          {(book) => (
+          {(book) => {
+            const href = () => (book.slug ? `/books/${book.slug}` : '');
+            const coverClass = 'w-20 h-28 sm:w-full sm:aspect-[4/5] rounded-xl overflow-hidden bg-slate-100 relative flex-shrink-0';
+            const coverImg = () => (
+              <img src={book.image ?? ''} alt={book.title ?? ''} loading="lazy"
+                   class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+            );
+            return (
             <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex sm:flex-col justify-between gap-3 group hover:border-blue-300 transition-colors">
-              <div class="w-20 h-28 sm:w-full sm:aspect-[4/5] rounded-xl overflow-hidden bg-slate-100 relative flex-shrink-0">
-                <img src={book.image ?? ''} alt={book.title ?? ''} loading="lazy"
-                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-              </div>
+              <Show
+                when={href()}
+                fallback={<div class={coverClass}>{coverImg()}</div>}
+              >
+                {(url) => <a href={url()} class={`${coverClass} block`}>{coverImg()}</a>}
+              </Show>
 
               <div class="flex-1 flex flex-col justify-between min-w-0">
                 <div class="space-y-1">
-                  <h4 class="font-bold text-sm text-slate-900 leading-tight truncate">{book.title ?? ''}</h4>
+                  <h4 class="font-bold text-sm text-slate-900 leading-tight truncate">
+                    <Show
+                      when={href()}
+                      fallback={book.title ?? ''}
+                    >
+                      {(url) => <a href={url()} class="hover:text-blue-600 transition-colors">{book.title ?? ''}</a>}
+                    </Show>
+                  </h4>
                   <p class="text-xs text-slate-500 font-medium">{book.author ?? ''}</p>
                   <div class="flex text-amber-400 text-xs">
                     {[1, 2, 3, 4, 5].map(() => <Star class="w-3 h-3 fill-amber-400 text-amber-400" />)}
@@ -188,7 +204,8 @@ function BooksBlock(props: { post: any }) {
                 </div>
               </div>
             </div>
-          )}
+            );
+          }}
         </For>
       </div>
     </div>

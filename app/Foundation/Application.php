@@ -280,6 +280,20 @@ class Application extends BaseApplication
         );
 
         $this->singleton(
+            \App\Services\Frontend\BookDataProvider::class,
+            function ($app) {
+                $db = null;
+                try {
+                    $db = $app->make(\Cycle\Database\DatabaseInterface::class);
+                } catch (\Throwable) {
+                    $db = null;
+                }
+
+                return new \App\Services\Frontend\BookDataProvider($db);
+            },
+        );
+
+        $this->singleton(
             \App\Services\PageService::class,
         );
 
@@ -455,7 +469,7 @@ class Application extends BaseApplication
             // Admin auth only applies to admin routes — lazy-load
             $registry->addMiddlewareFor(
                 \App\Http\Middleware\AdminAuthMiddleware::class,
-                only: ['/dashboard', '/api/admin', '/site-editor', '/wp-json'],
+                only: ['/dashboard', '/api/admin', '/site-editor', '/wp-json', '/wp-admin'],
             );
             // Global middleware runs on all matched routes
             $registry->addMiddleware(\App\Http\Middleware\EnsureInstalledMiddleware::class);

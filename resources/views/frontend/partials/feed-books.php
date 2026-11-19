@@ -14,15 +14,33 @@ $title = $title ?? ($post['title'] ?? ($post['content'] ?? 'Sách Mới & Nổi 
 
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-3.5">
         <?php foreach ($books as $book): ?>
+            <?php
+            $slug = (string) ($book['slug'] ?? '');
+            $href = $slug !== '' ? '/books/' . $slug : '';
+            $coverClass = 'w-20 h-28 sm:w-full sm:aspect-[4/5] rounded-xl overflow-hidden bg-slate-100 relative flex-shrink-0';
+            ?>
             <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-2xs flex sm:flex-col justify-between gap-3 group hover:border-blue-300 transition-colors">
-                <div class="w-20 h-28 sm:w-full sm:aspect-[4/5] rounded-xl overflow-hidden bg-slate-100 relative flex-shrink-0">
-                    <img src="<?= $view->e($book['image']) ?>" alt="<?= $view->e($book['title']) ?>" loading="lazy"
-                         class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-                </div>
+                <?php if ($href !== ''): ?>
+                    <a href="<?= $view->e($href) ?>" class="<?= $coverClass ?> block">
+                        <img src="<?= $view->e($book['image']) ?>" alt="<?= $view->e($book['title']) ?>" loading="lazy"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                    </a>
+                <?php else: ?>
+                    <div class="<?= $coverClass ?>">
+                        <img src="<?= $view->e($book['image']) ?>" alt="<?= $view->e($book['title']) ?>" loading="lazy"
+                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                    </div>
+                <?php endif; ?>
 
                 <div class="flex-1 flex flex-col justify-between min-w-0">
                     <div class="space-y-1">
-                        <h4 class="font-bold text-sm text-slate-900 leading-tight truncate"><?= $view->e($book['title']) ?></h4>
+                        <h4 class="font-bold text-sm text-slate-900 leading-tight truncate">
+                            <?php if ($href !== ''): ?>
+                                <a href="<?= $view->e($href) ?>" class="hover:text-blue-600 transition-colors"><?= $view->e($book['title']) ?></a>
+                            <?php else: ?>
+                                <?= $view->e($book['title']) ?>
+                            <?php endif; ?>
+                        </h4>
                         <p class="text-xs text-slate-500 font-medium"><?= $view->e($book['author']) ?></p>
                         <div class="flex text-amber-400 text-xs">
                             <?php foreach ($stars as $i): ?>
