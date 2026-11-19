@@ -92,6 +92,23 @@ class BookPressWpAdminController extends WpAdminController
             return Response::html('<!DOCTYPE html><html><body><h1>403 — Forbidden</h1><p>Bạn không có quyền truy cập wp-admin của sub-site này.</p></body></html>', 403);
         }
 
+        // 2.5. Fire WordPress admin_menu hook(s) so plugins (Yoast SEO, etc.)
+        // can register admin pages via add_menu_page()/add_submenu_page()
+        // shims. Chỉ fire 1 lần/request (static cache) để tránh reprocessing.
+        // Plugin lazy-loading qua HookDispatcher sẽ tự kích hoạt khi hook
+        // được trigger — không cần eager-load toàn bộ plugins trước.
+        static $adminMenuFired = false;
+        if (!$adminMenuFired) {
+            $adminMenuFired = true;
+
+            if (function_exists('do_action')) {
+                do_action('admin_menu');
+            }
+            if (function_exists('apply_filters')) {
+                apply_filters('admin_menu', []);
+            }
+        }
+
         // 3. Build BookPress-specific menu + screens, then render via WordPress skin
         return Response::html($this->renderBookPressAdmin($request, $context, $payload), 200, ['Cache-Control' => 'no-cache']);
     }
