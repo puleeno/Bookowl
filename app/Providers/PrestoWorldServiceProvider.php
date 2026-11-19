@@ -12,6 +12,8 @@ use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenRegistryInterface;
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardWidgetRepository as DashboardWidgetRepositoryContract;
 use PrestoWorld\Contracts\Admin\Menu\MenuContextRepository as MenuContextRepositoryContract;
 use PrestoWorld\Core\Database\PrestoWpdb;
+use PrestoWorld\Core\Admin\Contracts\CurrentScreenInterface;
+use PrestoWorld\Core\Admin\Context\CurrentScreenService;
 use PrestoWorld\Core\Legacy\LegacyHook;
 use PrestoWorld\Core\Legacy\LegacyRegistry;
 use PrestoWorld\Core\Legacy\LegacyState;
@@ -56,6 +58,7 @@ class PrestoWorldServiceProvider extends ServiceProvider
         $this->app->singleton(MenuContextRepositoryContract::class, MenuContextRepository::class);
         $this->app->singleton(DashboardScreenRegistryInterface::class, DashboardScreenRegistry::class);
         $this->app->singleton(DashboardWidgetRepositoryContract::class, DashboardWidgetRepository::class);
+        $this->app->singleton(CurrentScreenInterface::class, CurrentScreenService::class);
 
         // Lifecycle adapter: quét ResettableInterface gọi LegacyState::reset()
         // sau mỗi request (spec 10 §10.7.2).
