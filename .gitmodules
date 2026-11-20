@@ -67,3 +67,6 @@
 [submodule "modules/WarehousePricing"]
 	path = modules/WarehousePricing
 	url = https://github.com/BookowlNest/warehouse-pricing-prestoworld-module.git
+[submodule "mobile-app"]
+	path = mobile-app
+	url = git@github.com:BookowlNest/Bookowl-Mobile-App.git
