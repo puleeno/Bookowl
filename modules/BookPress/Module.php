@@ -340,6 +340,48 @@ class Module extends WitalsModule
                 'url' => '#/bookpress-nhanh',
             ],
             [
+                'id' => 'bookpress-pos-overview',
+                'title' => 'Tổng quan',
+                'icon' => 'LayoutDashboard',
+                'position' => 61,
+                'url' => '#/bookpress-nhanh',
+            ],
+            [
+                'id' => 'bookpress-pos-products',
+                'title' => 'Liên kết Sản phẩm',
+                'icon' => 'Link',
+                'position' => 62,
+                'url' => '#/bookpress-catalog',
+            ],
+            [
+                'id' => 'bookpress-pos-categories',
+                'title' => 'Danh mục & Thương hiệu',
+                'icon' => 'Tags',
+                'position' => 63,
+                'url' => '#/bookpress-catalog',
+            ],
+            [
+                'id' => 'bookpress-pos-orders',
+                'title' => 'Liên kết Đơn hàng',
+                'icon' => 'ShoppingCart',
+                'position' => 64,
+                'url' => '#/bookpress-nhanh',
+            ],
+            [
+                'id' => 'bookpress-pos-logs',
+                'title' => 'Nhật ký & Tra soát',
+                'icon' => 'ScrollText',
+                'position' => 65,
+                'url' => '#/bookpress-nhanh',
+            ],
+            [
+                'id' => 'bookpress-pos-config',
+                'title' => 'Cấu hình',
+                'icon' => 'Cog',
+                'position' => 67,
+                'url' => '#/bookpress-nhanh',
+            ],
+            [
                 'id' => 'bookpress-facebook',
                 'title' => 'Kết nối Facebook',
                 'icon' => 'Share2',
@@ -795,6 +837,20 @@ class Module extends WitalsModule
         foreach ($routes as [$method, $path]) {
             $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
         }
+
+        // Site-scoped OAuth callback (with {siteId} in URL)
+        $registry->addRoute(
+            'GET',
+            $prefix . '/{siteId}/api/nhanh/oauth-callback',
+            [NhanhAccountController::class, 'oauthCallback'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+        $registry->addRoute(
+            'GET',
+            $base . '/oauth-callback',
+            $action,
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
     }
 
     /**

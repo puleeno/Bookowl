@@ -160,14 +160,17 @@ class NhanhAccountControllerTest extends TestCase
                 public function post(string $host, string $path, array $query = [], array $body = [], array $headers = []): array {
                     return ['status' => 200, 'body' => [], 'raw' => '{}'];
                 }
-                public function getAccessToken(string $appId, string $accessCode, string $secretKey): array {
+                public function getAccessToken(string $appId, string $accessCode, string $secretKey, string $verifyCode = ''): array {
                     return [
                         'status' => 200,
                         'body' => ['code' => 1, 'data' => ['accessToken' => 'EXCHANGED_TOKEN', 'version' => '3.0']],
                         'raw' => '{}',
                     ];
                 }
-                public function checkAccessToken(string $appId, string $businessId, string $accessToken): array {
+                public function checkAccessToken(string $appId, string $businessId, string $accessToken, string $secretKey = ''): array {
+                    return ['status' => 200, 'body' => [], 'raw' => '{}'];
+                }
+                public function postWithAuth(string $host, string $path, string $accessToken, array $query = [], array $body = []): array {
                     return ['status' => 200, 'body' => [], 'raw' => '{}'];
                 }
             },

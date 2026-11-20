@@ -6,6 +6,7 @@ namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
 use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
 use PrestoWorld\Modules\NhanhSync\Service\NhanhConnectionService;
+use Psr\Log\LoggerInterface;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
@@ -33,6 +34,7 @@ final class NhanhAccountController
     public function __construct(
         private NhanhConnectionService $nhanh,
         private ?AuthContextInterface $auth = null,
+        private ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -60,6 +62,12 @@ final class NhanhAccountController
             if ($path === $base . '/connection/test') {
                 return $method === 'POST'
                     ? $this->test($scope)
+                    : $this->error('Method not allowed', 405);
+            }
+
+            if ($path === $base . '/oauth-callback') {
+                return $method === 'GET'
+                    ? $this->oauthCallback($request)
                     : $this->error('Method not allowed', 405);
             }
 
@@ -126,6 +134,7 @@ final class NhanhAccountController
             (string) ($body['business_id'] ?? ''),
             (string) ($body['access_code'] ?? ''),
             (string) ($body['secret_key'] ?? ''),
+            (string) ($body['verify_code'] ?? ''),
         );
 
         return $this->ok(['connection' => $connection->toPublicArray()]);
@@ -206,6 +215,103 @@ final class NhanhAccountController
         }
 
         return $this->ok(['job' => $job->toArray()]);
+    }
+
+    /**
+     * GET /bookpress/{siteId}/api/nhanh/oauth-callback?accessCode=XXX&verifyCode=YYY
+     * GET /bookpress/api/nhanh/oauth-callback?accessCode=XXX&verifyCode=YYY
+     *
+     * OAuth 1.0a callback from Nhanh.vn. Exchanges the accessCode for an
+     * accessToken using the stored secretKey, then redirects back to the
+     * dashboard settings page.
+     */
+    public function oauthCallback(Request $request): Response
+    {
+        $accessCode = trim((string) $request->query('accessCode', ''));
+        $verifyCode = trim((string) $request->query('verifyCode', ''));
+
+        if ($accessCode === '') {
+            $error = trim((string) $request->query('error', ''));
+            $errorCode = trim((string) $request->query('errorCode', ''));
+            if ($error !== '' || $errorCode !== '') {
+                return $this->redirectWithMessage('oauth_denied', $error ?: $errorCode);
+            }
+
+            return $this->redirectWithMessage('no_code');
+        }
+
+        $scope = $this->scope($request);
+        if ($scope === null) {
+            return $this->redirectWithMessage('unauthorized');
+        }
+
+        try {
+            $connection = $this->nhanh->connection($scope);
+            if ($connection === null) {
+                return $this->redirectWithMessage('missing_credentials');
+            }
+
+            // If no secretKey stored yet, we can't exchange — user needs to save App ID + Secret Key first
+            if ($connection->secretKey === '') {
+                return $this->redirectWithMessage('missing_secret_key');
+            }
+
+            $nhanhClient = app(\PrestoWorld\Modules\Ecommerce\Services\NhanhClientInterface::class);
+            $result = $nhanhClient->getAccessToken(
+                $connection->appId,
+                $accessCode,
+                $connection->secretKey,
+                $verifyCode,
+            );
+
+            // Debug: log the request details
+            $this->logger?->info('Nhanh OAuth exchange', [
+                'appId' => $connection->appId,
+                'accessCode' => substr($accessCode, 0, 8) . '...',
+                'secretKey' => substr($connection->secretKey, 0, 8) . '...',
+                'verifyCode' => $verifyCode,
+                'status' => $result['status'] ?? 0,
+                'body' => $result['raw'] ?? '',
+            ]);
+
+            $body = $result['body'] ?? [];
+
+            if (($body['code'] ?? 0) !== 1) {
+                $msg = $body['messages'] ?? $body['message'] ?? 'Unknown error';
+                $msgStr = is_array($msg) ? implode('; ', array_map('strval', $msg)) : (string) $msg;
+                return $this->redirectWithMessage('exchange_failed', $msgStr);
+            }
+
+            $accessToken = (string) ($body['data']['accessToken'] ?? '');
+            if ($accessToken === '') {
+                return $this->redirectWithMessage('no_token');
+            }
+
+            // Save the access token
+            $this->nhanh->updateAccessToken($scope, $accessToken);
+
+            return $this->redirectWithMessage('ok');
+        } catch (\Throwable $e) {
+            $this->logger?->error('Nhanh OAuth callback error', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+            return $this->redirectWithMessage('error', $e->getMessage());
+        }
+    }
+
+    private function redirectWithMessage(string $code, string $detail = ''): Response
+    {
+        $siteId = 'cheephub';
+        $base = $this->base();
+        $returnUrl = '/bookpress/' . rawurlencode($siteId) . '/dashboard#/bookpress-nhanh';
+
+        $params = 'nhanh_oauth=' . urlencode($code);
+        if ($detail !== '') {
+            $params .= '&detail=' . urlencode($detail);
+        }
+
+        return Response::html('', 302, ['Location' => $returnUrl . '?' . $params]);
     }
 
     /**

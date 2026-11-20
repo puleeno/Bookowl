@@ -109,17 +109,18 @@ final class CatalogImportService
         $updated = 0;
         $locked = 0;
         $versions = 0;
-        $page = 1;
+        $nextCursor = null;
 
         do {
             $query = [
-                'appId' => $credentials['appId'],
-                'businessId' => $credentials['businessId'],
-                'accessToken' => $credentials['accessToken'],
-                'page' => $page,
-                'pageSize' => $pageSize,
+                'credentials' => $credentials,
                 'filters' => $filters,
+                'pageSize' => $pageSize,
             ];
+
+            if ($nextCursor !== null && $nextCursor !== '') {
+                $query['next'] = $nextCursor;
+            }
 
             $body = $this->source->fetchProducts($query);
 
@@ -155,9 +156,6 @@ final class CatalogImportService
                     $locked++;
                 }
 
-                // Replace category links with the Nhanh-derived set (only
-                // when the category pull ran — never wipe on a products-only
-                // import).
                 if ($categoryRefs !== null) {
                     $refs = array_values(array_intersect($normalized['category_refs'], array_keys($categoryRefs)));
                     $this->products->syncCategories($businessId, (string) ($saved['external_id'] ?? ''), $refs);
@@ -169,15 +167,14 @@ final class CatalogImportService
             }
 
             $paginator = is_array($body['paginator'] ?? null) ? $body['paginator'] : [];
-            $hasMore = isset($paginator['next']) && $paginator['next'] !== '' && $paginator['next'] !== null;
+            $nextCursor = $paginator['next'] ?? null;
+            $hasMore = $nextCursor !== null && $nextCursor !== '' && $nextCursor !== [];
             $count = count($items);
 
-            if ($count === 0 || (!$hasMore && $count < $pageSize)) {
+            if ($count === 0 || !$hasMore || $count < $pageSize) {
                 break;
             }
-
-            $page++;
-        } while ($page <= $maxPages);
+        } while (true);
 
         return [
             'created' => $created,
@@ -257,18 +254,19 @@ final class CatalogImportService
         $created = 0;
         $updated = 0;
         $locked = 0;
-        $page = 1;
+        $nextCursor = null;
         $items = [];
 
         do {
             $query = [
-                'appId' => $credentials['appId'],
-                'businessId' => $credentials['businessId'],
-                'accessToken' => $credentials['accessToken'],
-                'page' => $page,
-                'pageSize' => $pageSize,
+                'credentials' => $credentials,
                 'filters' => $filters,
+                'pageSize' => $pageSize,
             ];
+
+            if ($nextCursor !== null && $nextCursor !== '') {
+                $query['next'] = $nextCursor;
+            }
 
             $body = $this->source->fetchProducts($query);
 
@@ -318,15 +316,14 @@ final class CatalogImportService
             }
 
             $paginator = is_array($body['paginator'] ?? null) ? $body['paginator'] : [];
-            $hasMore = isset($paginator['next']) && $paginator['next'] !== '' && $paginator['next'] !== null;
+            $nextCursor = $paginator['next'] ?? null;
+            $hasMore = $nextCursor !== null && $nextCursor !== '' && $nextCursor !== [];
             $count = count($rawItems);
 
-            if ($count === 0 || (!$hasMore && $count < $pageSize)) {
+            if ($count === 0 || !$hasMore || $count < $pageSize) {
                 break;
             }
-
-            $page++;
-        } while ($page <= $maxPages);
+        } while (true);
 
         return [
             'created' => $created,
@@ -395,17 +392,18 @@ final class CatalogImportService
         $refs = [];
 
         foreach ($kinds as $kind) {
-            $page = 1;
+            $nextCursor = null;
 
             do {
                 $query = [
-                    'appId' => $credentials['appId'],
-                    'businessId' => $credentials['businessId'],
-                    'accessToken' => $credentials['accessToken'],
-                    'page' => $page,
+                    'credentials' => $credentials,
                     'pageSize' => $pageSize,
                     'filters' => [],
                 ];
+
+                if ($nextCursor !== null && $nextCursor !== '') {
+                    $query['next'] = $nextCursor;
+                }
 
                 $body = $this->source->{$kind['method']}($query);
 
@@ -466,15 +464,14 @@ final class CatalogImportService
                 }
 
                 $paginator = is_array($body['paginator'] ?? null) ? $body['paginator'] : [];
-                $hasMore = isset($paginator['next']) && $paginator['next'] !== '' && $paginator['next'] !== null;
+                $nextCursor = $paginator['next'] ?? null;
+                $hasMore = $nextCursor !== null && $nextCursor !== '' && $nextCursor !== [];
                 $count = count($items);
 
-                if ($count === 0 || (!$hasMore && $count < $pageSize)) {
+                if ($count === 0 || !$hasMore || $count < $pageSize) {
                     break;
                 }
-
-                $page++;
-            } while ($page <= $maxPages);
+            } while (true);
         }
 
         // Pass 2 — parents may appear after their children (or in an earlier

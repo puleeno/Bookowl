@@ -9,12 +9,6 @@ import { BookPressPages } from './BookPressPages';
 import { BookPressFacebookScreen } from './BookPressFacebookScreen';
 import { BookPressFacebookCrawlScreen } from './BookPressFacebookCrawlScreen';
 import { BookPressThemes } from './BookPressThemes';
-import { BookPressDashboard } from './BookPressDashboard';
-import { BookPressCatalog } from './BookPressCatalog';
-import { BookPressLayout } from './BookPressLayout';
-import { BookPressSettings } from './BookPressSettings';
-import { BookPressPosts } from './BookPressPosts';
-import { BookPressPages } from './BookPressPages';
 
 const API = '/bookpress/api/nhanh';
 
@@ -193,28 +187,21 @@ function StatCard({ label, value, hint }: { label: string; value: React.ReactNod
 function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connection: Connection | null; stats?: Stats; onSaved: () => void; onDisconnected: () => void; }) {
   const [appId, setAppId] = useState(connection?.app_id ?? '');
   const [businessId, setBusinessId] = useState(connection?.business_id ?? '');
-  const [accessCode, setAccessCode] = useState('');
   const [secretKey, setSecretKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [activeSection, setActiveSection] = useState<'api' | 'oauth' | 'webhook'>('api');
 
-  useEffect(() => {
-    setAppId(connection?.app_id ?? '');
-    setBusinessId(connection?.business_id ?? '');
-    setAccessCode('');
-    setSecretKey('');
-  }, [connection]);
-
-  const connected = connection !== null;
+  const connected = connection !== null && connection?.access_token_set === true;
   const siteId = (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
+  const redirectUrl = `${window.location.origin}/bookpress/${siteId}/api/nhanh/oauth-callback`;
+  const webhookUrl = `${window.location.origin}/bookpress/${siteId}/api/nhanh/webhooks`;
 
   const save = async () => {
     setBusy(true); setMessage(null);
     try {
-      await request('/connection', { method: 'POST', body: JSON.stringify({ app_id: appId, business_id: businessId, access_code: accessCode, secret_key: secretKey }) });
-      setMessage({ ok: true, text: 'Đã lưu kết nối Nhanh.vn (bao gồm Secret key nếu có; Access Token sẽ được đổi/lưu khi cung cấp Access code).' });
-      setAccessCode(''); setSecretKey('');
-      onSaved();
+      await request('/connection', { method: 'POST', body: JSON.stringify({ app_id: appId, business_id: businessId, secret_key: secretKey }) });
+      setMessage({ ok: true, text: 'Đã lưu kết nối Nhanh.vn. Secret key được mã hóa.' });
     } catch (e: any) { setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' }); }
     finally { setBusy(false); }
   };
@@ -241,59 +228,211 @@ function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connec
     finally { setBusy(false); }
   };
 
+  const oauthAuthorize = async () => {
+    if (!appId.trim()) { setMessage({ ok: false, text: 'Vui lòng nhập App ID trước.' }); return; }
+    setBusy(true); setMessage(null);
+    try {
+      // Save connection first so OAuth callback can find it
+      await request('/connection', { method: 'POST', body: JSON.stringify({ app_id: appId, business_id: businessId, secret_key: secretKey }) });
+      onSaved();
+    } catch (e: any) {
+      setMessage({ ok: false, text: e?.message ?? 'Lỗi lưu kết nối' });
+      setBusy(false);
+      return;
+    }
+    setBusy(false);
+    // Generate verifyCode for CSRF protection, store in sessionStorage for callback verification
+    const vc = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
+    sessionStorage.setItem('nhanh_oauth_verify_code', vc);
+    const url = `https://nhanh.vn/oauth?appId=${encodeURIComponent(appId.trim())}&service=pos&returnLink=${encodeURIComponent(redirectUrl)}&verifyCode=${encodeURIComponent(vc)}`;
+    window.location.href = url;
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard?.writeText(text);
+    setMessage({ ok: true, text: 'Đã sao chép vào clipboard.' });
+  };
+
   return (
     <div style={s.card}>
-      <p style={s.cardTitle}>Kết nối Nhanh.vn Open API</p>
-      <p style={s.cardHint}>Thông tin API áp dụng riêng cho tài khoản Bookowl này. Kết nối dùng để đồng bộ sản phẩm, đơn hàng, khách hàng, tồn kho… vào tài khoản của bạn (không dùng chung).</p>
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16, flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <p style={s.cardTitle}>Cấu hình API — Nhanh.vn Open API</p>
+          <p style={s.cardHint}>Kết nối và đồng bộ dữ liệu 2 chiều giữa Nhanh.vn và BookPress. Thông tin áp dụng riêng cho tài khoản này.</p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <span style={statusStyle(connected ? 'completed' : 'failed')}>{connected ? 'Kết nối OK' : 'Chưa kết nối'}</span>
+          {connected && connection?.last_test_at && (
+            <span style={{ fontSize: 11, color: palette.muted }}>
+              Kiểm tra: {fmtTime(connection.last_test_at)}
+            </span>
+          )}
+        </div>
+      </div>
 
       {message && <div style={{ marginBottom: 12 }}><Alert ok={message.ok} text={message.text} /></div>}
 
-      <div style={s.grid}>
-        <div style={s.field}><label style={s.label}>App ID</label><input style={s.input} value={appId} placeholder="Ví dụ: 1234" onChange={(e) => setAppId(e.target.value)} /></div>
-        <div style={s.field}><label style={s.label}>Business ID</label><input style={s.input} value={businessId} placeholder="Mã business trên Nhanh.vn" onChange={(e) => setBusinessId(e.target.value)} /></div>
-        <div style={s.field}>
-          <label style={s.label}>Access code</label>
-          <input style={s.input} value={accessCode} placeholder="Access code sau khi đăng nhập/cấp quyền" onChange={(e) => setAccessCode(e.target.value)} />
-          <div style={{ fontSize: 11, color: palette.muted }}>Nhập cùng Secret key (hoặc Secret key đã lưu) để đổi lấy Access Token. Nếu đã có token, có thể để trống khi chỉ cập nhật App ID/Business ID/Secret key.</div>
-        </div>
-        <div style={s.field}>
-          <label style={s.label}>Secret key {connection?.secret_key_set ? <span style={{ color: palette.green, fontWeight: 500 }}>(đã lưu, mã hóa)</span> : null}</label>
-          <input style={s.input} type="password" value={secretKey} placeholder={connection?.secret_key_set ? 'Để trống nếu giữ nguyên secret key đã lưu' : 'Secret key từ app Nhanh.vn'} onChange={(e) => setSecretKey(e.target.value)} />
-          <div style={{ fontSize: 11, color: palette.muted }}>Secret key được lưu mã hóa (SecretVault). Nhập để lưu/cập nhật; có thể dùng lại với Access code mới để đổi token mà không cần nhập lại.</div>
-        </div>
-        <div style={s.field}>
-          <label style={s.label}>Redirect URL (OAuth Callback)</label>
-          <div style={{ ...s.input, color: palette.muted, fontSize: 12, userSelect: 'text' as any }}>{window.location.origin}/bookpress/{siteId}/api/nhanh/oauth-callback</div>
-          <div style={{ fontSize: 11, color: palette.muted }}>Đăng ký URL này tại open.nhanh.vn (Redirect URL).</div>
-        </div>
-        <div style={s.field}>
-          <label style={s.label}>Webhook callback URL</label>
-          <div style={{ ...s.input, color: palette.muted, fontSize: 12, userSelect: 'text' as any }}>{window.location.origin}/bookpress/{siteId}/api/nhanh/webhooks</div>
-          <div style={{ fontSize: 11, color: palette.muted }}>Nhận sự kiện đơn hàng/tồn kho từ Nhanh.vn (nếu bật webhook).</div>
-        </div>
+      {/* Tab navigation */}
+      <div style={{ ...s.tabs, marginBottom: 16 }}>
+        {([
+          { key: 'api' as const, label: 'Thông tin API', icon: '🔑' },
+          { key: 'oauth' as const, label: 'OAuth & Token', icon: '🔗' },
+          { key: 'webhook' as const, label: 'Webhook', icon: '📡' },
+        ]).map((t) => (
+          <button key={t.key} style={activeSection === t.key ? { ...s.tab, ...s.tabOn } : s.tab} onClick={() => setActiveSection(t.key)}>
+            {t.icon} {t.label}
+          </button>
+        ))}
       </div>
 
-      <div style={{ ...s.row, marginTop: 16 }}>
-        {appId ? (
-          <button style={{ ...s.button, ...s.buttonSecondary }} disabled={busy} onClick={() => {
-            const returnLink = `${window.location.origin}/bookpress/${siteId}/api/nhanh/oauth-callback`;
-            window.location.href = `https://nhanh.vn/oauth?appId=${encodeURIComponent(appId)}&returnLink=${encodeURIComponent(returnLink)}`;
-          }}>Đăng nhập Nhanh.vn</button>
-        ) : null}
-        <button style={{ ...s.button, ...s.buttonPrimary }} disabled={busy} onClick={save}>{busy ? 'Đang xử lý…' : 'Lưu kết nối'}</button>
-        <button style={s.button} disabled={busy || !connected} onClick={test}>Kiểm tra kết nối</button>
-        {connected && <button style={{ ...s.button, ...s.buttonDanger, ...s.small }} disabled={busy} onClick={disconnect}>Ngắt kết nối</button>}
-        <span style={{ ...statusStyle(connected ? 'completed' : 'failed'), padding: '4px 10px' }}>{connected ? 'Đã kết nối' : 'Chưa kết nối'}</span>
+      {/* Section: API Info */}
+      {activeSection === 'api' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={s.grid}>
+            <div style={s.field}>
+              <label style={s.label}>App ID <span style={{ color: palette.red }}>*</span></label>
+              <input style={s.input} value={appId} placeholder="Ví dụ: 1234" onChange={(e) => setAppId(e.target.value)} />
+              <div style={{ fontSize: 11, color: palette.muted }}>Mã ứng dụng từ open.nhanh.vn</div>
+            </div>
+            <div style={s.field}>
+              <label style={s.label}>Business ID <span style={{ color: palette.red }}>*</span></label>
+              <input style={s.input} value={businessId} placeholder="Mã doanh nghiệp trên Nhanh.vn" onChange={(e) => setBusinessId(e.target.value)} />
+              <div style={{ fontSize: 11, color: palette.muted }}>ID doanh nghiệp được cấp sau khi kết nối</div>
+            </div>
+            <div style={s.field}>
+              <label style={s.label}>
+                Secret key
+                {connection?.secret_key_set && <span style={{ color: palette.green, fontWeight: 500, marginLeft: 4 }}>(đã lưu, mã hóa)</span>}
+              </label>
+              <input style={s.input} type="password" value={secretKey} placeholder={connection?.secret_key_set ? 'Để trống nếu giữ nguyên' : 'Secret key từ app Nhanh.vn'} onChange={(e) => setSecretKey(e.target.value)} />
+              <div style={{ fontSize: 11, color: palette.muted }}>Được mã hóa bằng SecretVault khi lưu</div>
+            </div>
+            <div style={s.field}>
+              <label style={s.label}>
+                Access Token
+                {connected && <span style={{ color: palette.green, fontWeight: 500, marginLeft: 4 }}>(đã kết nối)</span>}
+              </label>
+              <div style={{ ...s.input, background: '#f8fafc', color: palette.muted, fontFamily: 'monospace', fontSize: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {connected ? '••••••••••••••••••••••••••••••••••' : 'Chưa có Access Token'}
+                </span>
+                {connected && <button style={{ ...s.button, ...s.small, padding: '2px 8px', marginLeft: 8 }} onClick={() => copyToClipboard('[Token đã ẩn — dùng OAuth để lấy token mới]')}>Copy</button>}
+              </div>
+              <div style={{ fontSize: 11, color: palette.muted }}>Token được đổi từ Access Code qua OAuth</div>
+            </div>
+          </div>
+
+          {/* OAuth callback URL */}
+          <div style={{ ...s.field, background: '#f8fafc', border: `1px solid ${palette.border}`, borderRadius: 8, padding: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <label style={{ ...s.label, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>Redirect URL (OAuth Callback)</label>
+                <div style={{ ...s.mono, fontSize: 12, color: palette.primary, marginTop: 4, userSelect: 'all' }}>{redirectUrl}</div>
+              </div>
+              <button style={{ ...s.button, ...s.small }} onClick={() => copyToClipboard(redirectUrl)}>Copy</button>
+            </div>
+            <div style={{ fontSize: 11, color: palette.muted, marginTop: 4 }}>Đăng ký URL này tại open.nhanh.vn → Cài đặt ứng dụng → Redirect URL</div>
+          </div>
+        </div>
+      )}
+
+      {/* Section: OAuth */}
+      {activeSection === 'oauth' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: 12 }}>
+            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4, color: palette.primary }}>Quy trình OAuth 1.0a</div>
+            <div style={{ fontSize: 12, color: palette.slate, lineHeight: 1.6 }}>
+              1. Nhập <strong>App ID</strong> và <strong>Secret key</strong> ở tab "Thông tin API"<br />
+              2. Nhấn <strong>"Đăng nhập Nhanh.vn"</strong> → chuyển hướng đến Nhanh.vn để cấp quyền<br />
+              3. Sau khi cấp quyền, Nhanh.vn redirect về <code>Redirect URL</code> kèm <code>accessCode</code><br />
+              4. Nhập <code>Access code</code> + <code>Secret key</code> bên dưới → nhấn <strong>"Lưu kết nối"</strong> để đổi lấy Access Token
+            </div>
+          </div>
+
+          <div style={{ ...s.row, padding: '12px 0' }}>
+            {appId ? (
+              <button style={{ ...s.button, ...s.buttonPrimary }} disabled={busy} onClick={oauthAuthorize}>
+                🔗 Đăng nhập Nhanh.vn
+              </button>
+            ) : (
+              <button style={{ ...s.button, ...s.buttonPrimary }} disabled>🔗 Đăng nhập Nhanh.vn (nhập App ID trước)</button>
+            )}
+            <span style={{ fontSize: 12, color: palette.muted }}>
+              Hệ thống sẽ tự động nhận Access Code và đổi lấy Token
+            </span>
+          </div>
+
+          <div style={{ fontSize: 11, color: palette.muted, background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 6, padding: '8px 10px' }}>
+            <strong>Lưu ý:</strong> Access Token có thời hạn. Khi hết hạn, cần lấy Access Code mới qua OAuth và lưu lại. Secret key không thay đổi.
+          </div>
+        </div>
+      )}
+
+      {/* Section: Webhook */}
+      {activeSection === 'webhook' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ ...s.field, background: '#f8fafc', border: `1px solid ${palette.border}`, borderRadius: 8, padding: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <label style={{ ...s.label, fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>Webhook Callback URL</label>
+                <div style={{ ...s.mono, fontSize: 12, color: palette.primary, marginTop: 4, userSelect: 'all' }}>{webhookUrl}</div>
+              </div>
+              <button style={{ ...s.button, ...s.small }} onClick={() => copyToClipboard(webhookUrl)}>Copy</button>
+            </div>
+            <div style={{ fontSize: 11, color: palette.muted, marginTop: 4 }}>Đăng ký URL này tại open.nhanh.vn → Cài đặt ứng dụng → Webhook URL để nhận sự kiện đơn hàng/tồn kho</div>
+          </div>
+
+          <div style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 8, padding: 12 }}>
+            <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 6, color: palette.green }}>Sự kiện Webhook hỗ trợ</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 8, fontSize: 12 }}>
+              <div>📦 <strong>Đơn hàng mới</strong> — Tạo đơn từ Nhanh.vn</div>
+              <div>📦 <strong>Cập nhật đơn</strong> — Đồng bộ trạng thái đơn</div>
+              <div>📦 <strong>Hủy đơn</strong> — Xử lý đơn bị hủy</div>
+              <div>📊 <strong>Thay đổi tồn kho</strong> — Cập nhật stock realtime</div>
+            </div>
+          </div>
+
+          <div style={{ fontSize: 11, color: palette.muted }}>
+            Webhook cho phép Nhanh.vn đẩy sự kiện tức thì về BookPress thay vì phải poll định kỳ. Cần cấu hình trên open.nhanh.vn để kích hoạt.
+          </div>
+        </div>
+      )}
+
+      {/* Action buttons */}
+      <div style={{ ...s.row, marginTop: 20, paddingTop: 16, borderTop: `1px solid ${palette.border}` }}>
+        <button style={{ ...s.button, ...s.buttonPrimary }} disabled={busy} onClick={save}>{busy ? 'Đang xử lý…' : '💾 Lưu kết nối'}</button>
+        <button style={{ ...s.button, ...s.buttonSecondary }} disabled={busy || !connected} onClick={test}>🔍 Kiểm tra kết nối</button>
+        {connected && (
+          <button style={{ ...s.button, ...s.buttonDanger }} disabled={busy} onClick={disconnect}>🗑️ Ngắt kết nối</button>
+        )}
+        <span style={{ marginLeft: 'auto' }}>
+          <span style={statusStyle(connected ? 'completed' : 'failed')}>{connected ? 'Đã kết nối' : 'Chưa kết nối'}</span>
+        </span>
       </div>
 
+      {/* Connection status */}
       {(connection || stats) && (
-        <div style={{ marginTop: 16 }}>
-          <div style={{ ...s.cardTitle, fontSize: 13, marginBottom: 8 }}>Trạng thái kết nối & đồng bộ</div>
+        <div style={{ marginTop: 16, background: '#f8fafc', border: `1px solid ${palette.border}`, borderRadius: 8, padding: 12 }}>
+          <div style={{ ...s.cardTitle, fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8, color: palette.muted }}>Trạng thái kết nối & đồng bộ</div>
           <div style={s.kv}>
-            <div style={s.kvItem}><div style={s.label}>Lần kiểm tra cuối</div><div style={{ fontSize: 13 }}>{fmtTime(connection?.last_test_at)} {connection?.last_test_ok === true ? '· OK' : connection?.last_test_ok === false ? '· Lỗi' : ''}</div>{connection?.last_test_message ? <div style={{ fontSize: 12, color: palette.muted, marginTop: 2 }}>{connection.last_test_message}</div> : null}</div>
-            <div style={s.kvItem}><div style={s.label}>Lần đồng bộ cuối</div><div style={{ fontSize: 13 }}>{fmtTime(connection?.last_sync_at || stats?.last_sync_at)}</div></div>
-            <div style={s.kvItem}><div style={s.label}>Jobs 24h / Tổng</div><div style={{ fontSize: 13 }}>{stats?.jobs_24h ?? 0} / {stats?.total_jobs ?? 0}</div></div>
-            <div style={s.kvItem}><div style={s.label}>Đang chạy / Thất bại</div><div style={{ fontSize: 13 }}>{stats?.running ?? 0} đang chạy · {stats?.failed ?? 0} thất bại</div></div>
+            <div style={s.kvItem}>
+              <div style={s.label}>Lần kiểm tra cuối</div>
+              <div style={{ fontSize: 13 }}>{fmtTime(connection?.last_test_at)} {connection?.last_test_ok === true ? '· OK' : connection?.last_test_ok === false ? '· Lỗi' : ''}</div>
+              {connection?.last_test_message ? <div style={{ fontSize: 12, color: palette.muted, marginTop: 2 }}>{connection.last_test_message}</div> : null}
+            </div>
+            <div style={s.kvItem}>
+              <div style={s.label}>Lần đồng bộ cuối</div>
+              <div style={{ fontSize: 13 }}>{fmtTime(connection?.last_sync_at || stats?.last_sync_at)}</div>
+            </div>
+            <div style={s.kvItem}>
+              <div style={s.label}>Jobs 24h / Tổng</div>
+              <div style={{ fontSize: 13 }}>{stats?.jobs_24h ?? 0} / {stats?.total_jobs ?? 0}</div>
+            </div>
+            <div style={s.kvItem}>
+              <div style={s.label}>Đang chạy / Thất bại</div>
+              <div style={{ fontSize: 13 }}>{stats?.running ?? 0} đang chạy · {stats?.failed ?? 0} thất bại</div>
+            </div>
           </div>
         </div>
       )}
@@ -561,7 +700,7 @@ function BookPressNhanhScreen() {
 
   useEffect(() => { load(); }, [load]);
   const bumpJobs = () => setJobsRefresh((k) => k + 1);
-  const connected = connection !== null;
+  const connected = connection !== null && connection?.access_token_set === true;
 
   const tabs: { key: TabKey; label: string }[] = [
     { key: 'overview', label: 'Tổng quan' },
@@ -653,6 +792,13 @@ w.__moduleScreens['bookpress-pages'] = BookPressPages;
 w.__moduleScreens['bookpress-facebook'] = BookPressFacebookScreen;
 w.__moduleScreens['bookpress-facebook-crawl'] = BookPressFacebookCrawlScreen;
 w.__moduleScreens['bookpress-themes'] = BookPressThemes;
+// POS sub-screens — all route to BookPressNhanhScreen (tabs handle the view)
+w.__moduleScreens['bookpress-pos-overview'] = BookPressNhanhScreen;
+w.__moduleScreens['bookpress-pos-products'] = BookPressCatalog;
+w.__moduleScreens['bookpress-pos-categories'] = BookPressCatalog;
+w.__moduleScreens['bookpress-pos-orders'] = BookPressNhanhScreen;
+w.__moduleScreens['bookpress-pos-logs'] = BookPressNhanhScreen;
+w.__moduleScreens['bookpress-pos-config'] = BookPressNhanhScreen;
 
 export default BookPressNhanhScreen;
 

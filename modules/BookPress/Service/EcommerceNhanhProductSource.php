@@ -23,7 +23,22 @@ final class EcommerceNhanhProductSource implements NhanhProductSourceInterface
      */
     public function fetchProducts(array $query): array
     {
-        return $this->client->post('pos', '/v3.0/product/list', $query, ['filters' => $query['filters'] ?? []])['body'] ?? [];
+        $credentials = $query['credentials'] ?? [];
+        $accessToken = (string) ($credentials['accessToken'] ?? $query['accessToken'] ?? '');
+
+        $body = [
+            'filters' => is_array($query['filters'] ?? null) ? $query['filters'] : [],
+            'paginator' => ['size' => max(1, min(100, (int) ($query['pageSize'] ?? $query['page_size'] ?? 50)))],
+        ];
+
+        if (isset($query['next']) && $query['next'] !== null && $query['next'] !== '') {
+            $body['paginator']['next'] = $query['next'];
+        }
+
+        return $this->client->postWithAuth('pos', '/v3.0/product/list', $accessToken, [
+            'appId' => (string) ($credentials['appId'] ?? $query['appId'] ?? ''),
+            'businessId' => (string) ($credentials['businessId'] ?? $query['businessId'] ?? ''),
+        ], $body)['body'] ?? [];
     }
 
     /**
@@ -43,18 +58,27 @@ final class EcommerceNhanhProductSource implements NhanhProductSourceInterface
     }
 
     /**
-     * Categories are fetched with filters + paginator in the body (per the
-     * Nhanh spec), credentials/page in the query string.
+     * Categories: filters + paginator in body, credentials in query, Authorization header.
      *
      * @return array{code: int, data: array<string, mixed>, message?: string|array<string, mixed>}
      */
     private function categoryPage(string $path, array $query): array
     {
+        $credentials = $query['credentials'] ?? [];
+        $accessToken = (string) ($credentials['accessToken'] ?? $query['accessToken'] ?? '');
+
         $body = [
             'filters' => is_array($query['filters'] ?? null) ? $query['filters'] : [],
-            'paginator' => ['size' => max(1, min(100, (int) ($query['pageSize'] ?? 50)))],
+            'paginator' => ['size' => max(1, min(100, (int) ($query['pageSize'] ?? $query['page_size'] ?? 50)))],
         ];
 
-        return $this->client->post('pos', $path, $query, $body)['body'] ?? [];
+        if (isset($query['next']) && $query['next'] !== null && $query['next'] !== '') {
+            $body['paginator']['next'] = $query['next'];
+        }
+
+        return $this->client->postWithAuth('pos', $path, $accessToken, [
+            'appId' => (string) ($credentials['appId'] ?? $query['appId'] ?? ''),
+            'businessId' => (string) ($credentials['businessId'] ?? $query['businessId'] ?? ''),
+        ], $body)['body'] ?? [];
     }
 }
