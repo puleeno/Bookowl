@@ -268,44 +268,61 @@ export default function App() {
   };
 
   const togglePlugin = (id: string, name: string) => {
-    setPlugins(
-      plugins().map(pl => {
-        if (pl.id === id) {
-          const nextState = !pl.active;
+    const plugin = plugins().find(p => p.id === id);
+    if (!plugin) return;
+    const nextState = !plugin.active;
+    fetch('/api/admin/plugins/toggle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plugin: id, active: nextState }),
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) {
+          setPlugins(plugins().map(pl => pl.id === id ? { ...pl, active: nextState } : pl));
           addToast(`Plugin "${name}" ${nextState ? 'activated' : 'deactivated'}`, nextState ? 'success' : 'info');
-          return { ...pl, active: nextState };
+        } else {
+          addToast(data.error || 'Failed to toggle plugin', 'error');
         }
-        return pl;
       })
-    );
+      .catch(() => addToast('Failed to toggle plugin', 'error'));
   };
 
   const updatePlugin = (id: string, name: string) => {
     if (updatingPlugins()[id]) return;
+    const plugin = plugins().find(p => p.id === id);
+    if (!plugin) return;
     setUpdatingPlugins({ ...updatingPlugins(), [id]: true });
     addToast(`Downloading updates for ${name}...`, 'info');
-    setTimeout(() => {
-      setPlugins(
-        plugins().map(pl => {
-          if (pl.id === id) {
-            const currentParts = pl.version.split('.').map(Number);
-            currentParts[currentParts.length - 1] += 1;
-            const newVersion = currentParts.join('.');
-            return { ...pl, version: newVersion, updateAvailable: false };
-          }
-          return pl;
-        })
-      );
-      setUpdatingPlugins({ ...updatingPlugins(), [id]: false });
-      addToast(`Plugin "${name}" updated successfully to the latest version!`, 'success');
-      const log: WPActivity = {
-        id: activities().length + 1,
-        text: `Updated plugin: ${name}`,
-        time: 'Just now',
-        type: 'update'
-      };
-      setActivities([log, ...activities()]);
-    }, 2000);
+    fetch('/api/admin/plugins/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug: id, current_version: plugin.version }),
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success || data.latest_version) {
+          const newVersion = data.latest_version || plugin.version;
+          setPlugins(plugins().map(pl => {
+            if (pl.id === id) {
+              return { ...pl, version: newVersion, updateAvailable: false };
+            }
+            return pl;
+          }));
+          addToast(`Plugin "${name}" updated to v${newVersion}`, 'success');
+          const log: WPActivity = {
+            id: activities().length + 1,
+            text: `Updated plugin: ${name}`,
+            time: 'Just now',
+            type: 'update'
+          };
+          setActivities([log, ...activities()]);
+        } else {
+          addToast(data.error || 'No update available', 'error');
+        }
+      })
+      .catch(() => addToast('Failed to update plugin', 'error'))
+      .finally(() => setUpdatingPlugins({ ...updatingPlugins(), [id]: false }));
   };
 
   const saveSettings = (e: Event) => {
@@ -324,28 +341,39 @@ export default function App() {
     }
     setUpdatingPlugins({ ...updatingPlugins(), [slug]: true });
     addToast(`Installing ${name} from directory...`, 'info');
-    setTimeout(() => {
-      const newPl: WPPlugin = {
-        id: slug,
-        name,
-        desc,
-        version: '1.0.0',
-        author: 'Ecosystem Contributor',
-        active: false,
-        updateAvailable: false,
-        category: cat
-      };
-      setPlugins([...plugins(), newPl]);
-      setUpdatingPlugins({ ...updatingPlugins(), [slug]: false });
-      addToast(`"${name}" is installed successfully! Click Activate to initialize.`, 'success');
-      const log: WPActivity = {
-        id: activities().length + 1,
-        text: `Installed plugin: ${name}`,
-        time: 'Just now',
-        type: 'update'
-      };
-      setActivities([log, ...activities()]);
-    }, 1500);
+    fetch('/api/admin/plugins/install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug, version: '*' }),
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success || data.download_url) {
+          const newPl: WPPlugin = {
+            id: slug,
+            name,
+            desc,
+            version: '1.0.0',
+            author: 'Ecosystem Contributor',
+            active: false,
+            updateAvailable: false,
+            category: cat
+          };
+          setPlugins([...plugins(), newPl]);
+          addToast(`"${name}" is installed successfully! Click Activate to initialize.`, 'success');
+          const log: WPActivity = {
+            id: activities().length + 1,
+            text: `Installed plugin: ${name}`,
+            time: 'Just now',
+            type: 'update'
+          };
+          setActivities([log, ...activities()]);
+        } else {
+          addToast(data.error || `Failed to install ${name}`, 'error');
+        }
+      })
+      .catch(() => addToast(`Failed to install ${name}`, 'error'))
+      .finally(() => setUpdatingPlugins({ ...updatingPlugins(), [slug]: false }));
   };
 
   const filteredPosts = () => {

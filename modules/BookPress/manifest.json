@@ -41,7 +41,8 @@
         "bookpress-posts": "bookpress-nhanh-screens",
         "bookpress-pages": "bookpress-nhanh-screens",
         "bookpress-facebook": "bookpress-nhanh-screens",
-        "bookpress-facebook-crawl": "bookpress-nhanh-screens"
+        "bookpress-facebook-crawl": "bookpress-nhanh-screens",
+        "bookpress-themes": "bookpress-nhanh-screens"
     },
     "headless": {
         "providers": {

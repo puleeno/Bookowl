@@ -8,6 +8,7 @@ import { BookPressPosts } from './BookPressPosts';
 import { BookPressPages } from './BookPressPages';
 import { BookPressFacebookScreen } from './BookPressFacebookScreen';
 import { BookPressFacebookCrawlScreen } from './BookPressFacebookCrawlScreen';
+import { BookPressThemes } from './BookPressThemes';
 import { BookPressDashboard } from './BookPressDashboard';
 import { BookPressCatalog } from './BookPressCatalog';
 import { BookPressLayout } from './BookPressLayout';
@@ -651,10 +652,11 @@ w.__moduleScreens['bookpress-posts'] = BookPressPosts;
 w.__moduleScreens['bookpress-pages'] = BookPressPages;
 w.__moduleScreens['bookpress-facebook'] = BookPressFacebookScreen;
 w.__moduleScreens['bookpress-facebook-crawl'] = BookPressFacebookCrawlScreen;
+w.__moduleScreens['bookpress-themes'] = BookPressThemes;
 
 export default BookPressNhanhScreen;
 
-export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressCatalog, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen };
+export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressCatalog, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes };
 
 const w2 = window as any;
 w2.__moduleScreens = w2.__moduleScreens || {};
