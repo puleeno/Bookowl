@@ -48,6 +48,10 @@ $router->get('/status/{id::[A-Za-z0-9_\-]+}', [\App\Http\Controllers\StatusContr
 // canonical ASCII slug.
 $router->get('/books/{slug}', [\App\Http\Controllers\BookController::class, 'show']);
 
+// Frontend — Orders listing. Reads bow_orders directly; falls back to demo
+// orders while the table is empty (see OrderDataProvider::demoOrders).
+$router->get('/orders', [\App\Http\Controllers\OrderController::class, 'index']);
+
 // Routes are dynamically injected by modules and service providers.
 
 // Agents API

@@ -8,10 +8,10 @@
 $categories = $home['categories'];
 $hashtags = $home['hashtags'];
 $navItems = [
-    ['id' => 'home', 'label' => 'Trang chủ', 'icon' => 'Home', 'active' => true],
+    ['id' => 'home', 'label' => 'Trang chủ', 'icon' => 'Home', 'active' => true, 'href' => '/'],
     ['id' => 'explore', 'label' => 'Khám phá', 'icon' => 'Compass', 'active' => false],
     ['id' => 'bookshelf', 'label' => 'Tủ sách của tôi', 'icon' => 'Library', 'active' => false],
-    ['id' => 'orders', 'label' => 'Đơn hàng', 'icon' => 'ShoppingBag', 'active' => false],
+    ['id' => 'orders', 'label' => 'Đơn hàng', 'icon' => 'ShoppingBag', 'active' => false, 'href' => '/orders'],
     ['id' => 'following', 'label' => 'Theo dõi', 'icon' => 'Users', 'active' => false],
     ['id' => 'collections', 'label' => 'Bộ sưu tập', 'icon' => 'FolderHeart', 'active' => false],
 ];
@@ -20,14 +20,28 @@ $navItems = [
     <!-- Main Navigation List -->
     <nav class="space-y-1">
         <?php foreach ($navItems as $item): ?>
-            <button type="button" data-island="group-toggle" data-group="sidebar-nav"
-                    data-state="<?= $item['active'] ? 'on' : 'off' ?>"
-                    data-on="bg-blue-600 text-white shadow-xs font-bold"
-                    data-off="text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium"
-                    class="w-full flex items-center space-x-3 px-4 py-3 rounded-xl <?= $item['active'] ? 'font-bold' : 'font-medium' ?> text-sm transition-all cursor-pointer <?= $item['active'] ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100' ?>">
-                <span class="flex-shrink-0 inline-flex"><?= $view->icon($item['icon'], 'w-5 h-5 flex-shrink-0') ?></span>
-                <span><?= $view->e($item['label']) ?></span>
-            </button>
+            <?php
+            $href = (string) ($item['href'] ?? '');
+            $classes = 'w-full flex items-center space-x-3 px-4 py-3 rounded-xl '
+                . ($item['active'] ? 'font-bold' : 'font-medium')
+                . ' text-sm transition-all cursor-pointer '
+                . ($item['active'] ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100');
+            ?>
+            <?php if ($href !== ''): ?>
+                <a href="<?= $view->e($href) ?>" class="<?= $classes ?>">
+                    <span class="flex-shrink-0 inline-flex"><?= $view->icon($item['icon'], 'w-5 h-5 flex-shrink-0') ?></span>
+                    <span><?= $view->e($item['label']) ?></span>
+                </a>
+            <?php else: ?>
+                <button type="button" data-island="group-toggle" data-group="sidebar-nav"
+                        data-state="<?= $item['active'] ? 'on' : 'off' ?>"
+                        data-on="bg-blue-600 text-white shadow-xs font-bold"
+                        data-off="text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium"
+                        class="<?= $classes ?>">
+                    <span class="flex-shrink-0 inline-flex"><?= $view->icon($item['icon'], 'w-5 h-5 flex-shrink-0') ?></span>
+                    <span><?= $view->e($item['label']) ?></span>
+                </button>
+            <?php endif; ?>
         <?php endforeach; ?>
     </nav>
 

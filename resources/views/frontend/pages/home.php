@@ -26,9 +26,21 @@ $posts = $home['posts'];
 
             <!-- 4 Quick Stat Cards -->
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                <?php
+                // Only render a stat card as a real link when its target route
+                // exists; the DB-driven stats also carry future hrefs
+                // (/bookshelf, /reviews, /reading) that would 404 today.
+                $linkableStats = ['/orders'];
+                ?>
                 <?php foreach ($stats as $stat): ?>
-                    <button type="button" data-island="toast" data-toast="<?= $view->e($stat['label']) ?>: <?= $view->e($stat['value']) ?>"
-                            class="bg-slate-50/80 hover:bg-blue-50/50 transition-colors p-3 sm:p-4 rounded-2xl border border-slate-100 cursor-pointer space-y-1.5 sm:space-y-2 active:scale-98 text-left">
+                    <?php $statHref = in_array((string) ($stat['href'] ?? ''), $linkableStats, true) ? (string) $stat['href'] : ''; ?>
+                    <?php if ($statHref !== ''): ?>
+                        <a href="<?= $view->e($statHref) ?>"
+                           class="block bg-slate-50/80 hover:bg-blue-50/50 transition-colors p-3 sm:p-4 rounded-2xl border border-slate-100 cursor-pointer space-y-1.5 sm:space-y-2 active:scale-98 text-left">
+                    <?php else: ?>
+                        <button type="button" data-island="toast" data-toast="<?= $view->e($stat['label']) ?>: <?= $view->e($stat['value']) ?>"
+                                class="bg-slate-50/80 hover:bg-blue-50/50 transition-colors p-3 sm:p-4 rounded-2xl border border-slate-100 cursor-pointer space-y-1.5 sm:space-y-2 active:scale-98 text-left">
+                    <?php endif; ?>
                         <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
                             <?= $view->icon($stat['icon'], 'w-3.5 h-3.5 sm:w-4 sm:h-4') ?>
                         </div>
@@ -36,7 +48,11 @@ $posts = $home['posts'];
                             <p class="text-[11px] sm:text-xs text-slate-500 font-medium"><?= $view->e($stat['label']) ?></p>
                             <p class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5"><?= $view->e($stat['value']) ?></p>
                         </div>
-                    </button>
+                    <?php if ($statHref !== '' && $statHref !== '#'): ?>
+                        </a>
+                    <?php else: ?>
+                        </button>
+                    <?php endif; ?>
                 <?php endforeach; ?>
             </div>
 
