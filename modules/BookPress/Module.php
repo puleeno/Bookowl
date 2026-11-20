@@ -31,6 +31,7 @@ use PrestoWorld\Modules\BookPress\Controllers\Http\SiteCatalogController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SiteDashboardController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SiteLayoutController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SiteSettingsController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\SiteThemesController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SubsiteController;
 use PrestoWorld\Modules\BookPress\Headless\BookPressProvider;
 use PrestoWorld\Modules\BookPress\Service\CatalogImportService;
@@ -136,6 +137,14 @@ class Module extends WitalsModule
                 $contextRepo,
                 $themeRepo,
                 $subsiteRepo,
+            );
+        });
+
+        // Bind SiteThemesController so the router can resolve it.
+        $this->app->singleton(SiteThemesController::class, function (Application $app): SiteThemesController {
+            return new SiteThemesController(
+                $this->resolve($app, SiteContextResolver::class),
+                $this->resolve($app, ThemeRepositoryInterface::class),
             );
         });
 
@@ -350,6 +359,13 @@ class Module extends WitalsModule
                 'icon' => 'Edit',
                 'position' => 70,
                 'url' => '#/bookpress-layout',
+            ],
+            [
+                'id' => 'bookpress-themes',
+                'title' => 'Cài đặt giao diện',
+                'icon' => 'Palette',
+                'position' => 75,
+                'url' => '#/bookpress-themes',
             ],
             [
                 'id' => 'bookpress-audit',
@@ -700,10 +716,17 @@ class Module extends WitalsModule
 
         $siteCatalog = [SiteCatalogController::class, 'handle'];
         $siteSettings = [SiteSettingsController::class, 'handle'];
+        $siteThemes = [SiteThemesController::class, 'handle'];
 
         $registry->addRoute('GET', $base . '/{siteId}', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('PUT', $base . '/{siteId}', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('POST', $base . '/{siteId}', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+
+        // Theme management (list / activate / install) for this sub-site.
+        $registry->addRoute('GET', $base . '/{siteId}/themes', $siteThemes, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $base . '/{siteId}/themes/installed', $siteThemes, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}/themes/activate', $siteThemes, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}/themes/install', $siteThemes, RouteRegistryInterface::PRIORITY_MODULE);
 
         $registry->addRoute('GET', $base . '/{siteId}/catalog/products', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('POST', $base . '/{siteId}/catalog/products', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
