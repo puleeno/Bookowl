@@ -249,6 +249,34 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
           icon: AlertCircle,
           iconColor: 'text-rose-600',
         };
+      case 'processing':
+        return {
+          label: 'Đang xử lý',
+          badgeClass: 'bg-blue-50 text-blue-800 border-blue-200',
+          icon: Clock,
+          iconColor: 'text-blue-600',
+        };
+      case 'returned':
+        return {
+          label: 'Trả hàng',
+          badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
+          icon: AlertCircle,
+          iconColor: 'text-rose-600',
+        };
+      case 'refunded':
+        return {
+          label: 'Hoàn tiền',
+          badgeClass: 'bg-rose-50 text-rose-800 border-rose-200',
+          icon: AlertCircle,
+          iconColor: 'text-rose-600',
+        };
+      default:
+        return {
+          label: status || 'Không rõ',
+          badgeClass: 'bg-slate-50 text-slate-800 border-slate-200',
+          icon: Clock,
+          iconColor: 'text-slate-600',
+        };
     }
   };
 
@@ -2251,8 +2279,15 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
  * Seller Center → Quản Lý Đơn Hàng.
  * Wraps ShopOrdersManager with local order/chat state (ported from bookowl-nest).
  */
-export const ShopOrdersPage: React.FC = () => {
-  const [orders, setOrders] = useState<ShopOrder[]>(INITIAL_SHOP_ORDERS);
+interface ShopOrdersPageProps {
+  /** Optional initial orders override (e.g. filtered for BookPress). */
+  orders?: ShopOrder[];
+  /** Optional heading shown above the manager. */
+  title?: string;
+}
+
+export const ShopOrdersPage: React.FC<ShopOrdersPageProps> = ({ orders: initialOrders, title }) => {
+  const [orders, setOrders] = useState<ShopOrder[]>(initialOrders ?? INITIAL_SHOP_ORDERS);
   const [chatConversations] = useState<OrderChatConversation[]>(INITIAL_CHAT_CONVERSATIONS);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -2287,6 +2322,7 @@ export const ShopOrdersPage: React.FC = () => {
 
   return (
     <>
+      {title && <h1 className="text-xl font-bold text-slate-900 px-4 pt-4">{title}</h1>}
       <ShopOrdersManager
         orders={orders}
         onUpdateOrder={handleUpdateOrder}
