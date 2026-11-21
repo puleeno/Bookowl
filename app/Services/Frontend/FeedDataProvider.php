@@ -36,6 +36,7 @@ final class FeedDataProvider
     public function __construct(
         private readonly ?PostRepository $posts = null,
         private readonly ?DatabaseInterface $db = null,
+        private readonly ?BookshelfDataProvider $shelf = null,
     ) {
     }
 
@@ -159,6 +160,12 @@ final class FeedDataProvider
                 $items[] = $this->makeBooksBlock($globalIndex);
                 $blockCount++;
             }
+            if ($globalIndex % 8 === 7) {
+                $passing = $this->makePassingBlock($globalIndex);
+                if ($passing !== null) {
+                    $items[] = $passing;
+                }
+            }
         }
 
         // Short last page (fewer posts than $limit) with no block yet — still
@@ -182,6 +189,44 @@ final class FeedDataProvider
             'type' => 'books_block',
             'title' => 'Sách Mới & Nổi Bật',
             'books' => $this->bookBlockBooks(intdiv($globalIndex, 4)),
+        ];
+    }
+
+    /**
+     * Interleaved "Sách bán lại" block: up to 3 random books currently
+     * listed for resell, in the same 3-card grid as the new-books block.
+     * Skipped when the shelf provider is unavailable or no book is listed.
+     *
+     * @return array{id: string, type: string, title: string, books: list<array<string, mixed>>}|null
+     */
+    private function makePassingBlock(int $globalIndex): ?array
+    {
+        if ($this->shelf === null) {
+            return null;
+        }
+
+        $books = [];
+        foreach ($this->shelf->passingFeed(3) as $book) {
+            $books[] = [
+                'title' => (string) ($book['title'] ?? ''),
+                'author' => (string) ($book['author'] ?? ''),
+                'price' => (int) ($book['passPrice'] ?? $book['price'] ?? 0),
+                'image' => (string) ($book['cover'] ?? ''),
+                'slug' => (string) ($book['slug'] ?? ''),
+                'token' => (string) ($book['token'] ?? ''),
+                'condition' => (string) ($book['condition'] ?? 'used'),
+            ];
+        }
+
+        if ($books === []) {
+            return null;
+        }
+
+        return [
+            'id' => 'passing-block-' . $globalIndex,
+            'type' => 'passing_block',
+            'title' => 'Sách bán lại',
+            'books' => $books,
         ];
     }
 

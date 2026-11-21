@@ -52,6 +52,9 @@ $router->get('/books/{slug}', [\App\Http\Controllers\BookController::class, 'sho
 // orders while the table is empty (see OrderDataProvider::demoOrders).
 $router->get('/orders', [\App\Http\Controllers\OrderController::class, 'index']);
 
+// Public pass-feed — shuffled, de-duplicated list of books listed for resell.
+$router->get('/feed/passing', [\App\Http\Controllers\FeedController::class, 'passing']);
+
 // Frontend — Bookshelf (Tủ sách của tôi). Shelf derived ONLY from successfully
 // purchased orders (confirmed → delivered, no demo); per-book rating + desired
 // pass price live in bow_user_books, permanent ownership tokens (minted by the

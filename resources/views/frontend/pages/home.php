@@ -84,6 +84,13 @@ $posts = $home['posts'];
                         'title' => $post['title'] ?? 'Sách Mới & Nổi Bật',
                         'home' => $home,
                     ]) ?>
+                <?php elseif ($postType === 'passing_block'): ?>
+                    <?= $view->partial('feed-passing', [
+                        'post' => $post,
+                        'books' => $post['books'] ?? [],
+                        'title' => $post['title'] ?? 'Sách bán lại',
+                        'home' => $home,
+                    ]) ?>
                 <?php elseif ($isAudio): ?>
                     <?= $view->partial('feed-audio', ['post' => $post]) ?>
                 <?php elseif ($isVideo): ?>

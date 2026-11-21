@@ -6,6 +6,7 @@ namespace App\Services\Frontend;
 
 use App\Services\BookKey;
 use App\Services\BookTokenService;
+use App\Support\Slug;
 use Cycle\Database\DatabaseInterface;
 
 /**
@@ -134,6 +135,86 @@ final class BookshelfDataProvider
     }
 
     /**
+     * Random, de-duplicated feed of the current reader's books listed for
+     * pass (status=listed). Owner-side feed: only the reader's own listed
+     * books appear.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function passingFeed(int $limit = 20): array
+    {
+        $userId = $this->currentUserId();
+        if ($userId === '' || $this->db === null) {
+            return [];
+        }
+
+        $table = $this->prefix() . 'user_books';
+        if (!$this->db->hasTable($table)) {
+            return [];
+        }
+
+        try {
+            $rows = $this->db->select('book_key', 'pass_price')
+                ->from($table)
+                ->where('user_id', $userId)
+                ->where('status', 'listed')
+                ->orderBy('updated_at', 'DESC')
+                ->limit(1000)
+                ->fetchAll();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $prices = [];
+        foreach ($rows as $row) {
+            $key = (string) ($row['book_key'] ?? '');
+            if ($key === '') {
+                continue;
+            }
+            $prices[$key] = (int) ($row['pass_price'] ?? 0);
+        }
+
+        $keys = array_keys($prices);
+        shuffle($keys);
+        $keys = array_slice($keys, 0, max(1, $limit));
+
+        $byKey = [];
+        foreach ($this->shelfFromOrders() as $book) {
+            $byKey[(string) $book['key']] = $book;
+        }
+
+        $tokenRows = $this->tokens?->fetchAll() ?? [];
+
+        $feed = [];
+        foreach ($keys as $key) {
+            $book = $byKey[$key] ?? [
+                'key' => $key,
+                'title' => $key,
+                'author' => '',
+                'price' => 0,
+                'cover' => '',
+                'rating' => 0,
+                'status' => 'owned',
+                'passPrice' => 0,
+                'token' => '',
+            ];
+            $token = $tokenRows[$key] ?? null;
+            $book['status'] = 'listed';
+            $book['passPrice'] = $prices[$key];
+            $book['token'] = $token['token'] ?? '';
+            $book['condition'] = 'used';
+            $book['isResale'] = true;
+            $master = $this->findMasterByBookKey($key);
+            $book['slug'] = $master !== null
+                ? (string) ($master['slug'] ?? '')
+                : Slug::make((string) ($book['title'] ?? $key));
+            $feed[] = $book;
+        }
+
+        return $feed;
+    }
+
+    /**
      * Move a shelf book between pass states: owned → listed → sold
      * (and back via "hoàn tác"), recording the desired price on listing.
      *
@@ -191,6 +272,10 @@ final class BookshelfDataProvider
             }
         }
 
+        if ($status === 'listed') {
+            $this->linkVariation($bookKey, $price);
+        }
+
         return true;
     }
 
@@ -204,6 +289,186 @@ final class BookshelfDataProvider
         }
 
         return $this->tokens->hasToken($bookKey);
+    }
+
+    /**
+     * Create or update a product variation for a listed (resold) book,
+     * linked to its master product by token. If no master product can be
+     * found, the book stays unlinked and the dashboard should report it.
+     */
+    private function linkVariation(string $bookKey, int $price): void
+    {
+        if ($bookKey === '' || $this->db === null || $this->tokens === null) {
+            return;
+        }
+
+        $tokenRows = $this->tokens->fetchAll();
+        $token = (string) ($tokenRows[$bookKey]['token'] ?? '');
+        if ($token === '') {
+            return;
+        }
+
+        $master = $this->findMasterByBookKey($bookKey);
+        if ($master === null) {
+            return;
+        }
+
+        $variants = $this->prefix() . 'product_variants';
+        if (!$this->db->hasTable($variants)) {
+            $variants = $this->prefix() . 'product_master_variations';
+            if (!$this->db->hasTable($variants)) {
+                return;
+            }
+        }
+
+        $now = time();
+        try {
+            $existing = $this->db->select('id')
+                ->from($variants)
+                ->where('external_id', $token)
+                ->run()
+                ->fetch();
+
+            $values = [
+                'business_id' => (string) ($master['business_id'] ?? ''),
+                'external_id' => $token,
+                'master_id' => (int) ($master['id'] ?? 0),
+                'sku' => $token,
+                'edition' => 1,
+                'edition_name' => 'Bản pass lại',
+                'price' => $price,
+                'stock' => 1,
+                'status' => 'active',
+                'is_default' => 0,
+                'item_condition' => 'used',
+                'updated_at' => $now,
+            ];
+
+            if (is_array($existing) && $existing !== []) {
+                $update = $this->db->update($variants);
+                foreach ($values as $column => $value) {
+                    if ($column !== 'external_id') {
+                        $update->set((string) $column, $value);
+                    }
+                }
+                $update->where('id', (int) $existing['id'])->run();
+            } else {
+                $this->db->insert($variants)->values(array_merge($values, [
+                    'created_at' => $now,
+                ]))->run();
+            }
+        } catch (\Throwable) {
+            // Linking is best-effort — unlinked books surface in the dashboard.
+        }
+    }
+
+    /**
+     * Find the master product for a book key by slug or title.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function findMasterByBookKey(string $bookKey): ?array
+    {
+        if ($bookKey === '' || $this->db === null) {
+            return null;
+        }
+
+        $table = $this->prefix() . 'product_masters';
+        if (!$this->db->hasTable($table)) {
+            return null;
+        }
+
+        $candidates = array_unique([
+            $bookKey,
+            Slug::make($bookKey),
+            str_replace('-', ' ', $bookKey),
+        ]);
+
+        foreach ($candidates as $candidate) {
+            try {
+                $row = $this->db->select('*')
+                    ->from($table)
+                    ->where('slug', $candidate)
+                    ->limit(1)
+                    ->run()
+                    ->fetch();
+
+                if (is_array($row) && $row !== []) {
+                    return $row;
+                }
+
+                $row = $this->db->select('*')
+                    ->from($table)
+                    ->where('title', $candidate)
+                    ->limit(1)
+                    ->run()
+                    ->fetch();
+
+                if (is_array($row) && $row !== []) {
+                    return $row;
+                }
+            } catch (\Throwable) {
+                continue;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Listed books that have no linked master product/variation — the
+     * dashboard should surface these as data-linking issues.
+     *
+     * @return list<array{book_key: string, pass_price: int, reason: string}>
+     */
+    public function unlinkedListedBooks(?int $userId = null): array
+    {
+        if ($this->db === null) {
+            return [];
+        }
+
+        if ($userId === null) {
+            $userId = (int) $this->currentUserId();
+        }
+        if ($userId <= 0) {
+            return [];
+        }
+
+        $table = $this->prefix() . 'user_books';
+        if (!$this->db->hasTable($table)) {
+            return [];
+        }
+
+        try {
+            $rows = $this->db->select('book_key', 'pass_price')
+                ->from($table)
+                ->where('user_id', $userId)
+                ->where('status', 'listed')
+                ->fetchAll();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $issues = [];
+        foreach ($rows as $row) {
+            $key = (string) ($row['book_key'] ?? '');
+            if ($key === '') {
+                continue;
+            }
+
+            $master = $this->findMasterByBookKey($key);
+            if ($master !== null) {
+                continue;
+            }
+
+            $issues[] = [
+                'book_key' => $key,
+                'pass_price' => (int) ($row['pass_price'] ?? 0),
+                'reason' => 'Không tìm thấy master product tương ứng',
+            ];
+        }
+
+        return $issues;
     }
 
     /**

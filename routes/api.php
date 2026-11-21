@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\InventoryController;
 $router->get('/api/admin/initial-state', [\App\Http\Controllers\Admin\SpaController::class, 'initialState']);
 $router->get('/api/admin/menu', [\App\Http\Controllers\Admin\SpaController::class, 'menu']);
 $router->get('/api/admin/dashboard/widgets', [\App\Http\Controllers\Admin\SpaController::class, 'dashboardWidgets']);
+$router->get('/api/admin/dashboard/data-links', [\App\Http\Controllers\Admin\DataLinksController::class, 'index']);
 $router->get('/api/admin/screens/{screenId}', [\App\Http\Controllers\Admin\SpaController::class, 'screenData']);
 $router->get('/api/admin/dashboard/screens', [\App\Http\Controllers\Admin\SpaController::class, 'dashboardScreens']);
 

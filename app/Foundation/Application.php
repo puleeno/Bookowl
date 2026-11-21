@@ -276,7 +276,14 @@ class Application extends BaseApplication
                     $db = null;
                 }
 
-                return new \App\Services\Frontend\FeedDataProvider($posts, $db);
+                $shelf = null;
+                try {
+                    $shelf = $app->make(\App\Services\Frontend\BookshelfDataProvider::class);
+                } catch (\Throwable) {
+                    $shelf = null;
+                }
+
+                return new \App\Services\Frontend\FeedDataProvider($posts, $db, $shelf);
             },
         );
 
