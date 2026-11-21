@@ -950,7 +950,7 @@ final class FeedDataProvider
         return [
             'greeting' => $this->greetingByTime() . ', độc giả BookOwl!',
             'stats' => [
-                ['icon' => 'Library', 'label' => 'Tủ sách', 'value' => '15 cuốn', 'href' => '#'],
+                ['icon' => 'Library', 'label' => 'Tủ sách', 'value' => '15 cuốn', 'href' => '/bookshelf'],
                 ['icon' => 'Star', 'label' => 'Đánh giá', 'value' => '3 mới', 'href' => '#'],
                 ['icon' => 'ShoppingBag', 'label' => 'Đơn hàng', 'value' => '1 đang giao', 'href' => '/orders'],
                 ['icon' => 'BookOpen', 'label' => 'Đang đọc', 'value' => '2 cuốn', 'href' => '#'],

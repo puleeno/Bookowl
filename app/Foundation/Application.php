@@ -309,6 +309,37 @@ class Application extends BaseApplication
         );
 
         $this->singleton(
+            \App\Services\BookTokenService::class,
+            function ($app) {
+                $db = null;
+                try {
+                    $db = $app->make(\Cycle\Database\DatabaseInterface::class);
+                } catch (\Throwable) {
+                    $db = null;
+                }
+
+                return new \App\Services\BookTokenService($db);
+            },
+        );
+
+        $this->singleton(
+            \App\Services\Frontend\BookshelfDataProvider::class,
+            function ($app) {
+                $db = null;
+                try {
+                    $db = $app->make(\Cycle\Database\DatabaseInterface::class);
+                } catch (\Throwable) {
+                    $db = null;
+                }
+
+                return new \App\Services\Frontend\BookshelfDataProvider(
+                    $db,
+                    $app->make(\App\Services\BookTokenService::class),
+                );
+            },
+        );
+
+        $this->singleton(
             \App\Services\PageService::class,
         );
 
