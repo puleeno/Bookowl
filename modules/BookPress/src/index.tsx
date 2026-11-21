@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookPressAuditScreen } from './BookPressAuditScreen';
 import { BookPressDashboard } from './BookPressDashboard';
 import { BookPressCatalog } from './BookPressCatalog';
+import { BookPressCategories } from './BookPressCategories';
 import { BookPressLayout } from './BookPressLayout';
 import { BookPressSettings } from './BookPressSettings';
 import { BookPressPosts } from './BookPressPosts';
@@ -795,14 +796,14 @@ w.__moduleScreens['bookpress-themes'] = BookPressThemes;
 // POS sub-screens — all route to BookPressNhanhScreen (tabs handle the view)
 w.__moduleScreens['bookpress-pos-overview'] = BookPressNhanhScreen;
 w.__moduleScreens['bookpress-pos-products'] = BookPressCatalog;
-w.__moduleScreens['bookpress-pos-categories'] = BookPressCatalog;
+w.__moduleScreens['bookpress-pos-categories'] = BookPressCategories;
 w.__moduleScreens['bookpress-pos-orders'] = BookPressNhanhScreen;
 w.__moduleScreens['bookpress-pos-logs'] = BookPressNhanhScreen;
 w.__moduleScreens['bookpress-pos-config'] = BookPressNhanhScreen;
 
 export default BookPressNhanhScreen;
 
-export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressCatalog, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes };
+export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressCatalog, BookPressCategories, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes };
 
 const w2 = window as any;
 w2.__moduleScreens = w2.__moduleScreens || {};

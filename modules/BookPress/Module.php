@@ -358,7 +358,7 @@ class Module extends WitalsModule
                 'title' => 'Danh mục & Thương hiệu',
                 'icon' => 'Tags',
                 'position' => 63,
-                'url' => '#/bookpress-catalog',
+                'url' => '#/bookpress-pos-categories',
             ],
             [
                 'id' => 'bookpress-pos-orders',

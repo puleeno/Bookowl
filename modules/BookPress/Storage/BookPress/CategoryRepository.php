@@ -61,10 +61,16 @@ final class CategoryRepository extends AbstractRepository implements CategoryRep
      */
     public function tree(string $businessId, string $subsiteId): array
     {
-        $rows = $this->db->select('*')
-            ->from($this->table('bookpress_categories'))
-            ->where('business_id', $businessId)
-            ->where('subsite_id', $subsiteId)
+        $query = $this->db->select('*')
+            ->from($this->table('bookpress_categories'));
+        // subsite_id is the partition key when provided; otherwise fall back
+        // to business_id.
+        if ($subsiteId !== '') {
+            $query->where('subsite_id', $subsiteId);
+        } else {
+            $query->where('business_id', $businessId);
+        }
+        $rows = $query
             ->orderBy('sort_order', 'ASC')
             ->orderBy('name', 'ASC')
             ->run()
@@ -157,10 +163,13 @@ final class CategoryRepository extends AbstractRepository implements CategoryRep
 
     private function applyFilters($query, string $businessId, array $filters): mixed
     {
-        $query->where('business_id', $businessId);
-
+        // subsite_id is the partition key: when present, scope by it alone and
+        // ignore business_id (the site catalog spans Nhanh business ids). Fall
+        // back to business_id for callers that do not pass a subsite.
         if (!empty($filters['subsite_id'])) {
             $query->where('subsite_id', $filters['subsite_id']);
+        } else {
+            $query->where('business_id', $businessId);
         }
 
         if (!empty($filters['store_id'])) {
