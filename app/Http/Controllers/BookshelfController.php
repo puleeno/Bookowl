@@ -13,9 +13,11 @@ use Witals\Framework\Http\Response;
 /**
  * Public bookshelf page — /bookshelf.
  *
- * Lists the reader's purchased books (demo-fallback while bow_orders is
- * empty) with star ratings and fast pass (resell) actions. Mutations are
- * plain form POSTs that redirect back with a ?flash= message.
+ * Lists the reader's successfully purchased books (bow_orders confirmed →
+ * delivered, no demo fallback) with star ratings and fast pass (resell)
+ * actions. Passing requires the book's permanent ownership token and a
+ * desired price. Mutations are plain form POSTs that redirect back with
+ * a ?flash= message.
  */
 class BookshelfController
 {
@@ -85,21 +87,62 @@ class BookshelfController
         $bookKey = trim((string) $request->post('book', ''));
         $action = (string) $request->post('action', '');
 
+        if ($bookKey === '' || !in_array($action, ['listed', 'sold', 'owned'], true)) {
+            return $this->back($filter, 'Không hợp lệ.', 'error');
+        }
+
+        $price = 0;
+        if ($action === 'listed') {
+            // Only tokenized books may be passed — the token is minted by
+            // the book-tokens daemon from the purchase order.
+            if (!$this->shelf->hasToken($bookKey)) {
+                return $this->back(
+                    $filter,
+                    'Sách chưa có token sở hữu — daemon đang tạo token từ đơn hàng, thử lại sau.',
+                    'error',
+                );
+            }
+
+            $price = $this->parsePrice((string) $request->post('price', ''));
+            if ($price === null) {
+                return $this->back($filter, 'Giá mong muốn không hợp lệ (0 – 999.999.999đ).', 'error');
+            }
+        }
+
+        if (!$this->shelf->setPass($bookKey, $action, $price)) {
+            return $this->back($filter, 'Không thể cập nhật tủ sách lúc này.', 'error');
+        }
+
         $messages = [
-            'listed' => 'Đã đưa sách vào danh sách pass.',
+            'listed' => 'Đã đưa sách vào danh sách pass với giá mong muốn '
+                . number_format($price, 0, ',', '.') . 'đ.',
             'sold' => 'Đã đánh dấu đã bán — BookPress sẽ hiển thị badge "Đã mua".',
             'owned' => 'Đã hoàn tác trạng thái pass.',
         ];
 
-        if ($bookKey === '' || !isset($messages[$action])) {
-            return $this->back($filter, 'Không hợp lệ.', 'error');
-        }
-
-        if (!$this->shelf->setPass($bookKey, $action)) {
-            return $this->back($filter, 'Không thể cập nhật tủ sách lúc này.', 'error');
-        }
-
         return $this->back($filter, $messages[$action]);
+    }
+
+    /**
+     * Parse a desired price — grouped digits accepted (129000, 129.000,
+     * 129 000). Returns null when empty, non-numeric, negative or over
+     * BookshelfDataProvider::MAX_PASS_PRICE.
+     */
+    private function parsePrice(string $raw): ?int
+    {
+        $raw = trim($raw);
+        if ($raw === '' || !preg_match('/^[0-9. ]+$/', $raw)) {
+            return null;
+        }
+
+        $digits = preg_replace('/[^0-9]/', '', $raw);
+        if ($digits === null || $digits === '') {
+            return null;
+        }
+
+        $value = (int) $digits;
+
+        return $value <= BookshelfDataProvider::MAX_PASS_PRICE ? $value : null;
     }
 
     /** Redirect back to the shelf, preserving the active filter. */

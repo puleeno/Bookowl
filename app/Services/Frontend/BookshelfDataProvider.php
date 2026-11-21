@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace App\Services\Frontend;
 
+use App\Services\BookKey;
+use App\Services\BookTokenService;
 use Cycle\Database\DatabaseInterface;
 
 /**
  * Read model for the public bookshelf page (/bookshelf).
  *
- * The shelf itself is derived from the reader's purchased order items
- * (bow_orders) and falls back to a demo shelf while the table is empty —
- * the same DB-then-demo convention as OrderDataProvider. Per-book state
- * (rating + pass status) lives in bow_user_books and is merged over the
- * shelf, so ratings and pass actions survive even while the shelf is
- * still demo data.
+ * The shelf is derived ONLY from successfully purchased orders
+ * (bow_orders with status confirmed → delivered — see BookKey::SUCCESS_STATUSES);
+ * there is no demo fallback, so an empty orders table means an empty shelf.
+ *
+ * Per-book state (rating + pass status + desired price) lives in
+ * bow_user_books and is merged over the shelf, and each book's permanent
+ * ownership token (bow_book_tokens, minted by the book-tokens daemon) is
+ * merged alongside — only tokenized books may be passed (resold).
  */
 final class BookshelfDataProvider
 {
@@ -30,8 +34,12 @@ final class BookshelfDataProvider
     /** Allowed pass statuses written by setPass(). */
     private const STATUSES = ['owned', 'listed', 'sold'];
 
+    /** Upper bound for a desired pass price (VNĐ), mirrors the HTML input. */
+    public const MAX_PASS_PRICE = 999999999;
+
     public function __construct(
         private readonly ?DatabaseInterface $db,
+        private readonly ?BookTokenService $tokens = null,
     ) {}
 
     /**
@@ -40,7 +48,7 @@ final class BookshelfDataProvider
      * @return array{
      *     books: list<array<string, mixed>>,
      *     summary: array{total: int, unrated: int, listed: int, sold: int},
-     *     filter: string, page: int, pages: int, total: int, isDemo: bool
+     *     filter: string, page: int, pages: int, total: int
      * }
      */
     public function list(string $filter = 'all', int $page = 1): array
@@ -49,20 +57,23 @@ final class BookshelfDataProvider
             $filter = 'all';
         }
 
-        $purchased = $this->shelfFromOrders();
-        $isDemo = $purchased === [];
-        $books = $isDemo ? $this->demoShelf() : $purchased;
+        $books = $this->shelfFromOrders();
 
-        // Overlay persisted rating/pass state (bow_user_books) — the shelf
-        // source and the state table are independent, so demo books can be
-        // rated too and the state survives a later switch to real orders.
+        // Overlay persisted rating/pass/price state (bow_user_books) and the
+        // book's ownership token (bow_book_tokens) — the shelf source and the
+        // state/token tables are independent, so state survives order changes.
         $state = $this->fetchState();
+        $tokenRows = $this->tokens?->fetchAll() ?? [];
         foreach ($books as &$book) {
-            $row = $state[(string) ($book['key'] ?? '')] ?? null;
+            $key = (string) ($book['key'] ?? '');
+            $row = $state[$key] ?? null;
             if ($row !== null) {
                 $book['rating'] = (int) $row['rating'];
                 $book['status'] = (string) $row['status'];
+                $book['passPrice'] = (int) $row['passPrice'];
             }
+            $token = $tokenRows[$key] ?? null;
+            $book['token'] = $token['token'] ?? '';
         }
         unset($book);
 
@@ -102,7 +113,6 @@ final class BookshelfDataProvider
             'page' => $page,
             'pages' => $pages,
             'total' => count($filtered),
-            'isDemo' => $isDemo,
         ];
     }
 
@@ -125,12 +135,25 @@ final class BookshelfDataProvider
 
     /**
      * Move a shelf book between pass states: owned → listed → sold
-     * (and back via "hoàn tác").
+     * (and back via "hoàn tác"), recording the desired price on listing.
+     *
+     * Listing requires a permanent ownership token (only tokenized books
+     * may be resold) and stores $price as the desired pass price; marking
+     * sold hands the token off (owner → 0) until the next successful order
+     * claims it, and restoring ownership gives the token back to the reader.
+     *
+     * A negative or oversized price is rejected (returns false).
      */
-    public function setPass(string $bookKey, string $status): bool
+    public function setPass(string $bookKey, string $status, int $price = 0): bool
     {
         if ($bookKey === '' || !in_array($status, self::STATUSES, true)) {
             return false;
+        }
+
+        if ($status === 'listed') {
+            if ($price < 0 || $price > self::MAX_PASS_PRICE || !$this->hasToken($bookKey)) {
+                return false;
+            }
         }
 
         $now = date('Y-m-d H:i:s');
@@ -138,6 +161,7 @@ final class BookshelfDataProvider
         if ($status === 'listed') {
             $patch['listed_at'] = $now;
             $patch['sold_at'] = null;
+            $patch['pass_price'] = $price;
         } elseif ($status === 'sold') {
             $patch['sold_at'] = $now;
         } else {
@@ -145,7 +169,41 @@ final class BookshelfDataProvider
             $patch['sold_at'] = null;
         }
 
-        return $this->upsertState($bookKey, $patch);
+        if (!$this->upsertState($bookKey, $patch)) {
+            return false;
+        }
+
+        // Token circulation: sold → the book leaves this owner (waits for the
+        // buyer of the next successful order); owned → ownership comes back.
+        if ($this->tokens !== null) {
+            try {
+                if ($status === 'sold') {
+                    $this->tokens->release($bookKey);
+                } elseif ($status === 'owned') {
+                    $userId = $this->currentUserId();
+                    if ($userId !== '') {
+                        $this->tokens->claimBack($bookKey, (int) $userId);
+                    }
+                }
+            } catch (\Throwable) {
+                // Shelf mutation already succeeded — token side-effects are
+                // best-effort and will reconcile on the next daemon pass.
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether the book has its permanent ownership token (pass gate).
+     */
+    public function hasToken(string $bookKey): bool
+    {
+        if ($bookKey === '' || $this->tokens === null) {
+            return false;
+        }
+
+        return $this->tokens->hasToken($bookKey);
     }
 
     /**
@@ -206,7 +264,8 @@ final class BookshelfDataProvider
 
     /**
      * Purchased books derived from recent orders, deduped by title key.
-     * Empty when bow_orders is missing or has no non-cancelled orders.
+     * Only successfully purchased orders (confirmed → delivered) count;
+     * empty when bow_orders is missing or has no successful orders.
      *
      * @return list<array<string, mixed>>
      */
@@ -233,12 +292,12 @@ final class BookshelfDataProvider
 
         $books = [];
         foreach ($rows as $row) {
-            if (strtolower((string) ($row['status'] ?? '')) === 'cancelled') {
+            if (!BookKey::isSuccessful((string) ($row['status'] ?? ''))) {
                 continue;
             }
 
-            foreach ($this->decodeItems((string) ($row['items'] ?? '')) as $item) {
-                $key = $this->keyOf($item['name']);
+            foreach (BookKey::decodeItems((string) ($row['items'] ?? '')) as $item) {
+                $key = BookKey::of($item['name']);
                 if ($key === '' || isset($books[$key])) {
                     continue;
                 }
@@ -251,6 +310,8 @@ final class BookshelfDataProvider
                     'cover' => $item['cover'],
                     'rating' => 0,
                     'status' => 'owned',
+                    'passPrice' => 0,
+                    'token' => '',
                 ];
             }
         }
@@ -261,7 +322,7 @@ final class BookshelfDataProvider
     /**
      * Persisted per-book state for the current reader.
      *
-     * @return array<string, array{rating: int, status: string}>
+     * @return array<string, array{rating: int, status: string, passPrice: int}>
      */
     private function fetchState(): array
     {
@@ -276,7 +337,7 @@ final class BookshelfDataProvider
         }
 
         try {
-            $rows = $this->db->select('book_key', 'rating', 'status')
+            $rows = $this->db->select('book_key', 'rating', 'status', 'pass_price')
                 ->from($table)
                 ->where('user_id', $userId)
                 ->fetchAll();
@@ -295,6 +356,7 @@ final class BookshelfDataProvider
             $state[$key] = [
                 'rating' => (int) ($row['rating'] ?? 0),
                 'status' => in_array($status, self::STATUSES, true) ? $status : 'owned',
+                'passPrice' => max(0, (int) ($row['pass_price'] ?? 0)),
             ];
         }
 
@@ -330,106 +392,6 @@ final class BookshelfDataProvider
         } catch (\Throwable) {
             return '';
         }
-    }
-
-    /**
-     * Decode a bow_orders.items JSON blob into displayable lines.
-     *
-     * @return list<array{name: string, price: int, cover: string}>
-     */
-    private function decodeItems(string $json): array
-    {
-        if (trim($json) === '') {
-            return [];
-        }
-
-        $decoded = json_decode($json, true);
-        if (!is_array($decoded)) {
-            return [];
-        }
-
-        $items = [];
-        foreach ($decoded as $entry) {
-            if (!is_array($entry)) {
-                continue;
-            }
-
-            $name = (string) ($entry['name'] ?? $entry['title'] ?? $entry['product_name'] ?? '');
-            if ($name === '') {
-                continue;
-            }
-
-            $items[] = [
-                'name' => $name,
-                'price' => (int) ($entry['price'] ?? $entry['unit_price'] ?? 0),
-                'cover' => (string) ($entry['cover'] ?? $entry['image'] ?? ''),
-            ];
-        }
-
-        return $items;
-    }
-
-    /**
-     * Stable shelf key for a title: lowercase, letters/numbers kept
-     * (including Vietnamese diacritics), everything else collapsed to "-".
-     */
-    private function keyOf(string $title): string
-    {
-        $key = mb_strtolower(trim($title));
-        $key = (string) preg_replace('/[^\p{L}\p{N}]+/u', '-', $key);
-
-        return trim($key, '-');
-    }
-
-    /**
-     * Demo shelf used while bow_orders is empty (see demoOrders pattern).
-     * Every filter bucket is populated so the tabs are never empty.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function demoShelf(): array
-    {
-        $coverA = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400';
-        $coverB = 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=400';
-        $coverC = 'https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&q=80&w=400';
-
-        $entries = [
-            ['Nhà giả kim', 'Paulo Coelho', 129000, $coverB, 5, 'owned'],
-            ['Dế mèn phiêu lưu ký', 'Tô Hoài', 89000, $coverA, 4, 'owned'],
-            ['Mắt biếc', 'Nguyễn Nhật Ánh', 135000, $coverC, 5, 'owned'],
-            ['Tuổi thơ dữ dội', 'Phùng Quán', 116000, '', 4, 'owned'],
-            ['Atomic Habits', 'James Clear', 199000, $coverB, 5, 'sold'],
-            ['Đắc nhân tâm', 'Dale Carnegie', 134000, '', 0, 'owned'],
-            ['Sapiens: Lược sử loài người', 'Yuval Noah Harari', 245000, $coverA, 0, 'owned'],
-            ['Đi tìm lẽ sống', 'Viktor E. Frankl', 129000, $coverC, 0, 'owned'],
-            ['Muôn kiếp nhân sinh', 'Nguyễn Phong', 186000, '', 0, 'owned'],
-            ['Cây cam ngọt của tôi', 'José Mauro de Vasconcelos', 108000, $coverA, 0, 'listed'],
-            ['Chiến tranh tiền tệ', 'Song Hongbing', 165000, $coverB, 0, 'listed'],
-            ['Bố già', 'Mario Puzo', 179000, $coverC, 4, 'sold'],
-            ['Điều kỳ diệu của thói quen', 'Charles Duhigg', 112000, '', 0, 'owned'],
-            ['Tôi thấy hoa vàng trên cỏ xanh', 'Nguyễn Nhật Ánh', 126000, $coverA, 0, 'owned'],
-            ['Homo Deus: Lược sử tương lai', 'Yuval Noah Harari', 229000, $coverB, 0, 'owned'],
-        ];
-
-        $shelf = [];
-        foreach ($entries as [$title, $author, $price, $cover, $rating, $status]) {
-            $key = $this->keyOf($title);
-            if ($key === '') {
-                continue;
-            }
-
-            $shelf[$key] = [
-                'key' => $key,
-                'title' => $title,
-                'author' => $author,
-                'price' => $price,
-                'cover' => $cover,
-                'rating' => $rating,
-                'status' => $status,
-            ];
-        }
-
-        return array_values($shelf);
     }
 
     private function prefix(): string

@@ -52,9 +52,11 @@ $router->get('/books/{slug}', [\App\Http\Controllers\BookController::class, 'sho
 // orders while the table is empty (see OrderDataProvider::demoOrders).
 $router->get('/orders', [\App\Http\Controllers\OrderController::class, 'index']);
 
-// Frontend — Bookshelf (Tủ sách của tôi). Purchased books with star ratings
-// and fast pass (resell) actions; state lives in bow_user_books
-// (migration 2026_11_20_000001_user_bookshelf).
+// Frontend — Bookshelf (Tủ sách của tôi). Shelf derived ONLY from successfully
+// purchased orders (confirmed → delivered, no demo); per-book rating + desired
+// pass price live in bow_user_books, permanent ownership tokens (minted by the
+// book-tokens daemon) gate passing — see migrations 2026_11_20_000001,
+// 2026_11_21_000001 (pass_price) and 2026_11_21_000002 (book_tokens).
 $router->get('/bookshelf', [\App\Http\Controllers\BookshelfController::class, 'index']);
 $router->post('/bookshelf/rate', [\App\Http\Controllers\BookshelfController::class, 'rate']);
 $router->post('/bookshelf/pass', [\App\Http\Controllers\BookshelfController::class, 'pass']);
