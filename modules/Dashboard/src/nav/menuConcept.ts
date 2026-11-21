@@ -39,6 +39,15 @@ export interface NavItem {
   items?: NavItem[];
 }
 
+interface SubsystemChildItem {
+  id?: string;
+  label?: string;
+  icon?: string;
+  screenId?: string;
+  url?: string;
+  priority?: number;
+}
+
 export interface NavGroup {
   key: string;
   label: string;
@@ -47,6 +56,7 @@ export interface NavGroup {
   iconComponent?: ComponentType<{ className?: string }>;
   kind: 'subsystem' | 'section' | 'group';
   screenId?: string;
+  priority?: number;
   items: NavItem[];
 }
 
@@ -153,6 +163,25 @@ export function normalizeSubsystemNav(items: DashboardSubsystemNavItem[] | undef
     .sort((a, b) => (a.priority ?? 10) - (b.priority ?? 10));
 }
 
+function toNavItem(node: SidebarMenuNode): NavItem {
+  return {
+    id: node.id,
+    label: node.label,
+    iconName: node.icon,
+    screenId: node.screenId,
+    url: node.url,
+    priority: node.priority,
+    items: node.items.map(toNavItem),
+  };
+}
+
+function getSectionNavItems(section: DashboardMenuSection): NavItem[] {
+  return asArray(section.items)
+    .map((item) => normalizeMenuNode(item))
+    .filter((node): node is SidebarMenuNode => node !== null)
+    .map(toNavItem);
+}
+
 /**
  * Build Level-1 navigation groups by clustering flat subsystems into logical
  * groups defined in `navGroups.ts` (NAV_GROUP_CONFIGS).
@@ -192,23 +221,9 @@ export function buildNavGroupsFromSubsystems(
       label: section.title,
       iconName: section.icon,
       kind: 'section' as const,
-      screenId: section.screenId ?? (section.items?.[0] as any)?.screenId ?? (section.items?.[0] as any)?.id,
-      items: asArray(section.items).map((item: any) => ({
-        id: item.screenId ?? item.id ?? '',
-        label: item.label ?? '',
-        iconName: item.icon,
-        screenId: item.screenId ?? item.id,
-        url: item.url,
-        priority: item.priority,
-        items: asArray(item.items ?? item.children).map((child: any) => ({
-          id: child.screenId ?? child.id ?? '',
-          label: child.label ?? '',
-          iconName: child.icon,
-          screenId: child.screenId ?? child.id,
-          url: child.url,
-          priority: child.priority,
-        })),
-      })),
+      screenId: section.screenId ?? getSectionNavItems(section)[0]?.screenId,
+      priority: section.priority,
+      items: getSectionNavItems(section),
     }));
   }
 
@@ -232,7 +247,7 @@ export function buildNavGroupsFromSubsystems(
 
       const seenChildKeys = new Set<string>();
       const childItems: NavItem[] = [];
-      for (const child of asArray(sub.items)) {
+      for (const child of asArray<SubsystemChildItem>((sub as { items?: SubsystemChildItem[] }).items)) {
         const cId = child.screenId ?? child.id ?? '';
         const cLabel = child.label ?? '';
         const key = `${cId}|${cLabel}`;
@@ -306,6 +321,37 @@ export function buildNavGroupsFromSubsystems(
     });
   }
 
+  for (const section of normalizeMenuSections(menuSections)) {
+    const config = NAV_GROUP_CONFIGS.find((group) => group.sectionIds?.includes(section.id));
+    if (config) {
+      let target = groups.find((group) => group.key === config.key);
+      if (!target) {
+        target = {
+          key: config.key,
+          label: config.label,
+          iconComponent: config.icon,
+          kind: 'group',
+          screenId: config.primaryScreenId,
+          items: [],
+        };
+        groups.push(target);
+      }
+      target.items.push(...getSectionNavItems(section));
+      continue;
+    }
+
+    const items = getSectionNavItems(section);
+    groups.push({
+      key: `sec:${section.id}`,
+      label: section.title,
+      iconName: section.icon,
+      kind: 'section',
+      screenId: section.screenId ?? items[0]?.screenId,
+      priority: section.priority,
+      items,
+    });
+  }
+
   return groups;
 }
 
@@ -349,26 +395,27 @@ export function mergeNavGroups(
           iconName: section.icon,
           kind: 'section',
           screenId: section.screenId,
+          priority: section.priority,
           items: [],
         };
         merged.push(target);
       }
       for (const group of section.groups ?? []) {
         const groupKey = group.id;
-        const existingGroup = target.items.find((i) => i.id === groupKey);
-        const groupTarget: NavItem = existingGroup ?? {
-          id: groupKey,
-          label: group.label,
-          iconName: group.icon,
-          screenId: group.screenId ?? groupKey,
-          url: group.url,
-          priority: group.priority ?? 10,
-          items: [],
-        };
-        if (!existingGroup) {
+        let groupTarget = target.items.find((i) => i.id === groupKey);
+        if (!groupTarget) {
+          groupTarget = {
+            id: groupKey,
+            label: group.label,
+            iconName: group.icon,
+            screenId: group.screenId ?? groupKey,
+            url: group.url,
+            priority: group.priority ?? 10,
+            items: [],
+          };
           target.items.push(groupTarget);
         }
-        if (!groupTarget.items) groupTarget.items = [];
+        groupTarget.items ??= [];
         for (const item of group.items ?? []) {
           const itemKey = `${item.id}|${item.label}`;
           if (!groupTarget.items.some((c) => `${c.id}|${c.label}` === itemKey)) {
@@ -404,6 +451,7 @@ export function mergeNavGroups(
           iconName: group.icon,
           kind: 'group',
           screenId: group.screenId ?? groupKey,
+          priority: group.priority ?? 10,
           items: [],
         };
         merged.push(target);
@@ -462,6 +510,7 @@ export function mergeNavGroups(
   for (const g of merged) {
     sortItems(g.items);
   }
+  merged.sort((a, b) => (a.priority ?? 10) - (b.priority ?? 10));
 
   return merged;
 }
