@@ -46,13 +46,17 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
     public function findByExternalRef(string $businessId, string $subsiteId, string $externalRef): ?array
     {
         if ($this->db->hasTable($this->table('products'))) {
-            $row = $this->db->select('*')
+            $query = $this->db->select('*')
                 ->from($this->table('products'))
-                ->where('business_id', $businessId)
-                ->where('subsite_id', $subsiteId)
-                ->where('external_ref', $externalRef)
-                ->run()
-                ->fetch();
+                ->where('external_ref', $externalRef);
+            // subsite_id is the partition key when provided; otherwise fall
+            // back to business_id.
+            if ($subsiteId !== '') {
+                $query->where('subsite_id', $subsiteId);
+            } else {
+                $query->where('business_id', $businessId);
+            }
+            $row = $query->run()->fetch();
 
             if ($row !== false) {
                 return $this->decoded($row);
@@ -60,13 +64,15 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         }
 
         if ($this->db->hasTable($this->table('bookpress_products'))) {
-            $row = $this->db->select('*')
+            $query = $this->db->select('*')
                 ->from($this->table('bookpress_products'))
-                ->where('business_id', $businessId)
-                ->where('subsite_id', $subsiteId)
-                ->where('external_ref', $externalRef)
-                ->run()
-                ->fetch();
+                ->where('external_ref', $externalRef);
+            if ($subsiteId !== '') {
+                $query->where('subsite_id', $subsiteId);
+            } else {
+                $query->where('business_id', $businessId);
+            }
+            $row = $query->run()->fetch();
 
             if ($row !== false) {
                 return $this->decoded($row);
@@ -540,10 +546,13 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
     private function applyFilters($query, string $businessId, array $filters): mixed
     {
-        $query->where('business_id', $businessId);
-
+        // subsite_id is the partition key: when present, scope by it alone and
+        // ignore business_id (the site catalog spans Nhanh business ids). Fall
+        // back to business_id for callers that do not pass a subsite.
         if (!empty($filters['subsite_id'])) {
             $query->where('subsite_id', $filters['subsite_id']);
+        } else {
+            $query->where('business_id', $businessId);
         }
 
         if (!empty($filters['store_id'])) {

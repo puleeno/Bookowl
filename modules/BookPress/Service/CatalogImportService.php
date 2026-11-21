@@ -110,6 +110,7 @@ final class CatalogImportService
         $locked = 0;
         $versions = 0;
         $nextCursor = null;
+        $pages = 0;
 
         do {
             $query = [
@@ -172,6 +173,10 @@ final class CatalogImportService
             $count = count($items);
 
             if ($count === 0 || !$hasMore || $count < $pageSize) {
+                break;
+            }
+
+            if (++$pages >= $maxPages) {
                 break;
             }
         } while (true);
@@ -256,6 +261,7 @@ final class CatalogImportService
         $locked = 0;
         $nextCursor = null;
         $items = [];
+        $pages = 0;
 
         do {
             $query = [
@@ -321,6 +327,10 @@ final class CatalogImportService
             $count = count($rawItems);
 
             if ($count === 0 || !$hasMore || $count < $pageSize) {
+                break;
+            }
+
+            if (++$pages >= $maxPages) {
                 break;
             }
         } while (true);
@@ -393,6 +403,7 @@ final class CatalogImportService
 
         foreach ($kinds as $kind) {
             $nextCursor = null;
+            $pages = 0;
 
             do {
                 $query = [
@@ -469,6 +480,10 @@ final class CatalogImportService
                 $count = count($items);
 
                 if ($count === 0 || !$hasMore || $count < $pageSize) {
+                    break;
+                }
+
+                if (++$pages >= $maxPages) {
                     break;
                 }
             } while (true);

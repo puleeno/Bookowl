@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 const palette = {
   bg: '#f8fafc',
@@ -32,9 +32,10 @@ const s: Record<string, React.CSSProperties> = {
   tableWrap: { overflowX: 'auto', border: `1px solid ${palette.border}`, borderRadius: 10 },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
   th: { textAlign: 'left', padding: '10px 10px', borderBottom: `1px solid ${palette.border}`, color: palette.muted, fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', background: '#f8fafc' } as React.CSSProperties,
-  td: { padding: '10px 10px', borderBottom: '1px solid #f1f5f9', verticalAlign: 'top' },
+  td: { padding: '10px 10px', borderBottom: `1px solid #f1f5f9`, verticalAlign: 'top' },
   empty: { color: '#94a3b8', fontSize: 14, textAlign: 'center', padding: 24 },
   badge: { display: 'inline-flex', alignItems: 'center', padding: '2px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700 },
+  pager: { display: 'flex', gap: 10, alignItems: 'center', marginTop: 12, fontSize: 13, color: palette.muted },
 };
 
 function statusStyle(status: string): React.CSSProperties {
@@ -43,57 +44,162 @@ function statusStyle(status: string): React.CSSProperties {
     published: { bg: palette.greenBg, color: palette.green },
     draft: { bg: palette.amberBg, color: palette.amber },
     pending: { bg: palette.amberBg, color: palette.amber },
+    locked: { bg: palette.redBg, color: palette.red },
+    inactive: { bg: '#f1f5f9', color: palette.muted },
     archived: { bg: '#f1f5f9', color: palette.muted },
   };
   return { ...s.badge, ...(map[status] || { bg: '#f1f5f9', color: palette.muted }) };
 }
 
-const mockProducts = [
-  { id: 1, name: 'Sách mẫu 1', sku: 'SKU001', price: 150000, stock: 100, status: 'active' },
-  { id: 2, name: 'Sách mẫu 2', sku: 'SKU002', price: 200000, stock: 50, status: 'draft' },
-  { id: 3, name: 'Sách mẫu 3', sku: 'SKU003', price: 180000, stock: 0, status: 'active' },
-];
+interface CatalogProduct {
+  id: number;
+  external_id?: string | null;
+  sku?: string;
+  name: string;
+  price?: number;
+  sale_price?: number | null;
+  stock?: number;
+  image?: string;
+  status?: string;
+  source?: string;
+}
+
+function resolveSiteId(siteState: any): string {
+  const fromState = siteState?.siteId ?? siteState?.site?.siteId ?? '';
+  if (fromState) return String(fromState);
+  const w = window as any;
+  return w.__BOOKPRESS_SITE__?.siteId ?? '';
+}
 
 export function BookPressCatalog({ siteState }: { siteState: any }) {
+  const siteId = resolveSiteId(siteState);
+  const [items, setItems] = useState<CatalogProduct[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [perPage] = useState(20);
   const [search, setSearch] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async (targetPage: number, kw: string) => {
+    if (!siteId) {
+      setError('Không xác định được siteId.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({
+        page: String(targetPage),
+        per_page: String(perPage),
+        keyword: kw,
+      });
+      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/products?${params.toString()}`, {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+      });
+      let payload: any = null;
+      try { payload = await res.json(); } catch { payload = null; }
+      if (!res.ok || payload?.success === false) {
+        throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
+      }
+      const data = payload?.data ?? payload ?? {};
+      setItems(Array.isArray(data.items) ? data.items : []);
+      setTotal(Number(data.total ?? 0));
+      setPage(Number(data.page ?? targetPage));
+    } catch (e: any) {
+      setError(e?.message ?? 'Không tải được danh sách sản phẩm.');
+      setItems([]);
+      setTotal(0);
+    } finally {
+      setLoading(false);
+    }
+  }, [siteId, perPage]);
+
+  useEffect(() => {
+    load(1, '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [siteId]);
+
+  const onSearch = () => {
+    const kw = search.trim();
+    setKeyword(kw);
+    load(1, kw);
+  };
+
+  const goPage = (target: number) => {
+    if (target < 1) return;
+    load(target, keyword);
+  };
+
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
 
   return (
     <div style={s.page}>
       <div style={s.hero}>
         <div>
           <h1 style={s.title}>Sản phẩm & Danh mục</h1>
-          <p style={s.subtitle}>Quản lý danh sách sản phẩm, danh mục, biến thể và cấu hình giá.</p>
+          <p style={s.subtitle}>
+            {loading ? 'Đang tải…' : `${total.toLocaleString('vi-VN')} sản phẩm trong danh mục${siteId ? ` · ${siteId}` : ''}.`}
+          </p>
         </div>
       </div>
 
       <div style={s.card}>
         <p style={s.cardTitle}>Danh sách sản phẩm</p>
         <p style={s.cardHint}>Tìm kiếm, lọc và quản lý sản phẩm.</p>
+        {error && (
+          <div style={{ ...s.badge, background: palette.redBg, color: palette.red, marginBottom: 12, whiteSpace: 'normal' }}>
+            {error}
+          </div>
+        )}
         <div style={{ ...s.row, marginBottom: 12 }}>
-          <input style={s.input} placeholder="Tìm theo tên, SKU..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button style={{ ...s.button, ...s.buttonPrimary }}>Thêm sản phẩm</button>
+          <input
+            style={{ ...s.input, flex: 1 }}
+            placeholder="Tìm theo tên, SKU..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') onSearch(); }}
+          />
+          <button style={{ ...s.button, ...s.buttonPrimary }} onClick={onSearch} disabled={loading}>Tìm</button>
         </div>
         <div style={s.tableWrap}>
           <table style={s.table}>
             <thead><tr>
-              <th style={s.th}>ID</th><th style={s.th}>Tên sản phẩm</th><th style={s.th}>SKU</th>
-              <th style={s.th}>Giá</th><th style={s.th}>Tồn kho</th><th style={s.th}>Trạng thái</th><th style={s.th}></th>
+              <th style={s.th}>ID</th><th style={s.th}>Ảnh</th><th style={s.th}>Tên sản phẩm</th><th style={s.th}>SKU</th>
+              <th style={s.th}>Giá</th><th style={s.th}>Tồn kho</th><th style={s.th}>Nguồn</th><th style={s.th}>Trạng thái</th>
             </tr></thead>
             <tbody>
-              {mockProducts.filter(p => p.name.toLowerCase().includes(search.toLowerCase())).map((p) => (
+              {items.map((p) => (
                 <tr key={p.id}>
                   <td style={s.td}>{p.id}</td>
+                  <td style={s.td}>
+                    {p.image ? (
+                      <img src={p.image} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, border: `1px solid ${palette.border}` }} />
+                    ) : '—'}
+                  </td>
                   <td style={s.td}><strong>{p.name}</strong></td>
-                  <td style={s.td}><code>{p.sku}</code></td>
-                  <td style={s.td}>{p.price.toLocaleString('vi-VN')} ₫</td>
-                  <td style={s.td}>{p.stock}</td>
-                  <td style={s.td}><span style={statusStyle(p.status)}>{p.status}</span></td>
-                  <td style={s.td}><button style={{ ...s.button, ...s.buttonPrimary, ...{fontSize: 12, padding: '4px 10px'} }}>Sửa</button></td>
+                  <td style={s.td}><code>{p.sku || '—'}</code></td>
+                  <td style={s.td}>{(Number(p.price ?? 0)).toLocaleString('vi-VN')} ₫</td>
+                  <td style={s.td}>{p.stock ?? 0}</td>
+                  <td style={s.td}>{p.source || '—'}</td>
+                  <td style={s.td}><span style={statusStyle(p.status || '')}>{p.status || '—'}</span></td>
                 </tr>
               ))}
+              {!loading && items.length === 0 && (
+                <tr><td colSpan={8} style={s.empty}>Chưa có sản phẩm nào.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
+        {total > 0 && (
+          <div style={s.pager}>
+            <button style={s.button} onClick={() => goPage(page - 1)} disabled={loading || page <= 1}>‹ Trước</button>
+            <span>Trang {page} / {totalPages}</span>
+            <button style={s.button} onClick={() => goPage(page + 1)} disabled={loading || page >= totalPages}>Sau ›</button>
+          </div>
+        )}
       </div>
     </div>
   );
