@@ -10,7 +10,7 @@ $hashtags = $home['hashtags'];
 $navItems = [
     ['id' => 'home', 'label' => 'Trang chủ', 'icon' => 'Home', 'active' => true, 'href' => '/'],
     ['id' => 'explore', 'label' => 'Khám phá', 'icon' => 'Compass', 'active' => false],
-    ['id' => 'bookshelf', 'label' => 'Tủ sách của tôi', 'icon' => 'Library', 'active' => false],
+    ['id' => 'bookshelf', 'label' => 'Tủ sách của tôi', 'icon' => 'Library', 'active' => false, 'href' => '/bookshelf'],
     ['id' => 'orders', 'label' => 'Đơn hàng', 'icon' => 'ShoppingBag', 'active' => false, 'href' => '/orders'],
     ['id' => 'following', 'label' => 'Theo dõi', 'icon' => 'Users', 'active' => false],
     ['id' => 'collections', 'label' => 'Bộ sưu tập', 'icon' => 'FolderHeart', 'active' => false],

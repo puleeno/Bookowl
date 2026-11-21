@@ -29,8 +29,8 @@ $posts = $home['posts'];
                 <?php
                 // Only render a stat card as a real link when its target route
                 // exists; the DB-driven stats also carry future hrefs
-                // (/bookshelf, /reviews, /reading) that would 404 today.
-                $linkableStats = ['/orders'];
+                // (/reviews, /reading) that would 404 today.
+                $linkableStats = ['/orders', '/bookshelf'];
                 ?>
                 <?php foreach ($stats as $stat): ?>
                     <?php $statHref = in_array((string) ($stat['href'] ?? ''), $linkableStats, true) ? (string) $stat['href'] : ''; ?>
