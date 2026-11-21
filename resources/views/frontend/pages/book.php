@@ -12,7 +12,6 @@
 $authors = is_array($book['authors'] ?? null) ? $book['authors'] : [];
 $authorLine = $authors !== [] ? implode(', ', array_map('strval', $authors)) : 'Nhiều tác giả';
 $variants = is_array($book['variants'] ?? null) ? $book['variants'] : [];
-$templates = is_array($book['contentTemplates'] ?? null) ? $book['contentTemplates'] : [];
 $price = (int) ($book['price'] ?? 0);
 $originalPrice = $price > 0 ? (int) round($price * 1.18 / 1000) * 1000 : 0;
 $discountPercent = $originalPrice > $price ? (int) round((($originalPrice - $price) / $originalPrice) * 100) : 15;
@@ -25,221 +24,853 @@ $cover = (string) ($book['cover'] ?? '');
 $title = (string) ($book['title'] ?? '');
 $description = trim((string) ($book['description'] ?? ''));
 if ($description === '') {
-    $description = "Cuốn sách \"{$title}\" được biên soạn bám sát chương trình chuẩn giáo dục hiện hành, cung cấp hệ thống câu hỏi, bài tập và đề kiểm tra chọn lọc, giúp học sinh rèn luyện kỹ năng, củng cố kiến thức vững chắc và đạt kết quả xuất sắc trong các kỳ thi học kì.";
+    $description = "Cuốn sách \"{$title}\" được biên soạn bám sát chương trình chuẩn giáo dục hiện hành, cung cấp hệ thống câu hỏi, bài tập và đề kiểm tra chọn lọc, giúp học sinh rèn luyện kỹ năng, củng cố kiến thức vững chắc và đạt kết quả xuất sắc trong các kỳ thi.";
 }
 ?>
 
-<div class="w-full bg-[#F0F0F0] min-h-screen py-4 text-slate-800">
-    <div class="max-w-6xl mx-auto px-2 sm:px-4 md:px-6 space-y-4">
+<style>
+/* ==========================================================================
+   FAHASA-SPECIFIC STYLES & LAYOUT SYSTEM (Guaranteed layout integrity)
+   ========================================================================== */
+.fhs-wrapper {
+    background-color: #F0F0F0;
+    min-height: 100vh;
+    padding: 16px 0 48px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #212121;
+}
+.fhs-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 16px;
+    box-sizing: border-box;
+}
+.fhs-card {
+    background: #FFFFFF;
+    border-radius: 8px;
+    border: 1px solid #E5E7EB;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    padding: 24px;
+    margin-bottom: 16px;
+    box-sizing: border-box;
+}
+.fhs-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #6B7280;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+.fhs-breadcrumb a {
+    color: #6B7280;
+    text-decoration: none;
+    transition: color 0.2s;
+}
+.fhs-breadcrumb a:hover {
+    color: #C92127;
+}
+.fhs-breadcrumb-current {
+    color: #1F2937;
+    font-weight: 600;
+}
 
-        <!-- 1. Breadcrumbs (SSR) -->
-        <nav class="flex items-center gap-1.5 text-xs text-slate-500 font-normal flex-wrap py-1" aria-label="Breadcrumb">
-            <a href="/" class="hover:text-[#C92127] transition-colors">Trang chủ</a>
-            <span class="text-slate-400">/</span>
-            <a href="/" class="hover:text-[#C92127] transition-colors">Sách Trong Nước</a>
-            <span class="text-slate-400">/</span>
-            <a href="/" class="hover:text-[#C92127] transition-colors">Giáo Khoa - Tham Khảo</a>
-            <span class="text-slate-400">/</span>
-            <span class="text-slate-700 font-semibold truncate max-w-xs sm:max-w-md"><?= $view->e($title) ?></span>
+/* Hero 2-column layout */
+.fhs-hero {
+    display: flex;
+    flex-direction: row;
+    gap: 32px;
+    align-items: flex-start;
+}
+.fhs-hero-left {
+    width: 440px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+.fhs-hero-right {
+    flex: 1 1 0%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+@media (max-width: 960px) {
+    .fhs-hero {
+        flex-direction: column;
+    }
+    .fhs-hero-left {
+        width: 100%;
+        max-width: 480px;
+        margin: 0 auto;
+    }
+}
+
+/* Image gallery */
+.fhs-main-cover {
+    width: 100%;
+    height: 440px;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    background: #FFFFFF;
+}
+.fhs-main-cover img {
+    max-width: 90%;
+    max-height: 400px;
+    object-fit: contain;
+    transition: transform 0.3s;
+}
+.fhs-main-cover:hover img {
+    transform: scale(1.04);
+}
+.fhs-discount-tag {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: #C92127;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 4px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+}
+.fhs-thumbs {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 14px;
+}
+.fhs-thumb-btn {
+    width: 64px;
+    height: 84px;
+    border: 1px solid #E5E7EB;
+    border-radius: 6px;
+    padding: 4px;
+    background: #FFFFFF;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: all 0.2s;
+}
+.fhs-thumb-btn.active {
+    border: 2px solid #C92127;
+}
+.fhs-thumb-btn img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+/* Action Buttons (Fahasa signature) */
+.fhs-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 18px;
+}
+.fhs-btn-cart {
+    flex: 1;
+    height: 44px;
+    border: 2px solid #C92127;
+    background: #FFFFFF;
+    color: #C92127;
+    font-weight: 700;
+    font-size: 15px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-sizing: border-box;
+}
+.fhs-btn-cart:hover {
+    background: #FFF5F5;
+}
+.fhs-btn-buy {
+    flex: 1;
+    height: 44px;
+    border: 2px solid #C92127;
+    background: #C92127;
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 15px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(201, 33, 39, 0.25);
+    transition: all 0.2s;
+    box-sizing: border-box;
+}
+.fhs-btn-buy:hover {
+    background: #A8171C;
+}
+
+/* Policy Box */
+.fhs-policy {
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    background: #FAFAFA;
+    padding: 14px 16px;
+    margin-top: 18px;
+    font-size: 13px;
+    color: #374151;
+}
+.fhs-policy-title {
+    font-weight: 700;
+    font-size: 13px;
+    text-transform: uppercase;
+    color: #111827;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.fhs-policy-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 8px;
+    line-height: 1.4;
+}
+.fhs-policy-item:last-child {
+    margin-bottom: 0;
+}
+
+/* Right Column Styles */
+.fhs-title {
+    font-size: 24px;
+    font-weight: 700;
+    color: #1F2937;
+    line-height: 1.35;
+    margin: 0 0 10px 0;
+}
+.fhs-meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 24px;
+    padding: 12px 0;
+    border-bottom: 1px solid #F3F4F6;
+    font-size: 14px;
+    color: #4B5563;
+}
+@media (max-width: 600px) {
+    .fhs-meta-grid {
+        grid-template-columns: 1fr;
+    }
+}
+.fhs-meta-grid a {
+    color: #2563EB;
+    font-weight: 600;
+    text-decoration: none;
+}
+.fhs-meta-grid a:hover {
+    text-decoration: underline;
+}
+.fhs-meta-grid strong {
+    color: #111827;
+}
+
+/* Flash sale banner */
+.fhs-flashsale {
+    background: linear-gradient(90deg, #F7941E 0%, #ED1C24 100%);
+    border-radius: 8px;
+    padding: 10px 16px;
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 16px 0;
+    box-shadow: 0 2px 4px rgba(237, 28, 36, 0.2);
+}
+.fhs-fs-tag {
+    font-weight: 900;
+    font-style: italic;
+    font-size: 16px;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.fhs-countdown {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 700;
+    font-size: 14px;
+}
+.fhs-timer-digit {
+    background: rgba(0, 0, 0, 0.85);
+    color: #FFFFFF;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    padding: 3px 6px;
+    border-radius: 4px;
+}
+.fhs-fs-sold {
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.fhs-progress-bar {
+    width: 90px;
+    height: 10px;
+    background: rgba(0, 0, 0, 0.25);
+    border-radius: 999px;
+    overflow: hidden;
+}
+.fhs-progress-fill {
+    height: 100%;
+    background: #FCD34D;
+    width: 55%;
+    border-radius: 999px;
+}
+
+/* Price Box */
+.fhs-price-box {
+    background: #F9FAFB;
+    border: 1px solid #F3F4F6;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 16px 0;
+}
+.fhs-price-row {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.fhs-price-current {
+    font-size: 34px;
+    font-weight: 800;
+    color: #C92127;
+    line-height: 1;
+}
+.fhs-price-original {
+    font-size: 16px;
+    color: #9CA3AF;
+    text-decoration: line-through;
+}
+.fhs-price-discount {
+    background: #C92127;
+    color: #FFFFFF;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 4px;
+}
+.fhs-price-perks {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.fhs-pill-save {
+    background: #FEF2F2;
+    color: #DC2626;
+    border: 1px solid #FECACA;
+    padding: 3px 8px;
+    border-radius: 4px;
+}
+.fhs-pill-freeship {
+    background: #ECFDF5;
+    color: #059669;
+    border: 1px solid #A7F3D0;
+    padding: 3px 8px;
+    border-radius: 4px;
+}
+
+/* Shipping section */
+.fhs-shipping {
+    margin: 18px 0;
+    font-size: 14px;
+    color: #374151;
+}
+.fhs-shipping-title {
+    font-weight: 700;
+    color: #111827;
+    margin-bottom: 8px;
+}
+.fhs-badges-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-top: 12px;
+}
+@media (max-width: 640px) {
+    .fhs-badges-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+.fhs-badge-item {
+    background: #F9FAFB;
+    border: 1px solid #E5E7EB;
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #374151;
+}
+
+/* Quantity */
+.fhs-qty-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid #F3F4F6;
+}
+.fhs-qty-label {
+    font-size: 14px;
+    font-weight: 700;
+    color: #111827;
+}
+.fhs-qty-stepper {
+    display: flex;
+    align-items: center;
+    border: 1px solid #D1D5DB;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #FFFFFF;
+}
+.fhs-qty-btn {
+    width: 34px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #FFFFFF;
+    border: none;
+    color: #4B5563;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.fhs-qty-btn:hover {
+    background: #F3F4F6;
+}
+.fhs-qty-input {
+    width: 44px;
+    height: 32px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    border: none;
+    border-left: 1px solid #E5E7EB;
+    border-right: 1px solid #E5E7EB;
+    outline: none;
+    color: #111827;
+}
+
+/* Section Headings */
+.fhs-section-title {
+    font-size: 17px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #111827;
+    margin: 0 0 16px 0;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #E5E7EB;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* Table specs */
+.fhs-spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+.fhs-spec-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid #F3F4F6;
+    vertical-align: middle;
+}
+.fhs-spec-label {
+    width: 28%;
+    background: #F9FAFB;
+    color: #6B7280;
+    font-weight: 500;
+}
+.fhs-spec-value {
+    color: #111827;
+    font-weight: 600;
+}
+
+/* Description toggle */
+.fhs-desc-box {
+    max-height: 180px;
+    overflow: hidden;
+    position: relative;
+    transition: max-height 0.35s ease;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #374151;
+}
+.fhs-desc-box.expanded {
+    max-height: 2500px;
+}
+.fhs-desc-fade {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 60px;
+    background: linear-gradient(to top, #FFFFFF, rgba(255, 255, 255, 0));
+    pointer-events: none;
+}
+.fhs-btn-more {
+    display: inline-block;
+    padding: 7px 22px;
+    border: 1px solid #C92127;
+    color: #C92127;
+    background: #FFFFFF;
+    font-weight: 700;
+    font-size: 13px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.fhs-btn-more:hover {
+    background: #FFF5F5;
+}
+
+/* Reviews Box (CSR) */
+.fhs-review-summary {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    background: #F9FAFB;
+    border: 1px solid #F3F4F6;
+    border-radius: 8px;
+    padding: 20px;
+}
+@media (max-width: 768px) {
+    .fhs-review-summary {
+        flex-direction: column;
+        gap: 16px;
+    }
+}
+.fhs-score-large {
+    font-size: 46px;
+    font-weight: 900;
+    color: #C92127;
+    line-height: 1;
+}
+
+/* Green Banner for "Gợi ý cho bạn" */
+.fhs-green-header {
+    background: linear-gradient(90deg, #10B981 0%, #059669 50%, #047857 100%);
+    color: #FFFFFF;
+    padding: 14px 20px;
+    font-weight: 800;
+    font-size: 18px;
+    text-align: center;
+    border-radius: 8px 8px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* Book Grid System (5 columns desktop) */
+.fhs-grid-5 {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px;
+}
+@media (max-width: 1024px) {
+    .fhs-grid-5 {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+@media (max-width: 768px) {
+    .fhs-grid-5 {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+@media (max-width: 480px) {
+    .fhs-grid-5 {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+    }
+}
+.fhs-card-book {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    transition: all 0.25s;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.fhs-card-book:hover {
+    border-color: #C92127;
+    box-shadow: 0 4px 12px rgba(201, 33, 39, 0.12);
+    transform: translateY(-2px);
+}
+.fhs-card-img-wrap {
+    aspect-ratio: 3/4;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #F9FAFB;
+    position: relative;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.fhs-card-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.fhs-card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1F2937;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 4px 0 8px 0;
+}
+.fhs-card-price-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.fhs-card-price {
+    font-size: 15px;
+    font-weight: 800;
+    color: #C92127;
+}
+.fhs-card-old-price {
+    font-size: 11px;
+    color: #9CA3AF;
+    text-decoration: line-through;
+}
+</style>
+
+<div class="fhs-wrapper">
+    <div class="fhs-container">
+
+        <!-- 1. Breadcrumb (SSR) -->
+        <nav class="fhs-breadcrumb" aria-label="Breadcrumb">
+            <a href="/">Trang chủ</a>
+            <span>/</span>
+            <a href="/">Sách Trong Nước</a>
+            <span>/</span>
+            <a href="/">Giáo Khoa - Tham Khảo</a>
+            <span>/</span>
+            <span class="fhs-breadcrumb-current"><?= $view->e($title) ?></span>
         </nav>
 
-        <!-- 2. Product Hero Box (SSR core with CSR interactions) -->
-        <div class="bg-white rounded-xl shadow-xs border border-slate-200/80 p-4 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-            
-            <!-- Left Column: Gallery & Purchase CTAs (md:col-span-5) -->
-            <div class="md:col-span-5 space-y-4">
-                <!-- Main Cover Box -->
-                <div class="border border-slate-200/90 rounded-xl p-4 bg-white flex items-center justify-center min-h-[360px] sm:min-h-[420px] max-h-[460px] relative overflow-hidden shadow-2xs group">
-                    <img id="main-product-cover"
-                         src="<?= $view->e($cover) ?>"
-                         alt="<?= $view->e($title) ?>"
-                         class="max-h-[380px] w-auto max-w-full object-contain transition-transform duration-300 group-hover:scale-105">
-                    <span class="absolute top-3 left-3 bg-[#C92127] text-white text-[11px] font-bold px-2 py-0.5 rounded shadow-xs">
-                        -<?= $discountPercent ?>%
-                    </span>
-                </div>
-
-                <!-- Thumbnail Gallery Strip -->
-                <div class="flex items-center justify-center gap-2.5 pt-1">
-                    <button type="button" class="w-14 h-18 sm:w-16 sm:h-20 rounded-lg border-2 border-[#C92127] overflow-hidden p-1 bg-white cursor-pointer shadow-xs transition hover:opacity-90" onclick="switchProductCover('<?= $view->e($cover) ?>', this)">
-                        <img src="<?= $view->e($cover) ?>" class="w-full h-full object-cover rounded">
-                    </button>
-                    <button type="button" class="w-14 h-18 sm:w-16 sm:h-20 rounded-lg border border-slate-200 overflow-hidden p-1 bg-white cursor-pointer opacity-70 hover:opacity-100 transition" onclick="switchProductCover('<?= $view->e($cover) ?>', this)">
-                        <img src="<?= $view->e($cover) ?>" class="w-full h-full object-cover rounded filter brightness-95">
-                    </button>
-                    <button type="button" class="w-14 h-18 sm:w-16 sm:h-20 rounded-lg border border-slate-200 overflow-hidden p-1 bg-white cursor-pointer opacity-70 hover:opacity-100 transition" onclick="switchProductCover('<?= $view->e($cover) ?>', this)">
-                        <img src="<?= $view->e($cover) ?>" class="w-full h-full object-cover rounded filter contrast-125">
-                    </button>
-                </div>
-
-                <!-- Action Buttons: Thêm vào giỏ hàng & Mua ngay -->
-                <div class="flex flex-col sm:flex-row items-center gap-3 pt-2">
-                    <button type="button"
-                            onclick="handleAddToCart('<?= $view->e($title) ?>')"
-                            class="w-full sm:w-1/2 py-2.5 px-3 border-2 border-[#C92127] text-[#C92127] bg-white hover:bg-red-50/80 font-bold rounded-lg text-sm sm:text-base flex items-center justify-center gap-2 shadow-2xs transition active:scale-95 cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 sm:w-5 sm:h-5 text-[#C92127]"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
-                        <span>Thêm vào giỏ</span>
-                    </button>
-                    <button type="button"
-                            onclick="handleBuyNow('<?= $view->e($title) ?>')"
-                            class="w-full sm:w-1/2 py-2.5 px-3 bg-[#C92127] hover:bg-[#a8171c] text-white font-bold rounded-lg text-sm sm:text-base flex items-center justify-center gap-2 shadow-sm transition active:scale-95 cursor-pointer">
-                        <span>Mua ngay</span>
-                    </button>
-                </div>
-
-                <!-- Fahasa Policy Box -->
-                <div class="border border-slate-200/90 rounded-xl p-3.5 bg-slate-50/70 text-xs space-y-2.5 text-slate-700">
-                    <div class="font-bold text-slate-900 text-xs uppercase tracking-wide flex items-center gap-1.5">
-                        <svg class="w-4 h-4 text-[#C92127]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                        <span>Chính sách ưu đãi của BookOwl</span>
+        <!-- 2. Product Hero Box (Fahasa 2-column layout) -->
+        <div class="fhs-card">
+            <div class="fhs-hero">
+                
+                <!-- Left Column (440px): Book Cover + Actions + Policy -->
+                <div class="fhs-hero-left">
+                    <!-- Main Cover -->
+                    <div class="fhs-main-cover">
+                        <img id="main-product-cover"
+                             src="<?= $view->e($cover) ?>"
+                             alt="<?= $view->e($title) ?>">
+                        <span class="fhs-discount-tag">-<?= $discountPercent ?>%</span>
                     </div>
-                    <div class="space-y-1.5 text-slate-600">
-                        <div class="flex items-start gap-2">
-                            <span class="text-[#C92127] font-bold">🚚</span>
+
+                    <!-- Thumbnails -->
+                    <div class="fhs-thumbs">
+                        <button type="button" class="fhs-thumb-btn active" onclick="switchProductCover('<?= $view->e($cover) ?>', this)">
+                            <img src="<?= $view->e($cover) ?>">
+                        </button>
+                        <button type="button" class="fhs-thumb-btn" onclick="switchProductCover('<?= $view->e($cover) ?>', this)">
+                            <img src="<?= $view->e($cover) ?>" style="filter: brightness(95%);">
+                        </button>
+                        <button type="button" class="fhs-thumb-btn" onclick="switchProductCover('<?= $view->e($cover) ?>', this)">
+                            <img src="<?= $view->e($cover) ?>" style="filter: contrast(115%);">
+                        </button>
+                    </div>
+
+                    <!-- 2 Main CTAs (Fahasa Red Style) -->
+                    <div class="fhs-actions">
+                        <button type="button"
+                                onclick="handleAddToCart('<?= $view->e($title) ?>')"
+                                class="fhs-btn-cart">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                            <span>Thêm vào giỏ hàng</span>
+                        </button>
+                        <button type="button"
+                                onclick="handleBuyNow('<?= $view->e($title) ?>')"
+                                class="fhs-btn-buy">
+                            <span>Mua ngay</span>
+                        </button>
+                    </div>
+
+                    <!-- Fahasa Policy Box -->
+                    <div class="fhs-policy">
+                        <div class="fhs-policy-title">
+                            <span style="color: #C92127;">🛡️</span>
+                            <span>Chính sách ưu đãi của BookOwl</span>
+                        </div>
+                        <div class="fhs-policy-item">
+                            <span style="color: #C92127; font-weight: bold;">🚚</span>
                             <span><strong>Thời gian giao hàng:</strong> Giao nhanh & uy tín toàn quốc.</span>
                         </div>
-                        <div class="flex items-start gap-2">
-                            <span class="text-[#C92127] font-bold">🔄</span>
+                        <div class="fhs-policy-item">
+                            <span style="color: #C92127; font-weight: bold;">🔄</span>
                             <span><strong>Chính sách đổi trả:</strong> Đổi trả miễn phí toàn quốc trong 30 ngày.</span>
                         </div>
-                        <div class="flex items-start gap-2">
-                            <span class="text-[#C92127] font-bold">🏷️</span>
-                            <span><strong>Chính sách khách sỉ:</strong> Chiết khấu hấp dẫn khi mua số lượng lớn.</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right Column: Details & Pricing (md:col-span-7) -->
-            <div class="md:col-span-7 space-y-4">
-                
-                <!-- Title -->
-                <div>
-                    <h1 class="text-xl sm:text-2xl font-bold text-slate-900 leading-snug tracking-tight">
-                        <?= $view->e($title) ?>
-                    </h1>
-                    <?php if ($book['subtitle'] !== ''): ?>
-                        <p class="text-sm text-slate-500 mt-1 italic"><?= $view->e($book['subtitle']) ?></p>
-                    <?php endif; ?>
-                </div>
-
-                <!-- 2-Column Metadata Grid -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-xs sm:text-sm py-2 border-b border-slate-100">
-                    <div>
-                        <span class="text-slate-500">Nhà cung cấp:</span>
-                        <a href="#" class="text-blue-600 font-bold hover:underline ml-1"><?= $view->e($supplier) ?></a>
-                    </div>
-                    <div>
-                        <span class="text-slate-500">Nhà xuất bản:</span>
-                        <span class="font-bold text-slate-800 ml-1"><?= $view->e($publisher !== '' ? $publisher : 'Đang cập nhật') ?></span>
-                    </div>
-                    <div>
-                        <span class="text-slate-500">Tác giả:</span>
-                        <span class="font-bold text-slate-800 ml-1"><?= $view->e($authorLine) ?></span>
-                    </div>
-                    <div>
-                        <span class="text-slate-500">Hình thức bìa:</span>
-                        <span class="font-bold text-slate-800 ml-1">Bìa Mềm</span>
-                    </div>
-                </div>
-
-                <!-- Fahasa Flash Sale Banner -->
-                <div class="bg-gradient-to-r from-red-600 via-rose-600 to-amber-500 rounded-lg p-2.5 sm:p-3 text-white flex items-center justify-between shadow-xs">
-                    <div class="flex items-center gap-2">
-                        <span class="font-black italic tracking-wider text-sm sm:text-base flex items-center gap-1">
-                            <svg class="w-4 h-4 text-amber-300 animate-pulse fill-current" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-                            FLASH SALE
-                        </span>
-                        <div class="flex items-center gap-1 text-xs font-mono font-bold">
-                            <span class="bg-black/80 px-1.5 py-0.5 rounded text-white" id="fs-hours">04</span>:
-                            <span class="bg-black/80 px-1.5 py-0.5 rounded text-white" id="fs-minutes">45</span>:
-                            <span class="bg-black/80 px-1.5 py-0.5 rounded text-white" id="fs-seconds">12</span>
-                        </div>
-                    </div>
-                    <div class="hidden sm:flex items-center gap-2 text-xs">
-                        <span>Đã bán 11</span>
-                        <div class="w-20 bg-black/25 rounded-full h-2.5 overflow-hidden">
-                            <div class="bg-amber-300 h-full rounded-full" style="width: 45%;"></div>
+                        <div class="fhs-policy-item">
+                            <span style="color: #C92127; font-weight: bold;">🏷️</span>
+                            <span><strong>Chính sách khách sỉ:</strong> Chiết khấu ưu đãi khi mua số lượng lớn.</span>
                         </div>
                     </div>
                 </div>
 
-                <!-- Price Box -->
-                <div class="bg-slate-50/80 rounded-xl p-3 sm:p-4 border border-slate-100 space-y-2">
-                    <div class="flex items-baseline gap-3 flex-wrap">
-                        <span class="text-3xl sm:text-4xl font-extrabold text-[#C92127] tabular-nums">
-                            <?= $price > 0 ? number_format($price, 0, ',', '.') . ' đ' : 'Liên hệ' ?>
-                        </span>
-                        <?php if ($originalPrice > $price): ?>
-                            <span class="text-sm text-slate-400 line-through tabular-nums">
-                                <?= number_format($originalPrice, 0, ',', '.') ?> đ
+                <!-- Right Column (Flexible width): Title, Metadata, Flash Sale, Pricing -->
+                <div class="fhs-hero-right">
+                    
+                    <!-- Book Title -->
+                    <h1 class="fhs-title"><?= $view->e($title) ?></h1>
+
+                    <!-- 2-Column Metadata -->
+                    <div class="fhs-meta-grid">
+                        <div>
+                            <span>Nhà cung cấp:</span>
+                            <a href="#"><?= $view->e($supplier) ?></a>
+                        </div>
+                        <div>
+                            <span>Nhà xuất bản:</span>
+                            <strong><?= $view->e($publisher !== '' ? $publisher : 'Đang cập nhật') ?></strong>
+                        </div>
+                        <div>
+                            <span>Tác giả:</span>
+                            <strong><?= $view->e($authorLine) ?></strong>
+                        </div>
+                        <div>
+                            <span>Hình thức bìa:</span>
+                            <strong>Bìa Mềm</strong>
+                        </div>
+                    </div>
+
+                    <!-- Flash Sale Banner -->
+                    <div class="fhs-flashsale">
+                        <div class="fhs-fs-tag">
+                            <span>⚡</span>
+                            <span>FLASH SALE</span>
+                        </div>
+                        <div class="fhs-countdown">
+                            <span class="fhs-timer-digit" id="fs-hours">04</span> :
+                            <span class="fhs-timer-digit" id="fs-minutes">45</span> :
+                            <span class="fhs-timer-digit" id="fs-seconds">12</span>
+                        </div>
+                        <div class="fhs-fs-sold">
+                            <span>Đã bán 11</span>
+                            <div class="fhs-progress-bar">
+                                <div class="fhs-progress-fill"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Price Box -->
+                    <div class="fhs-price-box">
+                        <div class="fhs-price-row">
+                            <span class="fhs-price-current">
+                                <?= $price > 0 ? number_format($price, 0, ',', '.') . ' đ' : 'Liên hệ' ?>
                             </span>
-                            <span class="bg-[#C92127] text-white text-xs font-bold px-2 py-0.5 rounded-md">
-                                -<?= $discountPercent ?>%
-                            </span>
-                        <?php endif; ?>
+                            <?php if ($originalPrice > $price): ?>
+                                <span class="fhs-price-original">
+                                    <?= number_format($originalPrice, 0, ',', '.') ?> đ
+                                </span>
+                                <span class="fhs-price-discount">
+                                    -<?= $discountPercent ?>%
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <div class="fhs-price-perks">
+                            <span class="fhs-pill-save">Tiết kiệm <?= number_format(max(0, $originalPrice - $price), 0, ',', '.') ?> đ</span>
+                            <span class="fhs-pill-freeship">Miễn phí vận chuyển từ 250k</span>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-2 text-xs text-[#C92127] font-semibold">
-                        <span class="bg-red-50 border border-red-200 px-2 py-0.5 rounded">Tiết kiệm <?= number_format(max(0, $originalPrice - $price), 0, ',', '.') ?> đ</span>
-                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded">Miễn phí vận chuyển từ 250k</span>
+
+                    <!-- Shipping Info -->
+                    <div class="fhs-shipping">
+                        <div class="fhs-shipping-title">Thông tin vận chuyển</div>
+                        <div style="font-size: 13px; color: #4B5563; margin-bottom: 6px;">
+                            <span>Giao hàng đến:</span>
+                            <strong style="color: #111827;">Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh</strong>
+                            <a href="javascript:void(0)" onclick="alert('Tính năng đổi địa chỉ đang được cập nhật')" style="color: #2563EB; font-weight: 600; text-decoration: underline; margin-left: 6px;">Đổi địa chỉ</a>
+                        </div>
+                        <div style="font-size: 13px; color: #059669; font-weight: 600;">
+                            <span>✓ Giao hàng tiêu chuẩn:</span>
+                            <span style="color: #4B5563; font-weight: normal; margin-left: 4px;">Dự kiến giao Thứ Hai - 23/11</span>
+                        </div>
+
+                        <!-- 4 Trust Badges -->
+                        <div class="fhs-badges-grid">
+                            <div class="fhs-badge-item">
+                                <span style="color: #C92127; font-size: 15px;">🛡️</span>
+                                <span>Đổi trả 30 ngày</span>
+                            </div>
+                            <div class="fhs-badge-item">
+                                <span style="color: #C92127; font-size: 15px;">🚚</span>
+                                <span>Freeship 250k</span>
+                            </div>
+                            <div class="fhs-badge-item">
+                                <span style="color: #C92127; font-size: 15px;">⚡</span>
+                                <span>Giao nhanh 2h</span>
+                            </div>
+                            <div class="fhs-badge-item">
+                                <span style="color: #C92127; font-size: 15px;">📦</span>
+                                <span>Đóng gói chuẩn</span>
+                            </div>
+                        </div>
                     </div>
+
+                    <!-- Quantity Stepper -->
+                    <div class="fhs-qty-row">
+                        <span class="fhs-qty-label">Số lượng:</span>
+                        <div class="fhs-qty-stepper">
+                            <button type="button" class="fhs-qty-btn" onclick="changeQuantity(-1)">−</button>
+                            <input type="text" id="product-quantity" value="1" readonly class="fhs-qty-input">
+                            <button type="button" class="fhs-qty-btn" onclick="changeQuantity(1)">+</button>
+                        </div>
+                        <span style="font-size: 13px; color: #6B7280;">Còn 18 sản phẩm</span>
+                    </div>
+
                 </div>
-
-                <!-- Shipping Details -->
-                <div class="space-y-2.5 text-xs sm:text-sm text-slate-700 pt-1">
-                    <div class="flex items-center justify-between">
-                        <span class="font-bold text-slate-900 text-xs sm:text-sm">Thông tin vận chuyển</span>
-                    </div>
-                    <div class="flex items-center text-xs text-slate-600 gap-1 flex-wrap">
-                        <span>Giao hàng đến:</span>
-                        <strong class="text-slate-900">Phường Bến Nghé, Quận 1, Hồ Chí Minh</strong>
-                        <button type="button" class="text-blue-600 font-semibold underline ml-1 cursor-pointer hover:text-blue-700" onclick="alert('Tính năng đổi địa chỉ đang được cập nhật')">Đổi địa chỉ</button>
-                    </div>
-                    <div class="text-xs text-slate-600 flex items-center gap-1.5">
-                        <span class="text-emerald-600 font-bold">✓ Giao hàng tiêu chuẩn:</span>
-                        <span>Dự kiến giao Thứ Hai - 23/11</span>
-                    </div>
-
-                    <!-- 4 Trust Badges -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
-                        <div class="flex items-center gap-1.5 p-2 bg-slate-50 rounded-lg border border-slate-100 text-[11px] font-medium text-slate-700">
-                            <span class="text-[#C92127] text-base">🛡️</span>
-                            <span>Đổi trả 30 ngày</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 p-2 bg-slate-50 rounded-lg border border-slate-100 text-[11px] font-medium text-slate-700">
-                            <span class="text-[#C92127] text-base">🚚</span>
-                            <span>Freeship 250k</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 p-2 bg-slate-50 rounded-lg border border-slate-100 text-[11px] font-medium text-slate-700">
-                            <span class="text-[#C92127] text-base">⚡</span>
-                            <span>Giao nhanh 2h</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 p-2 bg-slate-50 rounded-lg border border-slate-100 text-[11px] font-medium text-slate-700">
-                            <span class="text-[#C92127] text-base">📦</span>
-                            <span>Đóng gói chuẩn</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Quantity Selector -->
-                <div class="flex items-center gap-4 pt-3 border-t border-slate-100">
-                    <span class="text-xs sm:text-sm font-bold text-slate-800">Số lượng:</span>
-                    <div class="flex items-center border border-slate-300 rounded-lg overflow-hidden bg-white">
-                        <button type="button" class="w-8 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-100 transition active:scale-95 cursor-pointer font-bold" onclick="changeQuantity(-1)">−</button>
-                        <input type="text" id="product-quantity" value="1" readonly class="w-12 h-8 text-center text-sm font-bold text-slate-800 border-x border-slate-200 outline-none">
-                        <button type="button" class="w-8 h-8 flex items-center justify-center text-slate-600 hover:bg-slate-100 transition active:scale-95 cursor-pointer font-bold" onclick="changeQuantity(1)">+</button>
-                    </div>
-                    <span class="text-xs text-slate-500 font-medium">Còn 18 sản phẩm</span>
-                </div>
-
             </div>
         </div>
 
         <!-- 3. Specifications Card ("Thông tin chi tiết") (SSR) -->
-        <section class="bg-white rounded-xl shadow-xs border border-slate-200/80 p-5 sm:p-6 space-y-4">
-            <h2 class="text-base sm:text-lg font-bold text-slate-900 uppercase tracking-tight border-b border-slate-100 pb-3 flex items-center justify-between">
-                <span>Thông tin chi tiết</span>
-            </h2>
+        <div class="fhs-card">
+            <h2 class="fhs-section-title">Thông tin chi tiết</h2>
 
             <?php
             $specs = [
@@ -256,203 +887,179 @@ if ($description === '') {
             ];
             ?>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-xs sm:text-sm">
-                    <tbody class="divide-y divide-slate-100">
-                        <?php foreach ($specs as $label => $val): ?>
-                            <tr class="hover:bg-slate-50/60 transition-colors">
-                                <td class="py-2.5 px-3 font-medium text-slate-500 w-1/3 sm:w-1/4 bg-slate-50/40"><?= $view->e($label) ?></td>
-                                <td class="py-2.5 px-3 font-semibold text-slate-800"><?= $view->e($val) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
+            <table class="fhs-spec-table">
+                <tbody>
+                    <?php foreach ($specs as $lbl => $val): ?>
+                        <tr>
+                            <td class="fhs-spec-label"><?= $view->e($lbl) ?></td>
+                            <td class="fhs-spec-value"><?= $view->e($val) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
 
-            <p class="text-[11px] text-slate-400 italic pt-2 leading-relaxed border-t border-slate-100">
+            <p style="font-size: 12px; color: #9CA3AF; font-style: italic; margin-top: 16px; line-height: 1.6; border-top: 1px solid #F3F4F6; padding-top: 12px;">
                 Giá sản phẩm trên BookOwl đã bao gồm thuế theo luật hiện hành. Bên cạnh đó, tuỳ vào loại sản phẩm, hình thức và địa chỉ giao hàng mà có thể phát sinh thêm chi phí khác như Phí vận chuyển, phụ phí hàng cồng kềnh, thuế nhập khẩu (đối với đơn hàng giao từ nước ngoài có giá trị trên 1 triệu đồng)...
             </p>
-        </section>
+        </div>
 
         <!-- 4. Product Description ("Mô tả sản phẩm") (SSR) -->
-        <section class="bg-white rounded-xl shadow-xs border border-slate-200/80 p-5 sm:p-6 space-y-4">
-            <h2 class="text-base sm:text-lg font-bold text-slate-900 uppercase tracking-tight border-b border-slate-100 pb-3">
-                Mô tả sản phẩm
-            </h2>
+        <div class="fhs-card">
+            <h2 class="fhs-section-title">Mô tả sản phẩm</h2>
             
-            <div class="relative">
-                <div id="product-desc-container" class="text-xs sm:text-sm text-slate-700 leading-relaxed space-y-3 max-h-48 overflow-hidden transition-all duration-300">
-                    <h3 class="text-sm sm:text-base font-bold text-slate-900"><?= $view->e($title) ?></h3>
+            <div style="position: relative;">
+                <div id="product-desc-container" class="fhs-desc-box">
+                    <h3 style="font-size: 16px; font-weight: 700; color: #111827; margin: 0 0 10px 0;"><?= $view->e($title) ?></h3>
                     <?php foreach (preg_split('/\n{2,}/u', $description) ?: [] as $p): ?>
                         <?php if (trim((string) $p) === '') continue; ?>
-                        <p><?= nl2br($view->e(trim((string) $p))) ?></p>
+                        <p style="margin-bottom: 12px;"><?= nl2br($view->e(trim((string) $p))) ?></p>
                     <?php endforeach; ?>
-                    <p class="text-slate-600">
+                    <p style="margin-bottom: 12px;">
                         Cuốn sách là tài liệu tham khảo hữu ích dành cho phụ huynh và học sinh tự ôn luyện tại nhà. Nội dung được trình bày khoa học, sinh động, kích thích tư duy sáng tạo và rèn luyện kỹ năng giải quyết bài tập hiệu quả.
                     </p>
                 </div>
-                <!-- Gradient overlay when collapsed -->
-                <div id="desc-fade-overlay" class="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white to-transparent pointer-events-none"></div>
+                <div id="desc-fade-overlay" class="fhs-desc-fade"></div>
             </div>
 
-            <div class="text-center pt-1">
+            <div style="text-align: center; margin-top: 12px;">
                 <button type="button"
                         id="desc-toggle-btn"
                         onclick="toggleDescription()"
-                        class="px-5 py-1.5 border border-[#C92127] text-[#C92127] hover:bg-red-50 text-xs font-bold rounded-lg transition-colors cursor-pointer">
+                        class="fhs-btn-more">
                     Xem thêm
                 </button>
             </div>
-        </section>
-
-        <!-- ========================================================================= -->
-        <!-- CSR SECTIONS (Comments, Related Products, Recommendations, Suggested Grid)-->
-        <!-- ========================================================================= -->
+        </div>
 
         <!-- 5. CSR Island: Customer Reviews ("Đánh giá sản phẩm") -->
-        <section id="csr-reviews-island" class="bg-white rounded-xl shadow-xs border border-slate-200/80 p-5 sm:p-6 space-y-5">
-            <h2 class="text-base sm:text-lg font-bold text-slate-900 uppercase tracking-tight border-b border-slate-100 pb-3 flex items-center justify-between">
-                <span>Đánh giá sản phẩm</span>
-            </h2>
+        <div class="fhs-card" id="csr-reviews-island">
+            <h2 class="fhs-section-title">Đánh giá sản phẩm</h2>
 
-            <!-- Review Score Summary & Breakdown -->
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 items-center bg-slate-50/70 p-4 sm:p-5 rounded-xl border border-slate-100">
-                <div class="sm:col-span-4 text-center sm:border-r border-slate-200/80 sm:pr-4">
-                    <div class="text-4xl sm:text-5xl font-black text-[#C92127]" id="average-score">5.0<span class="text-xl text-slate-400 font-normal">/5</span></div>
-                    <div class="flex items-center justify-center gap-1 text-amber-400 text-lg my-1">
-                        ★★★★★
-                    </div>
-                    <div class="text-xs text-slate-500 font-medium">(<span id="review-count">3</span> nhận xét & đánh giá)</div>
+            <!-- Review Score Summary -->
+            <div class="fhs-review-summary">
+                <div style="text-align: center; min-width: 140px;">
+                    <div class="fhs-score-large">5.0<span style="font-size: 20px; color: #9CA3AF; font-weight: normal;">/5</span></div>
+                    <div style="color: #F59E0B; font-size: 18px; margin: 4px 0;">★★★★★</div>
+                    <div style="font-size: 13px; color: #6B7280;">(<span id="review-count">3</span> nhận xét)</div>
                 </div>
 
-                <div class="sm:col-span-5 space-y-1.5 text-xs text-slate-600">
-                    <div class="flex items-center gap-2">
-                        <span class="w-10">5 sao</span>
-                        <div class="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden"><div class="bg-amber-400 h-full rounded-full w-full"></div></div>
-                        <span class="w-8 text-right font-semibold">100%</span>
+                <div style="flex: 1; font-size: 13px; color: #4B5563;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                        <span style="width: 44px;">5 sao</span>
+                        <div style="flex: 1; background: #E5E7EB; border-radius: 999px; height: 8px; overflow: hidden;"><div style="background: #F59E0B; height: 100%; width: 100%;"></div></div>
+                        <span style="width: 40px; text-align: right; font-weight: 600;">100%</span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-10">4 sao</span>
-                        <div class="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden"><div class="bg-amber-400 h-full rounded-full w-0"></div></div>
-                        <span class="w-8 text-right font-semibold">0%</span>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                        <span style="width: 44px;">4 sao</span>
+                        <div style="flex: 1; background: #E5E7EB; border-radius: 999px; height: 8px; overflow: hidden;"><div style="background: #F59E0B; height: 100%; width: 0%;"></div></div>
+                        <span style="width: 40px; text-align: right; font-weight: 600;">0%</span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-10">3 sao</span>
-                        <div class="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden"><div class="bg-amber-400 h-full rounded-full w-0"></div></div>
-                        <span class="w-8 text-right font-semibold">0%</span>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                        <span style="width: 44px;">3 sao</span>
+                        <div style="flex: 1; background: #E5E7EB; border-radius: 999px; height: 8px; overflow: hidden;"><div style="background: #F59E0B; height: 100%; width: 0%;"></div></div>
+                        <span style="width: 40px; text-align: right; font-weight: 600;">0%</span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-10">2 sao</span>
-                        <div class="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden"><div class="bg-amber-400 h-full rounded-full w-0"></div></div>
-                        <span class="w-8 text-right font-semibold">0%</span>
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                        <span style="width: 44px;">2 sao</span>
+                        <div style="flex: 1; background: #E5E7EB; border-radius: 999px; height: 8px; overflow: hidden;"><div style="background: #F59E0B; height: 100%; width: 0%;"></div></div>
+                        <span style="width: 40px; text-align: right; font-weight: 600;">0%</span>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-10">1 sao</span>
-                        <div class="flex-1 bg-slate-200 rounded-full h-2 overflow-hidden"><div class="bg-amber-400 h-full rounded-full w-0"></div></div>
-                        <span class="w-8 text-right font-semibold">0%</span>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="width: 44px;">1 sao</span>
+                        <div style="flex: 1; background: #E5E7EB; border-radius: 999px; height: 8px; overflow: hidden;"><div style="background: #F59E0B; height: 100%; width: 0%;"></div></div>
+                        <span style="width: 40px; text-align: right; font-weight: 600;">0%</span>
                     </div>
                 </div>
 
-                <div class="sm:col-span-3 text-center sm:text-right">
+                <div>
                     <button type="button"
                             onclick="toggleReviewModal()"
-                            class="w-full py-2.5 px-4 bg-white border-2 border-[#C92127] text-[#C92127] hover:bg-red-50 text-xs sm:text-sm font-bold rounded-xl transition cursor-pointer shadow-2xs active:scale-95 flex items-center justify-center gap-1.5">
-                        <svg class="w-4 h-4 text-[#C92127]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                            class="fhs-btn-cart"
+                            style="width: 160px; height: 42px; font-size: 14px;">
                         <span>Viết đánh giá</span>
                     </button>
                 </div>
             </div>
 
-            <!-- Review Submission Modal / Inline Form -->
-            <div id="review-form-container" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3 animate-in fade-in duration-200">
-                <h4 class="font-bold text-sm text-slate-800">Gửi đánh giá của bạn</h4>
-                <div class="flex items-center gap-2 text-sm text-slate-600">
+            <!-- Review Submission Form (CSR) -->
+            <div id="review-form-container" style="display: none; background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 8px; padding: 18px; margin-top: 16px;">
+                <h4 style="font-size: 15px; font-weight: 700; margin: 0 0 12px 0;">Gửi đánh giá của bạn</h4>
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 14px;">
                     <span>Đánh giá sao:</span>
-                    <div class="flex gap-1 text-2xl text-amber-400 cursor-pointer" id="star-selector">
-                        <span onclick="setRating(1)">★</span>
-                        <span onclick="setRating(2)">★</span>
-                        <span onclick="setRating(3)">★</span>
-                        <span onclick="setRating(4)">★</span>
-                        <span onclick="setRating(5)">★</span>
+                    <div style="color: #F59E0B; font-size: 22px; cursor: pointer; letter-spacing: 2px;" id="star-selector">
+                        <span onclick="setRating(1)">★</span><span onclick="setRating(2)">★</span><span onclick="setRating(3)">★</span><span onclick="setRating(4)">★</span><span onclick="setRating(5)">★</span>
                     </div>
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input type="text" id="review-author" placeholder="Họ và tên của bạn" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 outline-none focus:border-[#C92127] bg-white">
-                    <input type="text" id="review-phone" placeholder="Số điện thoại hoặc Email (bảo mật)" class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 outline-none focus:border-[#C92127] bg-white">
+                <div style="display: flex; gap: 12px; margin-bottom: 12px;">
+                    <input type="text" id="review-author" placeholder="Họ và tên của bạn" style="flex: 1; padding: 8px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; outline: none; background: #fff;">
+                    <input type="text" id="review-phone" placeholder="Số điện thoại hoặc Email" style="flex: 1; padding: 8px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; outline: none; background: #fff;">
                 </div>
-                <textarea id="review-content" rows="3" placeholder="Nhận xét của bạn về chất lượng sách, nội dung, giao hàng..." class="w-full px-3 py-2 text-xs sm:text-sm rounded-lg border border-slate-200 outline-none focus:border-[#C92127] bg-white"></textarea>
-                <div class="flex justify-end gap-2 pt-1">
-                    <button type="button" onclick="toggleReviewModal()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-lg transition cursor-pointer">Hủy</button>
-                    <button type="button" onclick="submitReview()" class="px-5 py-2 text-xs font-bold text-white bg-[#C92127] hover:bg-[#a8171c] rounded-lg transition shadow-xs cursor-pointer">Gửi nhận xét</button>
+                <textarea id="review-content" rows="3" placeholder="Nhận xét của bạn về nội dung sách, chất lượng in ấn, thời gian giao hàng..." style="width: 100%; box-sizing: border-box; padding: 8px 12px; border: 1px solid #D1D5DB; border-radius: 6px; font-size: 13px; outline: none; margin-bottom: 12px; background: #fff;"></textarea>
+                <div style="display: flex; justify-content: flex-end; gap: 10px;">
+                    <button type="button" onclick="toggleReviewModal()" style="padding: 8px 16px; border: 1px solid #D1D5DB; background: #fff; border-radius: 6px; font-size: 13px; cursor: pointer;">Hủy</button>
+                    <button type="button" onclick="submitReview()" style="padding: 8px 20px; border: none; background: #C92127; color: #fff; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer;">Gửi nhận xét</button>
                 </div>
             </div>
 
-            <!-- Review Items List (Rendered dynamically via CSR) -->
-            <div id="reviews-list-target" class="divide-y divide-slate-100 space-y-4 pt-2">
-                <!-- Dynamically injected reviews -->
+            <!-- Review Items List -->
+            <div id="reviews-list-target" style="margin-top: 16px;">
+                <!-- Injected via CSR -->
             </div>
-        </section>
+        </div>
 
         <!-- 6. CSR Island: Related Products ("Sản phẩm liên quan") -->
-        <section id="csr-related-island" class="bg-white rounded-xl shadow-xs border border-slate-200/80 p-5 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 class="text-base sm:text-lg font-bold text-slate-900 uppercase tracking-tight">Sản phẩm liên quan</h2>
-                <a href="#" class="text-xs font-bold text-[#C92127] hover:underline">Xem tất cả ›</a>
-            </div>
-            
-            <div id="related-products-row" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
+        <div class="fhs-card" id="csr-related-island">
+            <h2 class="fhs-section-title">
+                <span>Sản phẩm liên quan</span>
+                <a href="#" style="font-size: 13px; color: #C92127; text-decoration: none;">Xem tất cả ›</a>
+            </h2>
+            <div id="related-products-row" class="fhs-grid-5">
                 <!-- Injected via CSR -->
             </div>
-
-            <div class="text-center pt-2">
-                <button type="button" class="px-6 py-2 border border-[#C92127] text-[#C92127] hover:bg-red-50 text-xs font-bold rounded-lg transition cursor-pointer">
-                    Xem thêm
-                </button>
+            <div style="text-align: center; margin-top: 18px;">
+                <button type="button" class="fhs-btn-more">Xem thêm</button>
             </div>
-        </section>
+        </div>
 
-        <!-- 7. CSR Island: Recommended by BookOwl ("BookOwl giới thiệu") -->
-        <section id="csr-recommend-island" class="bg-white rounded-xl shadow-xs border border-slate-200/80 p-5 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 class="text-base sm:text-lg font-bold text-slate-900 uppercase tracking-tight">BookOwl giới thiệu</h2>
-                <a href="#" class="text-xs font-bold text-[#C92127] hover:underline">Xem tất cả ›</a>
-            </div>
-
-            <div id="recommend-products-row" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
+        <!-- 7. CSR Island: Fahasa Recommends ("BookOwl giới thiệu") -->
+        <div class="fhs-card" id="csr-recommend-island">
+            <h2 class="fhs-section-title">
+                <span>BookOwl giới thiệu</span>
+                <a href="#" style="font-size: 13px; color: #C92127; text-decoration: none;">Xem tất cả ›</a>
+            </h2>
+            <div id="recommend-products-row" class="fhs-grid-5">
                 <!-- Injected via CSR -->
             </div>
-
-            <div class="text-center pt-2">
-                <button type="button" class="px-6 py-2 border border-[#C92127] text-[#C92127] hover:bg-red-50 text-xs font-bold rounded-lg transition cursor-pointer">
-                    Xem thêm
-                </button>
+            <div style="text-align: center; margin-top: 18px;">
+                <button type="button" class="fhs-btn-more">Xem thêm</button>
             </div>
-        </section>
+        </div>
 
-        <!-- 8. CSR Island: Suggestions for You ("Gợi ý cho bạn" - Fahasa Signature Green Banner) -->
-        <section id="csr-suggestions-island" class="bg-white rounded-xl shadow-xs border border-slate-200/80 overflow-hidden space-y-4 pb-6">
-            <!-- Fahasa Iconic Green Banner -->
-            <div class="bg-gradient-to-r from-emerald-500 via-green-600 to-teal-600 py-3 px-4 text-white text-center font-bold text-base sm:text-lg flex items-center justify-center gap-2 shadow-xs">
+        <!-- 8. CSR Island: Suggestions ("Gợi ý cho bạn" - Fahasa Signature Green Banner) -->
+        <div class="fhs-card" style="padding: 0; overflow: hidden;" id="csr-suggestions-island">
+            <!-- Green Banner -->
+            <div class="fhs-green-header">
                 <span>✨</span>
                 <span>Gợi ý cho bạn</span>
                 <span>✨</span>
             </div>
 
-            <div class="p-4 sm:p-6 pt-2">
-                <div id="suggestions-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4">
+            <div style="padding: 24px;">
+                <div id="suggestions-grid" class="fhs-grid-5">
                     <!-- Injected via CSR -->
                 </div>
 
-                <div class="text-center pt-6">
+                <div style="text-align: center; margin-top: 24px;">
                     <button type="button"
                             id="btn-load-more-suggestions"
                             onclick="loadMoreSuggestions()"
-                            class="px-8 py-2.5 border-2 border-[#C92127] text-[#C92127] hover:bg-red-50 text-xs sm:text-sm font-bold rounded-xl transition cursor-pointer active:scale-95 shadow-2xs">
+                            class="fhs-btn-more"
+                            style="padding: 10px 36px; font-size: 14px; border-width: 2px;">
                         Xem thêm
                     </button>
                 </div>
             </div>
-        </section>
+        </div>
 
     </div>
 </div>
@@ -472,9 +1079,9 @@ if ($description === '') {
         }
         var buttons = el.parentNode.querySelectorAll('button');
         buttons.forEach(function(b) {
-            b.className = b.className.replace('border-2 border-[#C92127]', 'border border-slate-200 opacity-70');
+            b.classList.remove('active');
         });
-        el.className = el.className.replace('border border-slate-200 opacity-70', 'border-2 border-[#C92127]');
+        el.classList.add('active');
     };
 
     // 2. Quantity Controller
@@ -511,14 +1118,12 @@ if ($description === '') {
         if (!c || !btn) return;
         descExpanded = !descExpanded;
         if (descExpanded) {
-            c.classList.remove('max-h-48');
-            c.classList.add('max-h-[3000px]');
-            if (overlay) overlay.classList.add('hidden');
+            c.classList.add('expanded');
+            if (overlay) overlay.style.display = 'none';
             btn.textContent = 'Thu gọn';
         } else {
-            c.classList.add('max-h-48');
-            c.classList.remove('max-h-[3000px]');
-            if (overlay) overlay.classList.remove('hidden');
+            c.classList.remove('expanded');
+            if (overlay) overlay.style.display = 'block';
             btn.textContent = 'Xem thêm';
         }
     };
@@ -552,13 +1157,13 @@ if ($description === '') {
         if (!selector) return;
         var starSpans = selector.querySelectorAll('span');
         starSpans.forEach(function(s, idx) {
-            s.style.opacity = idx < stars ? '1' : '0.3';
+            s.style.opacity = idx < stars ? '1' : '0.25';
         });
     };
 
     window.toggleReviewModal = function() {
         var f = document.getElementById('review-form-container');
-        if (f) f.classList.toggle('hidden');
+        if (f) f.style.display = f.style.display === 'none' ? 'block' : 'none';
     };
 
     var initialReviews = [
@@ -567,7 +1172,7 @@ if ($description === '') {
             rating: 5,
             date: '18/11/2026',
             verified: true,
-            comment: 'Sách in rất rõ nét, nội dung bám sát chương trình học kì 1 lớp 3. Con mình làm thử các đề đều tiến bộ rõ rệt.',
+            comment: 'Sách in rất rõ nét, nội dung bám sát chương trình học kì chuẩn. Con mình làm thử các đề đều tiến bộ rõ rệt.',
             likes: 12
         },
         {
@@ -575,7 +1180,7 @@ if ($description === '') {
             rating: 5,
             date: '15/11/2026',
             verified: true,
-            comment: 'Giao hàng cực kỳ nhanh, đóng gói cẩn thận 2 lớp xốp bọt khí. Rất hài lòng với dịch vụ của BookOwl!',
+            comment: 'Giao hàng cực kỳ nhanh, đóng gói cẩn thận 2 lớp xốp bọt khí. Rất hài lòng với dịch vụ!',
             likes: 8
         },
         {
@@ -592,30 +1197,27 @@ if ($description === '') {
         var target = document.getElementById('reviews-list-target');
         if (!target) return;
         target.innerHTML = '';
-        initialReviews.forEach(function(rev, idx) {
+        initialReviews.forEach(function(rev) {
             var starsHtml = '★'.repeat(rev.rating) + '☆'.repeat(5 - rev.rating);
             var item = document.createElement('div');
-            item.className = 'py-3.5 space-y-2';
+            item.style.cssText = 'padding: 14px 0; border-bottom: 1px solid #F3F4F6;';
             item.innerHTML = `
-                <div class="flex items-center justify-between text-xs">
-                    <div class="flex items-center gap-2">
-                        <span class="w-7 h-7 rounded-full bg-slate-200 text-slate-700 font-bold flex items-center justify-center text-xs">
+                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 13px; margin-bottom: 6px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="width: 30px; height: 30px; border-radius: 50%; background: #E5E7EB; color: #374151; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 12px;">
                             ${rev.name.charAt(0)}
                         </span>
                         <div>
-                            <span class="font-bold text-slate-800">${rev.name}</span>
-                            ${rev.verified ? '<span class="text-[10px] text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded font-medium ml-1">Đã mua hàng</span>' : ''}
+                            <strong style="color: #111827;">${rev.name}</strong>
+                            ${rev.verified ? '<span style="font-size: 11px; color: #059669; background: #ECFDF5; padding: 2px 6px; border-radius: 4px; font-weight: 600; margin-left: 6px;">Đã mua hàng</span>' : ''}
                         </div>
                     </div>
-                    <span class="text-slate-400">${rev.date}</span>
+                    <span style="color: #9CA3AF; font-size: 12px;">${rev.date}</span>
                 </div>
-                <div class="text-amber-400 text-sm tracking-widest">${starsHtml}</div>
-                <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${rev.comment}</p>
-                <div class="flex items-center gap-3 text-xs text-slate-500 pt-1">
-                    <button type="button" class="flex items-center gap-1 hover:text-[#C92127] cursor-pointer" onclick="this.classList.toggle('text-[#C92127]')">
-                        👍 Hữu ích (${rev.likes})
-                    </button>
-                    <button type="button" class="hover:text-slate-700 cursor-pointer">Báo cáo</button>
+                <div style="color: #F59E0B; font-size: 14px; letter-spacing: 2px; margin-bottom: 6px;">${starsHtml}</div>
+                <p style="font-size: 13px; color: #374151; line-height: 1.6; margin: 0 0 8px 0;">${rev.comment}</p>
+                <div style="font-size: 12px; color: #6B7280; display: flex; gap: 12px;">
+                    <span style="cursor: pointer;" onclick="alert('Cảm ơn bạn đã phản hồi!')">👍 Hữu ích (${rev.likes})</span>
                 </div>
             `;
             target.appendChild(item);
@@ -644,111 +1246,101 @@ if ($description === '') {
         showToast('Cảm ơn bạn đã gửi đánh giá cho cuốn sách!');
     };
 
-    // 7. CSR Product Card Generator
+    // 7. CSR Product Catalog
     var demoCatalog = [
         {
             title: 'Vở Bài Tập Tiếng Việt 3 - Tập 1',
             price: 24000,
             originalPrice: 28000,
             discount: 14,
-            image: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400',
-            rating: 5
+            image: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400'
         },
         {
             title: 'Vở Bài Tập Toán 3 - Tập 1 (Kết Nối Tri Thức)',
             price: 27000,
             originalPrice: 32000,
             discount: 16,
-            image: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=400',
-            rating: 5
+            image: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=400'
         },
         {
             title: 'Đề Kiểm Tra Học Kì 1 Toán 3',
             price: 45000,
             originalPrice: 55000,
             discount: 18,
-            image: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=400',
-            rating: 4
+            image: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=400'
         },
         {
             title: 'Luyện Tập Toán 3 - Tập 2',
             price: 36000,
             originalPrice: 42000,
             discount: 14,
-            image: 'https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&q=80&w=400',
-            rating: 5
+            image: 'https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&q=80&w=400'
         },
         {
             title: 'Bài Tập Tiếng Việt 3 Nâng Cao',
             price: 52000,
             originalPrice: 65000,
             discount: 20,
-            image: 'https://images.unsplash.com/photo-1532012164546-f432f2e3777f?auto=format&fit=crop&q=80&w=400',
-            rating: 5
+            image: 'https://images.unsplash.com/photo-1532012164546-f432f2e3777f?auto=format&fit=crop&q=80&w=400'
         },
         {
             title: 'Tuyển Tập Đề Thi Học Sinh Giỏi Lớp 3',
             price: 68000,
             originalPrice: 85000,
             discount: 20,
-            image: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400',
-            rating: 5
+            image: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=400'
         },
         {
             title: 'Sổ Tay Toán Học Tiểu Học 3-4-5',
             price: 42000,
             originalPrice: 50000,
             discount: 16,
-            image: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=400',
-            rating: 5
+            image: 'https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&q=80&w=400'
         },
         {
             title: 'Luyện Viết Chữ Đẹp Lớp 3',
             price: 19000,
             originalPrice: 22000,
             discount: 14,
-            image: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=400',
-            rating: 4
+            image: 'https://images.unsplash.com/photo-1497633762265-9d179a990aa6?auto=format&fit=crop&q=80&w=400'
         },
         {
             title: 'Kỹ Năng Đọc Hiểu Tiếng Việt 3',
             price: 48000,
             originalPrice: 60000,
             discount: 20,
-            image: 'https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&q=80&w=400',
-            rating: 5
+            image: 'https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&q=80&w=400'
         },
         {
             title: '100 Đề Kiểm Tra Ôn Tập Toán 3',
             price: 58000,
             originalPrice: 70000,
             discount: 17,
-            image: 'https://images.unsplash.com/photo-1532012164546-f432f2e3777f?auto=format&fit=crop&q=80&w=400',
-            rating: 5
+            image: 'https://images.unsplash.com/photo-1532012164546-f432f2e3777f?auto=format&fit=crop&q=80&w=400'
         }
     ];
 
     function createBookCard(b) {
         var card = document.createElement('div');
-        card.className = 'bg-white rounded-lg border border-slate-200/80 p-2.5 flex flex-col justify-between hover:shadow-md hover:border-[#C92127]/40 transition group cursor-pointer';
+        card.className = 'fhs-card-book';
         card.innerHTML = `
             <div>
-                <div class="aspect-[3/4] rounded-md overflow-hidden bg-slate-50 relative mb-2 flex items-center justify-center">
-                    <img src="${b.image}" alt="${b.title}" class="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300">
-                    <span class="absolute top-1.5 right-1.5 bg-[#C92127] text-white text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs">
+                <div class="fhs-card-img-wrap">
+                    <img src="${b.image}" alt="${b.title}">
+                    <span style="position: absolute; top: 6px; right: 6px; background: #C92127; color: #fff; font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 3px;">
                         -${b.discount}%
                     </span>
                 </div>
-                <h4 class="text-xs font-semibold text-slate-800 line-clamp-2 leading-snug group-hover:text-[#C92127] transition-colors" title="${b.title}">
+                <div class="fhs-card-title" title="${b.title}">
                     ${b.title}
-                </h4>
-            </div>
-            <div class="pt-2">
-                <div class="flex items-baseline gap-1.5 flex-wrap">
-                    <span class="text-sm font-extrabold text-[#C92127] tabular-nums">${b.price.toLocaleString('vi-VN')} đ</span>
-                    <span class="text-[10px] text-slate-400 line-through tabular-nums">${b.originalPrice.toLocaleString('vi-VN')} đ</span>
                 </div>
-                <div class="text-amber-400 text-xs mt-1">★★★★★</div>
+            </div>
+            <div>
+                <div class="fhs-card-price-row">
+                    <span class="fhs-card-price">${b.price.toLocaleString('vi-VN')} đ</span>
+                    <span class="fhs-card-old-price">${b.originalPrice.toLocaleString('vi-VN')} đ</span>
+                </div>
+                <div style="color: #F59E0B; font-size: 11px; margin-top: 4px;">★★★★★</div>
             </div>
         `;
         return card;
@@ -794,15 +1386,12 @@ if ($description === '') {
         var t = document.getElementById('bookowl-toast');
         if (!t) return;
         t.textContent = msg;
-        t.classList.remove('hidden');
-        t.classList.add('flex');
+        t.style.display = 'flex';
         setTimeout(function() {
-            t.classList.add('hidden');
-            t.classList.remove('flex');
+            t.style.display = 'none';
         }, 3000);
     }
 
-    // Initialize CSR components when DOM is ready
     document.addEventListener('DOMContentLoaded', function() {
         renderReviews();
         hydrateRelated();
