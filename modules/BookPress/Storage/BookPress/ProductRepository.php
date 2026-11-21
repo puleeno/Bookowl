@@ -125,6 +125,37 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
     }
 
     /**
+     * Duplicate Nhanh external_ids within a subsite — two BookOwl products
+     * linked to the same Nhanh id would clash on the next sync. Returns a map
+     * of external_id => count for entries that appear more than once.
+     *
+     * @return array<string, int>
+     */
+    public function duplicateExternalIds(string $subsiteId): array
+    {
+        if ($subsiteId === '' || !$this->db->hasTable($this->table('products'))) {
+            return [];
+        }
+
+        $rows = $this->db->select('external_id')
+            ->from($this->table('products'))
+            ->where('subsite_id', $subsiteId)
+            ->run()
+            ->fetchAll();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            $row = (array) $row;
+            $extId = (string) ($row['external_id'] ?? '');
+            if ($extId !== '') {
+                $counts[$extId] = ($counts[$extId] ?? 0) + 1;
+            }
+        }
+
+        return array_filter($counts, static fn (int $c): bool => $c > 1);
+    }
+
+    /**
      * Products of accounts owned by $ownerId — account-scoped audit queues.
      *
      * Joins bow_bookpress_owners on store_id (subsites.store_id →

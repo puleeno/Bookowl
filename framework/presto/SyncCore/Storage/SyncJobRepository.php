@@ -181,11 +181,31 @@ final class SyncJobRepository
             ->where('status', SyncStatus::RUNNING->value);
         $this->applyScope($runningQuery, $scope);
 
+        $dayAgo = time() - 86400;
+        $recentQuery = $this->db->select('*')->from($this->table('sync_jobs'))
+            ->where('platform', $platform)
+            ->where('created_at', '>=', $dayAgo);
+        $this->applyScope($recentQuery, $scope);
+
+        $total = (int) $totalQuery->count();
+        $running = (int) $runningQuery->count();
+        $failed = (int) $failedQuery->count();
+        $lastRow = $last === false ? null : SyncJob::fromRow((array) $last)->toArray();
+        $lastSyncAt = 0;
+        if ($lastRow !== null) {
+            $finishedAt = (int) ($lastRow['finished_at'] ?? 0);
+            $createdAt = (int) ($lastRow['created_at'] ?? 0);
+            $lastSyncAt = $finishedAt > 0 ? $finishedAt : $createdAt;
+        }
+
         return [
-            'total' => (int) $totalQuery->count(),
-            'running' => (int) $runningQuery->count(),
-            'failed' => (int) $failedQuery->count(),
-            'last' => $last === false ? null : SyncJob::fromRow((array) $last)->toArray(),
+            'total' => $total,
+            'total_jobs' => $total,
+            'jobs_24h' => (int) $recentQuery->count(),
+            'running' => $running,
+            'failed' => $failed,
+            'last_sync_at' => $lastSyncAt,
+            'last' => $lastRow,
         ];
     }
 
