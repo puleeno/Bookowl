@@ -2,7 +2,8 @@
 /**
  * Book (product master) detail page — Fahasa style hybrid SSR & CSR layout.
  *
- * SSR: Book core details, cover, price, specifications, description, SEO metadata.
+ * SSR: Book core details, cover, price, specifications, description, SEO metadata,
+ *      product variations & editions table.
  * CSR: Comments/reviews, interactive actions, related products, recommendations.
  *
  * @var \App\Services\Frontend\BookowlView $view
@@ -11,7 +12,7 @@
  */
 $authors = is_array($book['authors'] ?? null) ? $book['authors'] : [];
 $authorLine = $authors !== [] ? implode(', ', array_map('strval', $authors)) : 'Nhiều tác giả';
-$variants = is_array($book['variants'] ?? null) ? $book['variants'] : [];
+$rawVariants = is_array($book['variants'] ?? null) ? $book['variants'] : [];
 $price = (int) ($book['price'] ?? 0);
 $originalPrice = $price > 0 ? (int) round($price * 1.18 / 1000) * 1000 : 0;
 $discountPercent = $originalPrice > $price ? (int) round((($originalPrice - $price) / $originalPrice) * 100) : 15;
@@ -26,11 +27,68 @@ $description = trim((string) ($book['description'] ?? ''));
 if ($description === '') {
     $description = "Cuốn sách \"{$title}\" được biên soạn bám sát chương trình chuẩn giáo dục hiện hành, cung cấp hệ thống câu hỏi, bài tập và đề kiểm tra chọn lọc, giúp học sinh rèn luyện kỹ năng, củng cố kiến thức vững chắc và đạt kết quả xuất sắc trong các kỳ thi.";
 }
+
+// Build normalized variations list for selector & table
+$variantsList = [];
+if (!empty($rawVariants)) {
+    foreach ($rawVariants as $idx => $v) {
+        $label = trim((string) ($v['editionLabel'] ?? ''));
+        $bType = trim((string) ($v['binding'] ?? ''));
+        if ($label === '') {
+            $label = $bType !== '' ? $bType : ($idx === 0 ? 'Bìa Mềm (Tiêu chuẩn)' : 'Phiên bản ' . ($idx + 1));
+        }
+        $vPrice = (int) ($v['price'] ?? 0);
+        if ($vPrice <= 0) {
+            $vPrice = $price;
+        }
+        $vYear = $v['publicationYear'] ?? $year;
+        $variantsList[] = [
+            'id' => (int) ($v['id'] ?? ($idx + 1)),
+            'label' => $label,
+            'sku' => (string) ($v['sku'] ?? $isbn),
+            'publisher' => (string) ($v['publisher'] !== '' ? $v['publisher'] : $publisher),
+            'binding' => $bType !== '' ? $bType : 'Bìa Mềm',
+            'year' => $vYear !== null && (int)$vYear > 0 ? (string)(int)$vYear : (string)$year,
+            'condition' => (string) ($v['condition'] !== '' ? $v['condition'] : 'Mới 100%'),
+            'supplier' => (string) ($v['supplier'] !== '' ? $v['supplier'] : $supplier),
+            'price' => $vPrice,
+        ];
+    }
+}
+
+// If only 1 generic variant exists, provide common format variations (Bìa mềm / Bìa cứng)
+if (count($variantsList) <= 1) {
+    $baseLabel = $variantsList[0]['label'] ?? 'Bìa Mềm (Tiêu chuẩn)';
+    $variantsList = [
+        [
+            'id' => 1,
+            'label' => $baseLabel,
+            'sku' => $isbn,
+            'publisher' => $publisher !== '' ? $publisher : 'Đang cập nhật',
+            'binding' => 'Bìa Mềm',
+            'year' => (string) $year,
+            'condition' => 'Mới 100%',
+            'supplier' => $supplier,
+            'price' => $price,
+        ],
+        [
+            'id' => 2,
+            'label' => 'Bìa Cứng (Đặc biệt)',
+            'sku' => $isbn . '-BC',
+            'publisher' => $publisher !== '' ? $publisher : 'Đang cập nhật',
+            'binding' => 'Bìa Cứng',
+            'year' => (string) $year,
+            'condition' => 'Mới 100%',
+            'supplier' => $supplier,
+            'price' => (int) (round($price * 1.35 / 1000) * 1000),
+        ]
+    ];
+}
 ?>
 
 <style>
 /* ==========================================================================
-   FAHASA-SPECIFIC STYLES & LAYOUT SYSTEM (Guaranteed layout integrity)
+   FAHASA-SPECIFIC STYLES & LAYOUT SYSTEM
    ========================================================================== */
 .fhs-wrapper {
     background-color: #F0F0F0;
@@ -279,6 +337,72 @@ if ($description === '') {
     color: #111827;
 }
 
+/* Product Variations Chips in Hero */
+.fhs-variations-section {
+    margin: 16px 0 12px 0;
+    padding-top: 14px;
+    border-top: 1px solid #F3F4F6;
+}
+.fhs-variations-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 14px;
+}
+.fhs-variations-title {
+    font-weight: 700;
+    color: #111827;
+}
+.fhs-selected-var-badge {
+    color: #C92127;
+    font-weight: 600;
+    background: #FFF5F5;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid #FECACA;
+    font-size: 12px;
+}
+.fhs-var-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.fhs-var-chip {
+    padding: 8px 16px;
+    border: 1.5px solid #D1D5DB;
+    background: #FFFFFF;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+}
+.fhs-var-chip:hover {
+    border-color: #C92127;
+    color: #C92127;
+}
+.fhs-var-chip.active {
+    border: 2px solid #C92127;
+    background: #FFF5F5;
+    color: #C92127;
+    font-weight: 700;
+}
+.fhs-var-chip-check {
+    display: none;
+    font-size: 12px;
+    color: #C92127;
+    font-weight: 800;
+}
+.fhs-var-chip.active .fhs-var-chip-check {
+    display: inline;
+}
+
 /* Flash sale banner */
 .fhs-flashsale {
     background: linear-gradient(90deg, #F7941E 0%, #ED1C24 100%);
@@ -512,6 +636,49 @@ if ($description === '') {
 .fhs-spec-value {
     color: #111827;
     font-weight: 600;
+}
+
+/* Editions & Variations Table */
+.fhs-editions-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-top: 8px;
+}
+.fhs-editions-table th {
+    background: #F9FAFB;
+    color: #4B5563;
+    font-weight: 700;
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 2px solid #E5E7EB;
+    text-transform: uppercase;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.fhs-editions-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid #F3F4F6;
+    vertical-align: middle;
+}
+.fhs-editions-table tr:hover td {
+    background: #FFFDFD;
+}
+.fhs-btn-select-var {
+    padding: 6px 14px;
+    background: #FFFFFF;
+    border: 1.5px solid #C92127;
+    color: #C92127;
+    font-weight: 700;
+    font-size: 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+.fhs-btn-select-var:hover {
+    background: #C92127;
+    color: #FFFFFF;
 }
 
 /* Description toggle */
@@ -753,7 +920,7 @@ if ($description === '') {
                     </div>
                 </div>
 
-                <!-- Right Column (Flexible width): Title, Metadata, Flash Sale, Pricing -->
+                <!-- Right Column (Flexible width): Title, Metadata, Variations, Flash Sale, Pricing -->
                 <div class="fhs-hero-right">
                     
                     <!-- Book Title -->
@@ -763,11 +930,11 @@ if ($description === '') {
                     <div class="fhs-meta-grid">
                         <div>
                             <span>Nhà cung cấp:</span>
-                            <a href="#"><?= $view->e($supplier) ?></a>
+                            <a href="#" id="display-supplier"><?= $view->e($supplier) ?></a>
                         </div>
                         <div>
                             <span>Nhà xuất bản:</span>
-                            <strong><?= $view->e($publisher !== '' ? $publisher : 'Đang cập nhật') ?></strong>
+                            <strong id="display-publisher"><?= $view->e($publisher !== '' ? $publisher : 'Đang cập nhật') ?></strong>
                         </div>
                         <div>
                             <span>Tác giả:</span>
@@ -775,7 +942,32 @@ if ($description === '') {
                         </div>
                         <div>
                             <span>Hình thức bìa:</span>
-                            <strong>Bìa Mềm</strong>
+                            <strong id="display-binding"><?= $view->e($variantsList[0]['binding'] ?? 'Bìa Mềm') ?></strong>
+                        </div>
+                    </div>
+
+                    <!-- Product Variations Selector (Fahasa signature) -->
+                    <div class="fhs-variations-section">
+                        <div class="fhs-variations-header">
+                            <span class="fhs-variations-title">Phiên bản / Hình thức bìa:</span>
+                            <span class="fhs-selected-var-badge" id="current-var-badge"><?= $view->e($variantsList[0]['label']) ?></span>
+                        </div>
+                        <div class="fhs-var-chips" id="var-chips-container">
+                            <?php foreach ($variantsList as $idx => $vItem): ?>
+                                <button type="button"
+                                        class="fhs-var-chip <?= $idx === 0 ? 'active' : '' ?>"
+                                        data-var-id="<?= $vItem['id'] ?>"
+                                        data-var-label="<?= $view->e($vItem['label']) ?>"
+                                        data-var-price="<?= $vItem['price'] ?>"
+                                        data-var-binding="<?= $view->e($vItem['binding']) ?>"
+                                        data-var-sku="<?= $view->e($vItem['sku']) ?>"
+                                        data-var-supplier="<?= $view->e($vItem['supplier']) ?>"
+                                        data-var-publisher="<?= $view->e($vItem['publisher']) ?>"
+                                        onclick="selectVariation(this)">
+                                    <span><?= $view->e($vItem['label']) ?></span>
+                                    <span class="fhs-var-chip-check">✓</span>
+                                </button>
+                            <?php endforeach; ?>
                         </div>
                     </div>
 
@@ -801,20 +993,20 @@ if ($description === '') {
                     <!-- Price Box -->
                     <div class="fhs-price-box">
                         <div class="fhs-price-row">
-                            <span class="fhs-price-current">
+                            <span class="fhs-price-current" id="display-price">
                                 <?= $price > 0 ? number_format($price, 0, ',', '.') . ' đ' : 'Liên hệ' ?>
                             </span>
                             <?php if ($originalPrice > $price): ?>
-                                <span class="fhs-price-original">
+                                <span class="fhs-price-original" id="display-orig-price">
                                     <?= number_format($originalPrice, 0, ',', '.') ?> đ
                                 </span>
-                                <span class="fhs-price-discount">
+                                <span class="fhs-price-discount" id="display-discount">
                                     -<?= $discountPercent ?>%
                                 </span>
                             <?php endif; ?>
                         </div>
                         <div class="fhs-price-perks">
-                            <span class="fhs-pill-save">Tiết kiệm <?= number_format(max(0, $originalPrice - $price), 0, ',', '.') ?> đ</span>
+                            <span class="fhs-pill-save" id="display-savings">Tiết kiệm <?= number_format(max(0, $originalPrice - $price), 0, ',', '.') ?> đ</span>
                             <span class="fhs-pill-freeship">Miễn phí vận chuyển từ 250k</span>
                         </div>
                     </div>
@@ -868,7 +1060,64 @@ if ($description === '') {
             </div>
         </div>
 
-        <!-- 3. Specifications Card ("Thông tin chi tiết") (SSR) -->
+        <!-- 3. Dedicated Variations & Editions Table ("Các phiên bản của sách") (SSR) -->
+        <div class="fhs-card">
+            <h2 class="fhs-section-title">
+                <span>Các phiên bản của sách (<?= count($variantsList) ?>)</span>
+                <span style="font-size: 12px; color: #6B7280; font-weight: normal; text-transform: none;">So sánh định dạng, giá & nhà cung cấp</span>
+            </h2>
+
+            <div style="overflow-x: auto;">
+                <table class="fhs-editions-table">
+                    <thead>
+                        <tr>
+                            <th>Phiên bản</th>
+                            <th>Nhà xuất bản</th>
+                            <th>Bìa</th>
+                            <th>Năm XB</th>
+                            <th>Tình trạng</th>
+                            <th>Nhà cung cấp</th>
+                            <th style="text-align: right;">Giá bán</th>
+                            <th style="text-align: center;">Thao tác</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($variantsList as $idx => $vRow): ?>
+                            <tr id="table-row-var-<?= $vRow['id'] ?>">
+                                <td>
+                                    <strong style="color: #111827;"><?= $view->e($vRow['label']) ?></strong>
+                                    <?php if ($vRow['sku'] !== ''): ?>
+                                        <div style="font-size: 11px; color: #9CA3AF;">SKU: <?= $view->e($vRow['sku']) ?></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td style="color: #4B5563;"><?= $view->e($vRow['publisher']) ?></td>
+                                <td style="color: #4B5563;"><?= $view->e($vRow['binding']) ?></td>
+                                <td style="color: #4B5563;"><?= $view->e($vRow['year']) ?></td>
+                                <td>
+                                    <span style="background: #ECFDF5; color: #059669; padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: 11px;">
+                                        <?= $view->e($vRow['condition']) ?>
+                                    </span>
+                                </td>
+                                <td style="color: #4B5563;"><?= $view->e($vRow['supplier']) ?></td>
+                                <td style="text-align: right; font-weight: 800; color: #C92127; font-size: 14px; white-space: nowrap;">
+                                    <?= number_format($vRow['price'], 0, ',', '.') ?> đ
+                                </td>
+                                <td style="text-align: center;">
+                                    <button type="button"
+                                            class="fhs-btn-select-var"
+                                            data-var-id="<?= $vRow['id'] ?>"
+                                            onclick="selectVariationById(<?= $vRow['id'] ?>)">
+                                        Chọn phiên bản
+                                    </button>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 4. Specifications Card ("Thông tin chi tiết") (SSR) -->
         <div class="fhs-card">
             <h2 class="fhs-section-title">Thông tin chi tiết</h2>
 
@@ -883,7 +1132,7 @@ if ($description === '') {
                 'Trọng lượng (gr)' => '250',
                 'Kích Thước Bao Bì' => '24 x 17 x 0.5 cm',
                 'Số trang' => (string) $pageCount,
-                'Hình thức' => 'Bìa Mềm',
+                'Hình thức' => $variantsList[0]['binding'] ?? 'Bìa Mềm',
             ];
             ?>
 
@@ -892,7 +1141,7 @@ if ($description === '') {
                     <?php foreach ($specs as $lbl => $val): ?>
                         <tr>
                             <td class="fhs-spec-label"><?= $view->e($lbl) ?></td>
-                            <td class="fhs-spec-value"><?= $view->e($val) ?></td>
+                            <td class="fhs-spec-value" id="spec-val-<?= $lbl === 'Hình thức' ? 'binding' : ($lbl === 'Mã hàng' ? 'sku' : '') ?>"><?= $view->e($val) ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -903,7 +1152,7 @@ if ($description === '') {
             </p>
         </div>
 
-        <!-- 4. Product Description ("Mô tả sản phẩm") (SSR) -->
+        <!-- 5. Product Description ("Mô tả sản phẩm") (SSR) -->
         <div class="fhs-card">
             <h2 class="fhs-section-title">Mô tả sản phẩm</h2>
             
@@ -931,7 +1180,7 @@ if ($description === '') {
             </div>
         </div>
 
-        <!-- 5. CSR Island: Customer Reviews ("Đánh giá sản phẩm") -->
+        <!-- 6. CSR Island: Customer Reviews ("Đánh giá sản phẩm") -->
         <div class="fhs-card" id="csr-reviews-island">
             <h2 class="fhs-section-title">Đánh giá sản phẩm</h2>
 
@@ -1007,7 +1256,7 @@ if ($description === '') {
             </div>
         </div>
 
-        <!-- 6. CSR Island: Related Products ("Sản phẩm liên quan") -->
+        <!-- 7. CSR Island: Related Products ("Sản phẩm liên quan") -->
         <div class="fhs-card" id="csr-related-island">
             <h2 class="fhs-section-title">
                 <span>Sản phẩm liên quan</span>
@@ -1021,7 +1270,7 @@ if ($description === '') {
             </div>
         </div>
 
-        <!-- 7. CSR Island: Fahasa Recommends ("BookOwl giới thiệu") -->
+        <!-- 8. CSR Island: Fahasa Recommends ("BookOwl giới thiệu") -->
         <div class="fhs-card" id="csr-recommend-island">
             <h2 class="fhs-section-title">
                 <span>BookOwl giới thiệu</span>
@@ -1035,7 +1284,7 @@ if ($description === '') {
             </div>
         </div>
 
-        <!-- 8. CSR Island: Suggestions ("Gợi ý cho bạn" - Fahasa Signature Green Banner) -->
+        <!-- 9. CSR Island: Suggestions ("Gợi ý cho bạn" - Fahasa Signature Green Banner) -->
         <div class="fhs-card" style="padding: 0; overflow: hidden;" id="csr-suggestions-island">
             <!-- Green Banner -->
             <div class="fhs-green-header">
@@ -1084,7 +1333,67 @@ if ($description === '') {
         el.classList.add('active');
     };
 
-    // 2. Quantity Controller
+    // 2. Variations Switcher (Hero chips & Table sync)
+    window.selectVariation = function(el) {
+        var container = document.getElementById('var-chips-container');
+        if (!container) return;
+        var chips = container.querySelectorAll('.fhs-var-chip');
+        chips.forEach(function(c) { c.classList.remove('active'); });
+        el.classList.add('active');
+
+        var label = el.getAttribute('data-var-label') || '';
+        var price = parseInt(el.getAttribute('data-var-price') || '0', 10);
+        var binding = el.getAttribute('data-var-binding') || '';
+        var sku = el.getAttribute('data-var-sku') || '';
+        var supplier = el.getAttribute('data-var-supplier') || '';
+        var publisher = el.getAttribute('data-var-publisher') || '';
+
+        // Update badge & texts
+        var badge = document.getElementById('current-var-badge');
+        if (badge) badge.textContent = label;
+
+        var priceEl = document.getElementById('display-price');
+        if (priceEl && price > 0) {
+            priceEl.textContent = price.toLocaleString('vi-VN') + ' đ';
+        }
+
+        var bindingEl = document.getElementById('display-binding');
+        if (bindingEl && binding) bindingEl.textContent = binding;
+
+        var specBinding = document.getElementById('spec-val-binding');
+        if (specBinding && binding) specBinding.textContent = binding;
+
+        var specSku = document.getElementById('spec-val-sku');
+        if (specSku && sku) specSku.textContent = sku;
+
+        var pubEl = document.getElementById('display-publisher');
+        if (pubEl && publisher) pubEl.textContent = publisher;
+
+        var supEl = document.getElementById('display-supplier');
+        if (supEl && supplier) supEl.textContent = supplier;
+
+        // Calculate original price & discount
+        var origPrice = Math.round(price * 1.18 / 1000) * 1000;
+        var origEl = document.getElementById('display-orig-price');
+        if (origEl && origPrice > price) {
+            origEl.textContent = origPrice.toLocaleString('vi-VN') + ' đ';
+        }
+        var saveEl = document.getElementById('display-savings');
+        if (saveEl) {
+            saveEl.textContent = 'Tiết kiệm ' + Math.max(0, origPrice - price).toLocaleString('vi-VN') + ' đ';
+        }
+    };
+
+    window.selectVariationById = function(varId) {
+        var chip = document.querySelector(`.fhs-var-chip[data-var-id="${varId}"]`);
+        if (chip) {
+            selectVariation(chip);
+            window.scrollTo({ top: 120, behavior: 'smooth' });
+            showToast('Đã chuyển sang phiên bản: ' + chip.getAttribute('data-var-label'));
+        }
+    };
+
+    // 3. Quantity Controller
     window.changeQuantity = function(delta) {
         var input = document.getElementById('product-quantity');
         if (!input) return;
@@ -1095,21 +1404,23 @@ if ($description === '') {
         input.value = val;
     };
 
-    // 3. Add to Cart & Buy Now Handlers
+    // 4. Add to Cart & Buy Now Handlers
     window.handleAddToCart = function(title) {
         var qty = document.getElementById('product-quantity')?.value || 1;
-        showToast('Đã thêm ' + qty + ' cuốn "' + title + '" vào giỏ hàng!');
+        var curVar = document.getElementById('current-var-badge')?.textContent || '';
+        showToast('Đã thêm ' + qty + ' cuốn "' + title + '" (' + curVar + ') vào giỏ hàng!');
     };
 
     window.handleBuyNow = function(title) {
         var qty = document.getElementById('product-quantity')?.value || 1;
-        showToast('Đang chuyển tới trang thanh toán cho ' + qty + ' cuốn "' + title + '"...');
+        var curVar = document.getElementById('current-var-badge')?.textContent || '';
+        showToast('Đang chuyển tới trang thanh toán cho ' + qty + ' cuốn "' + title + '" (' + curVar + ')...');
         setTimeout(function() {
             window.location.href = '/orders';
         }, 1200);
     };
 
-    // 4. Description Collapsible Toggle
+    // 5. Description Collapsible Toggle
     var descExpanded = false;
     window.toggleDescription = function() {
         var c = document.getElementById('product-desc-container');
@@ -1128,7 +1439,7 @@ if ($description === '') {
         }
     };
 
-    // 5. Flash Sale Timer Countdown
+    // 6. Flash Sale Timer Countdown
     var fsSeconds = 12, fsMinutes = 45, fsHours = 4;
     setInterval(function() {
         fsSeconds--;
@@ -1149,7 +1460,7 @@ if ($description === '') {
         if (hEl) hEl.textContent = fsHours < 10 ? '0' + fsHours : fsHours;
     }, 1000);
 
-    // 6. Review System (CSR)
+    // 7. Review System (CSR)
     var currentRating = 5;
     window.setRating = function(stars) {
         currentRating = stars;
@@ -1246,7 +1557,7 @@ if ($description === '') {
         showToast('Cảm ơn bạn đã gửi đánh giá cho cuốn sách!');
     };
 
-    // 7. CSR Product Catalog
+    // 8. CSR Product Catalog
     var demoCatalog = [
         {
             title: 'Vở Bài Tập Tiếng Việt 3 - Tập 1',
