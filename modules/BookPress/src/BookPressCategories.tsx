@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 const palette = {
   bg: '#f8fafc',
@@ -30,10 +30,12 @@ const s: Record<string, React.CSSProperties> = {
   tableWrap: { overflowX: 'auto', border: `1px solid ${palette.border}`, borderRadius: 10 },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
   th: { textAlign: 'left', padding: '10px 10px', borderBottom: `1px solid ${palette.border}`, color: palette.muted, fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', background: '#f8fafc' } as React.CSSProperties,
-  td: { padding: '10px 10px', borderBottom: `1px solid #f1f5f9`, verticalAlign: 'top' },
+  td: { padding: '9px 10px', borderBottom: `1px solid #f1f5f9`, verticalAlign: 'middle' },
   empty: { color: '#94a3b8', fontSize: 14, textAlign: 'center', padding: 24 },
   badge: { display: 'inline-flex', alignItems: 'center', padding: '2px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700 },
-  pager: { display: 'flex', gap: 10, alignItems: 'center', marginTop: 12, fontSize: 13, color: palette.muted },
+  toggle: { border: 'none', background: 'transparent', cursor: 'pointer', width: 22, height: 22, padding: 0, fontSize: 13, lineHeight: '22px', color: palette.muted, flexShrink: 0 },
+  nameCell: { display: 'flex', alignItems: 'center', gap: 6 },
+  childCount: { fontSize: 11, color: palette.muted, background: '#f1f5f9', borderRadius: 999, padding: '1px 8px', marginLeft: 4 },
 };
 
 function activeStyle(active: boolean): React.CSSProperties {
@@ -49,7 +51,13 @@ interface Category {
   sort_order?: number;
   is_active?: boolean | number;
   image?: string;
-  product_count?: number;
+  children?: Category[];
+}
+
+interface FlatRow {
+  node: Category;
+  depth: number;
+  hasChildren: boolean;
 }
 
 function resolveSiteId(siteState: any): string {
@@ -59,18 +67,27 @@ function resolveSiteId(siteState: any): string {
   return w.__BOOKPRESS_SITE__?.siteId ?? '';
 }
 
+function flattenTree(nodes: Category[], depth = 0): FlatRow[] {
+  const rows: FlatRow[] = [];
+  for (const node of nodes) {
+    const children = Array.isArray(node.children) ? node.children : [];
+    rows.push({ node, depth, hasChildren: children.length > 0 });
+    if (children.length > 0) {
+      rows.push(...flattenTree(children, depth + 1));
+    }
+  }
+  return rows;
+}
+
 export function BookPressCategories({ siteState }: { siteState: any }) {
   const siteId = resolveSiteId(siteState);
-  const [items, setItems] = useState<Category[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [perPage] = useState(50);
+  const [tree, setTree] = useState<Category[]>([]);
   const [search, setSearch] = useState('');
-  const [keyword, setKeyword] = useState('');
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (targetPage: number, kw: string) => {
+  const load = useCallback(async () => {
     if (!siteId) {
       setError('Không xác định được siteId.');
       return;
@@ -78,12 +95,7 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams({
-        page: String(targetPage),
-        per_page: String(perPage),
-        keyword: kw,
-      });
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/categories?${params.toString()}`, {
+      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/categories/tree`, {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
       });
@@ -93,35 +105,87 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
         throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
       }
       const data = payload?.data ?? payload ?? {};
-      setItems(Array.isArray(data.items) ? data.items : []);
-      setTotal(Number(data.total ?? 0));
-      setPage(Number(data.page ?? targetPage));
+      setTree(Array.isArray(data.items) ? data.items : []);
+      setCollapsed(new Set());
     } catch (e: any) {
       setError(e?.message ?? 'Không tải được danh sách danh mục.');
-      setItems([]);
-      setTotal(0);
+      setTree([]);
     } finally {
       setLoading(false);
     }
-  }, [siteId, perPage]);
+  }, [siteId]);
 
   useEffect(() => {
-    load(1, '');
+    load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteId]);
 
-  const onSearch = () => {
-    const kw = search.trim();
-    setKeyword(kw);
-    load(1, kw);
+  const toggle = (key: string) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return next;
+    });
   };
 
-  const goPage = (target: number) => {
-    if (target < 1) return;
-    load(target, keyword);
-  };
+  const allRows = useMemo(() => flattenTree(tree), [tree]);
 
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const nodeKey = (node: Category): string => String(node.external_id ?? node.id);
+
+  // Filter: when searching, show matching nodes (and their ancestors so the
+  // tree context is preserved); otherwise respect the collapsed set.
+  const visibleRows = useMemo(() => {
+    const kw = search.trim().toLowerCase();
+    if (kw === '') {
+      const rows: FlatRow[] = [];
+      const walk = (nodes: Category[], depth: number) => {
+        for (const node of nodes) {
+          const children = Array.isArray(node.children) ? node.children : [];
+          const key = nodeKey(node);
+          rows.push({ node, depth, hasChildren: children.length > 0 });
+          if (children.length > 0 && !collapsed.has(key)) {
+            walk(children, depth + 1);
+          }
+        }
+      };
+      walk(tree, 0);
+      return rows;
+    }
+
+    // Search: collect matching keys + ancestor keys.
+    const keep = new Set<string>();
+    const markAncestors = (nodes: Category[], ancestors: string[]): boolean => {
+      let anyMatch = false;
+      for (const node of nodes) {
+        const key = nodeKey(node);
+        const children = Array.isArray(node.children) ? node.children : [];
+        const selfMatch = node.name.toLowerCase().includes(kw)
+          || String(node.external_id ?? '').toLowerCase().includes(kw);
+        const childMatch = markAncestors(children, [...ancestors, key]);
+        if (selfMatch || childMatch) {
+          keep.add(key);
+          anyMatch = true;
+        }
+      }
+      return anyMatch;
+    };
+    markAncestors(tree, []);
+
+    const rows: FlatRow[] = [];
+    const walk = (nodes: Category[], depth: number) => {
+      for (const node of nodes) {
+        const key = nodeKey(node);
+        if (!keep.has(key)) continue;
+        const children = Array.isArray(node.children) ? node.children : [];
+        rows.push({ node, depth, hasChildren: children.length > 0 });
+        walk(children, depth + 1);
+      }
+    };
+    walk(tree, 0);
+    return rows;
+  }, [tree, collapsed, search]);
+
+  const totalCount = allRows.length;
 
   return (
     <div style={s.page}>
@@ -129,14 +193,14 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
         <div>
           <h1 style={s.title}>Danh mục & Thương hiệu</h1>
           <p style={s.subtitle}>
-            {loading ? 'Đang tải…' : `${total.toLocaleString('vi-VN')} danh mục${siteId ? ` · ${siteId}` : ''}.`}
+            {loading ? 'Đang tải…' : `${totalCount.toLocaleString('vi-VN')} danh mục (phân cấp)${siteId ? ` · ${siteId}` : ''}.`}
           </p>
         </div>
       </div>
 
       <div style={s.card}>
         <p style={s.cardTitle}>Danh sách danh mục</p>
-        <p style={s.cardHint}>Danh mục đồng bộ từ Nhanh.vn (sản phẩm & danh mục nội bộ).</p>
+        <p style={s.cardHint}>Cây danh mục đồng bộ từ Nhanh.vn (sản phẩm & danh mục nội bộ).</p>
         {error && (
           <div style={{ ...s.badge, background: palette.redBg, color: palette.red, marginBottom: 12, whiteSpace: 'normal' }}>
             {error}
@@ -145,48 +209,59 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
         <div style={{ ...s.row, marginBottom: 12 }}>
           <input
             style={{ ...s.input, flex: 1 }}
-            placeholder="Tìm theo tên..."
+            placeholder="Tìm theo tên hoặc mã Nhanh..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') onSearch(); }}
           />
-          <button style={{ ...s.button, ...s.buttonPrimary }} onClick={onSearch} disabled={loading}>Tìm</button>
+          <button
+            style={s.button}
+            onClick={() => setCollapsed(collapsed.size > 0 ? new Set() : new Set(allRows.filter(r => r.hasChildren).map(r => nodeKey(r.node))))}
+            disabled={loading}
+          >
+            {collapsed.size > 0 ? 'Mở tất cả' : 'Thu gọn tất cả'}
+          </button>
         </div>
         <div style={s.tableWrap}>
           <table style={s.table}>
             <thead><tr>
-              <th style={s.th}>ID</th><th style={s.th}>Ảnh</th><th style={s.th}>Tên danh mục</th><th style={s.th}>Mã Nhanh</th>
+              <th style={{ ...s.th, width: '45%' }}>Tên danh mục</th><th style={s.th}>Mã Nhanh</th>
               <th style={s.th}>Danh mục cha</th><th style={s.th}>Thứ tự</th><th style={s.th}>Trạng thái</th>
             </tr></thead>
             <tbody>
-              {items.map((c) => (
-                <tr key={c.id}>
-                  <td style={s.td}>{c.id}</td>
-                  <td style={s.td}>
-                    {c.image ? (
-                      <img src={c.image} alt="" style={{ width: 36, height: 36, objectFit: 'cover', borderRadius: 6, border: `1px solid ${palette.border}` }} />
-                    ) : '—'}
-                  </td>
-                  <td style={s.td}><strong>{c.name}</strong></td>
-                  <td style={s.td}><code>{c.external_id || '—'}</code></td>
-                  <td style={s.td}>{c.parent_id || '—'}</td>
-                  <td style={s.td}>{c.sort_order ?? 0}</td>
-                  <td style={s.td}><span style={activeStyle(!!c.is_active)}>{c.is_active ? 'active' : 'inactive'}</span></td>
-                </tr>
-              ))}
-              {!loading && items.length === 0 && (
-                <tr><td colSpan={7} style={s.empty}>Chưa có danh mục nào.</td></tr>
+              {visibleRows.map(({ node, depth, hasChildren }) => {
+                const key = nodeKey(node);
+                const isCollapsed = collapsed.has(key);
+                return (
+                  <tr key={key}>
+                    <td style={s.td}>
+                      <div style={{ ...s.nameCell, paddingLeft: depth * 22 }}>
+                        {hasChildren ? (
+                          <button style={s.toggle} onClick={() => toggle(key)} aria-label={isCollapsed ? 'Mở' : 'Thu gọn'}>
+                            {isCollapsed ? '▸' : '▾'}
+                          </button>
+                        ) : (
+                          <span style={{ ...s.toggle, cursor: 'default' }}> </span>
+                        )}
+                        {node.image && (
+                          <img src={node.image} alt="" style={{ width: 30, height: 30, objectFit: 'cover', borderRadius: 6, border: `1px solid ${palette.border}` }} />
+                        )}
+                        <strong style={{ fontWeight: depth === 0 ? 700 : 500 }}>{node.name}</strong>
+                        {hasChildren && <span style={s.childCount}>{node.children!.length}</span>}
+                      </div>
+                    </td>
+                    <td style={s.td}><code>{node.external_id || '—'}</code></td>
+                    <td style={s.td}>{node.parent_id || '—'}</td>
+                    <td style={s.td}>{node.sort_order ?? 0}</td>
+                    <td style={s.td}><span style={activeStyle(!!node.is_active)}>{node.is_active ? 'active' : 'inactive'}</span></td>
+                  </tr>
+                );
+              })}
+              {!loading && visibleRows.length === 0 && (
+                <tr><td colSpan={5} style={s.empty}>{search.trim() ? 'Không tìm thấy danh mục phù hợp.' : 'Chưa có danh mục nào.'}</td></tr>
               )}
             </tbody>
           </table>
         </div>
-        {total > 0 && (
-          <div style={s.pager}>
-            <button style={s.button} onClick={() => goPage(page - 1)} disabled={loading || page <= 1}>‹ Trước</button>
-            <span>Trang {page} / {totalPages}</span>
-            <button style={s.button} onClick={() => goPage(page + 1)} disabled={loading || page >= totalPages}>Sau ›</button>
-          </div>
-        )}
       </div>
     </div>
   );
