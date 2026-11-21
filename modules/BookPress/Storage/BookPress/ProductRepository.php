@@ -170,15 +170,35 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
      */
     public function searchForOwner(string $ownerId, array $filters, int $offset, int $size): array
     {
-        if (
-            $ownerId === ''
-            || !$this->db->hasTable($this->table('products'))
-            || !$this->db->hasTable($this->table('bookpress_owners'))
-        ) {
+        if (!$this->db->hasTable($this->table('products'))) {
             return ['items' => [], 'total' => 0];
         }
 
         [$column, $direction] = $this->ordering($filters['sort'] ?? []);
+
+        // Root / behalf access: ownerId === '' means "all owners" — skip the
+        // owners join and scope by subsite_id only.
+        $isRoot = $ownerId === '';
+
+        if ($isRoot) {
+            $items = $this->applyRootFilters(
+                $this->db->select('*')->from($this->table('products')),
+                $filters,
+            )->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
+
+            $totalRow = $this->applyRootFilters(
+                $this->db->select('COUNT(*)')->from($this->table('products')),
+                $filters,
+            )->run()->fetch();
+
+            $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+
+            return ['items' => $this->rows($items), 'total' => $total];
+        }
+
+        if (!$this->db->hasTable($this->table('bookpress_owners'))) {
+            return ['items' => [], 'total' => 0];
+        }
 
         $items = $this->applyOwnerFilters(
             $this->db->select('p.*')
@@ -201,6 +221,31 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
 
         return ['items' => $this->rows($items), 'total' => $total];
+    }
+
+    /**
+     * Root/behalf filters: scope by subsite_id + state, no owner join.
+     *
+     * @param mixed $query
+     * @param array<string, mixed> $filters
+     */
+    private function applyRootFilters($query, array $filters): mixed
+    {
+        if (!empty($filters['subsite_id'])) {
+            $query->where('subsite_id', $filters['subsite_id']);
+        }
+        if (isset($filters['id'])) {
+            $query->where('id', (int) $filters['id']);
+        }
+        if (!empty($filters['keyword'])) {
+            $keyword = '%' . $filters['keyword'] . '%';
+            $query->where(fn ($q) => $q
+                ->where('name', 'LIKE', $keyword)
+                ->orWhere('sku', 'LIKE', $keyword)
+            );
+        }
+
+        return $this->applyState($query, (string) ($filters['state'] ?? ''), '');
     }
 
     /**

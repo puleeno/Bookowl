@@ -6,6 +6,7 @@ namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Service\CatalogValidator;
+use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -45,7 +46,7 @@ final class ProductAuditController
 
     public function handle(Request $request): Response
     {
-        $userId = $this->userId();
+        $userId = $this->userId($request);
         if ($userId === '') {
             return $this->error('Vui lòng đăng nhập để kiểm duyệt sản phẩm.', 401);
         }
@@ -85,7 +86,11 @@ final class ProductAuditController
             $state = 'locked';
         }
 
-        $result = $this->products->searchForOwner($userId, [
+        // Root users access on behalf of any owner — empty ownerId means "all
+        // owners" in searchForOwner. Regular users only see their own stores.
+        $ownerId = $this->isRoot($request) ? '' : $userId;
+
+        $result = $this->products->searchForOwner($ownerId, [
             'state' => $state,
             'subsite_id' => trim((string) $request->query('site', '')),
             'keyword' => trim((string) $request->query('keyword', '')),
@@ -100,9 +105,17 @@ final class ProductAuditController
         ]);
     }
 
+    private function isRoot(Request $request): bool
+    {
+        $user = $this->userPayload($request);
+
+        return $user !== [] && BookPressAccess::isRootUser($user);
+    }
+
     private function unlock(Request $request, string $userId, int $id): Response
     {
-        $found = $this->products->searchForOwner($userId, ['id' => $id, 'state' => 'all'], 0, 1);
+        $ownerId = $this->isRoot($request) ? '' : $userId;
+        $found = $this->products->searchForOwner($ownerId, ['id' => $id, 'state' => 'all'], 0, 1);
         $row = $found['items'][0] ?? null;
         if (!is_array($row)) {
             return $this->error('Sản phẩm không tồn tại hoặc bạn không có quyền quản lý.', 404);
@@ -203,14 +216,37 @@ final class ProductAuditController
         return $row;
     }
 
-    private function userId(): string
+    private function userId(Request $request): string
+    {
+        $user = $this->userPayload($request);
+
+        return trim((string) ($user['user_id'] ?? ''));
+    }
+
+    /**
+     * Resolve the auth user payload: auth_user() first, then the token cookie
+     * (AuthMiddleware may not have run for module routes).
+     *
+     * @return array<string, mixed>
+     */
+    private function userPayload(Request $request): array
     {
         $user = function_exists('auth_user') ? auth_user() : null;
         if (!is_array($user)) {
-            return '';
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null && $tokenId !== '') {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null) {
+                    $payload = $token->getPayload();
+                    if (is_array($payload)) {
+                        $user = $payload;
+                    }
+                }
+            }
         }
 
-        return trim((string) ($user['user_id'] ?? ''));
+        return is_array($user) ? $user : [];
     }
 
     private function base(): string

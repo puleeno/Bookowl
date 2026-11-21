@@ -1,0 +1,128 @@
+import React, { useEffect, useState } from 'react';
+import { ShopOrdersPage } from '../../Dashboard/src/components/pages/ShopOrdersPage';
+import { type ShopOrder, type ShopOrderStatus, type SnsChannel } from '../../Dashboard/src/types';
+
+interface ApiItem {
+  id: string;
+  name: string;
+  price: number;
+  quantity: number;
+  image: string;
+}
+
+interface ApiOrder {
+  id: string;
+  external_id: string;
+  code: string;
+  status: string;
+  source: string;
+  customer_name: string;
+  customer_mobile: string;
+  total_amount: number;
+  item_count: number;
+  items: ApiItem[];
+  created_at: number;
+}
+
+const STATUS_MAP: Record<string, ShopOrderStatus> = {
+  '42': 'draft',
+  '54': 'confirmed',
+  '59': 'processing',
+  '60': 'shipping',
+  '63': 'delivered',
+  '64': 'cancelled',
+  '71': 'returned',
+  '72': 'refunded',
+};
+
+function resolveSiteId(siteState: any): string {
+  const fromState = siteState?.siteId ?? siteState?.site?.siteId ?? '';
+  if (fromState) return String(fromState);
+  const w = window as any;
+  return w.__BOOKPRESS_SITE__?.siteId ?? '';
+}
+
+function mapApiOrderToShopOrder(raw: ApiOrder): ShopOrder {
+  const status = STATUS_MAP[raw.status] ?? 'processing';
+  const source: SnsChannel = raw.source === 'facebook' ? 'facebook' : 'bookpress';
+  return {
+    id: raw.id,
+    source,
+    customer: {
+      name: raw.customer_name || 'Khách hàng',
+      phone: raw.customer_mobile || '',
+      address: '',
+      avatar: '',
+    },
+    items: (raw.items ?? []).map((item) => ({
+      id: item.id,
+      title: item.name,
+      image: item.image || '',
+      price: item.price,
+      quantity: item.quantity,
+    })),
+    subtotal: raw.total_amount,
+    shippingFee: 0,
+    discount: 0,
+    totalAmount: raw.total_amount,
+    status,
+    createdAt: raw.created_at ? new Date(raw.created_at * 1000).toLocaleDateString('vi-VN') : '',
+    paymentMethod: '',
+    isPaid: false,
+    notes: '',
+  };
+}
+
+export function BookPressOrders({ siteState }: { siteState: any }) {
+  const siteId = resolveSiteId(siteState);
+  const [orders, setOrders] = useState<ShopOrder[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      if (!siteId) {
+        setError('Không xác định được siteId.');
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/orders?page=1&per_page=100`, {
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+        });
+        const payload = await res.json().catch(() => null);
+        if (!res.ok || payload?.success === false) {
+          throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
+        }
+        const data = payload?.data ?? payload ?? {};
+        const items = Array.isArray(data.items) ? data.items : [];
+        if (!cancelled) {
+          setOrders(items.map(mapApiOrderToShopOrder));
+        }
+      } catch (e: any) {
+        if (!cancelled) {
+          setError(e?.message ?? 'Không tải được đơn hàng.');
+          setOrders([]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => { cancelled = true; };
+  }, [siteId]);
+
+  if (loading) {
+    return <div style={{ padding: 24, color: '#64748b' }}>Đang tải đơn hàng…</div>;
+  }
+
+  if (error) {
+    return <div style={{ padding: 24, color: '#dc2626' }}>{error}</div>;
+  }
+
+  return <ShopOrdersPage orders={orders} title="Đơn hàng" />;
+}

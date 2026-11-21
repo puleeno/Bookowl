@@ -484,10 +484,24 @@ final class SiteCatalogController extends AbstractSiteController
             $row = (array) $row;
             $payload = $row['payload'] ?? null;
             $itemCount = 0;
+            $lineItems = [];
             if (is_string($payload) && $payload !== '') {
                 $decoded = json_decode($payload, true);
-                if (isset($decoded['items']) && is_array($decoded['items'])) {
-                    $itemCount = count($decoded['items']);
+                $products = $decoded['products'] ?? $decoded['items'] ?? null;
+                if (is_array($products)) {
+                    $itemCount = count($products);
+                    foreach ($products as $product) {
+                        if (!is_array($product)) {
+                            continue;
+                        }
+                        $lineItems[] = [
+                            'id' => (string) ($product['id'] ?? $product['productId'] ?? ''),
+                            'name' => (string) ($product['name'] ?? $product['title'] ?? ''),
+                            'price' => (int) ($product['price'] ?? $product['displaySalePrice'] ?? $product['totalAmount'] ?? 0),
+                            'quantity' => (int) ($product['quantity'] ?? 1),
+                            'image' => (string) ($product['image'] ?? ''),
+                        ];
+                    }
                 }
             }
 
@@ -501,6 +515,7 @@ final class SiteCatalogController extends AbstractSiteController
                 'customer_mobile' => (string) ($row['customer_mobile'] ?? ''),
                 'total_amount' => (int) ($row['total_amount'] ?? 0),
                 'item_count' => $itemCount,
+                'items' => $lineItems,
                 'created_at' => (int) ($row['created_at'] ?? 0),
             ];
         }, $rows);

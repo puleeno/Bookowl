@@ -219,7 +219,7 @@ function errorLines(errors: ValidationErrors): { field: string; messages: string
 type Conflict = { id: number; errors: ValidationErrors };
 
 export function BookPressAuditScreen() {
-  const [state, setState] = useState<StateKey>('locked');
+  const [state, setState] = useState<StateKey>('pending');
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<AuditProduct[]>([]);
   const [total, setTotal] = useState(0);

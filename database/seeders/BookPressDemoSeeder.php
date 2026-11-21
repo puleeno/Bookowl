@@ -106,7 +106,7 @@ class BookPressDemoSeeder
             'business_id' => $businessId,
             'external_id' => 'demo_store_1',
             'subsite_id' => 'cheephub',
-            'owner_id' => 'demo-owner-1',
+            'owner_id' => getenv('BOOKPRESS_DEMO_OWNER_ID') ?: '1',
             'store_name' => 'Demo Bookstore',
             'slug' => 'demo-bookstore',
             'slogan' => 'Sách hay giá tốt, giao hàng nhanh',
