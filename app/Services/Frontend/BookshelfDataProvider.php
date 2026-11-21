@@ -176,8 +176,13 @@ final class BookshelfDataProvider
                 ->fetch();
 
             if (is_array($existing) && $existing !== []) {
-                $this->db->update($table)
-                    ->set($patch + ['updated_at' => $now])
+                // Cycle's UpdateQuery::set() takes (column, value) per column —
+                // passing the whole patch array throws a TypeError.
+                $update = $this->db->update($table);
+                foreach ($patch as $column => $value) {
+                    $update->set((string) $column, $value);
+                }
+                $update->set('updated_at', $now)
                     ->where('id', (int) $existing['id'])
                     ->run();
 

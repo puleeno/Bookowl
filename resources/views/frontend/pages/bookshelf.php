@@ -53,17 +53,12 @@ $tabLink = static function (string $id): string {
 <div class="w-full bg-slate-50/50 min-h-screen text-slate-800 relative">
     <div class="max-w-5xl mx-auto px-3 sm:px-4 md:px-6 py-4 pb-24 space-y-4">
 
-        <!-- Flash toast -->
+        <!-- Flash banner (static: CSP forbids inline scripts, so no auto-dismiss) -->
         <?php if ($flash !== ''): ?>
-            <div id="shelf-flash"
-                 class="flex items-center gap-2 px-4 py-3 rounded-2xl border text-sm font-bold <?= $flashTone === 'error' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200' ?>">
+            <div class="flex items-center gap-2 px-4 py-3 rounded-2xl border text-sm font-bold <?= $flashTone === 'error' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200' ?>">
                 <?= $view->icon($flashTone === 'error' ? 'Info' : 'CheckCircle2', 'w-4 h-4 shrink-0') ?>
                 <span><?= $view->e($flash) ?></span>
             </div>
-            <script>window.setTimeout(function () {
-                var el = document.getElementById('shelf-flash');
-                if (el) { el.remove(); }
-            }, 4000);</script>
         <?php endif; ?>
 
         <!-- Breadcrumb -->
