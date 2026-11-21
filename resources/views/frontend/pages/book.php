@@ -22,7 +22,8 @@ $supplier = $publisher !== '' ? $publisher : 'BookOwl Mall';
 $pageCount = $book['pageCount'] !== null ? (int) $book['pageCount'] : 112;
 $year = $book['publicationYear'] !== null ? (int) $book['publicationYear'] : 2024;
 $cover = (string) ($book['cover'] ?? '');
-$title = (string) ($book['title'] ?? '');
+$categories = is_array($book['categories'] ?? null) ? $book['categories'] : [];
+$firstCategory = $categories !== [] ? (string) $categories[0] : '';
 $description = trim((string) ($book['description'] ?? ''));
 if ($description === '') {
     $description = "Cuốn sách \"{$title}\" được biên soạn bám sát chương trình chuẩn giáo dục hiện hành, cung cấp hệ thống câu hỏi, bài tập và đề kiểm tra chọn lọc, giúp học sinh rèn luyện kỹ năng, củng cố kiến thức vững chắc và đạt kết quả xuất sắc trong các kỳ thi.";
@@ -849,10 +850,10 @@ if (count($variantsList) <= 1) {
         <!-- 1. Breadcrumb (SSR) -->
         <nav class="fhs-breadcrumb" aria-label="Breadcrumb">
             <a href="/">Trang chủ</a>
+            <?php if ($firstCategory !== ''): ?>
             <span>/</span>
-            <a href="/">Sách Trong Nước</a>
-            <span>/</span>
-            <a href="/">Giáo Khoa - Tham Khảo</a>
+            <span><?= $view->e($firstCategory) ?></span>
+            <?php endif; ?>
             <span>/</span>
             <span class="fhs-breadcrumb-current"><?= $view->e($title) ?></span>
         </nav>

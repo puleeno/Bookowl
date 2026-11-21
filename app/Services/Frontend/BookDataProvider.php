@@ -108,7 +108,8 @@ final class BookDataProvider
             'description' => trim((string) ($row['description'] ?? '')),
             'metaTitle' => trim((string) ($row['meta_title'] ?? '')),
             'metaDescription' => trim((string) ($row['meta_description'] ?? '')),
-            'contentTemplates' => $this->decodeList((string) ($row['content_templates'] ?? '')),
+            'categories' => $this->decodeList((string) ($row['categories'] ?? '')),
+'subjectCodes' => $this->decodeList((string) ($row['subject_codes'] ?? '')),
             'price' => $price,
             'variants' => $variants,
         ];
