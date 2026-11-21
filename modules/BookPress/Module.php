@@ -351,7 +351,7 @@ class Module extends WitalsModule
                 'title' => 'Liên kết Sản phẩm',
                 'icon' => 'Link',
                 'position' => 62,
-                'url' => '#/bookpress-catalog',
+                'url' => '#/bookpress-pos-products',
             ],
             [
                 'id' => 'bookpress-pos-categories',
@@ -365,21 +365,28 @@ class Module extends WitalsModule
                 'title' => 'Liên kết Đơn hàng',
                 'icon' => 'ShoppingCart',
                 'position' => 64,
-                'url' => '#/bookpress-nhanh',
+                'url' => '#/bookpress-pos-orders',
+            ],
+            [
+                'id' => 'bookpress-pos-customers',
+                'title' => 'Khách hàng',
+                'icon' => 'Users',
+                'position' => 65,
+                'url' => '#/bookpress-pos-customers',
             ],
             [
                 'id' => 'bookpress-pos-logs',
                 'title' => 'Nhật ký & Tra soát',
                 'icon' => 'ScrollText',
-                'position' => 65,
-                'url' => '#/bookpress-nhanh',
+                'position' => 66,
+                'url' => '#/bookpress-pos-logs',
             ],
             [
                 'id' => 'bookpress-pos-config',
                 'title' => 'Cấu hình',
                 'icon' => 'Cog',
                 'position' => 67,
-                'url' => '#/bookpress-nhanh',
+                'url' => '#/bookpress-pos-config',
             ],
             [
                 'id' => 'bookpress-facebook',
@@ -775,6 +782,11 @@ class Module extends WitalsModule
         $registry->addRoute('GET', $base . '/{siteId}/catalog/products/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('PUT', $base . '/{siteId}/catalog/products/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('DELETE', $base . '/{siteId}/catalog/products/{id}', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $base . '/{siteId}/catalog/product-links', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $base . '/{siteId}/catalog/orders', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $base . '/{siteId}/catalog/logs', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('DELETE', $base . '/{siteId}/catalog/logs', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $base . '/{siteId}/catalog/customers', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
 
         $registry->addRoute('GET', $base . '/{siteId}/catalog/categories', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('GET', $base . '/{siteId}/catalog/categories/tree', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);

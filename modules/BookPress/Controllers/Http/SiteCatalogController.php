@@ -42,6 +42,7 @@ final class SiteCatalogController extends AbstractSiteController
         private CategoryRepositoryInterface $categories,
         private TagRepositoryInterface $tags,
         private CatalogImportService $importer,
+        private \Cycle\Database\DatabaseInterface $db,
     ) {
         parent::__construct($sites);
     }
@@ -74,6 +75,28 @@ final class SiteCatalogController extends AbstractSiteController
             if ($tail === 'preview') {
                 return $method === 'POST'
                     ? $this->preview($request)
+                    : $this->error('Method not allowed', 405);
+            }
+
+            if ($tail === 'product-links') {
+                return $method === 'GET'
+                    ? $this->productLinks($request)
+                    : $this->error('Method not allowed', 405);
+            }
+
+            if ($tail === 'orders' || str_starts_with($tail, 'orders/')) {
+                return $this->orders($request, $method, $tail);
+            }
+
+            if ($tail === 'logs') {
+                return $method === 'GET'
+                    ? $this->logs($request)
+                    : ($method === 'DELETE' ? $this->clearLogs() : $this->error('Method not allowed', 405));
+            }
+
+            if ($tail === 'customers' || str_starts_with($tail, 'customers/')) {
+                return $method === 'GET'
+                    ? $this->customers($request)
                     : $this->error('Method not allowed', 405);
             }
 
@@ -361,6 +384,303 @@ final class SiteCatalogController extends AbstractSiteController
         );
 
         return $this->ok($result, 200);
+    }
+
+    /**
+     * Product link mapping: BookOwl local id ↔ Nhanh external_id, with
+     * conflict detection (duplicate external_ids, products missing a Nhanh
+     * link). Used by the POS "Liên kết Sản phẩm" screen to keep the two
+     * systems in sync without id clashes.
+     */
+    private function productLinks(Request $request): Response
+    {
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = max(1, min(200, (int) $request->query('per_page', 50)));
+        $keyword = trim((string) $request->query('keyword', ''));
+
+        $result = $this->products->search($this->businessId(), [
+            'subsite_id' => $this->subsiteId(),
+            'keyword' => $keyword,
+        ], ($page - 1) * $perPage, $perPage);
+
+        // Detect duplicate Nhanh ids across the whole subsite so the UI can
+        // flag rows that would clash on the next sync.
+        $duplicates = method_exists($this->products, 'duplicateExternalIds')
+            ? $this->products->duplicateExternalIds($this->subsiteId())
+            : [];
+
+        $items = array_map(static function (array $p) use ($duplicates): array {
+            $externalId = (string) ($p['external_id'] ?? '');
+            $conflict = $externalId !== '' && isset($duplicates[$externalId]);
+
+            return [
+                'local_id' => (string) ($p['id'] ?? ''),
+                'external_id' => $externalId,
+                'name' => (string) ($p['name'] ?? ''),
+                'sku' => (string) ($p['sku'] ?? ''),
+                'linked' => $externalId !== '',
+                'conflict' => $conflict,
+                'conflict_count' => $conflict ? ($duplicates[$externalId] ?? 0) : 0,
+            ];
+        }, $result['items']);
+
+        return $this->ok([
+            'items' => $items,
+            'total' => $result['total'],
+            'page' => $page,
+            'per_page' => $perPage,
+            'conflicts' => count($duplicates),
+        ]);
+    }
+
+    /**
+     * Orders synced from Nhanh.vn for this subsite. Read-only list with
+     * search, status filter and pagination.
+     */
+    private function orders(Request $request, string $method, string $tail): Response
+    {
+        if ($method !== 'GET') {
+            return $this->error('Method not allowed', 405);
+        }
+
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = max(1, min(200, (int) $request->query('per_page', 50)));
+        $keyword = trim((string) $request->query('keyword', ''));
+        $status = trim((string) $request->query('status', ''));
+
+        $db = $this->db;
+        $prefix = (string) (getenv('PW_TABLE_PREFIX') ?: 'pw_');
+        $table = $prefix . 'orders';
+
+        if (!$db->hasTable($table)) {
+            return $this->ok(['items' => [], 'total' => 0, 'page' => 1, 'per_page' => $perPage]);
+        }
+
+        $baseQuery = fn () => (function () use ($db, $table, $keyword, $status) {
+            $q = $db->select('*')->from($table)->where('subsite_id', $this->subsiteId());
+            if ($keyword !== '') {
+                $like = '%' . $keyword . '%';
+                $q->where(function ($w) use ($like) {
+                    $w->where('code', 'LIKE', $like)->orWhere('customer_name', 'LIKE', $like);
+                });
+            }
+            if ($status !== '') {
+                $q->where('status', $status);
+            }
+            return $q;
+        })();
+
+        $totalRow = $db->select('COUNT(*)')->from($table)->where('subsite_id', $this->subsiteId())->run()->fetch();
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+
+        $rows = $baseQuery()
+            ->orderBy('created_at', 'DESC')
+            ->offset(($page - 1) * $perPage)
+            ->limit($perPage)
+            ->run()
+            ->fetchAll();
+
+        $items = array_map(static function ($row): array {
+            $row = (array) $row;
+            $payload = $row['payload'] ?? null;
+            $itemCount = 0;
+            if (is_string($payload) && $payload !== '') {
+                $decoded = json_decode($payload, true);
+                if (isset($decoded['items']) && is_array($decoded['items'])) {
+                    $itemCount = count($decoded['items']);
+                }
+            }
+
+            return [
+                'id' => (string) ($row['id'] ?? ''),
+                'external_id' => (string) ($row['external_id'] ?? ''),
+                'code' => (string) ($row['code'] ?? ''),
+                'status' => (string) ($row['status'] ?? ''),
+                'source' => (string) ($row['source'] ?? ''),
+                'customer_name' => (string) ($row['customer_name'] ?? ''),
+                'customer_mobile' => (string) ($row['customer_mobile'] ?? ''),
+                'total_amount' => (int) ($row['total_amount'] ?? 0),
+                'item_count' => $itemCount,
+                'created_at' => (int) ($row['created_at'] ?? 0),
+            ];
+        }, $rows);
+
+        return $this->ok([
+            'items' => $items,
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+        ]);
+    }
+
+    /**
+     * Sync activity log: system / batch / item events from bow_sync_logs.
+     * Read-only, filterable by level, category and resource.
+     */
+    private function logs(Request $request): Response
+    {
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = max(1, min(200, (int) $request->query('per_page', 50)));
+        $level = trim((string) $request->query('level', ''));
+        $category = trim((string) $request->query('category', ''));
+        $resource = trim((string) $request->query('resource', ''));
+        $keyword = trim((string) $request->query('keyword', ''));
+
+        $db = $this->db;
+        $prefix = (string) (getenv('PW_TABLE_PREFIX') ?: 'pw_');
+        $table = $prefix . 'sync_logs';
+
+        if (!$db->hasTable($table)) {
+            return $this->ok(['items' => [], 'total' => 0, 'page' => 1, 'per_page' => $perPage]);
+        }
+
+        $buildQuery = function () use ($db, $table, $level, $category, $resource, $keyword) {
+            $q = $db->select('*')->from($table);
+            if ($level !== '') {
+                $q->where('level', $level);
+            }
+            if ($category !== '') {
+                $q->where('category', $category);
+            }
+            if ($resource !== '') {
+                $q->where('resource', $resource);
+            }
+            if ($keyword !== '') {
+                $q->where('message', 'LIKE', '%' . $keyword . '%');
+            }
+            return $q;
+        };
+
+        $countQuery = function () use ($db, $table, $level, $category, $resource, $keyword) {
+            $q = $db->select('COUNT(*)')->from($table);
+            if ($level !== '') {
+                $q->where('level', $level);
+            }
+            if ($category !== '') {
+                $q->where('category', $category);
+            }
+            if ($resource !== '') {
+                $q->where('resource', $resource);
+            }
+            if ($keyword !== '') {
+                $q->where('message', 'LIKE', '%' . $keyword . '%');
+            }
+            return $q;
+        };
+
+        $totalRow = $countQuery()->run()->fetch();
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+
+        $rows = $buildQuery()
+            ->orderBy('id', 'DESC')
+            ->offset(($page - 1) * $perPage)
+            ->limit($perPage)
+            ->run()
+            ->fetchAll();
+
+        $items = array_map(static function ($row): array {
+            $row = (array) $row;
+            return [
+                'id' => (string) ($row['id'] ?? ''),
+                'level' => (string) ($row['level'] ?? 'info'),
+                'category' => (string) ($row['category'] ?? 'system'),
+                'platform' => (string) ($row['platform'] ?? ''),
+                'resource' => (string) ($row['resource'] ?? ''),
+                'message' => (string) ($row['message'] ?? ''),
+                'created_at' => (int) ($row['created_at'] ?? 0),
+            ];
+        }, $rows);
+
+        return $this->ok([
+            'items' => $items,
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+        ]);
+    }
+
+    /**
+     * Truncate the sync log table. Reclaims space and gives a clean slate.
+     */
+    private function clearLogs(): Response
+    {
+        $db = $this->db;
+        $prefix = (string) (getenv('PW_TABLE_PREFIX') ?: 'pw_');
+        $table = $prefix . 'sync_logs';
+
+        if (!$db->hasTable($table)) {
+            return $this->ok(['deleted' => 0]);
+        }
+
+        $countRow = $db->select('COUNT(*)')->from($table)->run()->fetch();
+        $deleted = is_array($countRow) ? (int) ($countRow['COUNT(*)'] ?? $countRow[0] ?? 0) : (int) $countRow;
+
+        $db->execute('DELETE FROM ' . $table);
+
+        return $this->ok(['deleted' => $deleted]);
+    }
+
+    /**
+     * Customers synced from Nhanh.vn for this subsite. Read-only list with
+     * search and pagination.
+     */
+    private function customers(Request $request): Response
+    {
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = max(1, min(200, (int) $request->query('per_page', 50)));
+        $keyword = trim((string) $request->query('keyword', ''));
+
+        $db = $this->db;
+        $prefix = (string) (getenv('PW_TABLE_PREFIX') ?: 'pw_');
+        $table = $prefix . 'customers';
+
+        if (!$db->hasTable($table)) {
+            return $this->ok(['items' => [], 'total' => 0, 'page' => 1, 'per_page' => $perPage]);
+        }
+
+        $buildQuery = function () use ($db, $table, $keyword) {
+            $q = $db->select('*')->from($table)->where('subsite_id', $this->subsiteId());
+            if ($keyword !== '') {
+                $like = '%' . $keyword . '%';
+                $q->where(function ($w) use ($like) {
+                    $w->where('name', 'LIKE', $like)
+                        ->orWhere('mobile', 'LIKE', $like)
+                        ->orWhere('email', 'LIKE', $like)
+                        ->orWhere('code', 'LIKE', $like);
+                });
+            }
+            return $q;
+        };
+
+        $totalRow = $db->select('COUNT(*)')->from($table)->where('subsite_id', $this->subsiteId())->run()->fetch();
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+
+        $rows = $buildQuery()
+            ->orderBy('updated_at', 'DESC')
+            ->offset(($page - 1) * $perPage)
+            ->limit($perPage)
+            ->run()
+            ->fetchAll();
+
+        $items = array_map(static function ($row): array {
+            $row = (array) $row;
+            return [
+                'id' => (string) ($row['id'] ?? ''),
+                'external_id' => (string) ($row['external_id'] ?? ''),
+                'code' => (string) ($row['code'] ?? ''),
+                'name' => (string) ($row['name'] ?? ''),
+                'mobile' => (string) ($row['mobile'] ?? ''),
+                'email' => (string) ($row['email'] ?? ''),
+                'updated_at' => (int) ($row['updated_at'] ?? 0),
+            ];
+        }, $rows);
+
+        return $this->ok([
+            'items' => $items,
+            'total' => $total,
+            'page' => $page,
+            'per_page' => $perPage,
+        ]);
     }
 
     /**

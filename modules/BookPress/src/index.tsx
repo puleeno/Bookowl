@@ -3,6 +3,10 @@ import { BookPressAuditScreen } from './BookPressAuditScreen';
 import { BookPressDashboard } from './BookPressDashboard';
 import { BookPressCatalog } from './BookPressCatalog';
 import { BookPressCategories } from './BookPressCategories';
+import { BookPressPosProducts } from './BookPressPosProducts';
+import { BookPressPosOrders } from './BookPressPosOrders';
+import { BookPressPosLogs } from './BookPressPosLogs';
+import { BookPressPosCustomers } from './BookPressPosCustomers';
 import { BookPressLayout } from './BookPressLayout';
 import { BookPressSettings } from './BookPressSettings';
 import { BookPressPosts } from './BookPressPosts';
@@ -681,7 +685,7 @@ function JobsCard({ refreshKey }: { refreshKey: number }) {
   );
 }
 
-function BookPressNhanhScreen() {
+function BookPressNhanhScreen({ onlySettings = false }: { onlySettings?: boolean } = {}) {
   const [tab, setTab] = useState<TabKey>('overview');
   const [connection, setConnection] = useState<Connection | null>(null);
   const [stats, setStats] = useState<Stats | undefined>(undefined);
@@ -710,6 +714,33 @@ function BookPressNhanhScreen() {
     { key: 'jobs', label: 'Nhật ký' },
     { key: 'settings', label: 'Kết nối & Cấu hình' },
   ];
+
+  // POS config screen: show only the connection/settings tab, no tab bar.
+  if (onlySettings) {
+    return (
+      <div style={s.page}>
+        <div style={s.hero}>
+          <div>
+            <h1 style={s.title}>Kết nối & Cấu hình</h1>
+            <p style={s.subtitle}>Kết nối Nhanh.vn Open API cho tài khoản này. Thông tin áp dụng riêng cho site hiện tại.</p>
+          </div>
+          <div style={s.row}>
+            <span style={statusStyle(connected ? 'completed' : 'failed')}>{connected ? 'Đã kết nối Nhanh.vn' : 'Chưa kết nối'}</span>
+            <button style={s.button} onClick={load}>Làm mới</button>
+          </div>
+        </div>
+        {error && <Alert ok={false} text={error} />}
+        {loading ? <div style={s.empty}>Đang tải…</div> : (
+          <ConnectionCard
+            connection={connection}
+            stats={stats}
+            onSaved={() => { load(); bumpJobs(); }}
+            onDisconnected={() => { load(); bumpJobs(); }}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div style={s.page}>
@@ -795,15 +826,16 @@ w.__moduleScreens['bookpress-facebook-crawl'] = BookPressFacebookCrawlScreen;
 w.__moduleScreens['bookpress-themes'] = BookPressThemes;
 // POS sub-screens — all route to BookPressNhanhScreen (tabs handle the view)
 w.__moduleScreens['bookpress-pos-overview'] = BookPressNhanhScreen;
-w.__moduleScreens['bookpress-pos-products'] = BookPressCatalog;
+w.__moduleScreens['bookpress-pos-products'] = BookPressPosProducts;
 w.__moduleScreens['bookpress-pos-categories'] = BookPressCategories;
-w.__moduleScreens['bookpress-pos-orders'] = BookPressNhanhScreen;
-w.__moduleScreens['bookpress-pos-logs'] = BookPressNhanhScreen;
-w.__moduleScreens['bookpress-pos-config'] = BookPressNhanhScreen;
+w.__moduleScreens['bookpress-pos-orders'] = BookPressPosOrders;
+w.__moduleScreens['bookpress-pos-logs'] = BookPressPosLogs;
+w.__moduleScreens['bookpress-pos-customers'] = BookPressPosCustomers;
+w.__moduleScreens['bookpress-pos-config'] = () => <BookPressNhanhScreen onlySettings />;
 
 export default BookPressNhanhScreen;
 
-export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressCatalog, BookPressCategories, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes };
+export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressCatalog, BookPressCategories, BookPressPosProducts, BookPressPosOrders, BookPressPosLogs, BookPressPosCustomers, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes };
 
 const w2 = window as any;
 w2.__moduleScreens = w2.__moduleScreens || {};

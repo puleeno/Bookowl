@@ -96,6 +96,7 @@ class SiteCatalogControllerTest extends TestCase
             $this->app->make(CategoryRepositoryInterface::class),
             $this->app->make(TagRepositoryInterface::class),
             $this->app->make(CatalogImportService::class),
+            $this->app->make(DatabaseInterface::class),
         );
 
         $this->auth = new class implements AuthContextInterface {
