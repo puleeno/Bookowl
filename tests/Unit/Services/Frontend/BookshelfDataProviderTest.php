@@ -102,10 +102,10 @@ class BookshelfDataProviderTest extends TestCase
         ]);
         $this->queueRow('bow_users', ['id' => 1]);
         $this->queueRows('bow_user_books', [
-            [['book_key' => 'nhà-giả-kim', 'rating' => 4, 'status' => 'listed', 'pass_price' => 129000]],
+            ['book_key' => 'nhà-giả-kim', 'rating' => 4, 'status' => 'listed', 'pass_price' => 129000],
         ]);
         $this->queueRows('bow_book_tokens', [
-            [['book_key' => 'nhà-giả-kim', 'token' => 'abc123def456', 'owner_user_id' => 1]],
+            ['book_key' => 'nhà-giả-kim', 'token' => 'abc123def456', 'owner_user_id' => 1],
         ]);
 
         $provider = new BookshelfDataProvider($db, new BookTokenService($db));
@@ -134,11 +134,11 @@ class BookshelfDataProviderTest extends TestCase
             ['status' => 'delivered', 'items' => json_encode([['name' => 'Sách C', 'price' => 3]])],
         ]);
         $this->queueRow('bow_users', ['id' => 1]);
-        $this->queueRows('bow_user_books', [[
+        $this->queueRows('bow_user_books', [
             ['book_key' => 'sách-a', 'rating' => 5, 'status' => 'listed', 'pass_price' => 100],
             ['book_key' => 'sách-b', 'rating' => 0, 'status' => 'sold', 'pass_price' => 200],
             ['book_key' => 'sách-c', 'rating' => 0, 'status' => 'owned', 'pass_price' => 0],
-        ]]);
+        ]);
 
         $provider = new BookshelfDataProvider($db);
 

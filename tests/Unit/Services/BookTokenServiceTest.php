@@ -36,11 +36,11 @@ class BookTokenServiceTest extends TestCase
     public function testFetchAllKeysTokensByBookAndSkipsEmptyKeys(): void
     {
         $db = $this->mockDatabase(['bow_book_tokens' => true]);
-        $this->queueRows('bow_book_tokens', [[
+        $this->queueRows('bow_book_tokens', [
             ['book_key' => 'nhà-giả-kim', 'token' => 'aaa111', 'owner_user_id' => 2],
             ['book_key' => '', 'token' => 'skipped', 'owner_user_id' => 1],
             ['book_key' => 'mắt-biếc', 'token' => 'bbb222', 'owner_user_id' => 0],
-        ]]);
+        ]);
 
         $tokens = (new BookTokenService($db))->fetchAll();
 

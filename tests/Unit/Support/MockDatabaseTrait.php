@@ -26,8 +26,16 @@ use Cycle\Database\StatementInterface;
  * Usage: call mockDatabase() FIRST, then queue rows for it.
  *
  *   $db = $this->mockDatabase(['bow_orders' => true]);
- *   $this->queueRows('bow_orders', [['status' => 'delivered', ...]]);
- *   $this->queueRow('bow_users', ['id' => 1]);   // fetch() results
+ *
+ *   // ONE set of rows (the common case) — one variadic arg = one set:
+ *   $this->queueRows('bow_orders', [['status' => 'delivered'], ['status' => 'pending']]);
+ *
+ *   // SUCCESSIVE sets for successive fetchAll() calls (e.g. a stale-sweep
+ *   // query then an all-claims query) — one variadic arg PER set:
+ *   $this->queueRows('bow_book_token_orders', [['order_id' => 9]], []);
+ *
+ *   // fetch() results take single rows (no set wrapper):
+ *   $this->queueRow('bow_users', ['id' => 1]);
  */
 trait MockDatabaseTrait
 {

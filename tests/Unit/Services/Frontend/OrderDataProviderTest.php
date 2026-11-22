@@ -7,6 +7,7 @@ namespace Tests\Unit\Services\Frontend;
 use App\Services\Frontend\OrderDataProvider;
 use Cycle\Database\DatabaseInterface;
 use Cycle\Database\Query\SelectQuery;
+use Cycle\Database\StatementInterface;
 use PHPUnit\Framework\TestCase;
 
 class OrderDataProviderTest extends TestCase
@@ -168,18 +169,27 @@ class OrderDataProviderTest extends TestCase
             'created_at' => 1795000000,
         ];
 
+        // userPhone() runs its own select() on the same mock before the
+        // orders query, so where()/run()/fetch() must chain too.
+        $statement = $this->createMock(StatementInterface::class);
+        $statement->method('fetch')->willReturn(null);
+
         $query = $this->createMock(SelectQuery::class);
         $query->method('from')->willReturnSelf();
+        $query->method('where')->willReturnSelf();
         $query->method('orderBy')->willReturnSelf();
         $query->method('limit')->willReturnSelf();
         $query->method('fetchAll')->willReturn([$row]);
+        $query->method('run')->willReturn($statement);
 
         $db = $this->createMock(DatabaseInterface::class);
         $db->method('hasTable')->willReturn(true);
         $db->method('select')->willReturn($query);
 
         $provider = new OrderDataProvider($db);
-        $list = $provider->list();
+        // list() only reads real orders when a userId is passed (no user →
+        // demo fallback), so pass one to exercise the table path.
+        $list = $provider->list('all', 1, '2');
 
         $this->assertFalse($list['isDemo']);
         $this->assertCount(1, $list['orders']);
