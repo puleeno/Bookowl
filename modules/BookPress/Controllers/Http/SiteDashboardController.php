@@ -390,7 +390,8 @@ return [[], []];
     {
         return match ($screenId) {
             'bookpress-site-dashboard', 'bookpress-catalog', 'bookpress-categories', 'bookpress-rental', 'bookpress-messages' => 'sales',
-            'bookpress-posts', 'bookpress-pages', 'upload', 'media-new' => 'content',
+            'upload', 'media-new' => 'library',
+            'bookpress-posts', 'bookpress-pages' => 'content',
             'bookpress-owlroyalty', 'bookpress-owlroyalty-dashboard', 'bookpress-owlroyalty-gifts', 'bookpress-owlroyalty-linked-sites', 'bookpress-owlroyalty-product-credits', 'bookpress-owlroyalty-redemptions', 'bookpress-owlroyalty-customers', 'bookpress-owlroyalty-transactions', 'owlroyalty/sites' => 'loyalty',
             'bookpress-promotions', 'bookpress-marketing' => 'marketing',
             'bookpress-pos-overview',
@@ -429,6 +430,13 @@ return [[], []];
                 'title' => 'POS',
                 'priority' => 15,
                 'icon' => 'Store',
+                'items' => [],
+            ],
+            'library' => [
+                'id' => 'bookpress-library',
+                'title' => 'Library',
+                'priority' => 17,
+                'icon' => 'Image',
                 'items' => [],
             ],
             'content' => [

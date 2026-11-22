@@ -63,7 +63,10 @@ export function useMediaPicker(): MediaPickerApi {
   const context = useContext(MediaPickerContext);
 
   if (context === null) {
-    throw new Error('useMediaPicker must be used inside <MediaPickerProvider>');
+    console.warn('useMediaPicker called outside MediaPickerProvider, returning no-op');
+    return {
+      openPicker: async () => [],
+    };
   }
 
   return context;

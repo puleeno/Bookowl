@@ -25,6 +25,7 @@ import {
   Settings,
   FileText,
   Gift,
+  Image,
 } from 'lucide-react';
 
 export interface NavGroupConfig {
@@ -54,6 +55,13 @@ export const NAV_GROUP_CONFIGS: NavGroupConfig[] = [
     primaryScreenId: 'overview',
   },
   {
+    key: 'media',
+    label: 'Media Library',
+    icon: Image,
+    sectionIds: ['media'],
+    primaryScreenId: 'upload',
+  },
+  {
     key: 'sales',
     label: 'Bán Hàng',
     icon: ShoppingBag,
@@ -76,7 +84,6 @@ export const NAV_GROUP_CONFIGS: NavGroupConfig[] = [
     label: 'Nội Dung & Sách',
     icon: BookOpen,
     subsystemIds: ['books', 'book-social', 'book-auction', 'book-rental', 'social-feed', 'user-follows'],
-    sectionIds: ['media'],
   },
   {
     key: 'marketing',
