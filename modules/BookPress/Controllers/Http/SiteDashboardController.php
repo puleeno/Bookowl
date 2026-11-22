@@ -249,7 +249,8 @@ final class SiteDashboardController
             $id = $screen->getId();
             // BookPress screens ("bookpress-*") plus namespaced OwlRoyalty
             // screens ("owlroyalty/<name>") that live inside this dashboard.
-            if (!str_starts_with($id, 'bookpress-') && !str_starts_with($id, 'owlroyalty/')) {
+            // Also include core media screens (upload, media-new).
+            if (!str_starts_with($id, 'bookpress-') && !str_starts_with($id, 'owlroyalty/') && $id !== 'upload' && $id !== 'media-new') {
                 continue;
             }
 
@@ -389,7 +390,7 @@ return [[], []];
     {
         return match ($screenId) {
             'bookpress-site-dashboard', 'bookpress-catalog', 'bookpress-categories', 'bookpress-rental', 'bookpress-messages' => 'sales',
-            'bookpress-posts', 'bookpress-pages' => 'content',
+            'bookpress-posts', 'bookpress-pages', 'upload', 'media-new' => 'content',
             'bookpress-owlroyalty', 'bookpress-owlroyalty-dashboard', 'bookpress-owlroyalty-gifts', 'bookpress-owlroyalty-linked-sites', 'bookpress-owlroyalty-product-credits', 'bookpress-owlroyalty-redemptions', 'bookpress-owlroyalty-customers', 'bookpress-owlroyalty-transactions', 'owlroyalty/sites' => 'loyalty',
             'bookpress-promotions', 'bookpress-marketing' => 'marketing',
             'bookpress-pos-overview',

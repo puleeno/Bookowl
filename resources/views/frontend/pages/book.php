@@ -22,6 +22,7 @@ $supplier = $publisher !== '' ? $publisher : 'BookOwl Mall';
 $pageCount = $book['pageCount'] !== null ? (int) $book['pageCount'] : 112;
 $year = $book['publicationYear'] !== null ? (int) $book['publicationYear'] : 2024;
 $cover = (string) ($book['cover'] ?? '');
+$title = (string) ($book['title'] ?? '');
 $categories = is_array($book['categories'] ?? null) ? $book['categories'] : [];
 $firstCategory = $categories !== [] ? (string) $categories[0] : '';
 $description = trim((string) ($book['description'] ?? ''));
