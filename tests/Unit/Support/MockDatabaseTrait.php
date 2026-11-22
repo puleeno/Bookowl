@@ -60,6 +60,9 @@ trait MockDatabaseTrait
     /** @var list<array{table: string, where: array<string, mixed>}> */
     private array $mockDeletes = [];
 
+    /** @var list<array{table: string, args: list<mixed>}> select()->where() calls in order */
+    private array $mockSelectWheres = [];
+
     /**
      * @param array<string, bool> $tables table name => exists
      */
@@ -72,6 +75,7 @@ trait MockDatabaseTrait
         $this->mockInserts = [];
         $this->mockUpdates = [];
         $this->mockDeletes = [];
+        $this->mockSelectWheres = [];
 
         $select = $this->createMock(SelectQuery::class);
         $statement = $this->createMock(StatementInterface::class);
@@ -90,7 +94,11 @@ trait MockDatabaseTrait
 
             return $select;
         });
-        $select->method('where')->willReturnCallback(fn (...$args): SelectQuery => $select);
+        $select->method('where')->willReturnCallback(function (...$args) use ($select): SelectQuery {
+            $this->mockSelectWheres[] = ['table' => $this->mockCurrentTable, 'args' => $args];
+
+            return $select;
+        });
         $select->method('orderBy')->willReturnCallback(fn (...$args): SelectQuery => $select);
         $select->method('limit')->willReturnCallback(fn (...$args): SelectQuery => $select);
         $select->method('fetchAll')->willReturnCallback(
@@ -219,6 +227,12 @@ trait MockDatabaseTrait
             $this->mockDeletes,
             static fn (array $entry): bool => $entry['table'] === $table,
         ));
+    }
+
+    /** Recorded select()->where() calls as {table, args} in call order. */
+    protected function mockSelectWheres(): array
+    {
+        return $this->mockSelectWheres;
     }
 
     /** Pop the next queued fetchAll() set for a table (last one is sticky). */

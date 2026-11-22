@@ -46,24 +46,28 @@ final class BookshelfDataProvider
     /**
      * Shelf for the page: merged state, summary, filter, pagination.
      *
+     * The shelf is per-reader — $userId is the signed-in account (null or
+     * '' yields an empty shelf; there is no demo fallback).
+     *
      * @return array{
      *     books: list<array<string, mixed>>,
      *     summary: array{total: int, unrated: int, listed: int, sold: int},
      *     filter: string, page: int, pages: int, total: int
      * }
      */
-    public function list(string $filter = 'all', int $page = 1): array
+    public function list(string $filter = 'all', int $page = 1, ?string $userId = null): array
     {
         if (!in_array($filter, self::FILTERS, true)) {
             $filter = 'all';
         }
 
-        $books = $this->shelfFromOrders();
+        $signedIn = $userId !== null && $userId !== '';
+        $books = $signedIn ? $this->shelfFromOrders($userId) : [];
 
         // Overlay persisted rating/pass/price state (bow_user_books) and the
         // book's ownership token (bow_book_tokens) — the shelf source and the
         // state/token tables are independent, so state survives order changes.
-        $state = $this->fetchState();
+        $state = $signedIn ? $this->fetchState($userId) : [];
         $tokenRows = $this->tokens?->fetchAll() ?? [];
         foreach ($books as &$book) {
             $key = (string) ($book['key'] ?? '');
@@ -123,7 +127,7 @@ final class BookshelfDataProvider
      * Returns false when there is no database/user to store it against —
      * the caller surfaces that as an error flash instead of a fake success.
      */
-    public function rate(string $bookKey, int $rating): bool
+    public function rate(string $bookKey, int $rating, ?string $userId = null): bool
     {
         if ($bookKey === '') {
             return false;
@@ -131,20 +135,20 @@ final class BookshelfDataProvider
 
         $rating = max(1, min(5, $rating));
 
-        return $this->upsertState($bookKey, ['rating' => $rating]);
+        return $this->upsertState($bookKey, ['rating' => $rating], $userId);
     }
 
     /**
-     * Random, de-duplicated feed of the current reader's books listed for
-     * pass (status=listed). Owner-side feed: only the reader's own listed
-     * books appear.
+     * Random, de-duplicated feed of books currently listed for pass
+     * (status=listed) across ALL readers — the public resell showcase used
+     * by GET /feed/passing and the home "Sách bán lại" block, so it needs
+     * no user context.
      *
      * @return list<array<string, mixed>>
      */
     public function passingFeed(int $limit = 20): array
     {
-        $userId = $this->currentUserId();
-        if ($userId === '' || $this->db === null) {
+        if ($this->db === null) {
             return [];
         }
 
@@ -156,7 +160,6 @@ final class BookshelfDataProvider
         try {
             $rows = $this->db->select('book_key', 'pass_price')
                 ->from($table)
-                ->where('user_id', $userId)
                 ->where('status', 'listed')
                 ->orderBy('updated_at', 'DESC')
                 ->limit(1000)
@@ -225,9 +228,15 @@ final class BookshelfDataProvider
      *
      * A negative or oversized price is rejected (returns false).
      */
-    public function setPass(string $bookKey, string $status, int $price = 0): bool
+    public function setPass(string $bookKey, string $status, int $price = 0, ?string $userId = null): bool
     {
         if ($bookKey === '' || !in_array($status, self::STATUSES, true)) {
+            return false;
+        }
+
+        // A pass action belongs to a signed-in reader — without one there
+        // is no shelf row to move and no token to hand back.
+        if ($userId === null || $userId === '') {
             return false;
         }
 
@@ -250,7 +259,7 @@ final class BookshelfDataProvider
             $patch['sold_at'] = null;
         }
 
-        if (!$this->upsertState($bookKey, $patch)) {
+        if (!$this->upsertState($bookKey, $patch, $userId)) {
             return false;
         }
 
@@ -261,10 +270,7 @@ final class BookshelfDataProvider
                 if ($status === 'sold') {
                     $this->tokens->release($bookKey);
                 } elseif ($status === 'owned') {
-                    $userId = $this->currentUserId();
-                    if ($userId !== '') {
-                        $this->tokens->claimBack($bookKey, (int) $userId);
-                    }
+                    $this->tokens->claimBack($bookKey, (int) $userId);
                 }
             } catch (\Throwable) {
                 // Shelf mutation already succeeded — token side-effects are
@@ -419,18 +425,14 @@ final class BookshelfDataProvider
      * Listed books that have no linked master product/variation — the
      * dashboard should surface these as data-linking issues.
      *
+     * $userId filters to one reader; null checks EVERY reader (the admin
+     * data-link overview needs the full list).
+     *
      * @return list<array{book_key: string, pass_price: int, reason: string}>
      */
     public function unlinkedListedBooks(?int $userId = null): array
     {
         if ($this->db === null) {
-            return [];
-        }
-
-        if ($userId === null) {
-            $userId = (int) $this->currentUserId();
-        }
-        if ($userId <= 0) {
             return [];
         }
 
@@ -440,11 +442,13 @@ final class BookshelfDataProvider
         }
 
         try {
-            $rows = $this->db->select('book_key', 'pass_price')
+            $query = $this->db->select('book_key', 'pass_price')
                 ->from($table)
-                ->where('user_id', $userId)
-                ->where('status', 'listed')
-                ->fetchAll();
+                ->where('status', 'listed');
+            if ($userId !== null && $userId > 0) {
+                $query->where('user_id', $userId);
+            }
+            $rows = $query->fetchAll();
         } catch (\Throwable) {
             return [];
         }
@@ -476,10 +480,9 @@ final class BookshelfDataProvider
      *
      * @param array<string, mixed> $patch
      */
-    private function upsertState(string $bookKey, array $patch): bool
+    private function upsertState(string $bookKey, array $patch, ?string $userId): bool
     {
-        $userId = $this->currentUserId();
-        if ($userId === '' || $this->db === null) {
+        if ($userId === null || $userId === '' || $this->db === null) {
             return false;
         }
 
@@ -532,11 +535,17 @@ final class BookshelfDataProvider
      * Only successfully purchased orders (confirmed → delivered) count;
      * empty when bow_orders is missing or has no successful orders.
      *
+     * $userId scopes the shelf to ONE reader's purchases — their orders
+     * match by customer_id, or customer_mobile when the account has a
+     * phone (the same rule /orders uses). null = no scoping, used by the
+     * public pass feed for title/cover enrichment; '' (signed out) yields
+     * no books.
+     *
      * @return list<array<string, mixed>>
      */
-    private function shelfFromOrders(): array
+    private function shelfFromOrders(?string $userId = null): array
     {
-        if ($this->db === null) {
+        if ($this->db === null || $userId === '') {
             return [];
         }
 
@@ -545,9 +554,22 @@ final class BookshelfDataProvider
             return [];
         }
 
+        // Resolve the phone BEFORE building the orders query: it runs its
+        // own from() and must not sit between this query's from() and its
+        // fetchAll() (same ordering OrderDataProvider::fetchOrders uses).
+        $phone = $userId !== null ? $this->userPhone($userId) : '';
+
         try {
-            $rows = $this->db->select('items', 'status')
-                ->from($table)
+            $query = $this->db->select('items', 'status')->from($table);
+            if ($userId !== null) {
+                $query->where(function ($q) use ($userId, $phone): void {
+                    $q->where('customer_id', $userId);
+                    if ($phone !== '') {
+                        $q->orWhere('customer_mobile', $phone);
+                    }
+                });
+            }
+            $rows = $query
                 ->orderBy('id', 'DESC')
                 ->limit(self::RECENT_LIMIT)
                 ->fetchAll();
@@ -585,14 +607,13 @@ final class BookshelfDataProvider
     }
 
     /**
-     * Persisted per-book state for the current reader.
+     * Persisted per-book state for the signed-in reader.
      *
      * @return array<string, array{rating: int, status: string, passPrice: int}>
      */
-    private function fetchState(): array
+    private function fetchState(?string $userId): array
     {
-        $userId = $this->currentUserId();
-        if ($userId === '' || $this->db === null) {
+        if ($userId === null || $userId === '' || $this->db === null) {
             return [];
         }
 
@@ -629,31 +650,29 @@ final class BookshelfDataProvider
     }
 
     /**
-     * The reader we attribute shelf actions to. The public frontend has no
-     * session yet, so — same as FeedDataProvider::queryCurrentUser — we use
-     * the latest active user row.
+     * The reader's phone, for matching orders that carry customer_mobile
+     * instead of customer_id (same rule as OrderDataProvider::fetchOrders).
+     * Empty when the account has no phone or the users table is missing.
      */
-    private function currentUserId(): string
+    private function userPhone(string $userId): string
     {
-        if ($this->db === null) {
+        if ($this->db === null || $userId === '') {
+            return '';
+        }
+
+        $table = $this->prefix() . 'users';
+        if (!$this->db->hasTable($table)) {
             return '';
         }
 
         try {
-            $table = $this->prefix() . 'users';
-            if (!$this->db->hasTable($table)) {
-                return '';
-            }
-
-            $row = $this->db->select('id')
+            $row = $this->db->select('phone')
                 ->from($table)
-                ->where('status', 'active')
-                ->orderBy('created_at', 'DESC')
-                ->limit(1)
+                ->where('id', $userId)
                 ->run()
                 ->fetch();
 
-            return is_array($row) && $row !== [] ? (string) ($row['id'] ?? '') : '';
+            return is_array($row) ? (string) ($row['phone'] ?? '') : '';
         } catch (\Throwable) {
             return '';
         }

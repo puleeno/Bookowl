@@ -114,20 +114,28 @@ $tabLink = static function (string $id): string {
                 </div>
                 <div class="space-y-2">
                     <h2 class="text-xl font-black text-slate-900 tracking-tight">
-                        <?= $shelfEmpty ? 'Tủ sách còn trống' : 'Không có cuốn nào ở trạng thái này' ?>
+                        <?php if ($shelfEmpty && empty($loggedIn)): ?>
+                            Đăng nhập để xem tủ sách
+                        <?php elseif ($shelfEmpty): ?>
+                            Tủ sách còn trống
+                        <?php else: ?>
+                            Không có cuốn nào ở trạng thái này
+                        <?php endif; ?>
                     </h2>
                     <p class="text-sm text-slate-500 leading-relaxed max-w-md mx-auto">
-                        <?php if ($shelfEmpty): ?>
+                        <?php if ($shelfEmpty && empty($loggedIn)): ?>
+                            Đăng nhập để xem những cuốn sách bạn đã mua thành công và pass lại nhanh chóng.
+                        <?php elseif ($shelfEmpty): ?>
                             Những cuốn sách bạn mua thành công sẽ tự động lên tủ sách của bạn.
                         <?php else: ?>
                             Thử đổi bộ lọc khác để xem những cuốn còn lại.
                         <?php endif; ?>
                     </p>
                 </div>
-                <a href="<?= $shelfEmpty ? '/' : '/bookshelf' ?>"
+                <a href="<?= $shelfEmpty && empty($loggedIn) ? '/login?redirect=' . urlencode('/bookshelf') : ($shelfEmpty ? '/' : '/bookshelf') ?>"
                    class="inline-flex items-center px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-xs transition-colors">
                     <?= $view->icon('BookOpen', 'w-4 h-4 mr-2') ?>
-                    <?= $shelfEmpty ? 'Khám phá sách' : 'Xem tất cả' ?>
+                    <?= $shelfEmpty && empty($loggedIn) ? 'Đăng nhập' : ($shelfEmpty ? 'Khám phá sách' : 'Xem tất cả') ?>
                 </a>
             </div>
         <?php else: ?>

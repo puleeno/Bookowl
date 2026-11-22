@@ -36,7 +36,8 @@ class BookshelfController
         $flash = mb_substr((string) $request->query('flash', ''), 0, 160);
         $tone = (string) $request->query('tone', 'ok') === 'error' ? 'error' : 'ok';
 
-        $list = $this->shelf->list($filter, $page);
+        $userId = $this->resolveUserId($request);
+        $list = $this->shelf->list($filter, $page, $userId !== '' ? $userId : null);
 
         $content = $this->view->render('pages/bookshelf', [
             'home' => $home,
@@ -48,6 +49,7 @@ class BookshelfController
             'total' => $list['total'],
             'flash' => $flash,
             'flashTone' => $tone,
+            'loggedIn' => $userId !== '',
         ]);
 
         $html = $this->view->render('layout', [
@@ -73,7 +75,7 @@ class BookshelfController
             return $this->back($filter, 'Không hợp lệ: hãy chọn từ 1 đến 5 sao.', 'error');
         }
 
-        if (!$this->shelf->rate($bookKey, $rating)) {
+        if (!$this->shelf->rate($bookKey, $rating, $this->resolveUserId($request))) {
             return $this->back($filter, 'Không thể lưu đánh giá lúc này.', 'error');
         }
 
@@ -89,6 +91,11 @@ class BookshelfController
 
         if ($bookKey === '' || !in_array($action, ['listed', 'sold', 'owned'], true)) {
             return $this->back($filter, 'Không hợp lệ.', 'error');
+        }
+
+        $userId = $this->resolveUserId($request);
+        if ($userId === '') {
+            return $this->back($filter, 'Bạn cần đăng nhập để thao tác trên tủ sách.', 'error');
         }
 
         $price = 0;
@@ -109,7 +116,7 @@ class BookshelfController
             }
         }
 
-        if (!$this->shelf->setPass($bookKey, $action, $price)) {
+        if (!$this->shelf->setPass($bookKey, $action, $price, $userId)) {
             return $this->back($filter, 'Không thể cập nhật tủ sách lúc này.', 'error');
         }
 
@@ -121,6 +128,29 @@ class BookshelfController
         ];
 
         return $this->back($filter, $messages[$action]);
+    }
+
+    /**
+     * The signed-in reader's id — same resolution as /orders: the auth
+     * context first, then the auth cookie for requests the middleware
+     * pipeline skipped. '' when signed out.
+     */
+    private function resolveUserId(Request $request): string
+    {
+        $user = function_exists('auth_user') ? auth_user() : null;
+        $userId = is_array($user) ? trim((string) ($user['user_id'] ?? '')) : '';
+        if ($userId === '') {
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null) {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null && is_array($payload = $token->getPayload())) {
+                    $userId = trim((string) ($payload['user_id'] ?? ''));
+                }
+            }
+        }
+
+        return $userId;
     }
 
     /**

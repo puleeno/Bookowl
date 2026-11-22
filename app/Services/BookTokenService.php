@@ -165,12 +165,21 @@ final class BookTokenService
                 $claimedIds[(int) ($row['order_id'] ?? 0)] = true;
             }
 
-            $rows = $this->db->select('id', 'status')
+            // Prefilter in SQL: bow_orders also holds synced POS rows (numeric
+            // Nhanh statuses) that would otherwise fill the id-ASC window and
+            // hide newer website orders from the scan. Excluding claimed ids
+            // in SQL keeps the window full of *unclaimed* candidates forever —
+            // PHP-side skipping alone stalls once `limit` claimed rows pile
+            // up at the head of the window.
+            $query = $this->db->select('id', 'status')
                 ->from($orders)
+                ->where('status', 'IN', BookKey::SUCCESS_STATUSES)
                 ->orderBy('id', 'ASC')
-                ->limit(max($limit * 3, 100))
-                ->run()
-                ->fetchAll();
+                ->limit(max($limit * 3, 100));
+            if ($claimedIds !== []) {
+                $query->where('id', 'NOT IN', array_keys($claimedIds));
+            }
+            $rows = $query->run()->fetchAll();
         } catch (\Throwable) {
             return $claimed;
         }

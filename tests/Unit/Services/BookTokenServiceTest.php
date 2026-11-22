@@ -117,6 +117,34 @@ class BookTokenServiceTest extends TestCase
         $this->assertSame(2, $inserts[0]['values']['order_id']);
     }
 
+    public function testClaimPendingPrefiltersStatusAndClaimedIdsInSql(): void
+    {
+        $db = $this->mockDatabase(['bow_orders' => true, 'bow_book_token_orders' => true]);
+        $this->queueRows('bow_book_token_orders', [], [['order_id' => 1]]);
+        $this->queueRows('bow_orders', [['id' => 2, 'status' => 'delivered']]);
+
+        (new BookTokenService($db))->claimPending();
+
+        // The scan must filter in SQL: bow_orders also holds synced POS rows
+        // (numeric statuses) whose id-ASC window would hide newer website
+        // orders, and already-claimed ids must leave the window entirely —
+        // PHP-side skipping alone stalls once `limit` claimed rows pile up.
+        $orderWheres = array_values(array_filter(
+            $this->mockSelectWheres(),
+            static fn (array $w): bool => $w['table'] === 'bow_orders',
+        ));
+        $this->assertContains(
+            ['status', 'IN', ['confirmed', 'processing', 'shipped', 'delivered']],
+            array_column($orderWheres, 'args'),
+            'successful-status prefilter must run in SQL',
+        );
+        $this->assertContains(
+            ['id', 'NOT IN', [1]],
+            array_column($orderWheres, 'args'),
+            'claimed ids must be excluded in SQL so the window stays unclaimed',
+        );
+    }
+
     public function testClaimPendingReclaimsStaleUnprocessedClaims(): void
     {
         $db = $this->mockDatabase(['bow_orders' => true, 'bow_book_token_orders' => true]);

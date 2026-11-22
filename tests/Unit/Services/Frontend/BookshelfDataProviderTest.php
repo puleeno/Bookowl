@@ -34,7 +34,7 @@ class BookshelfDataProviderTest extends TestCase
     public function testListIsEmptyWithoutDatabaseAndHasNoDemoFallback(): void
     {
         $provider = new BookshelfDataProvider(null);
-        $list = $provider->list();
+        $list = $provider->list('all', 1, '1');
 
         $this->assertSame([], $list['books']);
         $this->assertSame(0, $list['summary']['total']);
@@ -46,10 +46,70 @@ class BookshelfDataProviderTest extends TestCase
     {
         $db = $this->mockDatabase([]);
         $provider = new BookshelfDataProvider($db, new BookTokenService($db));
-        $list = $provider->list();
+        $list = $provider->list('all', 1, '1');
 
         $this->assertSame([], $list['books']);
         $this->assertArrayNotHasKey('isDemo', $list);
+    }
+
+    public function testListIsEmptyWhenSignedOut(): void
+    {
+        $db = $this->mockDatabase(['bow_orders' => true, 'bow_user_books' => true]);
+        $this->queueRows('bow_orders', [
+            ['status' => 'delivered', 'items' => json_encode([['name' => 'Nhà giả kim', 'price' => 129000]])],
+        ]);
+
+        $provider = new BookshelfDataProvider($db, new BookTokenService($db));
+
+        foreach ([null, ''] as $signedOut) {
+            $list = $provider->list('all', 1, $signedOut);
+            $this->assertSame([], $list['books'], 'signed out → empty shelf, no demo');
+            $this->assertSame(0, $list['summary']['total']);
+        }
+        // The orders table is never touched without a reader.
+        $this->assertSame(
+            [],
+            array_filter($this->mockSelectWheres(), static fn (array $w): bool => $w['table'] === 'bow_orders'),
+        );
+    }
+
+    public function testListScopesShelfToSignedInReader(): void
+    {
+        $db = $this->mockDatabase(['bow_orders' => true, 'bow_users' => true]);
+        $this->queueRows('bow_orders', [
+            ['status' => 'delivered', 'items' => json_encode([['name' => 'Nhà giả kim', 'price' => 129000]])],
+        ]);
+        $this->queueRow('bow_users', ['phone' => '0912345678']);
+
+        $provider = new BookshelfDataProvider($db, new BookTokenService($db));
+        $list = $provider->list('all', 1, '2');
+
+        $this->assertCount(1, $list['books']);
+        $wheres = $this->mockSelectWheres();
+
+        $orderWheres = array_values(array_filter($wheres, static fn (array $w): bool => $w['table'] === 'bow_orders'));
+        $this->assertSame(1, count($orderWheres), 'one scoped orders query');
+        $this->assertInstanceOf(
+            \Closure::class,
+            $orderWheres[0]['args'][0] ?? null,
+            'shelf orders are scoped to the reader (customer_id / customer_mobile)',
+        );
+
+        $userWheres = array_values(array_filter($wheres, static fn (array $w): bool => $w['table'] === 'bow_users'));
+        $this->assertContains(['id', '2'], array_column($userWheres, 'args'), 'phone lookup for the reader');
+    }
+
+    public function testMutationsRequireSignedInReader(): void
+    {
+        $db = $this->mockDatabase(['bow_user_books' => true, 'bow_book_tokens' => true]);
+        $provider = new BookshelfDataProvider($db, new BookTokenService($db));
+
+        $this->assertFalse($provider->rate('nhà-giả-kim', 5, null));
+        $this->assertFalse($provider->rate('nhà-giả-kim', 5, ''));
+        $this->assertFalse($provider->setPass('nhà-giả-kim', 'owned', 0, null));
+        $this->assertFalse($provider->setPass('nhà-giả-kim', 'owned', 0, ''));
+        $this->assertSame([], $this->mockInserts());
+        $this->assertSame([], $this->mockUpdates());
     }
 
     public function testListIncludesOnlySuccessfulOrdersAndDedupesTitles(): void
@@ -73,7 +133,7 @@ class BookshelfDataProviderTest extends TestCase
         ]);
 
         $provider = new BookshelfDataProvider($db, new BookTokenService($db));
-        $list = $provider->list();
+        $list = $provider->list('all', 1, '1');
 
         $keys = array_column($list['books'], 'key');
         $this->assertSame(
@@ -109,7 +169,7 @@ class BookshelfDataProviderTest extends TestCase
         ]);
 
         $provider = new BookshelfDataProvider($db, new BookTokenService($db));
-        $list = $provider->list();
+        $list = $provider->list('all', 1, '1');
 
         $this->assertCount(1, $list['books']);
         $book = $list['books'][0];
@@ -142,50 +202,50 @@ class BookshelfDataProviderTest extends TestCase
 
         $provider = new BookshelfDataProvider($db);
 
-        $all = $provider->list();
+        $all = $provider->list('all', 1, '1');
         $this->assertSame(3, $all['summary']['total']);
         $this->assertSame(2, $all['summary']['unrated']);
         $this->assertSame(1, $all['summary']['listed']);
         $this->assertSame(1, $all['summary']['sold']);
 
-        $listed = $provider->list('listed');
+        $listed = $provider->list('listed', 1, '1');
         $this->assertSame(['sách-a'], array_column($listed['books'], 'key'));
         $this->assertSame(1, $listed['total']);
 
-        $sold = $provider->list('sold');
+        $sold = $provider->list('sold', 1, '1');
         $this->assertSame(['sách-b'], array_column($sold['books'], 'key'));
 
-        $unrated = $provider->list('unrated');
+        $unrated = $provider->list('unrated', 1, '1');
         $this->assertSame(['sách-b', 'sách-c'], array_column($unrated['books'], 'key'));
 
-        $bogus = $provider->list('not-a-filter');
+        $bogus = $provider->list('not-a-filter', 1, '1');
         $this->assertSame('all', $bogus['filter']);
         $this->assertSame(3, $bogus['total']);
     }
 
     public function testRatePersistsClampedRatingAsInsertWhenStateMissing(): void
     {
-        $db = $this->mockDatabase(['bow_users' => true, 'bow_user_books' => true]);
-        $this->queueRow('bow_users', ['id' => 1]);
+        $db = $this->mockDatabase(['bow_user_books' => true]);
 
         $provider = new BookshelfDataProvider($db);
 
-        $this->assertTrue($provider->rate('nhà-giả-kim', 9));
-        $this->assertTrue($provider->rate('nhà-giả-kim', 0));
+        $this->assertTrue($provider->rate('nhà-giả-kim', 9, '1'));
+        $this->assertTrue($provider->rate('nhà-giả-kim', 0, '1'));
 
         $inserts = $this->mockInserts('bow_user_books');
         $this->assertCount(2, $inserts);
         $this->assertSame(5, $inserts[0]['values']['rating']);
         $this->assertSame('nhà-giả-kim', $inserts[0]['values']['book_key']);
+        $this->assertSame('1', $inserts[0]['values']['user_id'], 'state belongs to the signed-in reader');
         $this->assertSame(1, $inserts[1]['values']['rating'], 'rating clamped up to 1');
     }
 
     public function testRateRejectsEmptyKey(): void
     {
-        $db = $this->mockDatabase(['bow_users' => true, 'bow_user_books' => true]);
+        $db = $this->mockDatabase(['bow_user_books' => true]);
         $provider = new BookshelfDataProvider($db);
 
-        $this->assertFalse($provider->rate('', 5));
+        $this->assertFalse($provider->rate('', 5, '1'));
         $this->assertSame([], $this->mockInserts());
     }
 
@@ -193,23 +253,21 @@ class BookshelfDataProviderTest extends TestCase
     {
         $provider = new BookshelfDataProvider(null);
 
-        $this->assertFalse($provider->setPass('', 'listed', 1000));
-        $this->assertFalse($provider->setPass('nhà-giả-kim', 'bogus', 1000));
+        $this->assertFalse($provider->setPass('', 'listed', 1000, '1'));
+        $this->assertFalse($provider->setPass('nhà-giả-kim', 'bogus', 1000, '1'));
     }
 
     public function testSetPassListingRequiresOwnershipToken(): void
     {
         $db = $this->mockDatabase([
-            'bow_users' => true,
             'bow_user_books' => true,
             'bow_book_tokens' => true,
         ]);
-        $this->queueRow('bow_users', ['id' => 1]);
         // bow_book_tokens has no row → hasToken() false → listing blocked.
 
         $provider = new BookshelfDataProvider($db, new BookTokenService($db));
 
-        $this->assertFalse($provider->setPass('nhà-giả-kim', 'listed', 100000));
+        $this->assertFalse($provider->setPass('nhà-giả-kim', 'listed', 100000, '1'));
         $this->assertSame([], $this->mockInserts(), 'no state written when the token gate fails');
         $this->assertSame([], $this->mockUpdates());
     }
@@ -217,34 +275,30 @@ class BookshelfDataProviderTest extends TestCase
     public function testSetPassRejectsOutOfRangePrice(): void
     {
         $db = $this->mockDatabase([
-            'bow_users' => true,
             'bow_user_books' => true,
             'bow_book_tokens' => true,
         ]);
-        $this->queueRow('bow_users', ['id' => 1]);
         $this->queueRow('bow_book_tokens', ['id' => 1, 'book_key' => 'nhà-giả-kim', 'owner_user_id' => 1]);
 
         $provider = new BookshelfDataProvider($db, new BookTokenService($db));
 
-        $this->assertFalse($provider->setPass('nhà-giả-kim', 'listed', -1));
-        $this->assertFalse($provider->setPass('nhà-giả-kim', 'listed', BookshelfDataProvider::MAX_PASS_PRICE + 1));
+        $this->assertFalse($provider->setPass('nhà-giả-kim', 'listed', -1, '1'));
+        $this->assertFalse($provider->setPass('nhà-giả-kim', 'listed', BookshelfDataProvider::MAX_PASS_PRICE + 1, '1'));
         $this->assertSame([], $this->mockUpdates());
     }
 
     public function testSetPassListedStoresDesiredPrice(): void
     {
         $db = $this->mockDatabase([
-            'bow_users' => true,
             'bow_user_books' => true,
             'bow_book_tokens' => true,
         ]);
-        $this->queueRow('bow_users', ['id' => 1]);
         $this->queueRow('bow_book_tokens', ['id' => 1, 'book_key' => 'nhà-giả-kim', 'owner_user_id' => 1]);
         $this->queueRow('bow_user_books', ['id' => 7, 'user_id' => 1, 'book_key' => 'nhà-giả-kim']);
 
         $provider = new BookshelfDataProvider($db, new BookTokenService($db));
 
-        $this->assertTrue($provider->setPass('nhà-giả-kim', 'listed', 150000));
+        $this->assertTrue($provider->setPass('nhà-giả-kim', 'listed', 150000, '1'));
 
         $updates = $this->mockUpdates('bow_user_books');
         $this->assertCount(1, $updates);
@@ -260,25 +314,78 @@ class BookshelfDataProviderTest extends TestCase
     public function testSetPassSoldReleasesTokenAndOwnedClaimsItBack(): void
     {
         $db = $this->mockDatabase([
-            'bow_users' => true,
             'bow_user_books' => true,
             'bow_book_tokens' => true,
         ]);
-        $this->queueRow('bow_users', ['id' => 1]);
         $this->queueRow('bow_user_books', ['id' => 7, 'user_id' => 1, 'book_key' => 'nhà-giả-kim']);
 
         $provider = new BookshelfDataProvider($db, new BookTokenService($db));
 
-        $this->assertTrue($provider->setPass('nhà-giả-kim', 'sold'));
+        $this->assertTrue($provider->setPass('nhà-giả-kim', 'sold', 0, '1'));
         $sold = $this->mockUpdates('bow_book_tokens');
         $this->assertCount(1, $sold);
         $this->assertSame(0, $sold[0]['set']['owner_user_id'], 'sold → token waits for the next buyer');
         $this->assertSame([['book_key', 'nhà-giả-kim']], $sold[0]['where']);
 
-        $this->assertTrue($provider->setPass('nhà-giả-kim', 'owned'));
+        $this->assertTrue($provider->setPass('nhà-giả-kim', 'owned', 0, '1'));
         $owned = $this->mockUpdates('bow_book_tokens');
         $this->assertCount(2, $owned);
         $this->assertSame(1, $owned[1]['set']['owner_user_id'], 'restore → token back to the reader');
+    }
+
+    public function testPassingFeedIsPublicAcrossReaders(): void
+    {
+        $db = $this->mockDatabase(['bow_user_books' => true]);
+        $this->queueRows('bow_user_books', [
+            ['book_key' => 'sách-a', 'pass_price' => 100000],
+            ['book_key' => 'sách-b', 'pass_price' => 200000],
+        ]);
+
+        $provider = new BookshelfDataProvider($db, new BookTokenService($db));
+        $feed = $provider->passingFeed(5);
+
+        $this->assertCount(2, $feed, 'listed books of ALL readers, no user context');
+        $prices = array_column($feed, 'passPrice');
+        sort($prices);
+        $this->assertSame([100000, 200000], $prices, 'feed order is shuffled — compare as a set');
+        // No owner filter: only the status predicate may be present.
+        $userBookWheres = array_values(array_filter(
+            $this->mockSelectWheres(),
+            static fn (array $w): bool => $w['table'] === 'bow_user_books',
+        ));
+        $this->assertSame(
+            [['status', 'listed']],
+            array_column($userBookWheres, 'args'),
+            'the public feed never filters by user_id',
+        );
+    }
+
+    public function testUnlinkedListedBooksChecksAllReadersUnlessFiltered(): void
+    {
+        $db = $this->mockDatabase(['bow_user_books' => true]);
+        $this->queueRows('bow_user_books', [
+            ['book_key' => 'sách-a', 'pass_price' => 1],
+            ['book_key' => 'sách-b', 'pass_price' => 2],
+        ]);
+
+        $provider = new BookshelfDataProvider($db);
+
+        // null → every reader (admin data-link overview).
+        $issues = $provider->unlinkedListedBooks();
+        $this->assertCount(2, $issues);
+        $wheres = array_values(array_filter(
+            $this->mockSelectWheres(),
+            static fn (array $w): bool => $w['table'] === 'bow_user_books',
+        ));
+        $this->assertSame([['status', 'listed']], array_column($wheres, 'args'));
+
+        // Explicit id → scoped to that reader.
+        $provider->unlinkedListedBooks(2);
+        $wheres = array_values(array_filter(
+            $this->mockSelectWheres(),
+            static fn (array $w): bool => $w['table'] === 'bow_user_books',
+        ));
+        $this->assertContains(['user_id', 2], array_column($wheres, 'args'));
     }
 
     public function testHasTokenDelegatesToTokenService(): void
