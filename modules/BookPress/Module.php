@@ -319,6 +319,13 @@ class Module extends WitalsModule
                 'url' => '#/bookpress-orders',
             ],
             [
+                'id' => 'bookpress-order-detail',
+                'title' => 'Chi tiết đơn hàng',
+                'icon' => 'ShoppingCart',
+                'position' => 26,
+                'url' => '#/bookpress-order-detail',
+            ],
+            [
                 'id' => 'bookpress-rental',
                 'title' => 'Cho thuê sách',
                 'icon' => 'BookOpen',
@@ -1057,6 +1064,7 @@ private function registerSharedAdminBridge(): void
                 ['slug' => 'bookpress-site-dashboard', 'title' => 'Tổng quan sub-site', 'menuTitle' => 'Tổng quan sub-site', 'icon' => 'dashicons-dashboard', 'position' => 62, 'component' => 'bookpress-site-dashboard'],
                 ['slug' => 'bookpress-catalog', 'title' => 'Sản phẩm & Danh mục', 'menuTitle' => 'Sản phẩm & Danh mục', 'icon' => 'dashicons-cart', 'position' => 63, 'component' => 'bookpress-catalog'],
                 ['slug' => 'bookpress-orders', 'title' => 'Đơn hàng', 'menuTitle' => 'Đơn hàng', 'icon' => 'dashicons-cart', 'position' => 63, 'component' => 'bookpress-orders'],
+                ['slug' => 'bookpress-order-detail', 'title' => 'Chi tiết đơn hàng', 'menuTitle' => 'Chi tiết đơn hàng', 'icon' => 'dashicons-cart', 'position' => 63, 'component' => 'bookpress-order-detail'],
                 ['slug' => 'bookpress-layout', 'title' => 'Giao diện & Trình chỉnh sửa', 'menuTitle' => 'Giao diện & Trình chỉnh sửa', 'icon' => 'dashicons-edit', 'position' => 64, 'component' => 'bookpress-layout'],
                 ['slug' => 'bookpress-themes', 'title' => 'Cài đặt giao diện', 'menuTitle' => 'Cài đặt giao diện', 'icon' => 'dashicons-art', 'position' => 64, 'component' => 'bookpress-themes'],
                 ['slug' => 'bookpress-settings', 'title' => 'Thông tin cửa hàng & Voucher', 'menuTitle' => 'Thông tin cửa hàng & Voucher', 'icon' => 'dashicons-admin-settings', 'position' => 65, 'component' => 'bookpress-settings'],

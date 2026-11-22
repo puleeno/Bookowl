@@ -75,13 +75,13 @@ final class OrderDataProvider
      *     status: string, page: int, pages: int, total: int, isDemo: bool
      * }
      */
-    public function list(string $status = 'all', int $page = 1): array
+    public function list(string $status = 'all', int $page = 1, ?string $userId = null): array
     {
         if (!in_array($status, self::FILTERS, true)) {
             $status = 'all';
         }
 
-        $orders = $this->fetchOrders();
+        $orders = $this->fetchOrders($userId);
         $isDemo = $orders === [];
         if ($isDemo) {
             $orders = $this->demoOrders();
@@ -153,7 +153,7 @@ final class OrderDataProvider
     /**
      * @return list<array<string, mixed>>
      */
-    private function fetchOrders(): array
+    private function fetchOrders(?string $userId = null): array
     {
         if ($this->db === null) {
             return [];
@@ -164,9 +164,22 @@ final class OrderDataProvider
             return [];
         }
 
+        // Trang chỉ hiển thị đơn của user đang đăng nhập — không có user thì
+        // không trả về đơn nào (tránh lộ đơn của người khác).
+        if ($userId === null || $userId === '') {
+            return [];
+        }
+
         try {
+            $phone = $this->userPhone($userId);
             $rows = $this->db->select('*')
                 ->from($table)
+                ->where(function ($q) use ($userId, $phone) {
+                    $q->where('customer_id', $userId);
+                    if ($phone !== '') {
+                        $q->orWhere('customer_mobile', $phone);
+                    }
+                })
                 ->orderBy('created_at', 'DESC')
                 ->limit(self::RECENT_LIMIT)
                 ->fetchAll();
@@ -175,6 +188,23 @@ final class OrderDataProvider
         }
 
         return array_values(array_map(fn (array $row): array => $this->mapOrder($row), $rows));
+    }
+
+    private function userPhone(string $userId): string
+    {
+        if ($this->db === null || $userId === '') {
+            return '';
+        }
+        $table = $this->prefix() . 'users';
+        if (!$this->db->hasTable($table)) {
+            return '';
+        }
+        try {
+            $row = $this->db->select('phone')->from($table)->where('id', $userId)->run()->fetch();
+            return is_array($row) ? (string) ($row['phone'] ?? '') : '';
+        } catch (\Throwable) {
+            return '';
+        }
     }
 
     /** Summary group of a status: active (in progress), delivered or cancelled. */

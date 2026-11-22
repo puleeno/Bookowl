@@ -12,12 +12,25 @@ interface ApiItem {
 
 interface ApiOrder {
   id: string;
+  display_id: string;
   external_id: string;
   code: string;
   status: string;
   source: string;
   customer_name: string;
   customer_mobile: string;
+  customer_email: string;
+  customer_address: string;
+  recipient_name: string;
+  recipient_mobile: string;
+  recipient_email: string;
+  recipient_address: string;
+  source_customer_name: string;
+  source_customer_phone: string;
+  shipping_code: string;
+  shipping_carrier: string;
+  payment_method: string;
+  notes: string;
   total_amount: number;
   item_count: number;
   items: ApiItem[];
@@ -45,14 +58,36 @@ function resolveSiteId(siteState: any): string {
 function mapApiOrderToShopOrder(raw: ApiOrder): ShopOrder {
   const status = STATUS_MAP[raw.status] ?? 'processing';
   const source: SnsChannel = raw.source === 'facebook' ? 'facebook' : 'bookpress';
+
+  // For Nhanh orders, recipient is the customer; source customer is Nhanh.
+  // For default, customer is the customer and recipient mirrors it.
+  const customerName = raw.recipient_name || raw.customer_name || 'Khách hàng';
+  const customerPhone = raw.recipient_mobile || raw.customer_mobile || '';
+  const customerAddress = raw.recipient_address || raw.customer_address || '';
+
   return {
-    id: raw.id,
+    id: raw.display_id || raw.id,
     source,
     customer: {
-      name: raw.customer_name || 'Khách hàng',
-      phone: raw.customer_mobile || '',
-      address: '',
+      name: customerName,
+      phone: customerPhone,
+      address: customerAddress,
       avatar: '',
+      email: raw.recipient_email || raw.customer_email || '',
+    },
+    sourceCustomer: raw.source_customer_name
+      ? {
+          name: raw.source_customer_name,
+          phone: raw.source_customer_phone || '',
+          address: '',
+        }
+      : undefined,
+    recipient: {
+      name: customerName,
+      phone: customerPhone,
+      address: customerAddress,
+      avatar: '',
+      email: raw.recipient_email || raw.customer_email || '',
     },
     items: (raw.items ?? []).map((item) => ({
       id: item.id,
@@ -67,9 +102,11 @@ function mapApiOrderToShopOrder(raw: ApiOrder): ShopOrder {
     totalAmount: raw.total_amount,
     status,
     createdAt: raw.created_at ? new Date(raw.created_at * 1000).toLocaleDateString('vi-VN') : '',
-    paymentMethod: '',
+    paymentMethod: raw.payment_method || '',
     isPaid: false,
-    notes: '',
+    shippingCode: raw.shipping_code || undefined,
+    shippingCarrier: raw.shipping_carrier || undefined,
+    notes: raw.notes || '',
   };
 }
 

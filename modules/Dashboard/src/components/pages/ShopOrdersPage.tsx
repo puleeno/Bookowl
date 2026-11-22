@@ -79,6 +79,15 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
   const [showPrintModal, setShowPrintModal] = useState<ShopOrder | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
+  const orderDetailUrl = (orderId: string) => {
+    const path = typeof window !== 'undefined' ? window.location.pathname : '';
+    if (path.startsWith('/bookpress/')) {
+      const base = path.split('/').slice(0, 4).join('/');
+      return `${base}/bookpress-order-detail?order=${encodeURIComponent(orderId)}`;
+    }
+    return `/dashboard/order-detail?order=${encodeURIComponent(orderId)}`;
+  };
+
   // --- SOẠN ĐƠN (ORDER COMPOSER) STATE ---
   const [showComposeModal, setShowComposeModal] = useState(false);
   const [composerMode, setComposerMode] = useState<'ship_now' | 'hold_order'>('ship_now');
@@ -949,7 +958,12 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                   return (
                     <tr
                       key={order.id}
-                      className={`transition-colors hover:bg-slate-50/80 ${
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('button, a')) return;
+                        window.history.pushState(null, '', orderDetailUrl(order.id));
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                      }}
+                      className={`transition-colors hover:bg-slate-50/80 cursor-pointer ${
                         isOnHold ? 'bg-purple-50/30' : isDraft ? 'bg-amber-50/20' : ''
                       }`}
                     >
@@ -957,9 +971,16 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                       <td className="py-3.5 px-4 align-top">
                         <div className="space-y-1">
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono font-bold text-slate-900 text-xs">
+                            <button
+                              onClick={() => {
+                                window.history.pushState(null, '', orderDetailUrl(order.id));
+                                window.dispatchEvent(new PopStateEvent('popstate'));
+                              }}
+                              className="font-mono font-bold text-slate-900 text-xs hover:text-blue-600 hover:underline cursor-pointer text-left"
+                              title="Xem chi tiết đơn hàng"
+                            >
                               {order.id}
-                            </span>
+                            </button>
                             <button
                               onClick={() => copyToClipboard(order.id, 'Mã đơn')}
                               className="text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
@@ -1163,7 +1184,10 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                           )}
 
                           <button
-                            onClick={() => setSelectedOrderForDetail(order)}
+                            onClick={() => {
+                              window.history.pushState(null, '', orderDetailUrl(order.id));
+                              window.dispatchEvent(new PopStateEvent('popstate'));
+                            }}
                             className="p-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-lg transition-colors cursor-pointer"
                             title="Xem chi tiết đơn hàng"
                           >
@@ -1313,7 +1337,10 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                     )}
 
                     <button
-                      onClick={() => setSelectedOrderForDetail(order)}
+                      onClick={() => {
+                        window.history.pushState(null, '', orderDetailUrl(order.id));
+                        window.dispatchEvent(new PopStateEvent('popstate'));
+                      }}
                       className="px-2 py-1.5 border border-slate-200 bg-white text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
                     >
                       Chi tiết

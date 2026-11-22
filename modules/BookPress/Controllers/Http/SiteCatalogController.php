@@ -9,6 +9,7 @@ use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\TagRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Service\CatalogImportService;
+use PrestoWorld\Modules\BookPress\Service\OrderCustomer\OrderCustomerTransformerResolver;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
@@ -480,11 +481,15 @@ final class SiteCatalogController extends AbstractSiteController
             ->run()
             ->fetchAll();
 
-        $items = array_map(static function ($row): array {
+        $resolver = new OrderCustomerTransformerResolver();
+        $config = is_array($this->context['subsite']['config'] ?? null) ? $this->context['subsite']['config'] : [];
+
+        $items = array_map(function ($row) use ($resolver, $config): array {
             $row = (array) $row;
             $payload = $row['payload'] ?? null;
             $itemCount = 0;
             $lineItems = [];
+            $decoded = null;
             if (is_string($payload) && $payload !== '') {
                 $decoded = json_decode($payload, true);
                 $products = $decoded['products'] ?? $decoded['items'] ?? null;
@@ -505,14 +510,37 @@ final class SiteCatalogController extends AbstractSiteController
                 }
             }
 
+            $customer = $resolver->transform($row, is_array($decoded) ? $decoded : null, $config);
+            $payment = is_array($decoded['payment'] ?? null) ? $decoded['payment'] : [];
+            $carrier = is_array($decoded['carrier'] ?? null) ? $decoded['carrier'] : [];
+            $info = is_array($decoded['info'] ?? null) ? $decoded['info'] : [];
+
+            $code = (string) ($row['code'] ?? '');
+            $displayId = $code !== '' && $code !== (string) ($row['id'] ?? '')
+                ? $code
+                : $this->generateDisplayId((int) ($row['id'] ?? 0), (int) ($row['created_at'] ?? 0));
+
             return [
                 'id' => (string) ($row['id'] ?? ''),
+                'display_id' => $displayId,
                 'external_id' => (string) ($row['external_id'] ?? ''),
-                'code' => (string) ($row['code'] ?? ''),
+                'code' => $code,
                 'status' => (string) ($row['status'] ?? ''),
                 'source' => (string) ($row['source'] ?? ''),
-                'customer_name' => (string) ($row['customer_name'] ?? ''),
-                'customer_mobile' => (string) ($row['customer_mobile'] ?? ''),
+                'customer_name' => $customer['customer_name'],
+                'customer_mobile' => $customer['customer_mobile'],
+                'customer_email' => $customer['customer_email'],
+                'customer_address' => $customer['customer_address'],
+                'recipient_name' => $customer['recipient_name'],
+                'recipient_mobile' => $customer['recipient_mobile'],
+                'recipient_email' => $customer['recipient_email'],
+                'recipient_address' => $customer['recipient_address'],
+                'source_customer_name' => $customer['source_customer_name'],
+                'source_customer_phone' => $customer['source_customer_phone'],
+                'shipping_code' => (string) ($info['trackingCode'] ?? $row['shipping_code'] ?? ''),
+                'shipping_carrier' => (string) ($carrier['name'] ?? ''),
+                'payment_method' => (string) ($payment['method'] ?? ''),
+                'notes' => (string) ($info['description'] ?? ''),
                 'total_amount' => (int) ($row['total_amount'] ?? 0),
                 'item_count' => $itemCount,
                 'items' => $lineItems,
@@ -526,6 +554,19 @@ final class SiteCatalogController extends AbstractSiteController
             'page' => $page,
             'per_page' => $perPage,
         ]);
+    }
+
+    /**
+     * Generate a human-friendly, stable display id for an order row.
+     * Format: ORD-<ymd>-<random alnum>. Derived from row id + created_at so
+     * it never changes between requests.
+     */
+    private function generateDisplayId(int $rowId, int $createdAt): string
+    {
+        $date = $createdAt > 0 ? date('ymd', $createdAt) : date('ymd');
+        $hash = strtoupper(substr(md5($rowId . ':' . $createdAt), 0, 6));
+
+        return 'ORD-' . $date . '-' . $hash;
     }
 
     /**

@@ -64,6 +64,12 @@ $router->get('/bookshelf', [\App\Http\Controllers\BookshelfController::class, 'i
 $router->post('/bookshelf/rate', [\App\Http\Controllers\BookshelfController::class, 'rate']);
 $router->post('/bookshelf/pass', [\App\Http\Controllers\BookshelfController::class, 'pass']);
 
+// Frontend — Messages (Tin nhắn). Role-based layout:
+// - Buyer (reader/customer): Chat between parties (UserMessengerView style)
+// - Shop owner / Sys admin / BookPress owner: Advanced order chat center (ChatOrderCenter style)
+$router->get('/messages', [\App\Http\Controllers\MessagesController::class, 'index']);
+$router->get('/messages/{conversationId}', [\App\Http\Controllers\MessagesController::class, 'show']);
+
 // Routes are dynamically injected by modules and service providers.
 
 // Agents API

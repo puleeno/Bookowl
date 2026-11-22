@@ -78,6 +78,10 @@ export interface ShopOrder {
   sourceConversationId?: string;
   sourceMessageSnippet?: string;
   customer: ShopOrderCustomer;
+  /** Nguồn đơn hàng (ví dụ: Nhanh.vn) — khác với người nhận. */
+  sourceCustomer?: ShopOrderCustomer;
+  /** Người nhận thực tế (shippingAddress) — có thể khác khách hàng. */
+  recipient?: ShopOrderCustomer;
   items: ShopOrderBookItem[];
   subtotal: number;
   shippingFee: number;

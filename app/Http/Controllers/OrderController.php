@@ -31,7 +31,20 @@ class OrderController
         $status = (string) $request->query('status', 'all');
         $page = (int) $request->query('page', 1);
 
-        $list = $this->orders->list($status, $page);
+        $user = function_exists('auth_user') ? auth_user() : null;
+        $userId = is_array($user) ? trim((string) ($user['user_id'] ?? '')) : '';
+        if ($userId === '') {
+            $tokenId = $request->cookie('token');
+            if ($tokenId !== null) {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($tokenId);
+                if ($token !== null && is_array($payload = $token->getPayload())) {
+                    $userId = trim((string) ($payload['user_id'] ?? ''));
+                }
+            }
+        }
+
+        $list = $this->orders->list($status, $page, $userId !== '' ? $userId : null);
 
         $content = $this->view->render('pages/orders', [
             'home' => $home,

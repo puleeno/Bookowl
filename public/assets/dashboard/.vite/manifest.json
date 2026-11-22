@@ -95,6 +95,17 @@
       "_vendor-ZMvXNn6O.js"
     ]
   },
+  "src/components/pages/OrderDetailScreen.tsx": {
+    "file": "js/OrderDetailScreen-C3QMDJsR.js",
+    "name": "OrderDetailScreen",
+    "src": "src/components/pages/OrderDetailScreen.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_vendor-react-XnWW3dXX.js",
+      "_ordersData-P-s8t3jl.js",
+      "_vendor-lucide-DqWFG1tm.js"
+    ]
+  },
   "src/components/pages/OverviewPage.tsx": {
     "file": "js/OverviewPage-BTddcAku.js",
     "name": "OverviewPage",
@@ -106,7 +117,7 @@
     ]
   },
   "src/components/pages/ShopOrdersPage.tsx": {
-    "file": "js/ShopOrdersPage-BMDBNgpr.js",
+    "file": "js/ShopOrdersPage-Bm7dcWYr.js",
     "name": "ShopOrdersPage",
     "src": "src/components/pages/ShopOrdersPage.tsx",
     "isDynamicEntry": true,
@@ -130,6 +141,7 @@
     "dynamicImports": [
       "src/components/pages/OverviewPage.tsx",
       "src/components/pages/ShopOrdersPage.tsx",
+      "src/components/pages/OrderDetailScreen.tsx",
       "src/components/pages/AnalyticsPage.tsx",
       "src/components/pages/InventoryPage.tsx",
       "../BookRental/src/components/pages/BookRentalPage.tsx",

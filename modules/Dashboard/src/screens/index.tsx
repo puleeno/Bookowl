@@ -11,6 +11,10 @@ registerScreen(
   lazy(() => import('../components/pages/ShopOrdersPage').then((m) => ({ default: m.ShopOrdersPage }))),
 );
 registerScreen(
+  'order-detail',
+  lazy(() => import('../components/pages/OrderDetailScreen').then((m) => ({ default: m.OrderDetailScreen }))),
+);
+registerScreen(
   'analytics',
   lazy(() => import('../components/pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage }))),
 );
