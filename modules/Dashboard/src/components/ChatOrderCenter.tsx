@@ -199,21 +199,21 @@ export const ChatOrderCenter: React.FC<ChatOrderCenterProps> = ({
     if (!textToSend) setInputText('');
   };
 
-  // Handle BookHub Auto-drafting order from conversation
+  // Handle BookHub Auto-creating order from conversation
   const handleDraftOrderByBookHub = () => {
     if (!activeChat) return;
 
-    const draftId = activeChat.order.id.startsWith('#')
+    const orderId = activeChat.order.id.startsWith('#')
       ? activeChat.order.id
-      : `#DRAFT-${Math.floor(10000 + Math.random() * 90000)}`;
+      : `#ORDER-${Math.floor(10000 + Math.random() * 90000)}`;
 
-    const systemDraftMsg: ChatMessage = {
-      id: `msg-draft-${Date.now()}`,
+    const systemOrderMsg: ChatMessage = {
+      id: `msg-order-${Date.now()}`,
       sender: 'system',
-      text: `⚡ BookHub AI đã soạn draft đơn hàng ${draftId} từ cuộc trò chuyện:\n• Sản phẩm: ${activeChat.order.bookTitle} (x${activeChat.order.quantity})\n• Người nhận: ${activeChat.customer.name} - ${activeChat.customer.phone}\n• Địa chỉ: ${activeChat.customer.address}\n• Tổng tiền: ${((activeChat.order.price * activeChat.order.quantity) + activeChat.order.shippingFee).toLocaleString('vi-VN')}đ (${activeChat.order.paymentMethod})\n\n👉 Vui lòng nhấn [Chủ Shop Xác Nhận (Chốt Đơn)] để liên kết đơn vào Quản Lý Đơn Hàng.`,
+      text: `⚡ BookHub AI đã tạo đơn hàng ${orderId} từ cuộc trò chuyện:\n• Sản phẩm: ${activeChat.order.bookTitle} (x${activeChat.order.quantity})\n• Người nhận: ${activeChat.customer.name} - ${activeChat.customer.phone}\n• Địa chỉ: ${activeChat.customer.address}\n• Tổng tiền: ${((activeChat.order.price * activeChat.order.quantity) + activeChat.order.shippingFee).toLocaleString('vi-VN')}đ (${activeChat.order.paymentMethod})\n\n👉 Vui lòng nhấn [Chủ Shop Xác Nhận (Chốt Đơn)] để liên kết đơn vào Quản Lý Đơn Hàng.`,
       timestamp: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
       isOrderCard: true,
-      linkedOrderId: draftId,
+      linkedOrderId: orderId,
       orderActionType: 'draft_created',
     };
 
@@ -221,14 +221,14 @@ export const ChatOrderCenter: React.FC<ChatOrderCenterProps> = ({
       ...activeChat,
       order: {
         ...activeChat.order,
-        id: draftId,
+        id: orderId,
         status: 'Chờ xử lý',
       },
-      messages: [...activeChat.messages, systemDraftMsg],
+      messages: [...activeChat.messages, systemOrderMsg],
     };
 
     onUpdateConversation(updatedChat);
-    setSyncToast(`⚡ BookHub đã soạn draft đơn hàng ${draftId} thành công!`);
+    setSyncToast(`⚡ BookHub đã tạo đơn hàng ${orderId} thành công!`);
     setTimeout(() => setSyncToast(null), 3000);
   };
 

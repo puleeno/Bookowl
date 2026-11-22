@@ -209,13 +209,6 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
 
   const getStatusMeta = (status: ShopOrderStatus) => {
     switch (status) {
-      case 'draft':
-        return {
-          label: 'Nháp',
-          badgeClass: 'bg-amber-50 text-amber-800 border-amber-300 ring-1 ring-amber-400/30',
-          icon: Sparkles,
-          iconColor: 'text-amber-600',
-        };
       case 'on_hold':
         return {
           label: 'Giữ đơn',
@@ -291,7 +284,6 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
 
   // KPIs
   const totalOrders = orders.length;
-  const draftOrders = orders.filter((o) => o.status === 'draft');
   const onHoldOrders = orders.filter((o) => o.status === 'on_hold');
   const confirmedOrders = orders.filter((o) => o.status === 'confirmed');
   const shippingOrders = orders.filter((o) => o.status === 'shipping');
@@ -300,7 +292,7 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
     return sum + (o.holdData?.lockedStockCount || o.items.reduce((s, it) => s + it.quantity, 0));
   }, 0);
   const totalRevenue = orders
-    .filter((o) => o.status !== 'cancelled' && o.status !== 'draft')
+    .filter((o) => o.status !== 'cancelled')
     .reduce((sum, o) => sum + o.totalAmount, 0);
 
   // Filtered orders list
@@ -699,26 +691,6 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
           <p className="text-[10px] text-purple-800 font-semibold">Tạm khóa tồn kho</p>
         </div>
 
-        {/* Card 3: BookHub Drafts */}
-        <div
-          onClick={() => setStatusFilter('draft')}
-          className={`p-3.5 rounded-2xl border shadow-2xs space-y-1 cursor-pointer transition-all hover:scale-[1.01] ${
-            statusFilter === 'draft'
-              ? 'bg-amber-100/80 border-amber-400 ring-2 ring-amber-300'
-              : 'bg-amber-50/80 border-amber-200 hover:border-amber-300'
-          }`}
-        >
-          <div className="flex items-center justify-between text-amber-800">
-            <span className="text-[11px] font-extrabold flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-              Đơn Nháp
-            </span>
-            <span className="p-1 bg-amber-200 text-amber-900 rounded font-black text-[9px]">AI</span>
-          </div>
-          <p className="text-xl font-black text-amber-900 tabular-nums">{draftOrders.length}</p>
-          <p className="text-[10px] text-amber-700 font-semibold">Tự soạn từ chat</p>
-        </div>
-
         {/* Card 4: Shipping Orders */}
         <div className="p-3.5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-1">
           <div className="flex items-center justify-between text-slate-500">
@@ -791,12 +763,7 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
               count: onHoldOrders.length,
               colorScheme: 'purple',
             },
-            {
-              id: 'draft',
-              label: 'Nháp',
-              count: draftOrders.length,
-              colorScheme: 'amber',
-            },
+            { id: 'pending', label: 'Chờ xử lý', count: orders.filter((o) => o.status === 'pending').length },
             { id: 'confirmed', label: 'Đã chốt', count: confirmedOrders.length },
             { id: 'shipping', label: 'Đang giao', count: shippingOrders.length },
             { id: 'delivered', label: 'Đã giao', count: deliveredOrders.length },
@@ -952,8 +919,8 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                   const channelMeta = getChannelMeta(order.source);
                   const statusMeta = getStatusMeta(order.status);
                   const StatusIcon = statusMeta.icon;
-                  const isDraft = order.status === 'draft';
                   const isOnHold = order.status === 'on_hold';
+                  const isPending = order.status === 'pending';
 
                   return (
                     <tr
@@ -964,7 +931,7 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                         window.dispatchEvent(new PopStateEvent('popstate'));
                       }}
                       className={`transition-colors hover:bg-slate-50/80 cursor-pointer ${
-                        isOnHold ? 'bg-purple-50/30' : isDraft ? 'bg-amber-50/20' : ''
+                        isOnHold ? 'bg-purple-50/30' : isPending ? 'bg-yellow-50/20' : ''
                       }`}
                     >
                       {/* Cột 1: Mã đơn & Nguồn */}
@@ -1142,12 +1109,12 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                                 +3N
                               </button>
                             </>
-                          ) : isDraft ? (
+                          ) : isPending ? (
                             <>
                               <button
                                 onClick={() => handleConfirm(order)}
                                 className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-2xs transition-all flex items-center gap-1 cursor-pointer active:scale-95"
-                                title="Xác nhận chốt đơn nháp"
+                                title="Xác nhận chốt đơn"
                               >
                                 <Check className="w-3.5 h-3.5" />
                                 <span>Chốt đơn</span>
@@ -1211,7 +1178,6 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
             const channelMeta = getChannelMeta(order.source);
             const statusMeta = getStatusMeta(order.status);
             const StatusIcon = statusMeta.icon;
-            const isDraft = order.status === 'draft';
             const isOnHold = order.status === 'on_hold';
 
             return (
@@ -1220,8 +1186,6 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                 className={`bg-white rounded-2xl border p-4 shadow-xs transition-all hover:shadow-md flex flex-col justify-between space-y-3 ${
                   isOnHold
                     ? 'border-purple-300 ring-1 ring-purple-100'
-                    : isDraft
-                    ? 'border-amber-300 ring-1 ring-amber-100'
                     : 'border-slate-200'
                 }`}
               >
@@ -2071,7 +2035,7 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                         <span>Nhắn Nhắc Hạn Giữ</span>
                       </button>
                     </>
-                  ) : selectedOrderForDetail.status === 'draft' ? (
+                  ) : selectedOrderForDetail.status === 'pending' ? (
                     <button
                       onClick={() => handleConfirm(selectedOrderForDetail)}
                       className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95"

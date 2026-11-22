@@ -23,7 +23,6 @@ export type SnsChannel =
 
 /** Trạng thái đơn hàng. */
 export type ShopOrderStatus =
-  | 'draft'
   | 'on_hold'
   | 'pending'
   | 'confirmed'
