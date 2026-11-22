@@ -10,8 +10,15 @@
  */
 $notificationCount = (int) ($notificationCount ?? 0);
 $cartCount = (int) ($cartCount ?? 0);
-$currentUserName = (string) ($currentUser['name'] ?? '');
-$currentUserAvatar = (string) ($currentUser['avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120');
+$isLoggedIn = !empty($currentUser['id']) || !empty($currentUser['name']);
+$currentUserName = trim((string) ($currentUser['name'] ?? ''));
+if ($currentUserName === '') {
+    $currentUserName = $isLoggedIn ? 'Thành viên BookOwl' : 'Khách ghé thăm';
+}
+$currentUserAvatar = trim((string) ($currentUser['avatar'] ?? ''));
+if ($currentUserAvatar === '') {
+    $currentUserAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120';
+}
 ?>
 <header data-island="header-theme" data-theme-state="sapphire" data-theme-part="wrapper"
         class="sticky top-0 z-30 bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 border-b border-blue-500/25 px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex items-center justify-between shadow-xl shadow-black/10 gap-2 sm:gap-3 relative transition-all duration-300 overflow-visible">
@@ -89,22 +96,107 @@ $currentUserAvatar = (string) ($currentUser['avatar'] ?? 'https://images.unsplas
         </button>
 
         <!-- User Profile Avatar with dropdown -->
-        <details class="relative ml-0.5">
-            <summary class="list-none cursor-pointer relative focus:outline-hidden ring-2 ring-cyan-400 shadow-cyan-500/25 rounded-full p-0.5 transition-all hover:scale-105 shadow-md">
+        <details class="relative ml-1" id="userDropdownDetails">
+            <summary class="list-none cursor-pointer relative flex items-center justify-center rounded-full p-0.5 transition-all hover:scale-105 select-none focus:outline-none"
+                     style="list-style: none; outline: none; box-shadow: 0 0 0 2px #38bdf8, 0 4px 12px rgba(6, 182, 212, 0.35);">
                 <img src="<?= $view->e($currentUserAvatar) ?>"
-                     alt="<?= $view->e($currentUserName) ?> Avatar" width="32" height="32"
-                     class="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover">
+                     alt="<?= $view->e($currentUserName) ?>" width="32" height="32"
+                     class="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover bg-slate-800"
+                     onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=<?= urlencode($currentUserName) ?>&background=0284c7&color=fff';">
+                <span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full"
+                      style="border: 2px solid #0f172a;" title="Online"></span>
             </summary>
-<div class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-xl py-2 z-40 text-slate-800">
-                <a href="/profile" class="block px-4 py-2 text-sm hover:bg-slate-100">Thông tin cá nhân</a>
-                <a href="/addresses" class="block px-4 py-2 text-sm hover:bg-slate-100">Sổ địa chỉ</a>
-                <div class="my-1 border-t border-slate-200"></div>
-                <a href="/bookshelf" class="block px-4 py-2 text-sm hover:bg-slate-100">Tủ sách</a>
-                <a href="/orders" class="block px-4 py-2 text-sm hover:bg-slate-100">Đơn hàng</a>
-                <div class="my-1 border-t border-slate-200"></div>
-                <a href="/settings" class="block px-4 py-2 text-sm hover:bg-slate-100">Cài đặt</a>
-                <a href="/logout" class="block px-4 py-2 text-sm hover:bg-slate-100">Đăng xuất</a>
+
+            <div class="user-menu-dropdown absolute right-0 mt-2.5 w-64 bg-white rounded-2xl py-2 z-50 text-slate-700"
+                 style="box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2), 0 8px 10px -6px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; min-width: 250px;">
+                
+                <!-- User Header Info -->
+                <div class="px-4 py-3 mx-2 mb-1 rounded-xl bg-gradient-to-br from-slate-50 to-blue-50/60 border border-slate-100 flex items-center gap-3">
+                    <img src="<?= $view->e($currentUserAvatar) ?>"
+                         alt="<?= $view->e($currentUserName) ?>"
+                         class="w-10 h-10 rounded-full object-cover ring-2 ring-blue-400/40 shadow-xs flex-shrink-0"
+                         onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=<?= urlencode($currentUserName) ?>&background=0284c7&color=fff';">
+                    <div class="min-w-0 flex-1">
+                        <div class="font-bold text-sm text-slate-900 truncate leading-tight"><?= $view->e($currentUserName) ?></div>
+                        <div class="text-[11px] font-medium text-emerald-600 flex items-center gap-1.5 mt-0.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block"></span>
+                            <span><?= $isLoggedIn ? 'Thành viên BookOwl' : 'Khách ghé thăm' ?></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Navigation List -->
+                <div class="px-2 py-1 space-y-0.5">
+                    <a href="/profile" class="user-menu-item flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-blue-50/80 transition-all">
+                        <span class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+                            <?= $view->icon('User', 'w-3.5 h-3.5') ?>
+                        </span>
+                        <span>Thông tin cá nhân</span>
+                    </a>
+                    <a href="/addresses" class="user-menu-item flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-blue-50/80 transition-all">
+                        <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
+                            <?= $view->icon('MapPin', 'w-3.5 h-3.5') ?>
+                        </span>
+                        <span>Sổ địa chỉ</span>
+                    </a>
+                </div>
+
+                <div class="my-1.5 border-t border-slate-100 mx-3"></div>
+
+                <div class="px-2 py-1 space-y-0.5">
+                    <a href="/bookshelf" class="user-menu-item flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-blue-50/80 transition-all">
+                        <span class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
+                            <?= $view->icon('Library', 'w-3.5 h-3.5') ?>
+                        </span>
+                        <span>Tủ sách của tôi</span>
+                    </a>
+                    <a href="/orders" class="user-menu-item flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-blue-50/80 transition-all">
+                        <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+                            <?= $view->icon('Package', 'w-3.5 h-3.5') ?>
+                        </span>
+                        <span>Đơn hàng đã đặt</span>
+                    </a>
+                </div>
+
+                <div class="my-1.5 border-t border-slate-100 mx-3"></div>
+
+                <div class="px-2 py-1 space-y-0.5">
+                    <a href="/settings" class="user-menu-item flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:text-blue-600 hover:bg-blue-50/80 transition-all">
+                        <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center flex-shrink-0">
+                            <?= $view->icon('Settings', 'w-3.5 h-3.5') ?>
+                        </span>
+                        <span>Cài đặt tài khoản</span>
+                    </a>
+                    <a href="/logout" class="user-menu-item flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:text-rose-700 hover:bg-rose-50/80 transition-all">
+                        <span class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center flex-shrink-0">
+                            <?= $view->icon('LogOut', 'w-3.5 h-3.5') ?>
+                        </span>
+                        <span>Đăng xuất</span>
+                    </a>
+                </div>
             </div>
         </details>
+
+        <style>
+            #userDropdownDetails summary::-webkit-details-marker { display: none; }
+            #userDropdownDetails summary::marker { display: none; }
+            .user-menu-item:hover svg { transform: scale(1.1); transition: transform 0.15s ease; }
+        </style>
+        <script>
+            (function() {
+                const details = document.getElementById('userDropdownDetails');
+                if (!details) return;
+                document.addEventListener('click', function(e) {
+                    if (details.open && !details.contains(e.target)) {
+                        details.removeAttribute('open');
+                    }
+                });
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape' && details.open) {
+                        details.removeAttribute('open');
+                    }
+                });
+            })();
+        </script>
     </div>
 </header>
