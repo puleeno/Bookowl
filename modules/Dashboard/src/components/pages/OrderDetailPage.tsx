@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, CheckCircle2, Clock, Copy, Package, Printer, ShoppingBag, Sparkles, Truck, User, AlertCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, Copy, Package, ShoppingBag, Sparkles, Truck, User, AlertCircle } from 'lucide-react';
 import { type ShopOrder, type ShopOrderStatus, type SnsChannel } from '../../types';
 
 interface OrderDetailPageProps {
@@ -26,6 +26,8 @@ const CHANNEL_META: Record<SnsChannel, { name: string; className: string }> = {
   facebook: { name: 'Facebook', className: 'bg-blue-700 text-white' },
   instagram: { name: 'Instagram', className: 'bg-pink-600 text-white' },
   tiktok: { name: 'TikTok', className: 'bg-slate-900 text-white' },
+  zalo: { name: 'Zalo', className: 'bg-sky-600 text-white' },
+  shopee: { name: 'Shopee', className: 'bg-orange-600 text-white' },
   web: { name: 'Website', className: 'bg-emerald-600 text-white' },
 };
 

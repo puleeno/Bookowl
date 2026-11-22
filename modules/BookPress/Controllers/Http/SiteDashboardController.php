@@ -388,11 +388,10 @@ return [[], []];
     private function getScreenGroup(string $screenId): string
     {
         return match ($screenId) {
-            'bookpress-site-dashboard', 'bookpress-catalog', 'bookpress-rental' => 'sales',
+            'bookpress-site-dashboard', 'bookpress-catalog', 'bookpress-categories', 'bookpress-rental', 'bookpress-messages' => 'sales',
             'bookpress-posts', 'bookpress-pages' => 'content',
             'bookpress-owlroyalty', 'bookpress-owlroyalty-dashboard', 'bookpress-owlroyalty-gifts', 'bookpress-owlroyalty-linked-sites', 'bookpress-owlroyalty-product-credits', 'bookpress-owlroyalty-redemptions', 'bookpress-owlroyalty-customers', 'bookpress-owlroyalty-transactions', 'owlroyalty/sites' => 'loyalty',
             'bookpress-promotions', 'bookpress-marketing' => 'marketing',
-            'bookpress-nhanh',
             'bookpress-pos-overview',
             'bookpress-pos-products',
             'bookpress-pos-categories',
@@ -402,7 +401,7 @@ return [[], []];
             'bookpress-pos-customers' => 'pos',
             'bookpress-audit' => 'content',
             'bookpress-facebook' => 'tools',
-            'bookpress-layout' => 'interface',
+            'bookpress-layout', 'bookpress-themes' => 'interface',
             'bookpress-settings' => 'settings',
             default => 'sales',
         };

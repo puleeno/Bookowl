@@ -306,10 +306,17 @@ class Module extends WitalsModule
             ],
             [
                 'id' => 'bookpress-catalog',
-                'title' => 'Sản phẩm & Danh mục',
+                'title' => 'Sản phẩm',
                 'icon' => 'Package',
                 'position' => 20,
                 'url' => '#/bookpress-catalog',
+            ],
+            [
+                'id' => 'bookpress-categories',
+                'title' => 'Danh mục sản phẩm',
+                'icon' => 'Tag',
+                'position' => 22,
+                'url' => '#/bookpress-categories',
             ],
             [
                 'id' => 'bookpress-orders',
@@ -318,12 +325,13 @@ class Module extends WitalsModule
                 'position' => 25,
                 'url' => '#/bookpress-orders',
             ],
+            // bookpress-order-detail menu removed — screen kept, accessed via order list
             [
-                'id' => 'bookpress-order-detail',
-                'title' => 'Chi tiết đơn hàng',
-                'icon' => 'ShoppingCart',
-                'position' => 26,
-                'url' => '#/bookpress-order-detail',
+                'id' => 'bookpress-messages',
+                'title' => 'Tin nhắn & Đơn đa kênh',
+                'icon' => 'MessageCircle',
+                'position' => 27,
+                'url' => '#/bookpress-messages',
             ],
             [
                 'id' => 'bookpress-rental',
@@ -347,18 +355,11 @@ class Module extends WitalsModule
                 'url' => '#/bookpress-pages',
             ],
             [
-                'id' => 'bookpress-nhanh',
-                'title' => 'Kết nối Nhanh.vn',
-                'icon' => 'RefreshCw',
-                'position' => 60,
-                'url' => '#/bookpress-nhanh',
-            ],
-            [
                 'id' => 'bookpress-pos-overview',
                 'title' => 'Tổng quan',
                 'icon' => 'LayoutDashboard',
                 'position' => 61,
-                'url' => '#/bookpress-nhanh',
+                'url' => '#/bookpress-pos-overview',
             ],
             [
                 'id' => 'bookpress-pos-products',
@@ -409,26 +410,13 @@ class Module extends WitalsModule
                 'position' => 65,
                 'url' => '#/bookpress-facebook',
             ],
-            [
-                'id' => 'bookpress-facebook-crawl',
-                'title' => 'Facebook Crawl (CDP)',
-                'icon' => 'Browser',
-                'position' => 66,
-                'url' => '#/bookpress-facebook-crawl',
-            ],
+            // bookpress-facebook-crawl menu removed — screen kept, accessed via Facebook screen
             [
                 'id' => 'bookpress-layout',
                 'title' => 'Giao diện & Trình chỉnh sửa',
                 'icon' => 'Edit',
                 'position' => 70,
                 'url' => '#/bookpress-layout',
-            ],
-            [
-                'id' => 'bookpress-themes',
-                'title' => 'Cài đặt giao diện',
-                'icon' => 'Palette',
-                'position' => 75,
-                'url' => '#/bookpress-themes',
             ],
             [
                 'id' => 'bookpress-audit',
@@ -457,6 +445,18 @@ class Module extends WitalsModule
                     source: 'module',
                 ));
             }
+        }
+
+        // bookpress-themes moved to interface group (was in sales)
+        if ($registry->getScreen('bookpress-themes') === null) {
+            $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(
+                id: 'bookpress-themes',
+                title: 'Cài đặt giao diện',
+                icon: 'Palette',
+                position: 75,
+                component: null,
+                source: 'module',
+            ));
         }
 
         if (!$this->app->has(MenuContextRepository::class)) {
@@ -488,38 +488,12 @@ class Module extends WitalsModule
      */
     private function registerNhanhScreen(): void
     {
+        // bookpress-nhanh menu removed — use POS > Tổng quan instead
         if (
             $this->app->has(DashboardScreenRegistryInterface::class)
             && class_exists(\PrestoWorld\Admin\Screen\Screen::class)
         ) {
-            $registry = $this->app->make(DashboardScreenRegistryInterface::class);
-            if ($registry instanceof DashboardScreenRegistryInterface && $registry->getScreen('bookpress-nhanh') === null) {
-                $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(
-                    id: 'bookpress-nhanh',
-                    title: 'Kết nối Nhanh.vn',
-                    icon: 'RefreshCw',
-                    position: 61,
-                    component: null,
-                    source: 'module',
-                ));
-            }
-        }
-
-        if (!$this->app->has(MenuContextRepository::class)) {
-            return;
-        }
-
-        $menu = $this->app->make(MenuContextRepository::class);
-        if ($menu instanceof MenuContextRepository) {
-            $menu->registerItem(
-                'marketing',
-                'Kết nối Nhanh.vn',
-                '#/bookpress-nhanh',
-                icon: 'RefreshCw',
-                priority: 40,
-                id: 'bookpress-nhanh',
-                screenId: 'bookpress-nhanh',
-            );
+            // Screen registration removed
         }
     }
 

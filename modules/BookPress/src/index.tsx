@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookPressAuditScreen } from './BookPressAuditScreen';
 import { BookPressDashboard } from './BookPressDashboard';
+import { BookPressOverview } from './BookPressOverview';
 import { BookPressCatalog } from './BookPressCatalog';
 import { BookPressCategories } from './BookPressCategories';
 import { BookPressPosProducts } from './BookPressPosProducts';
@@ -16,6 +17,7 @@ import { BookPressPages } from './BookPressPages';
 import { BookPressFacebookScreen } from './BookPressFacebookScreen';
 import { BookPressFacebookCrawlScreen } from './BookPressFacebookCrawlScreen';
 import { BookPressThemes } from './BookPressThemes';
+import { BookPressMessages } from './BookPressMessages';
 
 const API = '/bookpress/api/nhanh';
 
@@ -817,8 +819,9 @@ const w = window as any;
 w.__moduleScreens = w.__moduleScreens || {};
 w.__moduleScreens['bookpress-nhanh'] = BookPressNhanhScreen;
 w.__moduleScreens['bookpress-audit'] = BookPressAuditScreen;
-w.__moduleScreens['bookpress-site-dashboard'] = BookPressDashboard;
+w.__moduleScreens['bookpress-site-dashboard'] = BookPressOverview;
 w.__moduleScreens['bookpress-catalog'] = BookPressCatalog;
+w.__moduleScreens['bookpress-categories'] = BookPressCategories;
 w.__moduleScreens['bookpress-orders'] = BookPressOrders;
 w.__moduleScreens['bookpress-order-detail'] = BookPressOrderDetail;
 w.__moduleScreens['bookpress-layout'] = BookPressLayout;
@@ -828,6 +831,7 @@ w.__moduleScreens['bookpress-pages'] = BookPressPages;
 w.__moduleScreens['bookpress-facebook'] = BookPressFacebookScreen;
 w.__moduleScreens['bookpress-facebook-crawl'] = BookPressFacebookCrawlScreen;
 w.__moduleScreens['bookpress-themes'] = BookPressThemes;
+w.__moduleScreens['bookpress-messages'] = BookPressMessages;
 // POS sub-screens — all route to BookPressNhanhScreen (tabs handle the view)
 w.__moduleScreens['bookpress-pos-overview'] = BookPressNhanhScreen;
 w.__moduleScreens['bookpress-pos-products'] = BookPressPosProducts;
@@ -839,7 +843,7 @@ w.__moduleScreens['bookpress-pos-config'] = () => <BookPressNhanhScreen onlySett
 
 export default BookPressNhanhScreen;
 
-export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressCatalog, BookPressCategories, BookPressPosProducts, BookPressPosOrders, BookPressPosLogs, BookPressPosCustomers, BookPressOrders, BookPressOrderDetail, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes };
+export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressOverview, BookPressCatalog, BookPressCategories, BookPressPosProducts, BookPressPosOrders, BookPressPosLogs, BookPressPosCustomers, BookPressOrders, BookPressOrderDetail, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes, BookPressMessages };
 
 const w2 = window as any;
 w2.__moduleScreens = w2.__moduleScreens || {};

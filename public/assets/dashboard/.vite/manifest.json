@@ -1,12 +1,12 @@
 {
   "../BookRental/src/components/pages/BookRentalPage.tsx": {
-    "file": "js/BookRentalPage-BhF897i5.js",
+    "file": "js/BookRentalPage-BIWjcr9p.js",
     "name": "BookRentalPage",
     "src": "../BookRental/src/components/pages/BookRentalPage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_vendor-react-XnWW3dXX.js",
-      "_vendor-lucide-Bo45xkkK.js"
+      "_vendor-lucide-DqWFG1tm.js"
     ]
   },
   "_inventoryData-Bdfu47GJ.js": {
@@ -21,8 +21,8 @@
     "file": "js/vendor-ZMvXNn6O.js",
     "name": "vendor"
   },
-  "_vendor-lucide-Bo45xkkK.js": {
-    "file": "js/vendor-lucide-Bo45xkkK.js",
+  "_vendor-lucide-DqWFG1tm.js": {
+    "file": "js/vendor-lucide-DqWFG1tm.js",
     "name": "vendor-lucide",
     "imports": [
       "_vendor-react-XnWW3dXX.js"
@@ -41,7 +41,7 @@
     "name": "vendor-react"
   },
   "src/components/pages/AnalyticsPage.tsx": {
-    "file": "js/AnalyticsPage-BM_tqEOG.js",
+    "file": "js/AnalyticsPage-BSCiMtLH.js",
     "name": "AnalyticsPage",
     "src": "src/components/pages/AnalyticsPage.tsx",
     "isDynamicEntry": true,
@@ -49,27 +49,27 @@
       "_vendor-react-XnWW3dXX.js",
       "_ordersData-P-s8t3jl.js",
       "_inventoryData-Bdfu47GJ.js",
-      "_vendor-lucide-Bo45xkkK.js"
+      "_vendor-lucide-DqWFG1tm.js"
     ]
   },
   "src/components/pages/CachePage.tsx": {
-    "file": "js/CachePage-D6PiT2D7.js",
+    "file": "js/CachePage-DPI1IoVu.js",
     "name": "CachePage",
     "src": "src/components/pages/CachePage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_vendor-react-XnWW3dXX.js",
-      "_vendor-lucide-Bo45xkkK.js"
+      "_vendor-lucide-DqWFG1tm.js"
     ]
   },
   "src/components/pages/InventoryPage.tsx": {
-    "file": "js/InventoryPage-BptrXq-B.js",
+    "file": "js/InventoryPage-D1FEBr3o.js",
     "name": "InventoryPage",
     "src": "src/components/pages/InventoryPage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_vendor-react-XnWW3dXX.js",
-      "_vendor-lucide-Bo45xkkK.js",
+      "_vendor-lucide-DqWFG1tm.js",
       "_inventoryData-Bdfu47GJ.js"
     ]
   },
@@ -83,48 +83,48 @@
     ]
   },
   "src/components/pages/MediaLibraryPage.tsx": {
-    "file": "js/MediaLibraryPage-CZYaBt6r.js",
+    "file": "js/MediaLibraryPage-CM6A8E-Y.js",
     "name": "MediaLibraryPage",
     "src": "src/components/pages/MediaLibraryPage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_vendor-react-XnWW3dXX.js",
       "src/main.tsx",
-      "_vendor-lucide-Bo45xkkK.js",
+      "_vendor-lucide-DqWFG1tm.js",
       "_vendor-query-C7KWm4Lk.js",
       "_vendor-ZMvXNn6O.js"
     ]
   },
   "src/components/pages/OrderDetailScreen.tsx": {
-    "file": "js/OrderDetailScreen-ChYN_JqE.js",
+    "file": "js/OrderDetailScreen-BOH7avzg.js",
     "name": "OrderDetailScreen",
     "src": "src/components/pages/OrderDetailScreen.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_vendor-react-XnWW3dXX.js",
       "_ordersData-P-s8t3jl.js",
-      "_vendor-lucide-Bo45xkkK.js"
+      "_vendor-lucide-DqWFG1tm.js"
     ]
   },
   "src/components/pages/OverviewPage.tsx": {
-    "file": "js/OverviewPage-DS271nlB.js",
+    "file": "js/OverviewPage-BTddcAku.js",
     "name": "OverviewPage",
     "src": "src/components/pages/OverviewPage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_vendor-react-XnWW3dXX.js",
-      "_vendor-lucide-Bo45xkkK.js"
+      "_vendor-lucide-DqWFG1tm.js"
     ]
   },
   "src/components/pages/ShopOrdersPage.tsx": {
-    "file": "js/ShopOrdersPage-BCVq-dTB.js",
+    "file": "js/ShopOrdersPage-Bm7dcWYr.js",
     "name": "ShopOrdersPage",
     "src": "src/components/pages/ShopOrdersPage.tsx",
     "isDynamicEntry": true,
     "imports": [
       "_vendor-react-XnWW3dXX.js",
       "_ordersData-P-s8t3jl.js",
-      "_vendor-lucide-Bo45xkkK.js"
+      "_vendor-lucide-DqWFG1tm.js"
     ]
   },
   "src/main.tsx": {
@@ -135,7 +135,7 @@
     "imports": [
       "_vendor-react-XnWW3dXX.js",
       "_vendor-query-C7KWm4Lk.js",
-      "_vendor-lucide-Bo45xkkK.js",
+      "_vendor-lucide-DqWFG1tm.js",
       "_vendor-ZMvXNn6O.js"
     ],
     "dynamicImports": [

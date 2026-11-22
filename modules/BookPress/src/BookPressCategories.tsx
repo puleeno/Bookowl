@@ -7,6 +7,7 @@ const palette = {
   text: '#0f172a',
   muted: '#64748b',
   primary: '#2563eb',
+  primaryBg: '#eff6ff',
   green: '#15803d',
   greenBg: '#dcfce7',
   amber: '#b45309',
@@ -26,7 +27,9 @@ const s: Record<string, React.CSSProperties> = {
   row: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
   button: { border: `1px solid ${palette.border}`, background: '#fff', color: palette.text, borderRadius: 8, padding: '8px 14px', fontSize: 13, cursor: 'pointer', fontWeight: 600 },
   buttonPrimary: { border: `1px solid ${palette.primary}`, background: palette.primary, color: '#fff' },
-  input: { border: `1px solid #d1d5db`, borderRadius: 8, padding: '9px 12px', fontSize: 14, background: '#fff', color: palette.text, boxSizing: 'border-box', width: '100%', minWidth: 200 } as React.CSSProperties,
+  buttonDanger: { border: `1px solid ${palette.red}`, background: palette.red, color: '#fff' },
+  input: { border: `1px solid #d1d5db`, borderRadius: 8, padding: '9px 12px', fontSize: 14, background: '#fff', color: palette.text, boxSizing: 'border-box', width: '100%' } as React.CSSProperties,
+  select: { border: `1px solid ${palette.border}`, borderRadius: 8, padding: '8px 12px', fontSize: 13, background: '#fff', color: palette.text } as React.CSSProperties,
   tableWrap: { overflowX: 'auto', border: `1px solid ${palette.border}`, borderRadius: 10 },
   table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
   th: { textAlign: 'left', padding: '10px 10px', borderBottom: `1px solid ${palette.border}`, color: palette.muted, fontWeight: 700, fontSize: 12, whiteSpace: 'nowrap', background: '#f8fafc' } as React.CSSProperties,
@@ -36,6 +39,11 @@ const s: Record<string, React.CSSProperties> = {
   toggle: { border: 'none', background: 'transparent', cursor: 'pointer', width: 22, height: 22, padding: 0, fontSize: 13, lineHeight: '22px', color: palette.muted, flexShrink: 0 },
   nameCell: { display: 'flex', alignItems: 'center', gap: 6 },
   childCount: { fontSize: 11, color: palette.muted, background: '#f1f5f9', borderRadius: 999, padding: '1px 8px', marginLeft: 4 },
+  modal: { position: 'fixed' as const, top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 },
+  modalCard: { background: palette.card, border: `1px solid ${palette.border}`, borderRadius: 12, padding: 24, width: 480, maxWidth: '90vw', boxShadow: '0 4px 16px rgba(0,0,0,0.1)' },
+  modalTitle: { fontSize: 18, fontWeight: 700, margin: '0 0 16px' },
+  formGroup: { marginBottom: 14 },
+  label: { display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 4, color: palette.text },
 };
 
 function activeStyle(active: boolean): React.CSSProperties {
@@ -44,7 +52,6 @@ function activeStyle(active: boolean): React.CSSProperties {
 
 interface Category {
   id: number;
-  external_id?: string | null;
   name: string;
   slug?: string;
   parent_id?: string | null;
@@ -86,6 +93,11 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Category | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editParent, setEditParent] = useState('');
+  const [editSort, setEditSort] = useState(0);
+  const [editActive, setEditActive] = useState(true);
 
   const load = useCallback(async () => {
     if (!siteId) {
@@ -117,8 +129,7 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
 
   useEffect(() => {
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [siteId]);
+  }, [load]);
 
   const toggle = (key: string) => {
     setCollapsed((prev) => {
@@ -130,10 +141,8 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
 
   const allRows = useMemo(() => flattenTree(tree), [tree]);
 
-  const nodeKey = (node: Category): string => String(node.external_id ?? node.id);
+  const nodeKey = (node: Category): string => String(node.id);
 
-  // Filter: when searching, show matching nodes (and their ancestors so the
-  // tree context is preserved); otherwise respect the collapsed set.
   const visibleRows = useMemo(() => {
     const kw = search.trim().toLowerCase();
     if (kw === '') {
@@ -152,16 +161,14 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
       return rows;
     }
 
-    // Search: collect matching keys + ancestor keys.
     const keep = new Set<string>();
-    const markAncestors = (nodes: Category[], ancestors: string[]): boolean => {
+    const markAncestors = (nodes: Category[]): boolean => {
       let anyMatch = false;
       for (const node of nodes) {
         const key = nodeKey(node);
         const children = Array.isArray(node.children) ? node.children : [];
-        const selfMatch = node.name.toLowerCase().includes(kw)
-          || String(node.external_id ?? '').toLowerCase().includes(kw);
-        const childMatch = markAncestors(children, [...ancestors, key]);
+        const selfMatch = node.name.toLowerCase().includes(kw);
+        const childMatch = markAncestors(children);
         if (selfMatch || childMatch) {
           keep.add(key);
           anyMatch = true;
@@ -169,7 +176,7 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
       }
       return anyMatch;
     };
-    markAncestors(tree, []);
+    markAncestors(tree);
 
     const rows: FlatRow[] = [];
     const walk = (nodes: Category[], depth: number) => {
@@ -185,7 +192,70 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
     return rows;
   }, [tree, collapsed, search]);
 
+  const openEdit = (cat: Category) => {
+    setEditing(cat);
+    setEditName(cat.name);
+    setEditParent(cat.parent_id || '');
+    setEditSort(cat.sort_order ?? 0);
+    setEditActive(!!cat.is_active);
+  };
+
+  const saveEdit = async () => {
+    if (!editing || !siteId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/categories/${editing.id}`, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          name: editName.trim(),
+          parent_id: editParent || null,
+          sort_order: editSort,
+          is_active: editActive,
+        }),
+      });
+      let payload: any = null;
+      try { payload = await res.json(); } catch { payload = null; }
+      if (!res.ok || payload?.success === false) {
+        throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
+      }
+      setEditing(null);
+      await load();
+    } catch (e: any) {
+      setError(e?.message ?? 'Không lưu được thay đổi.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleActive = async (cat: Category) => {
+    if (!siteId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/categories/${cat.id}`, {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ is_active: !cat.is_active }),
+      });
+      let payload: any = null;
+      try { payload = await res.json(); } catch { payload = null; }
+      if (!res.ok || payload?.success === false) {
+        throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
+      }
+      await load();
+    } catch (e: any) {
+      setError(e?.message ?? 'Không cập nhật được trạng thái.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const totalCount = allRows.length;
+  const flatCategories = allRows.map(r => r.node);
 
   return (
     <div style={s.page}>
@@ -196,23 +266,7 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
             {loading ? 'Đang tải…' : `${totalCount.toLocaleString('vi-VN')} danh mục (phân cấp)${siteId ? ` · ${siteId}` : ''}.`}
           </p>
         </div>
-      </div>
-
-      <div style={s.card}>
-        <p style={s.cardTitle}>Danh sách danh mục</p>
-        <p style={s.cardHint}>Cây danh mục đồng bộ từ Nhanh.vn (sản phẩm & danh mục nội bộ).</p>
-        {error && (
-          <div style={{ ...s.badge, background: palette.redBg, color: palette.red, marginBottom: 12, whiteSpace: 'normal' }}>
-            {error}
-          </div>
-        )}
-        <div style={{ ...s.row, marginBottom: 12 }}>
-          <input
-            style={{ ...s.input, flex: 1 }}
-            placeholder="Tìm theo tên hoặc mã Nhanh..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div style={s.row}>
           <button
             style={s.button}
             onClick={() => setCollapsed(collapsed.size > 0 ? new Set() : new Set(allRows.filter(r => r.hasChildren).map(r => nodeKey(r.node))))}
@@ -221,16 +275,34 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
             {collapsed.size > 0 ? 'Mở tất cả' : 'Thu gọn tất cả'}
           </button>
         </div>
+      </div>
+
+      <div style={s.card}>
+        <div style={{ ...s.row, marginBottom: 12 }}>
+          <input
+            style={{ ...s.input, flex: 1, minWidth: 200 }}
+            placeholder="Tìm theo tên..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        {error && (
+          <div style={{ ...s.badge, background: palette.redBg, color: palette.red, marginBottom: 12, whiteSpace: 'normal' }}>
+            {error}
+          </div>
+        )}
         <div style={s.tableWrap}>
           <table style={s.table}>
             <thead><tr>
-              <th style={{ ...s.th, width: '45%' }}>Tên danh mục</th><th style={s.th}>Mã Nhanh</th>
-              <th style={s.th}>Danh mục cha</th><th style={s.th}>Thứ tự</th><th style={s.th}>Trạng thái</th>
+              <th style={{ ...s.th, width: '50%' }}>Tên danh mục</th>
+              <th style={s.th}>Danh mục cha</th><th style={s.th}>Thứ tự</th>
+              <th style={s.th}>Trạng thái</th><th style={s.th}>Thao tác</th>
             </tr></thead>
             <tbody>
               {visibleRows.map(({ node, depth, hasChildren }) => {
                 const key = nodeKey(node);
                 const isCollapsed = collapsed.has(key);
+                const parentName = node.parent_id ? flatCategories.find(c => String(c.id) === String(node.parent_id))?.name : null;
                 return (
                   <tr key={key}>
                     <td style={s.td}>
@@ -249,10 +321,23 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
                         {hasChildren && <span style={s.childCount}>{node.children!.length}</span>}
                       </div>
                     </td>
-                    <td style={s.td}><code>{node.external_id || '—'}</code></td>
-                    <td style={s.td}>{node.parent_id || '—'}</td>
+                    <td style={s.td}>{parentName || '—'}</td>
                     <td style={s.td}>{node.sort_order ?? 0}</td>
-                    <td style={s.td}><span style={activeStyle(!!node.is_active)}>{node.is_active ? 'active' : 'inactive'}</span></td>
+                    <td style={s.td}>
+                      <button
+                        style={{ ...activeStyle(!!node.is_active), border: 'none', cursor: 'pointer' }}
+                        onClick={() => toggleActive(node)}
+                        disabled={loading}
+                        title={node.is_active ? 'Click để vô hiệu hóa' : 'Click để kích hoạt'}
+                      >
+                        {node.is_active ? 'active' : 'inactive'}
+                      </button>
+                    </td>
+                    <td style={s.td}>
+                      <button style={{ ...s.button, fontSize: 12, padding: '4px 10px' }} onClick={() => openEdit(node)} disabled={loading}>
+                        Sửa
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -263,6 +348,64 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
           </table>
         </div>
       </div>
+
+      {editing && (
+        <div style={s.modal} onClick={() => setEditing(null)}>
+          <div style={s.modalCard} onClick={(e) => e.stopPropagation()}>
+            <h3 style={s.modalTitle}>Chỉnh sửa danh mục</h3>
+            <div style={s.formGroup}>
+              <label style={s.label}>Tên danh mục</label>
+              <input
+                style={s.input}
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Nhập tên danh mục"
+              />
+            </div>
+            <div style={s.formGroup}>
+              <label style={s.label}>Danh mục cha</label>
+              <select
+                style={{ ...s.select, width: '100%' }}
+                value={editParent}
+                onChange={(e) => setEditParent(e.target.value)}
+              >
+                <option value="">— Không có (danh mục gốc) —</option>
+                {flatCategories.filter(c => c.id !== editing.id).map(c => (
+                  <option key={c.id} value={String(c.id)}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+            <div style={s.formGroup}>
+              <label style={s.label}>Thứ tự</label>
+              <input
+                style={s.input}
+                type="number"
+                value={editSort}
+                onChange={(e) => setEditSort(parseInt(e.target.value) || 0)}
+              />
+            </div>
+            <div style={s.formGroup}>
+              <label style={s.label}>
+                <input
+                  type="checkbox"
+                  checked={editActive}
+                  onChange={(e) => setEditActive(e.target.checked)}
+                  style={{ marginRight: 8 }}
+                />
+                Kích hoạt
+              </label>
+            </div>
+            <div style={{ ...s.row, justifyContent: 'flex-end', marginTop: 20 }}>
+              <button style={s.button} onClick={() => setEditing(null)} disabled={loading}>
+                Hủy
+              </button>
+              <button style={{ ...s.button, ...s.buttonPrimary }} onClick={saveEdit} disabled={loading}>
+                {loading ? 'Đang lưu…' : 'Lưu'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
