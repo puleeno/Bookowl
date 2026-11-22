@@ -14,7 +14,7 @@ $currentUserName = (string) ($currentUser['name'] ?? '');
 $currentUserAvatar = (string) ($currentUser['avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=120');
 ?>
 <header data-island="header-theme" data-theme-state="sapphire" data-theme-part="wrapper"
-        class="sticky top-0 z-30 bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 border-b border-blue-500/25 px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex items-center justify-between shadow-xl shadow-black/10 gap-2 sm:gap-3 relative transition-all duration-300 overflow-hidden">
+        class="sticky top-0 z-30 bg-gradient-to-r from-slate-950 via-slate-900 to-blue-950 border-b border-blue-500/25 px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3.5 flex items-center justify-between shadow-xl shadow-black/10 gap-2 sm:gap-3 relative transition-all duration-300 overflow-visible">
     <!-- Top Ambient Radiant Light Blur -->
     <div data-theme-part="ambientGlow"
          class="absolute -top-12 left-1/4 w-[450px] h-32 bg-blue-500/15 blur-3xl pointer-events-none rounded-full transition-colors duration-500"></div>
@@ -63,69 +63,8 @@ $currentUserAvatar = (string) ($currentUser['avatar'] ?? 'https://images.unsplas
         </form>
     </div>
 
-    <!-- Right: Actions (Theme Selector, BookPress, Kênh Shop, Notification, Cart, Avatar) -->
-    <div class="flex items-center space-x-1 sm:space-x-2 flex-shrink-0 z-10">
-        <!-- Header Theme Switcher Palette Dropdown -->
-        <div class="relative hidden sm:block">
-            <button type="button" data-island="theme-menu-toggle"
-                    data-theme-part="actionBtn"
-                    class="p-2.5 rounded-full bg-white/10 hover:bg-white/20 border-white/15 text-blue-100 hover:text-white backdrop-blur-md transition-all hover:scale-105 active:scale-95 cursor-pointer"
-                    title="Đổi màu giao diện Header" aria-label="Đổi màu giao diện Header">
-                <?= $view->icon('Palette', 'w-4 h-4') ?>
-            </button>
-
-            <div data-island="theme-menu"
-                 class="hidden absolute right-0 mt-2 w-52 rounded-2xl bg-slate-900/95 border border-white/15 backdrop-blur-xl shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 space-y-1 text-xs font-semibold text-white">
-                <p class="px-2.5 py-1 text-[10px] uppercase font-bold text-slate-400 tracking-wider">Màu sắc Header:</p>
-                <button type="button" data-theme-choice="sapphire" data-state="on"
-                        data-group="header-theme-choice" data-island="group-toggle"
-                        data-on="bg-blue-600 text-white" data-off="hover:bg-white/10 text-slate-200"
-                        class="w-full flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer transition-colors bg-blue-600 text-white">
-                    <span class="flex items-center gap-2">
-                        <span class="w-3 h-3 rounded-full bg-blue-500 shadow-xs"></span>
-                        <span>Sapphire Navy</span>
-                    </span>
-                    <span data-check><?= $view->icon('Check', 'w-3.5 h-3.5') ?></span>
-                </button>
-                <button type="button" data-theme-choice="midnight" data-state="off"
-                        data-group="header-theme-choice" data-island="group-toggle"
-                        data-on="bg-amber-600 text-stone-950 font-bold" data-off="hover:bg-white/10 text-slate-200"
-                        class="w-full flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer transition-colors hover:bg-white/10 text-slate-200">
-                    <span class="flex items-center gap-2">
-                        <span class="w-3 h-3 rounded-full bg-amber-400 shadow-xs"></span>
-                        <span>Midnight &amp; Gold</span>
-                    </span>
-                    <span class="hidden" data-check><?= $view->icon('Check', 'w-3.5 h-3.5') ?></span>
-                </button>
-                <button type="button" data-theme-choice="royal_gradient" data-state="off"
-                        data-group="header-theme-choice" data-island="group-toggle"
-                        data-on="bg-indigo-600 text-white" data-off="hover:bg-white/10 text-slate-200"
-                        class="w-full flex items-center justify-between px-3 py-2 rounded-xl cursor-pointer transition-colors hover:bg-white/10 text-slate-200">
-                    <span class="flex items-center gap-2">
-                        <span class="w-3 h-3 rounded-full bg-cyan-400 shadow-xs"></span>
-                        <span>Royal Indigo Cyan</span>
-                    </span>
-                    <span class="hidden" data-check><?= $view->icon('Check', 'w-3.5 h-3.5') ?></span>
-                </button>
-            </div>
-        </div>
-
-        <!-- Web BookPress Sub-Site Shortcut -->
-        <button type="button" data-toast="Website BookPress sắp ra mắt!"
-                class="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 text-white text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer border border-emerald-400/30"
-                title="Mở Website Riêng BookPress">
-            <?= $view->icon('Globe', 'w-3.5 h-3.5 flex-shrink-0 text-emerald-200') ?>
-            <span>Web BookPress</span>
-        </button>
-
-        <!-- Kênh Shop Button -->
-        <a href="/dashboard"
-           data-theme-part="btnSeller"
-           class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-bold shadow-blue-600/30 text-xs transition-all shadow-md active:scale-95 cursor-pointer"
-           title="Kênh Quản Trị Cửa Hàng BookOwl">
-            <?= $view->icon('Store', 'w-3.5 h-3.5 flex-shrink-0') ?>
-            <span>Kênh Shop</span>
-        </a>
+<!-- Right: Actions -->
+        <div class="flex items-center space-x-1 sm:space-x-2 flex-shrink-0 z-10">
 
         <!-- Notifications Icon with crimson red badge -->
         <button type="button" data-toast="Bạn có <?= $notificationCount ?> thông báo mới"
@@ -149,14 +88,23 @@ $currentUserAvatar = (string) ($currentUser['avatar'] ?? 'https://images.unsplas
             <?php endif; ?>
         </button>
 
-        <!-- User Profile Avatar with luminous glowing ring -->
-        <button type="button" data-toast="Trang cá nhân <?= $view->e($currentUserName) ?>"
-                data-theme-part="avatarRing"
-                class="relative focus:outline-hidden ring-2 ring-cyan-400 shadow-cyan-500/25 rounded-full p-0.5 transition-all hover:scale-105 cursor-pointer ml-0.5 shadow-md"
-                title="<?= $view->e($currentUserName) ?> - Trang cá nhân" aria-label="Trang cá nhân">
-            <img src="<?= $view->e($currentUserAvatar) ?>"
-                 alt="<?= $view->e($currentUserName) ?> Avatar" width="32" height="32"
-                 class="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover">
-        </button>
+        <!-- User Profile Avatar with dropdown -->
+        <details class="relative ml-0.5">
+            <summary class="list-none cursor-pointer relative focus:outline-hidden ring-2 ring-cyan-400 shadow-cyan-500/25 rounded-full p-0.5 transition-all hover:scale-105 shadow-md">
+                <img src="<?= $view->e($currentUserAvatar) ?>"
+                     alt="<?= $view->e($currentUserName) ?> Avatar" width="32" height="32"
+                     class="w-7 h-7 sm:w-8 sm:h-8 rounded-full object-cover">
+            </summary>
+<div class="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-xl py-2 z-40 text-slate-800">
+                <a href="/profile" class="block px-4 py-2 text-sm hover:bg-slate-100">Thông tin cá nhân</a>
+                <a href="/addresses" class="block px-4 py-2 text-sm hover:bg-slate-100">Sổ địa chỉ</a>
+                <div class="my-1 border-t border-slate-200"></div>
+                <a href="/bookshelf" class="block px-4 py-2 text-sm hover:bg-slate-100">Tủ sách</a>
+                <a href="/orders" class="block px-4 py-2 text-sm hover:bg-slate-100">Đơn hàng</a>
+                <div class="my-1 border-t border-slate-200"></div>
+                <a href="/settings" class="block px-4 py-2 text-sm hover:bg-slate-100">Cài đặt</a>
+                <a href="/logout" class="block px-4 py-2 text-sm hover:bg-slate-100">Đăng xuất</a>
+            </div>
+        </details>
     </div>
 </header>

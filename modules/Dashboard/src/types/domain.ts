@@ -27,9 +27,12 @@ export type ShopOrderStatus =
   | 'on_hold'
   | 'pending'
   | 'confirmed'
+  | 'processing'
   | 'shipping'
   | 'delivered'
-  | 'cancelled';
+  | 'cancelled'
+  | 'returned'
+  | 'refunded';
 
 /** Lý do giữ đơn. */
 export type HoldOrderReason =
