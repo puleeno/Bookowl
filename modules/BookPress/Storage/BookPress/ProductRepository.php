@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress\Storage\BookPress;
 
+use Cycle\Database\Injection\Fragment;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Storage\AbstractRepository;
 
@@ -88,14 +89,17 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
         // Try bow_products first
         if ($this->db->hasTable($this->table('products'))) {
+            // Alias the products table so ORDER BY / selected columns stay
+            // unambiguous when a category/tag filter joins a pivot table
+            // (both carry created_at / id / business_id columns).
             $items = $this->applyFilters(
-                $this->db->select('*')->from($this->table('products')),
+                $this->db->select(new Fragment('p.*'))->from($this->table('products') . ' AS p'),
                 $businessId,
                 $filters
-            )->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
+            )->orderBy('p.' . $column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
 
             $totalRow = $this->applyFilters(
-                $this->db->select('COUNT(*)')->from($this->table('products')),
+                $this->db->select('COUNT(*)')->from($this->table('products') . ' AS p'),
                 $businessId,
                 $filters
             )->run()->fetch();
@@ -109,13 +113,13 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         }
 
         $items = $this->applyFilters(
-            $this->db->select('*')->from($this->table('bookpress_products')),
+            $this->db->select(new Fragment('p.*'))->from($this->table('bookpress_products') . ' AS p'),
             $businessId,
             $filters
-        )->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
+        )->orderBy('p.' . $column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
 
         $totalRow = $this->applyFilters(
-            $this->db->select('COUNT(*)')->from($this->table('bookpress_products')),
+            $this->db->select('COUNT(*)')->from($this->table('bookpress_products') . ' AS p'),
             $businessId,
             $filters
         )->run()->fetch();
@@ -661,7 +665,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             $pivot = $this->db->hasTable($this->table('product_categories'))
                 ? 'product_categories'
                 : 'bookpress_product_categories';
-            $query->join($this->table($pivot), 'pc')
+            $query->join('INNER', $this->table($pivot), 'pc')
                 ->on('pc.product_id', 'external_id')
                 ->where('pc.category_id', $filters['category_id'])
                 ->where('pc.business_id', $businessId);
@@ -672,7 +676,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             $pivot = $this->db->hasTable($this->table('product_tags'))
                 ? 'product_tags'
                 : 'bookpress_product_tags';
-            $query->join($this->table($pivot), 'pt')
+            $query->join('INNER', $this->table($pivot), 'pt')
                 ->on('pt.product_id', 'external_id')
                 ->where('pt.tag_id', $filters['tag_id'])
                 ->where('pt.business_id', $businessId);
