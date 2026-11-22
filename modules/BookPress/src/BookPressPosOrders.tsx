@@ -40,7 +40,6 @@ const s: Record<string, React.CSSProperties> = {
 };
 
 const STATUS_MAP: Record<string, { bg: string; color: string; label: string }> = {
-  draft: { bg: '#f1f5f9', color: palette.muted, label: 'Nháp' },
   pending: { bg: palette.amberBg, color: palette.amber, label: 'Chờ xử lý' },
   confirmed: { bg: palette.blueBg, color: palette.blue, label: 'Đã xác nhận' },
   processing: { bg: palette.blueBg, color: palette.blue, label: 'Đang xử lý' },

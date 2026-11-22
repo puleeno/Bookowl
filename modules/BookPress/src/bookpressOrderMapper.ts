@@ -36,7 +36,7 @@ export interface ApiOrder {
 }
 
 const STATUS_MAP: Record<string, ShopOrderStatus> = {
-  '42': 'draft',
+  '42': 'pending',
   '54': 'confirmed',
   '59': 'processing',
   '60': 'shipping',

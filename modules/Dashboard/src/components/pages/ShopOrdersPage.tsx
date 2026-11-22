@@ -1179,6 +1179,7 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
             const statusMeta = getStatusMeta(order.status);
             const StatusIcon = statusMeta.icon;
             const isOnHold = order.status === 'on_hold';
+            const isPending = order.status === 'pending';
 
             return (
               <div
@@ -1186,6 +1187,8 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                 className={`bg-white rounded-2xl border p-4 shadow-xs transition-all hover:shadow-md flex flex-col justify-between space-y-3 ${
                   isOnHold
                     ? 'border-purple-300 ring-1 ring-purple-100'
+                    : isPending
+                    ? 'border-yellow-300 ring-1 ring-yellow-100'
                     : 'border-slate-200'
                 }`}
               >
@@ -1277,7 +1280,7 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                       >
                         Chốt giao
                       </button>
-                    ) : isDraft ? (
+                    ) : isPending ? (
                       <button
                         onClick={() => handleConfirm(order)}
                         className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-2xs cursor-pointer"
