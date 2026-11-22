@@ -15,6 +15,9 @@ use PrestoWorld\Modules\Schema\PostRepository;
  */
 final class FeedDataProvider
 {
+    /** Placeholder cover when a book has no image of its own. */
+    private const FALLBACK_BOOK_COVER = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300';
+
     /**
      * Per-request stat cache keyed by current user ID.
      * @var array<string, list<array{icon: string, label: string, value: string, href: string}>>
@@ -37,6 +40,7 @@ final class FeedDataProvider
         private readonly ?PostRepository $posts = null,
         private readonly ?DatabaseInterface $db = null,
         private readonly ?BookshelfDataProvider $shelf = null,
+        private readonly ?CartRepository $cart = null,
     ) {
     }
 
@@ -1117,7 +1121,13 @@ final class FeedDataProvider
     }
 
     /**
-     * Query hot books from bow_product_masters / bow_channel_products.
+     * Query hot books from bow_product_masters + bow_product_variants.
+     *
+     * "Hot" = most product views (bow_product_masters.view_count), falling
+     * back to newest active titles when no views have been recorded yet.
+     * Price/cover come from the master's first priced variant — the public
+     * catalog keeps price on the variant, not the master. channel_products is
+     * intentionally NOT used (it is empty in this install).
      */
     private function queryHotBooks(string $prefix): array
     {
@@ -1127,51 +1137,57 @@ final class FeedDataProvider
 
         try {
             $mastersTable = $prefix . 'product_masters';
-            $channelTable = $prefix . 'channel_products';
+            $variantsTable = $prefix . 'product_variants';
 
             if (!$this->db->hasTable($mastersTable)) {
                 return [];
             }
 
-            $query = $this->db->select(
-                'pm.id',
-                'pm.title',
-                'pm.authors',
-                'pm.cover_image',
-                'cp.sale_price',
-            )
-                ->from($mastersTable . ' as pm')
-                ->leftJoin($channelTable . ' as cp', 'cp.master_id', 'pm.id')
-                ->where('pm.status', 'publish')
-                ->orderBy('pm.created_at', 'DESC')
-                ->limit(5);
+            $hasViews = $this->db->hasTable($mastersTable)
+                && in_array('view_count', $this->columns($mastersTable), true);
 
-            if ($this->db->hasTable($channelTable)) {
-                $query->where('cp.status', 'publish');
+            $hasVariants = $this->db->hasTable($variantsTable);
+
+            $select = ['pm.id', 'pm.slug', 'pm.title', 'pm.authors', 'pm.cover_image'];
+            if ($hasViews) {
+                $select[] = 'pm.view_count';
+            }
+            if ($hasVariants) {
+                $select[] = 'v.price AS variant_price';
+                $select[] = 'v.cover_price AS variant_cover_price';
             }
 
-            $rows = $query->fetchAll();
+            $query = $this->db->select(...$select)
+                ->from($mastersTable . ' as pm')
+                ->where('pm.status', 'active');
+
+            if ($hasVariants) {
+                $query->leftJoin($variantsTable . ' as v', 'v.master_id', 'pm.id');
+            }
+
+            if ($hasViews) {
+                $query->orderBy('pm.view_count', 'DESC')->orderBy('pm.created_at', 'DESC');
+            } else {
+                $query->orderBy('pm.created_at', 'DESC');
+            }
+
+            $rows = $query->limit(5)->fetchAll();
 
             $books = [];
             foreach ($rows as $row) {
-                $authors = (string) ($row['authors'] ?? '');
-                $author = 'Tác giả';
-                if ($authors !== '') {
-                    $decoded = json_decode($authors, true);
-                    if (is_array($decoded) && isset($decoded[0])) {
-                        $author = (string) $decoded[0];
-                    }
-                }
+                $author = $this->firstAuthor((string) ($row['authors'] ?? ''));
 
-                $price = (int) ($row['sale_price'] ?? 0);
-                if ($price === 0) {
-                    $price = 199000;
+                $price = (int) ($row['variant_price'] ?? 0);
+                if ($price <= 0) {
+                    $price = (int) ($row['variant_cover_price'] ?? 0);
                 }
 
                 $image = (string) ($row['cover_image'] ?? '');
                 if ($image === '') {
-                    $image = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300';
+                    $image = self::FALLBACK_BOOK_COVER;
                 }
+
+                $slug = trim((string) ($row['slug'] ?? ''));
 
                 $books[] = [
                     'id' => 'hot-' . (string) ($row['id'] ?? count($books)),
@@ -1179,6 +1195,7 @@ final class FeedDataProvider
                     'author' => $author,
                     'price' => $price,
                     'image' => $image,
+                    'url' => $slug !== '' ? '/books/' . $slug : '',
                 ];
             }
 
@@ -1186,6 +1203,50 @@ final class FeedDataProvider
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /** Cached column list for a table (keys are column names). */
+    private function columns(string $table): array
+    {
+        if ($this->db === null) {
+            return [];
+        }
+
+        try {
+            $columns = [];
+            foreach ($this->db->select('*')->from($table)->limit(0)->fetchAll() as $row) {
+                foreach (array_keys($row) as $name) {
+                    $columns[(string) $name] = true;
+                }
+            }
+
+            return array_keys($columns);
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /** First author name from a JSON authors array (or a plain string). */
+    private function firstAuthor(string $raw): string
+    {
+        if ($raw === '') {
+            return 'Nhiều tác giả';
+        }
+
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded) && isset($decoded[0])) {
+            $first = $decoded[0];
+            if (is_array($first)) {
+                $name = trim((string) ($first['name'] ?? ''));
+
+                return $name !== '' ? $name : 'Nhiều tác giả';
+            }
+            if (is_string($first) && trim($first) !== '') {
+                return trim($first);
+            }
+        }
+
+        return mb_substr(trim($raw), 0, 60);
     }
 
     /**
@@ -1683,41 +1744,40 @@ final class FeedDataProvider
      */
     private function queryCartCount(string $prefix): int
     {
-        if ($this->db === null) {
+        if ($this->cart === null) {
             return 0;
         }
 
-        try {
-            if (!$this->db->hasTable($prefix . 'carts')) {
-                return 0;
-            }
-
-            $row = $this->db->select('items')
-                ->from($prefix . 'carts')
-                ->orderBy('updated_at', 'DESC')
-                ->limit(1)
-                ->fetch();
-
-            if (!$row || !isset($row['items'])) {
-                return 0;
-            }
-
-            $items = json_decode((string) $row['items'], true);
-            if (!is_array($items)) {
-                return 0;
-            }
-
-            $total = 0;
-            foreach ($items as $item) {
-                if (is_array($item) && isset($item['quantity'])) {
-                    $total += (int) $item['quantity'];
+        // Key by the current reader (user id) or guest (cart_id cookie) so the
+        // badge reflects THIS visitor's cart, not the globally-latest row.
+        $userId = '';
+        if (function_exists('auth_user')) {
+            $user = auth_user();
+            $userId = is_array($user) ? trim((string) ($user['user_id'] ?? '')) : '';
+        }
+        if ($userId === '' && isset($_COOKIE['token']) && is_string($_COOKIE['token']) && $_COOKIE['token'] !== '') {
+            try {
+                $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
+                $token = $tokenStorage->load($_COOKIE['token']);
+                if ($token !== null && is_array($payload = $token->getPayload())) {
+                    $userId = trim((string) ($payload['user_id'] ?? ''));
                 }
+            } catch (\Throwable) {
+                $userId = '';
             }
-
-            return $total;
-        } catch (\Throwable) {
-            return 0;
         }
+
+        $guest = '';
+        if ($userId === '' && isset($_COOKIE['cart_id']) && is_string($_COOKIE['cart_id'])) {
+            $cookie = trim($_COOKIE['cart_id']);
+            if ($cookie !== '' && preg_match('/^[a-f0-9]{32}$/', $cookie)) {
+                $guest = $cookie;
+            }
+        }
+
+        $key = $this->cart->resolveKey($userId !== '' ? $userId : null, $guest !== '' ? $guest : null);
+
+        return $key !== '' ? $this->cart->count($key) : 0;
     }
 
     /**

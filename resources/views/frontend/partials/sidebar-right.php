@@ -64,20 +64,42 @@ $events = $home['events'];
         <h3 class="font-bold text-xs text-slate-900 uppercase tracking-wider">Sách đang hot</h3>
         <div class="space-y-2.5">
             <?php foreach ($hotBooks as $book): ?>
-                <div data-island="toast" data-toast="Xem chi tiết: <?= $view->e($book['title']) ?>"
-                     class="flex items-center space-x-3 cursor-pointer group hover:bg-slate-50 p-1.5 rounded-xl transition-colors border border-transparent hover:border-slate-100">
-                    <img src="<?= $view->e($book['image']) ?>" alt="<?= $view->e($book['title']) ?>" loading="lazy"
-                         class="w-10 h-14 object-cover rounded-lg border border-slate-200 shadow-2xs flex-shrink-0 group-hover:scale-105 transition-transform">
-                    <div class="min-w-0 flex-1 space-y-0.5">
-                        <h4 class="font-bold text-xs text-slate-900 group-hover:text-blue-600 transition-colors truncate">
-                            <?= $view->e($book['title']) ?>
-                        </h4>
-                        <p class="text-[11px] text-slate-500 truncate"><?= $view->e($book['author']) ?></p>
-                        <p class="text-xs font-bold text-blue-600 tabular-nums">
-                            <?= number_format((int) $book['price'], 0, ',', '.') ?>đ
-                        </p>
+                <?php $bookUrl = (string) ($book['url'] ?? ''); ?>
+                <?php if ($bookUrl !== ''): ?>
+                    <a href="<?= $view->e($bookUrl) ?>"
+                       class="flex items-center space-x-3 cursor-pointer group hover:bg-slate-50 p-1.5 rounded-xl transition-colors border border-transparent hover:border-slate-100">
+                        <img src="<?= $view->e($book['image']) ?>" alt="<?= $view->e($book['title']) ?>" loading="lazy"
+                             class="w-10 h-14 object-cover rounded-lg border border-slate-200 shadow-2xs flex-shrink-0 group-hover:scale-105 transition-transform">
+                        <div class="min-w-0 flex-1 space-y-0.5">
+                            <h4 class="font-bold text-xs text-slate-900 group-hover:text-blue-600 transition-colors truncate">
+                                <?= $view->e($book['title']) ?>
+                            </h4>
+                            <p class="text-[11px] text-slate-500 truncate"><?= $view->e($book['author']) ?></p>
+                            <?php if ((int) $book['price'] > 0): ?>
+                                <p class="text-xs font-bold text-blue-600 tabular-nums">
+                                    <?= number_format((int) $book['price'], 0, ',', '.') ?>đ
+                                </p>
+                            <?php endif; ?>
+                        </div>
+                    </a>
+                <?php else: ?>
+                    <div data-island="toast" data-toast="Xem chi tiết: <?= $view->e($book['title']) ?>"
+                         class="flex items-center space-x-3 cursor-pointer group hover:bg-slate-50 p-1.5 rounded-xl transition-colors border border-transparent hover:border-slate-100">
+                        <img src="<?= $view->e($book['image']) ?>" alt="<?= $view->e($book['title']) ?>" loading="lazy"
+                             class="w-10 h-14 object-cover rounded-lg border border-slate-200 shadow-2xs flex-shrink-0 group-hover:scale-105 transition-transform">
+                        <div class="min-w-0 flex-1 space-y-0.5">
+                            <h4 class="font-bold text-xs text-slate-900 group-hover:text-blue-600 transition-colors truncate">
+                                <?= $view->e($book['title']) ?>
+                            </h4>
+                            <p class="text-[11px] text-slate-500 truncate"><?= $view->e($book['author']) ?></p>
+                            <?php if ((int) $book['price'] > 0): ?>
+                                <p class="text-xs font-bold text-blue-600 tabular-nums">
+                                    <?= number_format((int) $book['price'], 0, ',', '.') ?>đ
+                                </p>
+                            <?php endif; ?>
+                        </div>
                     </div>
-                </div>
+                <?php endif; ?>
             <?php endforeach; ?>
         </div>
     </div>

@@ -43,13 +43,43 @@ final class SubsiteController
 
         $pageData = $this->buildPageData($subsite, $store, $pageType, $slug);
 
-        if ($pageType === 'catalog') {
-            $pageData['products'] = $this->fetchCatalogProducts($store);
+        // Storefront product listing: replace the theme's hardcoded demo
+        // products / categories / sort with the sub-site's real catalog.
+        if ($pageType === 'catalog' || $pageType === 'home') {
+            $pageData = array_merge($pageData, $this->catalogData($subsite, $pageType, $request));
         }
 
         $html = $this->renderPage($request, $subsite, $store, $pageType, $pageData);
 
         return Response::html($html);
+    }
+
+    /**
+     * Build the SSR catalog fragments (product grid, category filter, sort,
+     * search, pagination) for the home / catalog storefront pages.
+     *
+     * @param array<string, mixed> $subsite
+     *
+     * @return array<string, mixed>
+     */
+    private function catalogData(array $subsite, string $pageType, Request $request): array
+    {
+        $providerClass = \PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider::class;
+        if (!$this->app->has($providerClass)) {
+            return [];
+        }
+
+        /** @var \PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider $provider */
+        $provider = $this->app->make($providerClass);
+
+        $subsiteId = (string) ($subsite['subsite_id'] ?? '');
+        $businessId = (string) ($subsite['business_id'] ?? $this->app->config('bookpress.headless.business_id', ''));
+
+        if ($pageType === 'catalog') {
+            return $provider->catalog($subsiteId, $businessId, $request->query());
+        }
+
+        return $provider->home($subsiteId, $businessId);
     }
 
     /**
@@ -160,6 +190,7 @@ private function setSiteContext(string $siteId): void
             'ssl_status' => $subsite['ssl_status'] ?? 'none',
             'is_custom_domain' => $subsite['custom_domain'] !== null && $subsite['custom_domain'] !== '',
             'store_domain' => $this->buildStoreDomain($subsite),
+            'catalog_url' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')) . '/catalog',
         ];
     }
 
@@ -188,27 +219,5 @@ private function setSiteContext(string $siteId): void
             $pageType,
             $pageData
         );
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    private function fetchCatalogProducts(array $store): array
-    {
-        $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
-        $ownerId = $store['owner_id'] ?? '';
-
-        if ($ownerId === '' || !$this->app->has(\PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface::class)) {
-            return [];
-        }
-
-        $repo = $this->app->make(\PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface::class);
-        if (!$repo instanceof \PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface) {
-            return [];
-        }
-
-        $result = $repo->search($businessId, ['owner_id' => $ownerId], 0, 12, ['created_at' => 'DESC']);
-
-        return $result['items'];
     }
 }

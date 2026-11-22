@@ -131,7 +131,7 @@ final class SiteDashboardController
                 'screenId' => $screen['id'],
                 'group' => $self->getScreenGroup($screen['id']),
             ],
-            $screens,
+            array_filter($screens, fn(array $s): bool => empty($s['hidden'])),
         );
 
         // Build menu sections by group
@@ -245,6 +245,7 @@ final class SiteDashboardController
         $owlRoyaltyBundleUrl = $this->owlRoyaltyBundleUrl();
 
         $screens = [];
+        $hiddenScreens = ['bookpress-order-detail']; // sub-screens, not menu items
         foreach ($this->screenRegistry->getScreens() as $screen) {
             $id = $screen->getId();
             // BookPress screens ("bookpress-*") plus namespaced OwlRoyalty
@@ -264,6 +265,21 @@ final class SiteDashboardController
             }
 
             $screens[] = $data;
+        }
+
+        // Register hidden sub-screens (no menu entry, but need componentUrl for navigation)
+        foreach ($hiddenScreens as $hiddenId) {
+            if (in_array($hiddenId, array_column($screens, 'id'), true)) {
+                continue;
+            }
+            $screens[] = [
+                'id' => $hiddenId,
+                'title' => 'Chi tiết đơn hàng',
+                'icon' => 'ShoppingCart',
+                'position' => 0,
+                'componentUrl' => $bookPressBundleUrl,
+                'hidden' => true,
+            ];
         }
 
         return $screens;

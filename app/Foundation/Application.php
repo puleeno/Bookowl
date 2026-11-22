@@ -283,7 +283,14 @@ class Application extends BaseApplication
                     $shelf = null;
                 }
 
-                return new \App\Services\Frontend\FeedDataProvider($posts, $db, $shelf);
+                $cart = null;
+                try {
+                    $cart = $app->make(\App\Services\Frontend\CartRepository::class);
+                } catch (\Throwable) {
+                    $cart = null;
+                }
+
+                return new \App\Services\Frontend\FeedDataProvider($posts, $db, $shelf, $cart);
             },
         );
 
@@ -312,6 +319,20 @@ class Application extends BaseApplication
                 }
 
                 return new \App\Services\Frontend\OrderDataProvider($db);
+            },
+        );
+
+        $this->singleton(
+            \App\Services\Frontend\CartRepository::class,
+            function ($app) {
+                $db = null;
+                try {
+                    $db = $app->make(\Cycle\Database\DatabaseInterface::class);
+                } catch (\Throwable) {
+                    $db = null;
+                }
+
+                return new \App\Services\Frontend\CartRepository($db);
             },
         );
 

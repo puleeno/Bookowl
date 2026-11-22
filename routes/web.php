@@ -52,6 +52,13 @@ $router->get('/books/{slug}', [\App\Http\Controllers\BookController::class, 'sho
 // orders while the table is empty (see OrderDataProvider::demoOrders).
 $router->get('/orders', [\App\Http\Controllers\OrderController::class, 'index']);
 
+// Frontend — Cart (Giỏ hàng). One cart per reader (user id) or guest (session).
+// Mutations are plain form POSTs that redirect back to /gio-hang.
+$router->get('/gio-hang', [\App\Http\Controllers\CartController::class, 'index']);
+$router->post('/gio-hang/add', [\App\Http\Controllers\CartController::class, 'add']);
+$router->post('/gio-hang/update', [\App\Http\Controllers\CartController::class, 'update']);
+$router->post('/gio-hang/remove', [\App\Http\Controllers\CartController::class, 'remove']);
+
 // Public pass-feed — shuffled, de-duplicated list of books listed for resell.
 $router->get('/feed/passing', [\App\Http\Controllers\FeedController::class, 'passing']);
 

@@ -927,8 +927,7 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                       key={order.id}
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('button, a')) return;
-                        window.history.pushState(null, '', orderDetailUrl(order.id));
-                        window.dispatchEvent(new PopStateEvent('popstate'));
+                        window.history.pushState(null, '', orderDetailUrl(order.id)); window.dispatchEvent(new PopStateEvent('popstate'));
                       }}
                       className={`transition-colors hover:bg-slate-50/80 cursor-pointer ${
                         isOnHold ? 'bg-purple-50/30' : isPending ? 'bg-yellow-50/20' : ''
@@ -940,8 +939,6 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                           <div className="flex items-center gap-1.5">
                             <button
                               onClick={() => {
-                                window.history.pushState(null, '', orderDetailUrl(order.id));
-                                window.dispatchEvent(new PopStateEvent('popstate'));
                               }}
                               className="font-mono font-bold text-slate-900 text-xs hover:text-blue-600 hover:underline cursor-pointer text-left"
                               title="Xem chi tiết đơn hàng"
@@ -1152,8 +1149,6 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
 
                           <button
                             onClick={() => {
-                              window.history.pushState(null, '', orderDetailUrl(order.id));
-                              window.dispatchEvent(new PopStateEvent('popstate'));
                             }}
                             className="p-1.5 border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-lg transition-colors cursor-pointer"
                             title="Xem chi tiết đơn hàng"
@@ -1184,7 +1179,11 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
             return (
               <div
                 key={order.id}
-                className={`bg-white rounded-2xl border p-4 shadow-xs transition-all hover:shadow-md flex flex-col justify-between space-y-3 ${
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest('button, a')) return;
+                  window.history.pushState(null, '', orderDetailUrl(order.id)); window.dispatchEvent(new PopStateEvent('popstate'));
+                }}
+                className={`bg-white rounded-2xl border p-4 shadow-xs transition-all hover:shadow-md flex flex-col justify-between space-y-3 cursor-pointer ${
                   isOnHold
                     ? 'border-purple-300 ring-1 ring-purple-100'
                     : isPending
@@ -1304,10 +1303,7 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
                     )}
 
                     <button
-                      onClick={() => {
-                        window.history.pushState(null, '', orderDetailUrl(order.id));
-                        window.dispatchEvent(new PopStateEvent('popstate'));
-                      }}
+                      onClick={() => { window.history.pushState(null, '', orderDetailUrl(order.id)); window.dispatchEvent(new PopStateEvent('popstate')); }}
                       className="px-2 py-1.5 border border-slate-200 bg-white text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
                     >
                       Chi tiết

@@ -35,6 +35,7 @@ use PrestoWorld\Modules\BookPress\Controllers\Http\SiteThemesController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SubsiteController;
 use PrestoWorld\Modules\BookPress\Headless\BookPressProvider;
 use PrestoWorld\Modules\BookPress\Service\CatalogImportService;
+use PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\DomainRepository;
@@ -89,6 +90,17 @@ class Module extends WitalsModule
         }
 
         $this->bindRepositories();
+
+        // SSR product catalog provider — turns the storefront's hardcoded
+        // demo products / categories / sort into real sub-site data.
+        $this->app->singleton(ProductCatalogProvider::class, function (Application $app): ProductCatalogProvider {
+            return new ProductCatalogProvider(
+                $this->resolve($app, ProductRepositoryInterface::class),
+                $this->resolve($app, CategoryRepositoryInterface::class),
+                $this->resolveDatabase($app),
+                $this->tablePrefix($app),
+            );
+        });
 
         $this->app->singleton(BookPressProvider::class, function (Application $app): BookPressProvider {
             return new BookPressProvider(

@@ -82,8 +82,10 @@ function resolveIcon(name?: string): Component<{ size?: number }> {
 }
 
 function hashToScreen(hash: string): string {
-  const cleaned = hash.replace(/^#\/+/, '').replace(/\/+$/, '');
+  const cleaned = hash.replace(/^#\/+/, '').replace(/\/+$/, '').split('?')[0];
   if (cleaned && initialScreens.some(s => s.id === cleaned)) return cleaned;
+  // Also check module screens registered via __moduleScreens (e.g. bookpress-*)
+  if (cleaned && typeof window !== 'undefined' && (window as any).__moduleScreens?.[cleaned]) return cleaned;
   const parts = cleaned.split('/');
   if (parts.length === 2 && parts[0] === 'post' && /^\d+$/.test(parts[1])) return 'post';
   return initialScreens[0]?.id ?? 'dashboard';

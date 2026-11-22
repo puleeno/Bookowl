@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Clock,
   Package,
-  Sparkles,
   Truck,
 } from 'lucide-react';
 import { type ShopOrder, type ShopOrderStatus } from '../../types';
@@ -21,7 +20,6 @@ interface KanbanColumn {
 }
 
 const COLUMNS: KanbanColumn[] = [
-  { key: 'draft', label: 'Nháp', statuses: ['draft'], accent: 'border-t-amber-400', dot: 'bg-amber-400', soft: 'bg-amber-50 text-amber-700', Icon: Sparkles },
   { key: 'pending', label: 'Chờ xử lý / Giữ đơn', statuses: ['pending', 'on_hold'], accent: 'border-t-yellow-400', dot: 'bg-yellow-400', soft: 'bg-yellow-50 text-yellow-700', Icon: Bookmark },
   { key: 'confirmed', label: 'Đã chốt', statuses: ['confirmed'], accent: 'border-t-blue-400', dot: 'bg-blue-400', soft: 'bg-blue-50 text-blue-700', Icon: CheckCircle2 },
   { key: 'processing', label: 'Đang xử lý', statuses: ['processing'], accent: 'border-t-sky-400', dot: 'bg-sky-400', soft: 'bg-sky-50 text-sky-700', Icon: Clock },

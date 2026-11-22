@@ -113,11 +113,13 @@ export function BookPressOrderDetail({ siteState }: { siteState: any }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Parse order ID from URL search params: ?order=872002531
   const params = new URLSearchParams(window.location.search);
   const orderId = params.get('order') ?? '';
 
   const goBack = () => {
-    const base = window.location.pathname.split('/').slice(0, 4).join('/');
+    const path = window.location.pathname;
+    const base = path.split('/').slice(0, 4).join('/');
     window.history.pushState(null, '', `${base}/bookpress-orders`);
     window.dispatchEvent(new PopStateEvent('popstate'));
   };

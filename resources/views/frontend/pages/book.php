@@ -58,13 +58,14 @@ if (!empty($rawVariants)) {
     }
 }
 
-// If only 1 generic variant exists, provide common format variations (Bìa mềm / Bìa cứng)
-if (count($variantsList) <= 1) {
-    $baseLabel = $variantsList[0]['label'] ?? 'Bìa Mềm (Tiêu chuẩn)';
+// If the master has no real variant rows, synthesize generic format choices
+// so the page still renders. Real variants always keep their real SKU — the
+// cart stores that SKU as the variation identity, so it must never be faked.
+if ($variantsList === []) {
     $variantsList = [
         [
             'id' => 1,
-            'label' => $baseLabel,
+            'label' => 'Bìa Mềm (Tiêu chuẩn)',
             'sku' => $isbn,
             'publisher' => $publisher !== '' ? $publisher : 'Đang cập nhật',
             'binding' => 'Bìa Mềm',
@@ -73,17 +74,6 @@ if (count($variantsList) <= 1) {
             'supplier' => $supplier,
             'price' => $price,
         ],
-        [
-            'id' => 2,
-            'label' => 'Bìa Cứng (Đặc biệt)',
-            'sku' => $isbn . '-BC',
-            'publisher' => $publisher !== '' ? $publisher : 'Đang cập nhật',
-            'binding' => 'Bìa Cứng',
-            'year' => (string) $year,
-            'condition' => 'Mới 100%',
-            'supplier' => $supplier,
-            'price' => (int) (round($price * 1.35 / 1000) * 1000),
-        ]
     ];
 }
 ?>
@@ -888,12 +878,21 @@ if (count($variantsList) <= 1) {
 
                     <!-- 2 Main CTAs (Fahasa Red Style) -->
                     <div class="fhs-actions">
-                        <button type="button"
-                                onclick="handleAddToCart('<?= $view->e($title) ?>')"
-                                class="fhs-btn-cart">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
-                            <span>Thêm vào giỏ hàng</span>
-                        </button>
+                        <form action="/gio-hang/add" method="post" id="add-to-cart-form" class="contents">
+                            <input type="hidden" name="sku" id="cart-input-sku" value="<?= $view->e($variantsList[0]['sku'] ?? $isbn) ?>">
+                            <input type="hidden" name="quantity" id="cart-input-quantity" value="1">
+                            <input type="hidden" name="masterId" value="<?= (int) ($book['id'] ?? 0) ?>">
+                            <input type="hidden" name="title" value="<?= $view->e($title) ?>">
+                            <input type="hidden" name="cover" value="<?= $view->e($cover) ?>">
+                            <input type="hidden" name="price" id="cart-input-price" value="<?= (int) ($variantsList[0]['price'] ?? $price) ?>">
+                            <input type="hidden" name="redirect" value="<?= $view->e($book['slug'] !== '' ? '/books/' . $book['slug'] : '/') ?>">
+                            <button type="submit"
+                                    onclick="handleAddToCart()"
+                                    class="fhs-btn-cart">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                                <span>Thêm vào giỏ hàng</span>
+                            </button>
+                        </form>
                         <button type="button"
                                 onclick="handleBuyNow('<?= $view->e($title) ?>')"
                                 class="fhs-btn-buy">
@@ -1407,10 +1406,23 @@ if (count($variantsList) <= 1) {
     };
 
     // 4. Add to Cart & Buy Now Handlers
-    window.handleAddToCart = function(title) {
-        var qty = document.getElementById('product-quantity')?.value || 1;
-        var curVar = document.getElementById('current-var-badge')?.textContent || '';
-        showToast('Đã thêm ' + qty + ' cuốn "' + title + '" (' + curVar + ') vào giỏ hàng!');
+    window.handleAddToCart = function() {
+        // Sync the currently-selected variant into the hidden form fields so
+        // the POST carries the right SKU/price (the form submits natively).
+        var chip = document.querySelector('.fhs-var-chip.active');
+        var sku = chip ? (chip.getAttribute('data-var-sku') || '') : '';
+        var price = chip ? parseInt(chip.getAttribute('data-var-price') || '0', 10) : 0;
+
+        var skuInput = document.getElementById('cart-input-sku');
+        if (skuInput && sku) skuInput.value = sku;
+
+        var priceInput = document.getElementById('cart-input-price');
+        if (priceInput && price > 0) priceInput.value = price;
+
+        var qtyInput = document.getElementById('product-quantity');
+        var cartQty = document.getElementById('cart-input-quantity');
+        if (cartQty) cartQty.value = qtyInput ? (qtyInput.value || 1) : 1;
+        // Allow the native form submit to proceed.
     };
 
     window.handleBuyNow = function(title) {

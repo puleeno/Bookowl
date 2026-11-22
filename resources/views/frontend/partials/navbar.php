@@ -85,15 +85,15 @@ if ($currentUserAvatar === '') {
         </button>
 
         <!-- Shopping Cart Icon with crimson red badge -->
-        <button type="button" data-toast="Giỏ hàng của bạn có <?= $cartCount ?> sản phẩm"
+        <a href="/gio-hang"
                 data-theme-part="actionBtn"
-                class="p-2 sm:p-2.5 rounded-full bg-white/10 hover:bg-white/20 border-white/15 text-blue-100 hover:text-white backdrop-blur-md transition-all hover:scale-105 active:scale-95 relative cursor-pointer"
+                class="p-2 sm:p-2.5 rounded-full bg-white/10 hover:bg-white/20 border-white/15 text-blue-100 hover:text-white backdrop-blur-md transition-all hover:scale-105 active:scale-95 relative cursor-pointer inline-flex items-center justify-center"
                 title="Giỏ hàng" aria-label="Giỏ hàng">
             <?= $view->icon('ShoppingCart', 'w-4 h-4') ?>
             <?php if ($cartCount > 0): ?>
             <span class="absolute -top-0.5 -right-0.5 bg-rose-500 text-white text-[9px] font-black w-4 h-4 rounded-full flex items-center justify-center ring-2 ring-slate-950 shadow-md shadow-rose-500/50"><?= $cartCount ?></span>
             <?php endif; ?>
-        </button>
+        </a>
 
         <!-- User Profile Avatar with dropdown -->
         <details class="relative ml-1" id="userDropdownDetails">

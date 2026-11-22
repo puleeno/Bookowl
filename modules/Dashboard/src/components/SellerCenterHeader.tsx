@@ -1,11 +1,11 @@
 import React from 'react';
 import { ArrowLeft, Search, MessageSquare, Globe } from 'lucide-react';
 import type { User } from '../types';
+import { pathForScreen } from '../router';
 
 interface SellerCenterHeaderProps {
   onBackToMain: () => void;
   activeTab: string;
-  onTabChange: (tab: string) => void;
   user: User;
   pageTitle: string;
 }
@@ -13,7 +13,6 @@ interface SellerCenterHeaderProps {
 export const SellerCenterHeader: React.FC<SellerCenterHeaderProps> = ({
   onBackToMain,
   activeTab,
-  onTabChange,
   user,
 }) => {
   const unreadMessagesCount = 3; // Mock data - would come from API
@@ -65,7 +64,13 @@ export const SellerCenterHeader: React.FC<SellerCenterHeaderProps> = ({
 
       <div className="flex items-center space-x-1.5 sm:space-x-2 flex-shrink-0">
         <button
-          onClick={() => onTabChange('messages')}
+          onClick={() => {
+            const targetPath = pathForScreen('bookpress-messages');
+            if (window.location.pathname !== targetPath) {
+              window.history.pushState(null, '', targetPath);
+              window.dispatchEvent(new PopStateEvent('popstate'));
+            }
+          }}
           className={`px-2.5 sm:px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer relative ${
             activeTab === 'messages'
               ? 'bg-blue-600 text-white border-blue-600'
