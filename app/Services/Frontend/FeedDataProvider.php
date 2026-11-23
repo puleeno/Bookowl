@@ -18,6 +18,31 @@ final class FeedDataProvider
     /** Placeholder cover when a book has no image of its own. */
     private const FALLBACK_BOOK_COVER = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300';
 
+    /** Vietnamese labels for the BISAC codes the catalog backfill produces. */
+    private const BISAC_LABELS = [
+        'MAT000000' => 'Toán học',
+        'EDU000000' => 'Giáo dục',
+        'LAN000000' => 'Ngữ văn',
+        'LIT000000' => 'Văn học',
+        'SCI000000' => 'Khoa học',
+        'HIS000000' => 'Lịch sử',
+        'NAT000000' => 'Địa lý',
+        'COM000000' => 'Tin học',
+        'BUS000000' => 'Kinh doanh',
+        'SOC000000' => 'Xã hội',
+        'PSY000000' => 'Tâm lý',
+        'PHI000000' => 'Triết học',
+        'JUV000000' => 'Thiếu nhi',
+        'ART000000' => 'Mỹ thuật',
+        'TEC000000' => 'Công nghệ',
+        'HEA000000' => 'Sức khỏe',
+        'TRV000000' => 'Du lịch',
+        'REF000000' => 'Tham khảo',
+        'SEL000000' => 'Kỹ năng',
+        'FAM000000' => 'Gia đình',
+        'FOR000000' => 'Ngoại ngữ',
+    ];
+
     /**
      * Per-request stat cache keyed by current user ID.
      * @var array<string, list<array{icon: string, label: string, value: string, href: string}>>
@@ -1054,6 +1079,13 @@ final class FeedDataProvider
     /**
      * Query categories from bow_terms (taxonomy = 'category').
      */
+    /**
+     * Popular categories = BISAC subjects ranked by total product views.
+     *
+     * Each master carries subject_codes (BISAC JSON array, backfilled from
+     * the title). We sum product view_count per BISAC code and return the
+     * top subjects as Vietnamese labels (falling back to the BISAC name).
+     */
     private function queryCategories(string $prefix): array
     {
         if ($this->db === null) {
@@ -1061,22 +1093,56 @@ final class FeedDataProvider
         }
 
         try {
-            if (!$this->db->hasTable($prefix . 'terms')) {
+            $mastersTable = $prefix . 'product_masters';
+            $bisacTable = $prefix . 'bisac_categories';
+            if (!$this->db->hasTable($mastersTable)) {
                 return [];
             }
 
-            $rows = $this->db->select('name')
-                ->from($prefix . 'terms')
-                ->where('taxonomy', 'category')
-                ->orderBy('count', 'DESC')
-                ->limit(20)
+            $rows = $this->db->select('subject_codes', 'view_count')
+                ->from($mastersTable)
+                ->where('status', 'active')
                 ->fetchAll();
 
-            $categories = [];
+            $views = [];
+            $counts = [];
             foreach ($rows as $row) {
-                if (isset($row['name']) && $row['name'] !== '') {
-                    $categories[] = (string) $row['name'];
+                $view = (int) ($row['view_count'] ?? 0);
+                $codes = json_decode((string) ($row['subject_codes'] ?? ''), true);
+                if (!is_array($codes)) {
+                    continue;
                 }
+                foreach (array_unique($codes) as $code) {
+                    $code = (string) $code;
+                    if ($code === '') {
+                        continue;
+                    }
+                    $views[$code] = ($views[$code] ?? 0) + $view;
+                    $counts[$code] = ($counts[$code] ?? 0) + 1;
+                }
+            }
+
+            if ($views === []) {
+                return [];
+            }
+
+            $names = [];
+            if ($this->db->hasTable($bisacTable)) {
+                foreach ($this->db->select('code', 'name')->from($bisacTable)->fetchAll() as $r) {
+                    $names[(string) ($r['code'] ?? '')] = (string) ($r['name'] ?? '');
+                }
+            }
+
+            // Rank by total views, tie-break by number of books.
+            $codes = array_keys($views);
+            usort($codes, static function (string $a, string $b) use ($views, $counts): int {
+                return ($views[$b] <=> $views[$a]) ?: ($counts[$b] <=> $counts[$a]);
+            });
+
+            $labels = self::BISAC_LABELS;
+            $categories = [];
+            foreach (array_slice($codes, 0, 20) as $code) {
+                $categories[] = $labels[$code] ?? ($names[$code] ?? $code);
             }
 
             return $categories;
@@ -1143,8 +1209,7 @@ final class FeedDataProvider
                 return [];
             }
 
-            $hasViews = $this->db->hasTable($mastersTable)
-                && in_array('view_count', $this->columns($mastersTable), true);
+            $hasViews = $this->tableHasColumn($mastersTable, 'view_count');
 
             $hasVariants = $this->db->hasTable($variantsTable);
 
@@ -1162,7 +1227,7 @@ final class FeedDataProvider
                 ->where('pm.status', 'active');
 
             if ($hasVariants) {
-                $query->leftJoin($variantsTable . ' as v', 'v.master_id', 'pm.id');
+                $query->leftJoin($variantsTable, 'v')->on('v.master_id', 'pm.id');
             }
 
             if ($hasViews) {
@@ -1205,25 +1270,33 @@ final class FeedDataProvider
         }
     }
 
-    /** Cached column list for a table (keys are column names). */
-    private function columns(string $table): array
+    /** Whether a table has a given column (schema introspection, cached). */
+    private function tableHasColumn(string $table, string $column): bool
     {
         if ($this->db === null) {
-            return [];
+            return false;
         }
 
+        static $cache = [];
+
+        $key = $table . '.' . $column;
+        if (array_key_exists($key, $cache)) {
+            return $cache[$key];
+        }
+
+        $has = false;
         try {
-            $columns = [];
-            foreach ($this->db->select('*')->from($table)->limit(0)->fetchAll() as $row) {
-                foreach (array_keys($row) as $name) {
-                    $columns[(string) $name] = true;
+            if ($this->db->hasTable($table)) {
+                $t = $this->db->table($table);
+                if ($t instanceof \Cycle\Database\Table) {
+                    $has = $t->getSchema()->hasColumn($column);
                 }
             }
-
-            return array_keys($columns);
         } catch (\Throwable) {
-            return [];
+            $has = false;
         }
+
+        return $cache[$key] = $has;
     }
 
     /** First author name from a JSON authors array (or a plain string). */

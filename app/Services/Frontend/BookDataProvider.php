@@ -255,4 +255,29 @@ final class BookDataProvider
     {
         return (string) (getenv('PW_TABLE_PREFIX') ?: 'pw_');
     }
+
+    /**
+     * Increment a master product's view counter (used to rank "hot" books and
+     * popular BISAC categories). No-op when the DB or column is unavailable.
+     */
+    public function recordView(int $masterId): void
+    {
+        if ($this->db === null || $masterId <= 0) {
+            return;
+        }
+
+        $table = $this->prefix() . 'product_masters';
+        if (!$this->db->hasTable($table)) {
+            return;
+        }
+
+        try {
+            $this->db->update($table)
+                ->set('view_count', new \Cycle\Database\Injection\Fragment('view_count + 1'))
+                ->where('id', $masterId)
+                ->run();
+        } catch (\Throwable) {
+            // View counting must never break the page render.
+        }
+    }
 }

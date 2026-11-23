@@ -29,6 +29,7 @@ final class PageCache
         '/login',
         '/wp-admin',
         '/setup',
+        '/gio-hang',
     ];
 
     public static function eligible(Request $request): bool
