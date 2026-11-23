@@ -337,6 +337,13 @@ class Module extends WitalsModule
                 'position' => 25,
                 'url' => '#/bookpress-orders',
             ],
+            [
+                'id' => 'bookpress-order-create',
+                'title' => 'Soạn đơn mới',
+                'icon' => 'Edit3',
+                'position' => 26,
+                'url' => '#/bookpress-order-create',
+            ],
             // bookpress-order-detail menu removed — screen kept, accessed via order list
             [
                 'id' => 'bookpress-messages',

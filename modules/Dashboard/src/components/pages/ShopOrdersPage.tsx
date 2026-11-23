@@ -88,6 +88,15 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
     return `/dashboard/order-detail?order=${encodeURIComponent(orderId)}`;
   };
 
+  const createOrderUrl = (mode: string) => {
+    const path = typeof window !== 'undefined' ? window.location.pathname : '';
+    if (path.startsWith('/bookpress/')) {
+      const base = path.split('/').slice(0, 4).join('/');
+      return `${base}/bookpress-order-create?mode=${encodeURIComponent(mode)}`;
+    }
+    return `/dashboard/bookpress-order-create?mode=${encodeURIComponent(mode)}`;
+  };
+
   // --- SOẠN ĐƠN (ORDER COMPOSER) STATE ---
   const [showComposeModal, setShowComposeModal] = useState(false);
   const [composerMode, setComposerMode] = useState<'ship_now' | 'hold_order'>('ship_now');
@@ -632,8 +641,8 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
 
           <button
             onClick={() => {
-              setComposerMode('ship_now');
-              setShowComposeModal(true);
+              window.history.pushState(null, '', createOrderUrl('ship_now'));
+              window.dispatchEvent(new PopStateEvent('popstate'));
             }}
             className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
           >
@@ -643,8 +652,8 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
 
           <button
             onClick={() => {
-              setComposerMode('hold_order');
-              setShowComposeModal(true);
+              window.history.pushState(null, '', createOrderUrl('hold_order'));
+              window.dispatchEvent(new PopStateEvent('popstate'));
             }}
             className="px-3 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
             title="Soạn đơn và tạm giữ hàng trong kho cho khách chờ gom thêm sách"

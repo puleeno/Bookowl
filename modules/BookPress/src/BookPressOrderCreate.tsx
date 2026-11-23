@@ -1,8 +1,4 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  Plus, Edit3, User, Package, DollarSign, Bookmark, Truck, Check, ArrowLeft,
-  Mail, Phone, MapPin, Hash, CreditCard, Clock, RefreshCw,
-} from 'lucide-react';
 
 const palette = {
   bg: '#f8fafc',
@@ -28,7 +24,6 @@ const s: Record<string, React.CSSProperties> = {
   bar: { display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 },
   button: { border: `1px solid ${palette.border}`, background: '#fff', color: palette.text, borderRadius: 8, padding: '8px 14px', fontSize: 13, cursor: 'pointer', fontWeight: 600 },
   buttonPrimary: { border: `1px solid ${palette.primary}`, background: palette.primary, color: '#fff' },
-  buttonDanger: { border: `1px solid #fecaca`, background: '#fff', color: palette.red },
   buttonGhost: { background: 'transparent', border: `1px solid ${palette.border}`, color: palette.muted },
   title: { fontSize: 20, fontWeight: 700, margin: 0 },
   subtitle: { color: palette.muted, fontSize: 13, margin: '4px 0 0' },
@@ -102,11 +97,17 @@ function fmtMoney(value: number): string {
   return value.toLocaleString('vi-VN') + 'đ';
 }
 
+function thStyle(extra: React.CSSProperties): React.CSSProperties {
+  return { ...s.th, ...extra };
+}
+
 export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
   const siteId = siteState?.siteId ?? (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
   const base = window.location.pathname.split('/').slice(0, 4).join('/');
 
-  const [composerMode, setComposerMode] = useState<'ship_now' | 'hold_order'>('ship_now');
+  const params = new URLSearchParams(window.location.search);
+  const urlMode = params.get('mode');
+  const [composerMode, setComposerMode] = useState<'ship_now' | 'hold_order'>(urlMode === 'hold_order' ? 'hold_order' : 'ship_now');
   const [composeChannel, setComposeChannel] = useState<SnsChannel>('facebook');
   const [composeCustomerName, setComposeCustomerName] = useState('');
   const [composePhone, setComposePhone] = useState('');
@@ -214,19 +215,6 @@ export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
     }, 600);
   };
 
-  const channelMeta = (key: string) => {
-    const map: Record<string, { badgeClass: string; dotClass: string }> = {
-      bookhub: { badgeClass: 'bg-blue-600 text-white border-blue-700 shadow-2xs', dotClass: 'bg-white' },
-      bookpress: { badgeClass: 'bg-emerald-600 text-white border-emerald-700 shadow-2xs', dotClass: 'bg-white' },
-      facebook: { badgeClass: 'bg-blue-50 text-blue-700 border-blue-200', dotClass: 'bg-[#1877F2]' },
-      tiktok: { badgeClass: 'bg-slate-900 text-white border-slate-700', dotClass: 'bg-[#00F2FE]' },
-      instagram: { badgeClass: 'bg-pink-50 text-pink-700 border-pink-200', dotClass: 'bg-[#E1306C]' },
-      zalo: { badgeClass: 'bg-sky-50 text-sky-700 border-sky-200', dotClass: 'bg-[#0068FF]' },
-      shopee: { badgeClass: 'bg-orange-50 text-orange-700 border-orange-200', dotClass: 'bg-[#EE4D2D]' },
-    };
-    return map[key] ?? { badgeClass: 'bg-slate-100 text-slate-700 border-slate-200', dotClass: 'bg-slate-400' };
-  };
-
   if (toast) {
     return (
       <div style={{ padding: 24, color: '#15803d', fontWeight: 600 }}>
@@ -240,14 +228,14 @@ export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
     <div style={s.page}>
       <div style={s.bar}>
         <button style={{ ...s.button, ...s.buttonGhost }} onClick={goBack} title="Quay lại">
-          <ArrowLeft style={{ width: 16, height: 16 }} />
+          <span style={{ marginRight: 6 }}>←</span>
           <span>Quay lại danh sách</span>
         </button>
       </div>
 
       <div>
         <h1 style={s.title}>Soạn Đơn Hàng Mới Cho Khách</h1>
-        <p style={s.subtitle}>Chọn sách từ kho, nhập thông tin khách & chốt đơn hoặc giữ đơn chờ gom.</p>
+        <p style={s.subtitle}>Chọn sách từ kho, nhập thông tin khách &amp; chốt đơn hoặc giữ đơn chờ gom.</p>
       </div>
 
       {/* Mode switch */}
@@ -257,13 +245,13 @@ export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
             style={composerMode === 'ship_now' ? { ...s.pill, ...s.pillOn } : { ...s.pill }}
             onClick={() => setComposerMode('ship_now')}
           >
-            <Check className="w-3 h-3" style={{ marginRight: 6 }} /> Chốt & Giao Ngay
+            <span style={{ marginRight: 6 }}>✓</span> Chốt &amp; Giao Ngay
           </button>
           <button
             style={composerMode === 'hold_order' ? { ...s.pill, ...s.pillOn } : { ...s.pill }}
             onClick={() => setComposerMode('hold_order')}
           >
-            <Bookmark className="w-3 h-3" style={{ marginRight: 6 }} /> Giữ Đơn Chờ Gom
+            <span style={{ marginRight: 6 }}>🔖</span> Giữ Đơn Chờ Gom
           </button>
         </div>
       </div>
@@ -271,7 +259,7 @@ export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
       {/* Step 1: Customer */}
       <div style={s.card}>
         <div style={s.sectionHead}>
-          <User style={{ width: 16, height: 16 }} /> 1. Thông Tin Khách Hàng & Kênh Bán
+          <span style={{ marginRight: 6 }}>👤</span> 1. Thông Tin Khách Hàng &amp; Kênh Bán
         </div>
         <div style={s.grid}>
           <div style={s.field}>
@@ -304,10 +292,7 @@ export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
       {/* Step 2: Books */}
       <div style={s.card}>
         <div style={{ ...s.sectionHead, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Package style={{ width: 16, height: 16 }} /> 2. Sách Chọn Trong Đơn ({composeItems.length} cuốn)
-          <div style={{ ...s.row, gap: 4 }}>
-            {CHANNELS.slice(0, 0)}
-          </div>
+          <span style={{ marginRight: 6 }}>📦</span> 2. Sách Chọn Trong Đơn ({composeItems.length} cuốn)
         </div>
         <div style={{ ...s.row, marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
           <span style={{ fontSize: 11, color: palette.muted }}>Thêm nhanh:</span>
@@ -318,7 +303,7 @@ export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
               onClick={() => addBook(bk)}
               style={{ ...s.chip, ...(composeItems.some((it) => it.title === bk.title) ? s.chipOn : {}) }}
             >
-              <Plus style={{ width: 14, height: 14, marginRight: 5 }} /> {bk.title.split(' ')[0]}
+              <span style={{ marginRight: 5 }}>+</span> {bk.title.split(' ')[0]}
             </button>
           ))}
         </div>
@@ -327,10 +312,10 @@ export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
             <thead>
               <tr>
                 <th style={s.th}>Sách</th>
-                <th style={s.th} style={{ textAlign: 'right' }}>Giá / cuốn</th>
-                <th style={s.th} style={{ textAlign: 'center' }}>Số lượng</th>
-                <th style={s.th} style={{ textAlign: 'right' }}>Thành tiền</th>
-                <th style={s.th} style={{ width: 60 }} />
+                <th style={thStyle({ textAlign: 'right' })}>Giá / cuốn</th>
+                <th style={thStyle({ textAlign: 'center' })}>Số lượng</th>
+                <th style={thStyle({ textAlign: 'right' })}>Thành tiền</th>
+                <th style={thStyle({ width: 60 })} />
               </tr>
             </thead>
             <tbody>
@@ -382,7 +367,7 @@ export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
       {composerMode === 'hold_order' && (
         <div style={s.card}>
           <div style={s.sectionHead}>
-            <Bookmark style={{ width: 16, height: 16 }} /> 3. Cài Đặt Giữ Đơn & Khóa Tồn Kho
+            <span style={{ marginRight: 6 }}>🔖</span> 3. Cài Đặt Giữ Đơn &amp; Khóa Tồn Kho
           </div>
           <div style={s.grid}>
             <div style={s.field}>
@@ -415,7 +400,7 @@ export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
       {/* Step 4: Pricing */}
       <div style={s.card}>
         <div style={s.sectionHead}>
-          <DollarSign style={{ width: 16, height: 16 }} /> {composerMode === 'hold_order' ? '4. Thanh Toán & Chiết Khấu' : '3. Thanh Toán & Vận Chuyển'}
+          <span style={{ marginRight: 6 }}>💰</span> {composerMode === 'hold_order' ? '4. Thanh Toán &amp; Chiết Khấu' : '3. Thanh Toán &amp; Vận Chuyển'}
         </div>
         <div style={s.grid}>
           <div style={s.field}>
@@ -461,8 +446,8 @@ export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
         <button type="button" style={{ ...s.button, ...s.buttonGhost }} onClick={goBack}>Hủy Bỏ</button>
         <button type="submit" style={{ ...s.button, ...s.buttonPrimary, padding: '10px 20px', fontWeight: 700 }} onClick={(e) => handleSubmit(e)}>
           {composerMode === 'hold_order'
-            ? (<><Bookmark style={{ width: 16, height: 16, marginRight: 6 }} /> Lưu & Giữ Đơn Cho Khách ({composeHoldDays} ngày)</>)
-            : (<><Check style={{ width: 16, height: 16, marginRight: 6 }} /> Hoàn Tất & Chốt Đơn Giao Ngay</>)}
+            ? (<><span style={{ marginRight: 6 }}>🔖</span> Lưu &amp; Giữ Đơn Cho Khách ({composeHoldDays} ngày)</>)
+            : (<><span style={{ marginRight: 6 }}>✓</span> Hoàn Tất &amp; Chốt Đơn Giao Ngay</>)}
         </button>
       </div>
 

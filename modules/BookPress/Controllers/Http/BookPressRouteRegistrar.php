@@ -19,6 +19,7 @@ final class BookPressRouteRegistrar{
     {
         $this->registerSubsiteRoutes();
         $this->registerAssetRoutes();
+
     }
 
     private function registerSubsiteRoutes(): void
@@ -44,13 +45,15 @@ final class BookPressRouteRegistrar{
             RouteRegistryInterface::PRIORITY_MODULE,
         );
 
+        // Fallback route: any unmatched sub‑site URL is handled by SubsiteController for ContextLoader rendering
         $this->registry->addRoute(
             'GET',
-            '/bookpress/{siteId}/product/{sku}',
+            '/bookpress/{siteId}/{path:.*}',
             [SubsiteController::class, 'handle'],
             RouteRegistryInterface::PRIORITY_MODULE,
-            ['page_type' => 'product'],
         );
+
+
     }
 
     private function registerAssetRoutes(): void
@@ -61,6 +64,7 @@ final class BookPressRouteRegistrar{
             [$this, 'serveAsset'],
             RouteRegistryInterface::PRIORITY_MODULE,
         );
+
     }
 
     public function serveAsset(Request $request, string $path): Response
@@ -69,16 +73,19 @@ final class BookPressRouteRegistrar{
 
         if (!is_file($assetPath)) {
             return Response::json(['error' => 'Asset not found'], 404);
-        }
+    
+    }
 
         $content = file_get_contents($assetPath);
         if ($content === false) {
             return Response::json(['error' => 'Asset not readable'], 500);
-        }
+    
+    }
 
         $mimeType = $this->mimeType($path);
 
         return Response::html($content, 200, ['Content-Type' => $mimeType]);
+
     }
 
     private function mimeType(string $path): string
@@ -100,5 +107,6 @@ final class BookPressRouteRegistrar{
         ];
 
         return $types[$ext] ?? 'application/octet-stream';
+
     }
 }

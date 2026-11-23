@@ -10,6 +10,7 @@ import { BookPressPosLogs } from './BookPressPosLogs';
 import { BookPressPosCustomers } from './BookPressPosCustomers';
 import { BookPressOrders } from './BookPressOrders';
 import { BookPressOrderDetail } from './BookPressOrderDetail';
+import { BookPressOrderCreate } from './BookPressOrderCreate';
 import { BookPressLayout } from './BookPressLayout';
 import { BookPressSettings } from './BookPressSettings';
 import { BookPressPosts } from './BookPressPosts';
@@ -823,6 +824,7 @@ w.__moduleScreens['bookpress-site-dashboard'] = BookPressOverview;
 w.__moduleScreens['bookpress-catalog'] = BookPressCatalog;
 w.__moduleScreens['bookpress-categories'] = BookPressCategories;
 w.__moduleScreens['bookpress-orders'] = BookPressOrders;
+w.__moduleScreens['bookpress-order-create'] = BookPressOrderCreate;
 w.__moduleScreens['bookpress-order-detail'] = BookPressOrderDetail;
 w.__moduleScreens['bookpress-layout'] = BookPressLayout;
 w.__moduleScreens['bookpress-settings'] = BookPressSettings;
@@ -843,7 +845,7 @@ w.__moduleScreens['bookpress-pos-config'] = () => <BookPressNhanhScreen onlySett
 
 export default BookPressNhanhScreen;
 
-export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressOverview, BookPressCatalog, BookPressCategories, BookPressPosProducts, BookPressPosOrders, BookPressPosLogs, BookPressPosCustomers, BookPressOrders, BookPressOrderDetail, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes, BookPressMessages };
+export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressOverview, BookPressCatalog, BookPressCategories, BookPressPosProducts, BookPressPosOrders, BookPressPosLogs, BookPressPosCustomers, BookPressOrders, BookPressOrderCreate, BookPressOrderDetail, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes, BookPressMessages };
 
 const w2 = window as any;
 w2.__moduleScreens = w2.__moduleScreens || {};

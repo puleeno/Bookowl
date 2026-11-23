@@ -113,8 +113,21 @@ function mapApiOrderToShopOrder(raw: ApiOrder): ShopOrder {
 export function BookPressOrders({ siteState }: { siteState: any }) {
   const siteId = resolveSiteId(siteState);
   const [orders, setOrders] = useState<ShopOrder[]>([]);
+  const [createdOrder, setCreatedOrder] = useState<ShopOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const pending = sessionStorage.getItem('bookpress_created_order');
+    if (pending) {
+      try {
+        setCreatedOrder(JSON.parse(pending) as ShopOrder);
+      } catch {
+        // ignore malformed
+      }
+      sessionStorage.removeItem('bookpress_created_order');
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -137,13 +150,14 @@ export function BookPressOrders({ siteState }: { siteState: any }) {
         }
         const data = payload?.data ?? payload ?? {};
         const items = Array.isArray(data.items) ? data.items : [];
+        const fetched = items.map(mapApiOrderToShopOrder);
         if (!cancelled) {
-          setOrders(items.map(mapApiOrderToShopOrder));
+          setOrders(createdOrder ? [createdOrder, ...fetched] : fetched);
         }
       } catch (e: any) {
         if (!cancelled) {
           setError(e?.message ?? 'Không tải được đơn hàng.');
-          setOrders([]);
+          setOrders(createdOrder ? [createdOrder] : []);
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -151,7 +165,7 @@ export function BookPressOrders({ siteState }: { siteState: any }) {
     }
     load();
     return () => { cancelled = true; };
-  }, [siteId]);
+  }, [siteId, createdOrder]);
 
   if (loading) {
     return <div style={{ padding: 24, color: '#64748b' }}>Đang tải đơn hàng…</div>;
