@@ -7,6 +7,8 @@
  * @var array<string, mixed> $post
  */
 $author     = is_array($post['author']  ?? null) ? $post['author']  : [];
+$authorId   = (string) ($author['id'] ?? '');
+$authorHref = $authorId !== '' ? '/author/' . $authorId : '/status/' . (string) ($post['id'] ?? '');
 $stats      = is_array($post['stats']   ?? null) ? $post['stats']   : [];
 $payload    = is_array($post['payload'] ?? null) ? $post['payload'] : [];
 $isLiked    = !empty($stats['isLiked']);
@@ -41,7 +43,7 @@ $toastMsg = 'Đang phát video review' . ($videoTitle !== '' ? ': "' . strip_tag
     <div class="p-5 pt-0 space-y-3">
         <!-- Author & Channel Bar -->
         <div class="flex items-center justify-between">
-            <a href="/status/<?= $view->e((string) ($post['id'] ?? '')) ?>"
+            <a href="<?= $view->e($authorHref) ?>"
                class="flex items-center space-x-3 group min-w-0">
                 <img src="<?= $view->e($author['avatar'] ?? '') ?>"
                      alt="<?= $view->e($author['name'] ?? '') ?>"

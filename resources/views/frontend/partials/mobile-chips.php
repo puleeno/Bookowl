@@ -16,12 +16,24 @@ $hashtags = $home['hashtags'];
         Tất cả
     </button>
     <?php foreach ($categories as $cat): ?>
-        <button type="button" data-island="group-toggle" data-group="mobile-chips" data-state="off"
-                data-on="bg-blue-600 text-white shadow-xs"
-                data-off="bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                class="px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex-shrink-0 active:scale-95 bg-white text-slate-700 border border-slate-200 hover:bg-slate-100">
-            <?= $view->e($cat) ?>
-        </button>
+        <?php
+        $catUrl = is_array($cat) ? (string) ($cat['url'] ?? '') : '';
+        $catLabel = is_array($cat) ? (string) ($cat['label'] ?? '') : (string) $cat;
+        $chipClass = 'px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all flex-shrink-0 active:scale-95';
+        ?>
+        <?php if ($catUrl !== '' && $catLabel !== ''): ?>
+            <a href="<?= $view->e($catUrl) ?>"
+               class="<?= $chipClass ?> bg-white text-slate-700 border border-slate-200 hover:bg-slate-100">
+                <?= $view->e($catLabel) ?>
+            </a>
+        <?php elseif ($catLabel !== ''): ?>
+            <button type="button" data-island="group-toggle" data-group="mobile-chips" data-state="off"
+                    data-on="bg-blue-600 text-white shadow-xs"
+                    data-off="bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+                    class="<?= $chipClass ?> bg-white text-slate-700 border border-slate-200 hover:bg-slate-100">
+                <?= $view->e($catLabel) ?>
+            </button>
+        <?php endif; ?>
     <?php endforeach; ?>
     <?php foreach ($hashtags as $tag): ?>
         <button type="button" data-island="toast" data-toast="Đang xem #<?= $view->e(ltrim($tag, '#')) ?>"

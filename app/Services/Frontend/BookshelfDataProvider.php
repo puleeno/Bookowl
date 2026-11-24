@@ -122,6 +122,37 @@ final class BookshelfDataProvider
     }
 
     /**
+     * Every book on the reader's shelf, unpaginated (bounded by $limit).
+     *
+     * Collections need the reader's FULL shelf to offer "add to collection"
+     * choices and to resolve the titles/covers of collected books — list()
+     * only returns one page.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function owned(?string $userId, int $limit = 200): array
+    {
+        if ($userId === null || $userId === '') {
+            return [];
+        }
+
+        $books = $this->shelfFromOrders($userId);
+        $state = $this->fetchState($userId);
+
+        foreach ($books as &$book) {
+            $row = $state[(string) ($book['key'] ?? '')] ?? null;
+            if ($row !== null) {
+                $book['rating'] = $row['rating'];
+                $book['status'] = $row['status'];
+                $book['passPrice'] = $row['passPrice'];
+            }
+        }
+        unset($book);
+
+        return array_slice($books, 0, max(1, $limit));
+    }
+
+    /**
      * Persist a 1-5 star rating for one shelf book (upsert).
      *
      * Returns false when there is no database/user to store it against —

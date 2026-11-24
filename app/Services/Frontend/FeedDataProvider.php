@@ -18,31 +18,6 @@ final class FeedDataProvider
     /** Placeholder cover when a book has no image of its own. */
     private const FALLBACK_BOOK_COVER = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=300';
 
-    /** Vietnamese labels for the BISAC codes the catalog backfill produces. */
-    private const BISAC_LABELS = [
-        'MAT000000' => 'Toán học',
-        'EDU000000' => 'Giáo dục',
-        'LAN000000' => 'Ngữ văn',
-        'LIT000000' => 'Văn học',
-        'SCI000000' => 'Khoa học',
-        'HIS000000' => 'Lịch sử',
-        'NAT000000' => 'Địa lý',
-        'COM000000' => 'Tin học',
-        'BUS000000' => 'Kinh doanh',
-        'SOC000000' => 'Xã hội',
-        'PSY000000' => 'Tâm lý',
-        'PHI000000' => 'Triết học',
-        'JUV000000' => 'Thiếu nhi',
-        'ART000000' => 'Mỹ thuật',
-        'TEC000000' => 'Công nghệ',
-        'HEA000000' => 'Sức khỏe',
-        'TRV000000' => 'Du lịch',
-        'REF000000' => 'Tham khảo',
-        'SEL000000' => 'Kỹ năng',
-        'FAM000000' => 'Gia đình',
-        'FOR000000' => 'Ngoại ngữ',
-    ];
-
     /**
      * Per-request stat cache keyed by current user ID.
      * @var array<string, list<array{icon: string, label: string, value: string, href: string}>>
@@ -644,6 +619,7 @@ final class FeedDataProvider
                             'content' => (string) ($row['content'] ?? ''),
                             'timeAgo' => $this->timeAgo((string) $createdAt),
                             'author' => [
+                                'id' => (string) ($row['user_id'] ?? ''),
                                 'name' => (string) ($row['user_name'] ?? 'Bạn đọc'),
                                 'avatar' => (string) ($row['user_avatar'] ?? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=150'),
                             ],
@@ -709,6 +685,7 @@ final class FeedDataProvider
             'book_id' => $bookId !== '' ? $bookId : null,
             'book' => $this->resolveBook($bookId, $payload, $images),
             'author' => [
+                'id' => (string) ($row['user_id'] ?? ''),
                 'name' => (string) ($row['user_name'] ?? 'Độc giả BookOwl'),
                 'avatar' => (string) ($row['user_avatar'] ?? 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150'),
                 'verified' => in_array((string) ($row['user_name'] ?? ''), ['Sách & Cuộc Sống', 'CLB Đọc Sách Nhã Nam', 'Quán Sách Tri Thức', 'BookOwl'], true),
@@ -900,6 +877,7 @@ final class FeedDataProvider
             $posts[] = [
                 'id' => 'post-' . (string) ($row['id'] ?? count($posts)),
                 'author' => [
+                    'id' => (string) ($row['user_id'] ?? ''),
                     'name' => (string) ($row['author_name'] ?? 'Độc giả BookOwl'),
                     'avatar' => 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150',
                     'verified' => false,
@@ -932,6 +910,7 @@ final class FeedDataProvider
             [
                 'id' => 'post-1',
                 'author' => [
+                    'id' => 'author-1',
                     'name' => 'Quán Sách Tri Thức',
                     'avatar' => 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150',
                     'verified' => true,
@@ -956,6 +935,7 @@ final class FeedDataProvider
             [
                 'id' => 'post-2',
                 'author' => [
+                    'id' => 'author-2',
                     'name' => 'Tiệm Sách Cũ BookHub',
                     'avatar' => 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=150',
                     'verified' => false,
@@ -980,6 +960,7 @@ final class FeedDataProvider
             [
                 'id' => 'post-3',
                 'author' => [
+                    'id' => 'author-3',
                     'name' => 'CLB Đọc Sách Nhã Nam',
                     'avatar' => 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&q=80&w=150',
                     'verified' => true,
@@ -1084,14 +1065,14 @@ final class FeedDataProvider
                 ['icon' => 'BookOpen', 'label' => 'Đang đọc', 'value' => '2 cuốn', 'href' => '#'],
             ],
             'categories' => [
-                'Văn học',
-                'Kinh doanh',
-                'Tâm lý học',
-                'Khoa học',
-                'Tiểu thuyết',
-                'Kỹ năng sống',
-                'Thiếu nhi',
-                'Lịch sử',
+                ['code' => 'LIT000000', 'label' => 'Văn học', 'url' => '/the-loai/van-hoc', 'count' => 0],
+                ['code' => 'BUS000000', 'label' => 'Kinh doanh', 'url' => '/the-loai/kinh-doanh', 'count' => 0],
+                ['code' => 'PSY000000', 'label' => 'Tâm lý', 'url' => '/the-loai/tam-ly', 'count' => 0],
+                ['code' => 'SCI000000', 'label' => 'Khoa học', 'url' => '/the-loai/khoa-hoc', 'count' => 0],
+                ['code' => 'SEL000000', 'label' => 'Kỹ năng', 'url' => '/the-loai/ky-nang', 'count' => 0],
+                ['code' => 'JUV000000', 'label' => 'Thiếu nhi', 'url' => '/the-loai/thieu-nhi', 'count' => 0],
+                ['code' => 'HIS000000', 'label' => 'Lịch sử', 'url' => '/the-loai/lich-su', 'count' => 0],
+                ['code' => 'EDU000000', 'label' => 'Giáo dục', 'url' => '/the-loai/giao-duc', 'count' => 0],
             ],
             'hashtags' => [
                 '#SachMoiRaMat',
@@ -1193,10 +1174,16 @@ final class FeedDataProvider
                 return ($views[$b] <=> $views[$a]) ?: ($counts[$b] <=> $counts[$a]);
             });
 
-            $labels = self::BISAC_LABELS;
+            $labels = \App\Support\Bisac::labels();
             $categories = [];
             foreach (array_slice($codes, 0, 20) as $code) {
-                $categories[] = $labels[$code] ?? ($names[$code] ?? $code);
+                $label = $labels[$code] ?? ($names[$code] ?? $code);
+                $categories[] = [
+                    'code' => $code,
+                    'label' => $label,
+                    'url' => '/the-loai/' . \App\Support\Bisac::slug($code),
+                    'count' => (int) ($counts[$code] ?? 0),
+                ];
             }
 
             return $categories;
@@ -1206,7 +1193,12 @@ final class FeedDataProvider
     }
 
     /**
-     * Query hashtags from bow_terms (taxonomy = 'post_tag').
+     * Query trending hashtags from bow_terms (taxonomy = 'post_tag').
+     *
+     * Trending score combines:
+     * - Recent post count (last 7 days, exponential time decay)
+     * - Engagement per post (likes + comments*2 + shares*3 + views*0.1)
+     * - Velocity (posts in last 24h vs previous 24h)
      */
     private function queryHashtags(string $prefix): array
     {
@@ -1219,7 +1211,97 @@ final class FeedDataProvider
                 return [];
             }
 
-            $rows = $this->db->select('name', 'slug')
+            $now = time();
+            $daySec = 86400;
+            $weekAgo = $now - 7 * $daySec;
+
+            // Check if term_relationships and social_posts exist
+            $termsTable = $prefix . 'terms';
+            $relTable = $prefix . 'term_relationships';
+            $postsTable = $prefix . 'social_posts';
+
+            if (!$this->db->hasTable($relTable) || !$this->db->hasTable($postsTable)) {
+                // Fallback to simple count ordering
+                return $this->queryHashtagsFallback($prefix);
+            }
+
+            // Calculate trending scores using a subquery approach
+            // We compute per-hashtag scores from recent posts with time decay
+            $columns = [
+                't.id',
+                't.name',
+                't.slug',
+                'COUNT(DISTINCT sp.id) as post_count',
+                'SUM(sp.like_count + sp.comment_count * 2 + sp.share_count * 3 + sp.view_count * 0.1) as engagement_sum',
+                'SUM(CASE WHEN sp.created_at >= ' . ($now - $daySec) . ' THEN 1 ELSE 0 END) as posts_24h',
+                'SUM(CASE WHEN sp.created_at >= ' . ($now - 2 * $daySec) . ' AND sp.created_at < ' . ($now - $daySec) . ' THEN 1 ELSE 0 END) as posts_48h'
+            ];
+
+            $rows = $this->db->select(...$columns)
+                ->from($termsTable . ' as t')
+                ->leftJoin($relTable . ' as tr', 'tr')->on('tr.term_id', 't.id')
+                ->leftJoin($postsTable . ' as sp', 'sp')->on('sp.id', 'tr.object_id')
+                ->where('t.taxonomy', 'post_tag')
+                ->where('sp.status', 'published')
+                ->where('sp.created_at', '>=', $weekAgo)
+                ->groupBy('t.id')
+                ->having('post_count > 0')
+                ->orderBy('post_count', 'DESC') // temporary, we'll sort in PHP
+                ->limit(50)
+                ->fetchAll();
+
+            if ($rows === []) {
+                return $this->queryHashtagsFallback($prefix);
+            }
+
+            // Calculate trending score in PHP for flexibility
+            $scored = [];
+            foreach ($rows as $row) {
+                $postCount = (int) ($row['post_count'] ?? 0);
+                $engagement = (float) ($row['engagement_sum'] ?? 0);
+                $posts24h = (int) ($row['posts_24h'] ?? 0);
+                $posts48h = (int) ($row['posts_48h'] ?? 0);
+
+                // Time decay factor: exponential decay based on post age
+                // We approximate by using engagement per post * recency boost
+                $avgEngagement = $postCount > 0 ? $engagement / $postCount : 0;
+
+                // Velocity: recent acceleration
+                $velocity = $posts48h > 0 ? $posts24h / $posts48h : ($posts24h > 0 ? 2.0 : 0);
+
+                // Recency boost: more weight to hashtags with recent posts
+                $recencyBoost = 1.0 + min(1.0, $posts24h / 10.0);
+
+                // Trending score = engagement_per_post * recency_boost * velocity_factor
+                $score = $avgEngagement * $recencyBoost * (1.0 + log1p($velocity));
+
+                $name = (string) ($row['name'] ?? '');
+                if ($name !== '') {
+                    $scored[] = [
+                        'name' => '#' . ltrim($name, '#'),
+                        'score' => $score,
+                    ];
+                }
+            }
+
+            // Sort by score descending
+            usort($scored, fn($a, $b) => $b['score'] <=> $a['score']);
+
+            // Return top 10 hashtag names
+            return array_slice(array_column($scored, 'name'), 0, 10);
+
+        } catch (\Throwable) {
+            return $this->queryHashtagsFallback($prefix);
+        }
+    }
+
+    /**
+     * Fallback: simple count-based ordering when trending calc fails.
+     */
+    private function queryHashtagsFallback(string $prefix): array
+    {
+        try {
+            $rows = $this->db->select('name')
                 ->from($prefix . 'terms')
                 ->where('taxonomy', 'post_tag')
                 ->orderBy('count', 'DESC')
@@ -1233,7 +1315,6 @@ final class FeedDataProvider
                     $hashtags[] = '#' . ltrim($name, '#');
                 }
             }
-
             return $hashtags;
         } catch (\Throwable) {
             return [];
@@ -1749,6 +1830,11 @@ final class FeedDataProvider
                 $userAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150';
             }
 
+            $authorId = (string) ($row['user_id'] ?? '');
+            if ($authorId === '' && $demoFallback !== null && isset($demoFallback['author']['id'])) {
+                $authorId = (string) $demoFallback['author']['id'];
+            }
+
             $createdAt = $row['created_at'] ?? null;
             if (is_numeric($createdAt)) {
                 $createdAt = date('c', (int) $createdAt);
@@ -1759,6 +1845,7 @@ final class FeedDataProvider
                 'type' => $postType,
                 'book_id' => $rowBookId !== '' ? $rowBookId : null,
                 'author' => [
+                    'id' => $authorId,
                     'name' => $userName,
                     'avatar' => $userAvatar,
                     'verified' => in_array($userName, ['Sách & Cuộc Sống', 'CLB Đọc Sách Nhã Nam', 'Quán Sách Tri Thức', 'BookOwl'], true),
@@ -2225,5 +2312,67 @@ final class FeedDataProvider
         } catch (\Throwable) {
             return [];
         }
+    }
+
+    /**
+     * Find an author by their ID across all posts (demo + DB).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findAuthor(string $id): ?array
+    {
+        $id = trim($id);
+        if ($id === '') {
+            return null;
+        }
+
+        // Check demo posts first
+        foreach ($this->demoPosts() as $post) {
+            $author = is_array($post['author'] ?? null) ? $post['author'] : [];
+            if (isset($author['id']) && (string) $author['id'] === $id) {
+                return $author;
+            }
+        }
+
+        // Check database posts
+        if ($this->db !== null) {
+            $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+            if ($this->db->hasTable($prefix . 'social_posts')) {
+                try {
+                    $rows = $this->db->select('user_id', 'user_name', 'user_avatar')
+                        ->from($prefix . 'social_posts')
+                        ->where('user_id', $id)
+                        ->where('status', 'published')
+                        ->limit(1)
+                        ->fetchAll();
+
+                    foreach ($rows as $row) {
+                        if (!is_array($row)) {
+                            continue;
+                        }
+                        $name = (string) ($row['user_name'] ?? '');
+                        if ($name === '') {
+                            continue;
+                        }
+                        $avatar = (string) ($row['user_avatar'] ?? '');
+                        if ($avatar === '') {
+                            $avatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=150';
+                        }
+
+                        return [
+                            'id' => $id,
+                            'name' => $name,
+                            'avatar' => $avatar,
+                            'verified' => in_array($name, ['Sách & Cuộc Sống', 'CLB Đọc Sách Nhã Nam', 'Quán Sách Tri Thức', 'BookOwl'], true),
+                            'badge' => '',
+                        ];
+                    }
+                } catch (\Throwable) {
+                    // fall through
+                }
+            }
+        }
+
+        return null;
     }
 }

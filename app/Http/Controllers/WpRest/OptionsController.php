@@ -108,7 +108,7 @@ class OptionsController extends RestController
      * @param list<string> $allow
      * @return array<string, mixed>
      */
-    private function settingsBody(array $allow): array
+    protected function settingsBody(array $allow): array
     {
         $settings = $this->siteSettings();
         $titles = [

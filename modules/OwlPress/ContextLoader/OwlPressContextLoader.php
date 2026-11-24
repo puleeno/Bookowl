@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\OwlPress\ContextLoader;
 
-use PrestoWorld\Core\AssetManager;
 use PrestoWorld\Gutenberg\Gutenberg;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
+use PrestoWorld\Gutenberg\Contracts\ParserInterface;
 use Witals\Framework\Contracts\Container;
 use PrestoWorld\Modules\OwlPress\Contracts\ContextRepositoryInterface;
 use PrestoWorld\Modules\OwlPress\Contracts\ThemeRepositoryInterface;
@@ -37,6 +37,7 @@ final class OwlPressContextLoader
         private ?ThemeRepositoryInterface $themeRepository = null,
         private ?Kernel $kernel = null,
         private ?Container $container = null,
+        private ?ParserInterface $blockParser = null,
     ) {}
 
     /**
@@ -502,6 +503,8 @@ final class OwlPressContextLoader
      * Load layout (layout.html) for a sub-site page type.
      * Used by gutenberg editor full-site-edit.
      *
+     * Resolve order: storage/user-edited layout.html → theme layout.html → theme template file (home.html, catalog.html, etc.)
+     *
      * @return array<string, array<array<string, mixed>>>
      */
     public function getLayout(string $subsiteId, string $pageType): array
@@ -509,7 +512,89 @@ final class OwlPressContextLoader
         $themeDir = $this->resolveThemeDir($subsiteId);
         $this->baseLoader->setThemeDir($themeDir);
 
-        return $this->baseLoader->loadLayout($this->contextType($subsiteId, $pageType));
+        $contextType = $this->contextType($subsiteId, $pageType);
+        $layout = $this->baseLoader->loadLayout($contextType);
+
+        if ($layout !== []) {
+            return $layout;
+        }
+
+        $templatePath = $this->resolveTemplatePath($pageType, $themeDir);
+        if ($templatePath !== null) {
+            $fullPath = $themeDir . '/templates/' . $templatePath;
+            if (is_file($fullPath)) {
+                $content = (string) file_get_contents($fullPath);
+                if ($content !== '') {
+                    return ['content' => $this->parseHtmlToBlocks($content)];
+                }
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Parse HTML with Gutenberg block comments into block array format.
+     *
+     * @return array<array<string, mixed>>
+     */
+    private function parseHtmlToBlocks(string $html): array
+    {
+        $nodes = [];
+
+        if ($this->blockParser !== null) {
+            $nodes = $this->blockParser->parse($html);
+        } elseif (class_exists(\PrestoWorld\Gutenberg\Parser\BlockSerializer::class)) {
+            $parser = new \PrestoWorld\Gutenberg\Parser\BlockSerializer();
+            $nodes = $parser->parse($html);
+        }
+
+        $blocks = [];
+        foreach ($nodes as $node) {
+            $blocks[] = $this->nodeToBlockArray($node);
+        }
+
+        if ($blocks === []) {
+            return [
+                [
+                    'type' => 'core/html',
+                    'attributes' => [],
+                    'content' => $html,
+                    'blocks' => [],
+                ],
+            ];
+        }
+
+        return $blocks;
+    }
+
+    /**
+     * Convert a parsed node to the layout block array format.
+     *
+     * @param \PrestoWorld\Gutenberg\Parser\Node\ParsedNodeInterface $node
+     * @return array<string, mixed>
+     */
+    private function nodeToBlockArray(\PrestoWorld\Gutenberg\Parser\Node\ParsedNodeInterface $node): array
+    {
+        $array = $node->toArray();
+
+        if ($array['blockName'] === null) {
+            return [
+                'type' => 'core/html',
+                'attributes' => [],
+                'content' => $array['innerHTML'],
+                'blocks' => [],
+            ];
+        }
+
+        $innerBlocks = array_map([$this, 'nodeToBlockArray'], $array['innerBlocks']);
+
+        return [
+            'type' => $array['blockName'],
+            'attributes' => $array['attrs'],
+            'content' => $innerBlocks === [] ? $array['innerHTML'] : '',
+            'blocks' => $innerBlocks,
+        ];
     }
 
     public function resolveThemeDirForSubsite(string $subsiteId): string

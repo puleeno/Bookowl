@@ -57,8 +57,11 @@ class SiteEditorController
             $contextType = array_key_first($contextTypes) ?: 'post';
         }
 
+        $isBookPress = $siteId !== null && $siteId !== '';
+        $restRoot = $isBookPress ? '/bookpress/' . $siteId . '/wp-json/' : '/wp-json/';
+
         $state = [
-            'restRoot' => '/wp-json/',
+            'restRoot' => $restRoot,
             'restNonce' => WpNonce::create($this->app),
             'siteUrl' => $this->siteUrl(),
             'dashboardUrl' => '/dashboard',

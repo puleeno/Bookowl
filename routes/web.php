@@ -42,11 +42,17 @@ $router->get('/install/{any}', [App\Http\Controllers\InstallController::class, '
 // Frontend — Status detail
 $router->get('/status/{id::[A-Za-z0-9_\-]+}', [\App\Http\Controllers\StatusController::class, 'show']);
 
+// Frontend — Author profile
+$router->get('/author/{id::[A-Za-z0-9_\-]+}', [\App\Http\Controllers\AuthorController::class, 'show']);
+
 // Frontend — Book (master product) detail, e.g. /books/de-kiem-tra-hoc-ki-1.
 // The slug is left unconstrained (default [^/]+): legacy URLs may still carry
 // diacritics, which the controller normalizes and 301-redirects to the
 // canonical ASCII slug.
 $router->get('/books/{slug}', [\App\Http\Controllers\BookController::class, 'show']);
+
+// Frontend — Category browse (BISAC), e.g. /the-loai/toan-hoc.
+$router->get('/the-loai/{slug}', [\App\Http\Controllers\CategoryController::class, 'show']);
 
 // Frontend — Orders listing. Reads bow_orders directly; falls back to demo
 // orders while the table is empty (see OrderDataProvider::demoOrders).
@@ -70,6 +76,16 @@ $router->get('/feed/passing', [\App\Http\Controllers\FeedController::class, 'pas
 $router->get('/bookshelf', [\App\Http\Controllers\BookshelfController::class, 'index']);
 $router->post('/bookshelf/rate', [\App\Http\Controllers\BookshelfController::class, 'rate']);
 $router->post('/bookshelf/pass', [\App\Http\Controllers\BookshelfController::class, 'pass']);
+
+// Frontend — Collections (Bộ sưu tập). Every reader has many collections but
+// exactly one protected default ("Yêu thích") that can neither be renamed nor
+// deleted; collections hold the reader's own shelf books.
+$router->get('/collections', [\App\Http\Controllers\CollectionController::class, 'index']);
+$router->post('/collections/create', [\App\Http\Controllers\CollectionController::class, 'create']);
+$router->post('/collections/rename', [\App\Http\Controllers\CollectionController::class, 'rename']);
+$router->post('/collections/delete', [\App\Http\Controllers\CollectionController::class, 'delete']);
+$router->post('/collections/item/add', [\App\Http\Controllers\CollectionController::class, 'addItem']);
+$router->post('/collections/item/remove', [\App\Http\Controllers\CollectionController::class, 'removeItem']);
 
 // Frontend — Messages (Tin nhắn cá nhân). Simple buyer-to-seller / friend chat.
 // Multi-channel order chat lives at /bookpress/{siteId}/dashboard/messages.

@@ -187,6 +187,8 @@ class Module extends WitalsModule
             // loader can re-key its template/pattern sources per subsite.
             $kernel = $this->app->has(Kernel::class) ? $this->resolve($app, Kernel::class) : null;
 
+            $parser = $kernel !== null ? $kernel->parser() : null;
+
             return new BookPressContextLoader(
                 $blockRegistry,
                 $baseLoader,
@@ -194,6 +196,7 @@ class Module extends WitalsModule
                 $this->resolve($app, ThemeRepositoryInterface::class),
                 $kernel,
                 $app,
+                $parser,
             );
         });
     }
@@ -594,6 +597,11 @@ class Module extends WitalsModule
             RouteRegistryInterface::PRIORITY_MODULE,
         );
 
+        // BookPress subsite WP REST API — /bookpress/{siteId}/wp-json/*
+        // Mirrors the global /wp-json/ endpoints so the Site Editor can use
+        // a subsite-scoped REST root (e.g. /bookpress/cheephub/wp-json/).
+        $this->registerWpRestRoutes($registry);
+
         $registry->addRoute(
             'GET',
             '/bookpress/{siteId}/layout/{pageType}',
@@ -755,6 +763,125 @@ class Module extends WitalsModule
             [BookPressWpAdminController::class, 'adminAjax'],
             RouteRegistryInterface::PRIORITY_MODULE,
         );
+    }
+
+    /**
+     * Register WP REST API routes scoped to a BookPress sub-site.
+     *
+     * URL patterns:
+     *   /bookpress/{siteId}/wp-json/wp/v2/types
+     *   /bookpress/{siteId}/wp-json/wp/v2/themes
+     *   /bookpress/{siteId}/wp-json/wp/v2/templates
+     *   ... (mirrors all global /wp-json/ endpoints)
+     *
+     * These routes allow the Site Editor to use a subsite-scoped REST root
+     * (e.g. /bookpress/cheephub/wp-json/) instead of the global /wp-json/.
+     */
+    private function registerWpRestRoutes(RouteRegistryInterface $registry): void
+    {
+        // Import all the WP REST controllers
+        $rootController = [\App\Http\Controllers\WpRest\RootController::class, 'index'];
+        $settingsController = [\App\Http\Controllers\WpRest\RootController::class, 'settings'];
+        $saveSettingsController = [\App\Http\Controllers\WpRest\RootController::class, 'saveSettings'];
+        $viewConfigController = [\App\Http\Controllers\WpRest\RootController::class, 'viewConfig'];
+        $usersController = [\App\Http\Controllers\WpRest\RootController::class, 'users'];
+        $meController = [\App\Http\Controllers\WpRest\RootController::class, 'me'];
+        $themesController = [\App\Http\Controllers\WpRest\ThemesController::class, 'index'];
+        $themeShowController = [\App\Http\Controllers\WpRest\ThemesController::class, 'show'];
+        $typesController = [\App\Http\Controllers\WpRest\TypesController::class, 'types'];
+        $typeController = [\App\Http\Controllers\WpRest\TypesController::class, 'type'];
+        $taxonomiesController = [\App\Http\Controllers\WpRest\TypesController::class, 'taxonomies'];
+        $taxonomyController = [\App\Http\Controllers\WpRest\TypesController::class, 'taxonomy'];
+        $templatesController = [\PrestoWorld\Modules\BookPress\Controllers\Http\BookPressTemplatesController::class, 'index'];
+        $templatesLookupController = [\PrestoWorld\Modules\BookPress\Controllers\Http\BookPressTemplatesController::class, 'lookup'];
+        $revisionsController = [\App\Http\Controllers\WpRest\RevisionsController::class, 'index'];
+        $templateShowController = [\PrestoWorld\Modules\BookPress\Controllers\Http\BookPressTemplatesController::class, 'show'];
+        $templateCreateController = [\PrestoWorld\Modules\BookPress\Controllers\Http\BookPressTemplatesController::class, 'create'];
+        $templateMutateController = [\PrestoWorld\Modules\BookPress\Controllers\Http\BookPressTemplatesController::class, 'mutate'];
+        $templatePartsController = [\App\Http\Controllers\WpRest\TemplatePartsController::class, 'index'];
+        $templatePartsLookupController = [\App\Http\Controllers\WpRest\TemplatePartsController::class, 'lookup'];
+        $templatePartsRevisionsController = [\App\Http\Controllers\WpRest\RevisionsController::class, 'index'];
+        $templatePartsShowController = [\App\Http\Controllers\WpRest\TemplatePartsController::class, 'show'];
+        $templatePartsCreateController = [\App\Http\Controllers\WpRest\TemplatePartsController::class, 'create'];
+        $templatePartsMutateController = [\App\Http\Controllers\WpRest\TemplatePartsController::class, 'mutate'];
+        $globalStylesRevisionsController = [\App\Http\Controllers\WpRest\RevisionsController::class, 'index'];
+        $globalStylesController = [\App\Http\Controllers\WpRest\GlobalStylesController::class, 'show'];
+        $globalStylesMutateController = [\App\Http\Controllers\WpRest\GlobalStylesController::class, 'mutate'];
+        $globalStylesBaseStylesController = [\App\Http\Controllers\WpRest\GlobalStylesController::class, 'baseStyles'];
+        $globalStylesVariationsController = [\App\Http\Controllers\WpRest\GlobalStylesController::class, 'variations'];
+        $patternsController = [\App\Http\Controllers\WpRest\PatternsController::class, 'patterns'];
+        $patternsCategoriesController = [\App\Http\Controllers\WpRest\PatternsController::class, 'categories'];
+        $blockEditorSettingsController = [\App\Http\Controllers\WpRest\BlockEditorController::class, 'settings'];
+        $blockEditorAssetsController = [\App\Http\Controllers\WpRest\BlockEditorController::class, 'assets'];
+        $blockEditorExportController = [\App\Http\Controllers\WpRest\BlockEditorController::class, 'export'];
+        $blockEditorNavigationFallbackController = [\App\Http\Controllers\WpRest\BlockEditorController::class, 'navigationFallback'];
+        $contentController = [\App\Http\Controllers\WpRest\ContentController::class, 'index'];
+        $contentShowController = [\App\Http\Controllers\WpRest\ContentController::class, 'show'];
+        $revisionsContentController = [\App\Http\Controllers\WpRest\RevisionsController::class, 'index'];
+        $optionsController = [\PrestoWorld\Modules\BookPress\Controllers\Http\BookPressOptionsController::class, 'handle'];
+
+        // Define all routes with the BookPress prefix
+        $routes = [
+            // Root
+            ['GET', '/wp-json', $rootController],
+            // Settings
+            ['GET', '/wp-json/wp/v2/settings', $settingsController],
+            ['POST', '/wp-json/wp/v2/settings', $saveSettingsController],
+            ['GET', '/wp-json/wp/v2/view-config', $viewConfigController],
+            ['GET', '/wp-json/wp/v2/users', $usersController],
+            ['GET', '/wp-json/wp/v2/users/me', $meController],
+            // Themes
+            ['GET', '/wp-json/wp/v2/themes', $themesController],
+            ['GET', '/wp-json/wp/v2/themes/{stylesheet}', $themeShowController],
+            // Types / Taxonomies
+            ['GET', '/wp-json/wp/v2/types', $typesController],
+            ['GET', '/wp-json/wp/v2/types/{slug}', $typeController],
+            ['GET', '/wp-json/wp/v2/taxonomies', $taxonomiesController],
+            ['GET', '/wp-json/wp/v2/taxonomies/{slug}', $taxonomyController],
+            // Templates
+            ['GET', '/wp-json/wp/v2/templates', $templatesController],
+            ['GET', '/wp-json/wp/v2/templates/lookup', $templatesLookupController],
+            ['GET', '/wp-json/wp/v2/templates/{id::.+}/revisions', $revisionsController],
+            ['GET', '/wp-json/wp/v2/templates/{id::.*}', $templateShowController],
+            ['POST', '/wp-json/wp/v2/templates', $templateCreateController],
+            ['POST', '/wp-json/wp/v2/templates/{id::.*}', $templateMutateController],
+            // Template Parts
+            ['GET', '/wp-json/wp/v2/template-parts', $templatePartsController],
+            ['GET', '/wp-json/wp/v2/template-parts/lookup', $templatePartsLookupController],
+            ['GET', '/wp-json/wp/v2/template-parts/{id::.+}/revisions', $templatePartsRevisionsController],
+            ['GET', '/wp-json/wp/v2/template-parts/{id::.*}', $templatePartsShowController],
+            ['POST', '/wp-json/wp/v2/template-parts', $templatePartsCreateController],
+            ['POST', '/wp-json/wp/v2/template-parts/{id::.*}', $templatePartsMutateController],
+            // Global Styles
+            ['GET', '/wp-json/wp/v2/global-styles/{id}/revisions', $globalStylesRevisionsController],
+            ['GET', '/wp-json/wp/v2/global-styles/{id}', $globalStylesController],
+            ['POST', '/wp-json/wp/v2/global-styles/{id}', $globalStylesMutateController],
+            ['GET', '/wp-json/wp/v2/global-styles/themes/{stylesheet}', $globalStylesBaseStylesController],
+            ['GET', '/wp-json/wp/v2/global-styles/themes/{stylesheet}/variations', $globalStylesVariationsController],
+            // Block Patterns
+            ['GET', '/wp-json/wp/v2/block-patterns/patterns', $patternsController],
+            ['GET', '/wp-json/wp/v2/block-patterns/categories', $patternsCategoriesController],
+            // Block Editor
+            ['GET', '/wp-json/wp-block-editor/v1/settings', $blockEditorSettingsController],
+            ['GET', '/wp-json/wp-block-editor/v1/assets', $blockEditorAssetsController],
+            ['GET', '/wp-json/wp-block-editor/v1/export', $blockEditorExportController],
+            ['GET', '/wp-json/wp-block-editor/v1/navigation-fallback', $blockEditorNavigationFallbackController],
+            // Content (posts, pages, blocks, etc.)
+            ['GET', '/wp-json/wp/v2/{restBase}', $contentController],
+            ['GET', '/wp-json/wp/v2/{restBase}/{id}', $contentShowController],
+            ['GET', '/wp-json/wp/v2/{restBase}/{id}/revisions', $revisionsContentController],
+            // Options (catch-all)
+            ['OPTIONS', '/wp-json/{restPath::.+}', $optionsController],
+        ];
+
+        foreach ($routes as [$method, $path, $action]) {
+            $registry->addRoute(
+                $method,
+                '/bookpress/{siteId}' . $path,
+                $action,
+                RouteRegistryInterface::PRIORITY_MODULE,
+            );
+        }
     }
 
     /**

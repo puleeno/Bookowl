@@ -142,8 +142,9 @@ class Module extends WitalsModule
 
             $themeRepo = $this->app->has(ThemeRepositoryInterface::class) ? $this->app->make(ThemeRepositoryInterface::class) : null;
             $kernel = $this->app->has(Kernel::class) ? $this->app->make(Kernel::class) : null;
+            $parser = $kernel !== null ? $kernel->parser() : null;
 
-            return new OwlPressContextLoader($blockRegistry, $baseLoader, $contextType, $themeRepo, $kernel, $app);
+            return new OwlPressContextLoader($blockRegistry, $baseLoader, $contextType, $themeRepo, $kernel, $app, $parser);
         });
     }
 

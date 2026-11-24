@@ -6,6 +6,8 @@
  * @var array<string, mixed> $post
  */
 $author = is_array($post['author'] ?? null) ? $post['author'] : [];
+$authorId = (string) ($author['id'] ?? '');
+$authorHref = $authorId !== '' ? '/author/' . $authorId : '/status/' . (string) ($post['id'] ?? '');
 $stats = is_array($post['stats'] ?? null) ? $post['stats'] : [];
 $bookCard = is_array($post['bookCard'] ?? null) ? $post['bookCard'] : null;
 $isLiked = !empty($stats['isLiked']);
@@ -13,7 +15,7 @@ $isSaved = !empty($stats['isSaved']);
 ?>
 <article class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs space-y-4">
     <div class="flex items-center justify-between">
-        <a href="/status/<?= $view->e((string) ($post['id'] ?? '')) ?>" class="flex items-center space-x-3 group min-w-0">
+        <a href="<?= $view->e($authorHref) ?>" class="flex items-center space-x-3 group min-w-0">
             <img src="<?= $view->e($author['avatar'] ?? '') ?>" alt="<?= $view->e($author['name'] ?? '') ?>" loading="lazy"
                  class="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0">
             <div class="min-w-0">

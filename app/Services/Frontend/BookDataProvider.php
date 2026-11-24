@@ -280,4 +280,132 @@ final class BookDataProvider
             // View counting must never break the page render.
         }
     }
+
+    /**
+     * List active masters whose subject_codes contain a BISAC code, as
+     * card-shaped arrays for the category browse page. Ordered by views then
+     * recency. Price is the cheapest variant price.
+     *
+     * @return list<array{id: int, slug: string, title: string, author: string, image: string, price: int}>
+     */
+    public function listBySubjectCode(string $code, int $limit = 24, int $offset = 0): array
+    {
+        if ($this->db === null || $code === '') {
+            return [];
+        }
+
+        $prefix = $this->prefix();
+        $mastersTable = $prefix . 'product_masters';
+        $variantsTable = $prefix . 'product_variants';
+        if (!$this->db->hasTable($mastersTable)) {
+            return [];
+        }
+
+        try {
+            $select = [
+                'pm.id',
+                'pm.slug',
+                'pm.title',
+                'pm.authors',
+                'pm.cover_image',
+                'pm.view_count',
+            ];
+            if ($this->db->hasTable($variantsTable)) {
+                $select[] = new \Cycle\Database\Injection\Fragment('MIN(v.price) AS variant_price');
+                $select[] = new \Cycle\Database\Injection\Fragment('MIN(v.cover_price) AS variant_cover_price');
+            }
+
+            $query = $this->db->select(...$select)
+                ->from($mastersTable . ' as pm')
+                ->where('pm.status', 'active')
+                ->where('pm.subject_codes', 'like', '%"' . $code . '"%');
+
+            if ($this->db->hasTable($variantsTable)) {
+                $query->leftJoin($variantsTable, 'v')->on('v.master_id', 'pm.id');
+                $query->groupBy('pm.id');
+            }
+
+            $rows = $query
+                ->orderBy('pm.view_count', 'DESC')
+                ->orderBy('pm.created_at', 'DESC')
+                ->limit(max(1, $limit))
+                ->offset(max(0, $offset))
+                ->fetchAll();
+
+            $books = [];
+            foreach ($rows as $row) {
+                $price = (int) ($row['variant_price'] ?? 0);
+                if ($price <= 0) {
+                    $price = (int) ($row['variant_cover_price'] ?? 0);
+                }
+
+                $image = (string) ($row['cover_image'] ?? '');
+                if ($image === '') {
+                    $image = self::FALLBACK_COVER;
+                }
+
+                $books[] = [
+                    'id' => (int) ($row['id'] ?? 0),
+                    'slug' => (string) ($row['slug'] ?? ''),
+                    'title' => (string) ($row['title'] ?? ''),
+                    'author' => self::firstAuthor((string) ($row['authors'] ?? '')),
+                    'image' => $image,
+                    'price' => $price,
+                ];
+            }
+
+            return $books;
+        } catch (\Throwable) {
+            return [];
+        }
+    }
+
+    /** Count active masters whose subject_codes contain a BISAC code. */
+    public function countBySubjectCode(string $code): int
+    {
+        if ($this->db === null || $code === '') {
+            return 0;
+        }
+
+        $mastersTable = $this->prefix() . 'product_masters';
+        if (!$this->db->hasTable($mastersTable)) {
+            return 0;
+        }
+
+        try {
+            $row = $this->db->select(new \Cycle\Database\Injection\Fragment('COUNT(*) AS c'))
+                ->from($mastersTable)
+                ->where('status', 'active')
+                ->where('subject_codes', 'like', '%"' . $code . '"%')
+                ->run()
+                ->fetch();
+
+            return (int) ($row['c'] ?? 0);
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    /** First author name from a JSON authors array (or a plain string). */
+    private static function firstAuthor(string $raw): string
+    {
+        if ($raw === '') {
+            return 'Nhiều tác giả';
+        }
+
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded) && isset($decoded[0])) {
+            $first = $decoded[0];
+            if (is_array($first)) {
+                $name = trim((string) ($first['name'] ?? ''));
+
+                return $name !== '' ? $name : 'Nhiều tác giả';
+            }
+            if (is_string($first) && trim($first) !== '') {
+                return trim($first);
+            }
+        }
+
+        return mb_substr(trim($raw), 0, 60);
+    }
 }
