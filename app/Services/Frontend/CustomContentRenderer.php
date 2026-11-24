@@ -73,7 +73,12 @@ final class CustomContentRenderer implements ContentRendererContract
      */
     private function renderPage(string $template, array $post): string
     {
-        $home = $this->data->home();
+        $isHome = !in_array($template, ['single', 'post', 'page', 'page-no-title', 'search', '404', 'archive'], true);
+        $feed = $isHome && isset($_GET['feed']) && is_string($_GET['feed']) && $_GET['feed'] === 'following'
+            ? 'following'
+            : null;
+
+        $home = $this->data->home($feed);
 
         $content = match ($template) {
             'single', 'post' => $this->view->render('pages/single', [

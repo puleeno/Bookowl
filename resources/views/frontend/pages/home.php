@@ -7,6 +7,7 @@
  */
 $stats = $home['stats'];
 $posts = $home['posts'];
+$isFollowing = (string) ($home['feed'] ?? 'all') === 'following';
 ?>
 <div class="w-full bg-slate-50/50 min-h-screen text-slate-800 relative">
     <!-- 3-COLUMN DESKTOP LAYOUT -->
@@ -107,17 +108,23 @@ $posts = $home['posts'];
             <?php if (empty($posts)): ?>
                 <div class="bg-white rounded-2xl border border-slate-200/80 p-8 shadow-2xs text-center space-y-3">
                     <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                        <?= $view->icon('BookOpen', 'w-6 h-6') ?>
+                        <?= $view->icon($isFollowing ? 'Users' : 'BookOpen', 'w-6 h-6') ?>
                     </div>
-                    <p class="font-bold text-sm text-slate-900">Chưa có bài viết nào</p>
-                    <p class="text-xs text-slate-500">Hãy là người đầu tiên chia sẻ bài viết trong cộng đồng!</p>
+                    <?php if ($isFollowing): ?>
+                        <p class="font-bold text-sm text-slate-900">Bạn chưa theo dõi ai</p>
+                        <p class="text-xs text-slate-500">Theo dõi độc giả khác để xem bài viết của họ tại đây.</p>
+                        <a href="/" class="inline-block px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors">Khám phá cộng đồng</a>
+                    <?php else: ?>
+                        <p class="font-bold text-sm text-slate-900">Chưa có bài viết nào</p>
+                        <p class="text-xs text-slate-500">Hãy là người đầu tiên chia sẻ bài viết trong cộng đồng!</p>
+                    <?php endif; ?>
                 </div>
             <?php endif; ?>
 
             <!-- CSR mount point — SSR renders the first feed page for SEO,
                  the SolidJS app continues from data-feed-offset via GET
                  /api/feed (same block cadence, appended below). -->
-            <div id="csr-app" data-feed-offset="<?= (int) ($home['feedOffset'] ?? count($posts)) ?>" data-feed-limit="8" class="space-y-4"></div>
+            <div id="csr-app" data-feed-offset="<?= (int) ($home['feedOffset'] ?? count($posts)) ?>" data-feed-limit="8" data-feed="<?= $view->e($isFollowing ? 'following' : 'all') ?>" class="space-y-4"></div>
         </main>
 
         <!-- RIGHT COLUMN -->

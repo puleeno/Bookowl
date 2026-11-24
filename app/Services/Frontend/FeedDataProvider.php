@@ -72,6 +72,9 @@ final class FeedDataProvider
     /**
      * Home page feed data.
      *
+     * @param string|null $feed Feed mode: null/'all' = global feed,
+     *                          'following' = posts from users the reader follows.
+     *
      * @return array{
      *     greeting: string,
      *     stats: list<array{icon: string, label: string, value: string, href: string}>,
@@ -82,12 +85,13 @@ final class FeedDataProvider
      *     events: list<array{id: string, title: string, date: string}>,
      *     featuredBooks: list<array{title: string, author: string, price: int, image: string}>,
      *     posts: list<array<string, mixed>>,
+     *     feed: string,
      *     notificationCount: int,
      *     cartCount: int,
      *     currentUser: array{id: string, name: string, avatar: string},
      * }
      */
-    public function home(): array
+    public function home(?string $feed = null): array
     {
         $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
         $demo = $this->demoHome();
@@ -104,10 +108,19 @@ final class FeedDataProvider
         $stories = $this->queryFollowedStories($currentUser['id'], $prefix);
         $featuredBooks = $this->queryFeaturedBooks($prefix);
 
+        // "Theo dõi" feed: restrict the home posts to users the reader follows.
+        $feed = $feed === 'following' ? 'following' : 'all';
+        $followingIds = null;
+        if ($feed === 'following') {
+            $followingIds = ($currentUser['id'] !== '' && $this->db !== null && $this->db->hasTable($prefix . 'user_follows'))
+                ? $this->queryFollowedUserIds($currentUser['id'], $prefix)
+                : [];
+        }
+
         // Community feed with "Sách Mới & Nổi Bật" blocks interleaved after
         // every 4th post. feedOffset counts RAW posts only — the CSR client
         // advances its pagination cursor by post count, blocks are extra.
-        $posts = $this->feedWithBlocks(8, 0);
+        $posts = $this->feedWithBlocks(8, 0, $followingIds);
         $feedOffset = count(array_filter(
             $posts,
             static fn (array $post): bool => ($post['type'] ?? '') !== 'books_block',
@@ -125,6 +138,7 @@ final class FeedDataProvider
             'events' => $events !== [] ? $events : $demo['events'],
             'featuredBooks' => $featuredBooks !== [] ? $featuredBooks : $demo['featuredBooks'],
             'posts' => $posts,
+            'feed' => $feed,
             'feedOffset' => $feedOffset,
             'notificationCount' => $notificationCount,
             'cartCount' => $cartCount,
@@ -133,17 +147,48 @@ final class FeedDataProvider
     }
 
     /**
+     * IDs of users the current reader follows (from pw_user_follows).
+     * Returns an empty list for guests or when the follows table is absent.
+     *
+     * @return list<string>
+     */
+    public function currentFollowingIds(): array
+    {
+        if ($this->db === null) {
+            return [];
+        }
+
+        $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+        if (!$this->db->hasTable($prefix . 'user_follows')) {
+            return [];
+        }
+
+        $currentUser = $this->queryCurrentUser($prefix);
+        $userId = (string) ($currentUser['id'] ?? '');
+
+        return $userId !== '' ? $this->queryFollowedUserIds($userId, $prefix) : [];
+    }
+
+    /**
      * Community feed posts (DB when available, demo content otherwise).
      * Uses bow_social_posts (single feed table) mapped to feed shape.
      *
+     * When $followingIds is not null the feed is restricted to posts authored
+     * by those users (the "Theo dõi" feed) and the global demo/db fallbacks
+     * are skipped so an empty following list yields an empty feed.
+     *
+     * @param list<string>|null $followingIds
      * @return list<array<string, mixed>>
      */
-    public function feed(int $limit = 3, int $offset = 0): array
+    public function feed(int $limit = 3, int $offset = 0, ?array $followingIds = null): array
     {
         $limit = max(1, min(50, $limit));
         $offset = max(0, $offset);
 
-        $social = $this->socialFeedPosts($limit, $offset);
+        $social = $this->socialFeedPosts($limit, $offset, $followingIds);
+        if ($followingIds !== null) {
+            return $social;
+        }
         if ($social !== [] || $offset > 0) {
             return $social;
         }
@@ -168,16 +213,25 @@ final class FeedDataProvider
      * Book sources rotate server-side: each block index pulls from a
      * different shop (product_masters.business_id). No shop name is shown.
      *
+     * When $followingIds is not null (the "Theo dõi" feed) the interleaved
+     * global book blocks are skipped — that feed only carries followed
+     * users' own posts.
+     *
+     * @param list<string>|null $followingIds
      * @return list<array<string, mixed>> posts with 'books_block' items mixed in
      */
-    public function feedWithBlocks(int $limit = 8, int $offset = 0): array
+    public function feedWithBlocks(int $limit = 8, int $offset = 0, ?array $followingIds = null): array
     {
         $limit = max(1, min(50, $limit));
         $offset = max(0, $offset);
 
-        $posts = $this->feed($limit, $offset);
+        $posts = $this->feed($limit, $offset, $followingIds);
         if ($posts === []) {
             return [];
+        }
+
+        if ($followingIds !== null) {
+            return $posts;
         }
 
         $items = [];
@@ -1576,9 +1630,14 @@ final class FeedDataProvider
         }
     }
 
-    private function socialFeedPosts(int $limit, int $offset = 0): array
+    private function socialFeedPosts(int $limit, int $offset = 0, ?array $followingIds = null): array
     {
         if ($this->db === null) {
+            return [];
+        }
+        // Following feed when the reader follows nobody → empty, never fall
+        // back to the global feed.
+        if ($followingIds !== null && $followingIds === []) {
             return [];
         }
         $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
@@ -1588,10 +1647,15 @@ final class FeedDataProvider
                 return [];
             }
             $fetch = max($limit + $offset + 10, ($limit + $offset) * 2);
-            $rows = $this->db->select('*')
+            $query = $this->db->select('*')
                 ->from($table)
                 ->where('status', 'published')
-                ->where('business_id', '')
+                ->where('business_id', '');
+            if ($followingIds !== null) {
+                // Restrict to posts authored by followed users (social_posts.user_id).
+                $query->where('user_id', 'IN', $followingIds);
+            }
+            $rows = $query
                 ->orderBy('created_at', 'DESC')
                 ->limit($fetch)
                 ->fetchAll();

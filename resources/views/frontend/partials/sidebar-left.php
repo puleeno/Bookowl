@@ -7,12 +7,13 @@
  */
 $categories = $home['categories'];
 $hashtags = $home['hashtags'];
+$feed = (string) ($home['feed'] ?? 'all');
 $navItems = [
-    ['id' => 'home', 'label' => 'Trang chủ', 'icon' => 'Home', 'active' => true, 'href' => '/'],
+    ['id' => 'home', 'label' => 'Trang chủ', 'icon' => 'Home', 'active' => $feed !== 'following', 'href' => '/'],
     ['id' => 'explore', 'label' => 'Khám phá', 'icon' => 'Compass', 'active' => false],
     ['id' => 'bookshelf', 'label' => 'Tủ sách của tôi', 'icon' => 'Library', 'active' => false, 'href' => '/bookshelf'],
     ['id' => 'orders', 'label' => 'Đơn hàng', 'icon' => 'ShoppingBag', 'active' => false, 'href' => '/orders'],
-    ['id' => 'following', 'label' => 'Theo dõi', 'icon' => 'Users', 'active' => false],
+    ['id' => 'following', 'label' => 'Theo dõi', 'icon' => 'Users', 'active' => $feed === 'following', 'href' => '/?feed=following'],
     ['id' => 'collections', 'label' => 'Bộ sưu tập', 'icon' => 'FolderHeart', 'active' => false],
 ];
 ?>

@@ -105,12 +105,16 @@ $router->post('/graphql', function ($request) {
 // postCount = raw posts in this page — the client advances its offset by
 // that, blocks do not affect pagination.
 $router->get('/api/feed', function ($request) {
-    $feed = app()->make(\App\Services\Frontend\FeedDataProvider::class);
+    $provider = app()->make(\App\Services\Frontend\FeedDataProvider::class);
 
     $limit = (int) $request->query('limit', 10);
     $offset = (int) $request->query('offset', 0);
 
-    $items = $feed->feedWithBlocks($limit, $offset);
+    // feed=following restricts the feed to users the reader follows.
+    $feed = (string) $request->query('feed', 'all');
+    $followingIds = $feed === 'following' ? $provider->currentFollowingIds() : null;
+
+    $items = $provider->feedWithBlocks($limit, $offset, $followingIds);
 
     $postCount = 0;
     foreach ($items as $item) {

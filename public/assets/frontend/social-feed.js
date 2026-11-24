@@ -21,6 +21,7 @@
 
     var offset = parseInt(appEl.getAttribute('data-feed-offset') || '0', 10) || 0;
     var limit = parseInt(appEl.getAttribute('data-feed-limit') || String(DEFAULT_LIMIT), 10) || DEFAULT_LIMIT;
+    var feed = appEl.getAttribute('data-feed') || 'all';
     var loading = false;
     var done = false;
 
@@ -189,6 +190,9 @@
         setStatus('loading');
 
         var url = FEED_ENDPOINT + '?limit=' + encodeURIComponent(limit) + '&offset=' + encodeURIComponent(offset);
+        if (feed === 'following') {
+            url += '&feed=' + encodeURIComponent(feed);
+        }
         fetch(url, { credentials: 'same-origin' })
             .then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
