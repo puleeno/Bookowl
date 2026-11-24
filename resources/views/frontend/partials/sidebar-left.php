@@ -10,11 +10,11 @@ $hashtags = $home['hashtags'];
 $feed = (string) ($home['feed'] ?? 'all');
 $navItems = [
     ['id' => 'home', 'label' => 'Trang chủ', 'icon' => 'Home', 'active' => $feed !== 'following', 'href' => '/'],
-    ['id' => 'explore', 'label' => 'Khám phá', 'icon' => 'Compass', 'active' => false],
+    ['id' => 'explore', 'label' => 'Khám phá', 'icon' => 'Compass', 'active' => false, 'href' => '/explore'],
     ['id' => 'bookshelf', 'label' => 'Tủ sách của tôi', 'icon' => 'Library', 'active' => false, 'href' => '/bookshelf'],
     ['id' => 'orders', 'label' => 'Đơn hàng', 'icon' => 'ShoppingBag', 'active' => false, 'href' => '/orders'],
     ['id' => 'following', 'label' => 'Theo dõi', 'icon' => 'Users', 'active' => $feed === 'following', 'href' => '/?feed=following'],
-    ['id' => 'collections', 'label' => 'Bộ sưu tập', 'icon' => 'FolderHeart', 'active' => false],
+    ['id' => 'collections', 'label' => 'Bộ sưu tập', 'icon' => 'FolderHeart', 'active' => false, 'href' => '/collections'],
 ];
 ?>
 <aside class="hidden lg:block lg:col-span-3 xl:col-span-3 space-y-4 pr-1 sticky top-20">
@@ -51,13 +51,24 @@ $navItems = [
         <h3 class="text-sm font-bold text-slate-900 mb-3 px-4">Thể loại phổ biến</h3>
         <div class="space-y-1">
             <?php foreach ($categories as $cat): ?>
-                <button type="button" data-island="group-toggle" data-group="sidebar-category"
-                        data-state="off"
-                        data-on="text-blue-600 font-bold bg-blue-50"
-                        data-off="text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-                        class="w-full text-left px-4 py-2 rounded-xl text-sm transition-colors cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-50">
-                    <?= $view->e($cat) ?>
-                </button>
+                <?php
+                $catUrl = is_array($cat) ? (string) ($cat['url'] ?? '') : '';
+                $catLabel = is_array($cat) ? (string) ($cat['label'] ?? '') : (string) $cat;
+                ?>
+                <?php if ($catUrl !== '' && $catLabel !== ''): ?>
+                    <a href="<?= $view->e($catUrl) ?>"
+                       class="block w-full text-left px-4 py-2 rounded-xl text-sm transition-colors cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-50">
+                        <?= $view->e($catLabel) ?>
+                    </a>
+                <?php elseif ($catLabel !== ''): ?>
+                    <button type="button" data-island="group-toggle" data-group="sidebar-category"
+                            data-state="off"
+                            data-on="text-blue-600 font-bold bg-blue-50"
+                            data-off="text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                            class="w-full text-left px-4 py-2 rounded-xl text-sm transition-colors cursor-pointer text-slate-600 hover:text-slate-900 hover:bg-slate-50">
+                        <?= $view->e($catLabel) ?>
+                    </button>
+                <?php endif; ?>
             <?php endforeach; ?>
         </div>
     </div>

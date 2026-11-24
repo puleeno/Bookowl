@@ -5,6 +5,7 @@ declare(strict_types=1);
 return [
     'mapping' => [
         '/' => 'home',
+        '/explore' => 'explore',
         '/home' => 'page',
         '/about' => 'page-no-title',
         '/search' => 'search',

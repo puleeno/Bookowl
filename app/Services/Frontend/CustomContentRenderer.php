@@ -27,6 +27,7 @@ final class CustomContentRenderer implements ContentRendererContract
     private const SUPPORTED = [
         'index',
         'home',
+        'explore',
         'single',
         'post',
         'page',
@@ -102,6 +103,9 @@ final class CustomContentRenderer implements ContentRendererContract
                 'posts' => $this->data->feed(10),
                 'home' => $home,
             ]),
+            'explore' => $this->view->render('pages/explore', [
+                'home' => $home,
+            ]),
             default => $this->view->render('pages/home', [
                 'home' => $home,
             ]),
@@ -140,6 +144,10 @@ final class CustomContentRenderer implements ContentRendererContract
 
         if ($template === '404') {
             return 'Không tìm thấy trang - BookOwl';
+        }
+
+        if ($template === 'explore') {
+            return 'Khám phá - BookOwl';
         }
 
         return self::DEFAULT_TITLE;
