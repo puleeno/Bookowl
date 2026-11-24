@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\OwlPress\ContextLoader;
 
+use PrestoWorld\Core\AssetManager;
 use PrestoWorld\Gutenberg\Gutenberg;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
 use PrestoWorld\Gutenberg\Contracts\ParserInterface;
