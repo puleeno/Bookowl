@@ -295,7 +295,7 @@ final class ProductCatalogProvider
             $hidden .= '<input type="hidden" name="category" value="' . htmlspecialchars($category, ENT_QUOTES) . '" />';
         }
 
-        $select = '<select name="sort" onchange="this.form.submit()" class="bg-transparent text-xs font-medium text-[#1C1C1E] focus:outline-none cursor-pointer pr-1">';
+        $select = '<select name="sort" data-bp-sort class="bg-transparent text-xs font-medium text-[#1C1C1E] focus:outline-none cursor-pointer pr-1">';
         foreach ($options as $value => $label) {
             $selected = $value === $activeKey ? ' selected' : '';
             $select .= '<option value="' . $value . '"' . $selected . '>' . htmlspecialchars($label, ENT_QUOTES) . '</option>';
