@@ -10,34 +10,64 @@ use PrestoWorld\Modules\BookPress\Storage\AbstractRepository;
 
 final class ProductRepository extends AbstractRepository implements ProductRepositoryInterface
 {
-    public function findById(string $businessId, string $productId): ?array
+    public function findById(string $businessId, string $productId, string $subsiteId = ''): ?array
     {
-        // Try bow_products first (new structure)
+        // Try bow_products first (new structure). Lookup order: external_id
+        // (Nhanh imports use numeric Nhanh ids as external_id), then — for
+        // numeric slugs like /product/59164 — the internal id column.
+        // When $subsiteId is given, subsite_id is the partition key (same
+        // convention as search()/findByExternalRef(): scope by subsite alone,
+        // ignoring business_id) and the scope is enforced in the SQL itself
+        // — fail-closed: rows with a NULL/empty subsite_id never match.
         if ($this->db->hasTable($this->table('products'))) {
-            $row = $this->db->select('*')
+            $q = $this->db->select('*')
                 ->from($this->table('products'))
-                ->where('business_id', $businessId)
-                ->where('external_id', $productId)
-                ->run()
-                ->fetch();
+                ->where('external_id', $productId);
+            $q = $subsiteId !== '' ? $q->where('subsite_id', $subsiteId) : $q->where('business_id', $businessId);
+            $row = $q->run()->fetch();
 
             if ($row !== false) {
                 return $this->decoded($row);
+            }
+
+            // Numeric ID fallback: slug in URL is an internal product ID.
+            if (ctype_digit($productId)) {
+                $q = $this->db->select('*')
+                    ->from($this->table('products'))
+                    ->where('id', (int) $productId);
+                $q = $subsiteId !== '' ? $q->where('subsite_id', $subsiteId) : $q->where('business_id', $businessId);
+                $row = $q->run()->fetch();
+
+                if ($row !== false) {
+                    return $this->decoded($row);
+                }
             }
         }
 
         // Fallback to bookpress_products (pre-unification installs only —
         // fresh installs no longer create the legacy table).
         if ($this->db->hasTable($this->table('bookpress_products'))) {
-            $row = $this->db->select('*')
+            $q = $this->db->select('*')
                 ->from($this->table('bookpress_products'))
-                ->where('business_id', $businessId)
-                ->where('external_id', $productId)
-                ->run()
-                ->fetch();
+                ->where('external_id', $productId);
+            $q = $subsiteId !== '' ? $q->where('subsite_id', $subsiteId) : $q->where('business_id', $businessId);
+            $row = $q->run()->fetch();
 
             if ($row !== false) {
                 return $this->decoded($row);
+            }
+
+            // Numeric ID fallback for legacy table.
+            if (ctype_digit($productId)) {
+                $q = $this->db->select('*')
+                    ->from($this->table('bookpress_products'))
+                    ->where('id', (int) $productId);
+                $q = $subsiteId !== '' ? $q->where('subsite_id', $subsiteId) : $q->where('business_id', $businessId);
+                $row = $q->run()->fetch();
+
+                if ($row !== false) {
+                    return $this->decoded($row);
+                }
             }
         }
 

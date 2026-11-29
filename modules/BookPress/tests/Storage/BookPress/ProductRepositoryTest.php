@@ -101,6 +101,48 @@ class ProductRepositoryTest extends TestCase
         $this->assertNull($this->repo->findByExternalRef($this->biz, 'subsite-1', 'nope'));
     }
 
+    public function test_find_by_id_with_subsite_scope_is_fail_closed(): void
+    {
+        $this->repo->save($this->biz, [
+            'external_id' => 'scoped-prod',
+            'name' => 'Sách của Sub A',
+            'price' => 60000,
+            'subsite_id' => 'sub-a',
+        ]);
+
+        // With the correct subsite_id the lookup succeeds.
+        $found = $this->repo->findById($this->biz, 'scoped-prod', 'sub-a');
+        $this->assertNotNull($found);
+        $this->assertSame('scoped-prod', $found['external_id']);
+
+        // With a wrong subsite_id — even from the same business — returns null.
+        $this->assertNull($this->repo->findById($this->biz, 'scoped-prod', 'sub-b'));
+
+        // Without a subsiteId (admin/legacy path) still finds by business_id only.
+        $noScope = $this->repo->findById($this->biz, 'scoped-prod');
+        $this->assertNotNull($noScope);
+    }
+
+    public function test_find_by_id_numeric_slug(): void
+    {
+        $saved = $this->repo->save($this->biz, [
+            'external_id' => 'ext-numeric',
+            'name' => 'Numeric slug book',
+            'price' => 75000,
+            'subsite_id' => 'sub-1',
+        ]);
+        $numericId = (string) ($saved['id'] ?? '');
+        $this->assertNotSame('', $numericId);
+
+        // Numeric internal id should resolve with subsite scope.
+        $found = $this->repo->findById($this->biz, $numericId, 'sub-1');
+        $this->assertNotNull($found);
+        $this->assertSame('Numeric slug book', $found['name']);
+
+        // Wrong subsite returns null even for numeric id.
+        $this->assertNull($this->repo->findById($this->biz, $numericId, 'sub-wrong'));
+    }
+
     public function test_upsert_by_external_id_does_not_duplicate(): void
     {
         $first = $this->repo->save($this->biz, ['external_id' => 'prod-u', 'name' => 'A', 'price' => 1000]);

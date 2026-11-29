@@ -86,15 +86,17 @@ final class ProductCatalogProvider
      */
     public function productDetail(string $subsiteId, string $businessId, string $productId): array
     {
-        $row = $this->products->findById($businessId, $productId);
-
-        if ($row === null) {
+        // Fail fast: a valid storefront request always has a subsite.
+        if ($subsiteId === '') {
             return ['not_found' => true];
         }
 
-        // Respect subsite scope: product must belong to this subsite.
-        $rowSubsite = (string) ($row['subsite_id'] ?? '');
-        if ($rowSubsite !== '' && $subsiteId !== '' && $rowSubsite !== $subsiteId) {
+        // Subsite scope is enforced at the DB level by passing $subsiteId to
+        // findById(): rows with a NULL/empty subsite_id are never returned,
+        // matching the strict subsite_id filter the catalog listing uses.
+        $row = $this->products->findById($businessId, $productId, $subsiteId);
+
+        if ($row === null) {
             return ['not_found' => true];
         }
 
@@ -114,6 +116,8 @@ final class ProductCatalogProvider
         $stock    = (int) ($row['stock_available'] ?? $row['stock'] ?? 0);
         $sku      = (string) ($row['sku'] ?? '');
         $description = (string) ($row['description'] ?? $row['description_short'] ?? '');
+        // Stored tenant HTML rendered to shoppers: strip tags, escape the rest.
+        $description = htmlspecialchars(strip_tags($description), ENT_QUOTES);
 
         // Extract book metadata from payload (Nhanh.vn import stores extra
         // fields like author, publisher, year, pages inside the JSON payload).
@@ -508,7 +512,9 @@ final class ProductCatalogProvider
      */
     private function card(array $product, string $catalogUrl): string
     {
-        $id = (string) ($product['external_id'] ?? $product['id'] ?? '');
+        // Always use external_id (slug) for URLs — numeric IDs are not routable.
+        // Products without an external_id are skipped (no detail URL).
+        $id = (string) ($product['external_id'] ?? '');
         $name = (string) ($product['name'] ?? '');
         $image = (string) ($product['image'] ?? '');
         if ($image === '') {
@@ -520,7 +526,7 @@ final class ProductCatalogProvider
         $salePrice = $salePrice === null || $salePrice === '' ? null : (int) $salePrice;
         $stock = (int) ($product['stock_available'] ?? $product['stock'] ?? 0);
 
-        $detailUrl = $catalogUrl === '' ? '#' : rtrim($catalogUrl, '/') . '/../product/' . rawurlencode($id);
+        $detailUrl = ($catalogUrl === '' || $id === '') ? '#' : rtrim($catalogUrl, '/') . '/../product/' . rawurlencode($id);
         $e = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES);
 
         $discountBadge = '';

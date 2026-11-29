@@ -1,0 +1,191 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PrestoWorld\Modules\BookPress\Tests\Service;
+
+use Cycle\Database\Config\DatabaseConfig;
+use Cycle\Database\Config\SQLiteDriverConfig;
+use Cycle\Database\DatabaseInterface;
+use Cycle\Database\DatabaseManager;
+use PHPUnit\Framework\TestCase;
+use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider;
+use PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository;
+use PrestoWorld\Modules\BookPress\Storage\BookPress\ProductRepository;
+
+/**
+ * ProductCatalogProvider::productDetail() — found / not-found / inactive /
+ * wrong subsite / empty subsiteId paths.
+ *
+ * Uses real in-memory SQLite (same setup as ProductRepositoryTest) so the
+ * subsite_id DB scope added in the review-fixes commit is exercised end-to-end
+ * rather than mocked.
+ */
+class ProductCatalogProviderTest extends TestCase
+{
+    private const PREFIX = 'pw_';
+
+    private const BIZ    = 'biz-1';
+
+    private const SUB    = 'sub-1';
+
+    private const SUB2   = 'sub-2';
+
+    private DatabaseInterface $db;
+
+    private ProductCatalogProvider $provider;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $config = new DatabaseConfig([
+            'default' => 'default',
+            'connections' => ['sqlite' => new SQLiteDriverConfig()],
+            'databases' => ['default' => ['connection' => 'sqlite']],
+        ]);
+        $this->db = (new DatabaseManager($config))->database('default');
+
+        $root = dirname(__DIR__, 4);
+
+        $migration = require $root . '/modules/BookPress/Migrations/006_bookpress_catalog.php';
+        $migration->up($this->db, self::PREFIX);
+        (require $root . '/modules/BookPress/Migrations/008_unified_products_bow_products.php')->up($this->db, self::PREFIX);
+        (require $root . '/database/migrations/2026_11_07_000002_bow_products_audit_flags.php')->up($this->db, self::PREFIX);
+
+        $products   = new ProductRepository($this->db, self::PREFIX);
+        $categories = new CategoryRepository($this->db, self::PREFIX);
+
+        $this->provider = new ProductCatalogProvider(
+            $products,
+            $categories,
+            $this->db,
+            self::PREFIX,
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Helper
+    // -------------------------------------------------------------------------
+
+    private function repo(): ProductRepository
+    {
+        return new ProductRepository($this->db, self::PREFIX);
+    }
+
+    // -------------------------------------------------------------------------
+    // Tests
+    // -------------------------------------------------------------------------
+
+    public function test_productDetail_returns_product_data_when_found(): void
+    {
+        $this->repo()->save(self::BIZ, [
+            'external_id' => 'book-1',
+            'name'        => 'Dune',
+            'price'       => 150000,
+            'sale_price'  => 120000,
+            'is_active'   => true,
+            'subsite_id'  => self::SUB,
+        ]);
+
+        $result = $this->provider->productDetail(self::SUB, self::BIZ, 'book-1');
+
+        $this->assertArrayNotHasKey('not_found', $result);
+        $this->assertArrayHasKey('product', $result);
+        $this->assertSame('Dune', $result['product']['name']);
+        $this->assertArrayHasKey('price', $result['product']);
+        $this->assertArrayHasKey('sale_price', $result['product']);
+        $this->assertArrayHasKey('image', $result['product']);
+    }
+
+    public function test_productDetail_404_when_product_not_found(): void
+    {
+        $result = $this->provider->productDetail(self::SUB, self::BIZ, 'missing-id');
+
+        $this->assertSame(['not_found' => true], $result);
+    }
+
+    public function test_productDetail_404_when_product_inactive(): void
+    {
+        $this->repo()->save(self::BIZ, [
+            'external_id' => 'inactive-book',
+            'name'        => 'Out of Print',
+            'price'       => 80000,
+            'is_active'   => false,
+            'subsite_id'  => self::SUB,
+        ]);
+
+        $result = $this->provider->productDetail(self::SUB, self::BIZ, 'inactive-book');
+
+        $this->assertSame(['not_found' => true], $result);
+    }
+
+    public function test_productDetail_404_when_wrong_subsite(): void
+    {
+        $this->repo()->save(self::BIZ, [
+            'external_id' => 'subsite2-book',
+            'name'        => 'Exclusive Title',
+            'price'       => 200000,
+            'is_active'   => true,
+            'subsite_id'  => self::SUB2,
+        ]);
+
+        // Requesting via subsite 1 must not expose a subsite-2 product.
+        $result = $this->provider->productDetail(self::SUB, self::BIZ, 'subsite2-book');
+
+        $this->assertSame(['not_found' => true], $result);
+
+        // Requesting via the correct subsite succeeds.
+        $result2 = $this->provider->productDetail(self::SUB2, self::BIZ, 'subsite2-book');
+        $this->assertArrayHasKey('product', $result2);
+    }
+
+    public function test_productDetail_404_when_empty_subsite_id(): void
+    {
+        // A storefront request without a subsite context must fail-closed;
+        // it should never expose any product regardless of the product's scope.
+        $result = $this->provider->productDetail('', self::BIZ, 'any-id');
+
+        $this->assertSame(['not_found' => true], $result);
+    }
+
+    public function test_productDetail_fetches_by_numeric_internal_id(): void
+    {
+        // The URL /bookpress/<site>/product/59164 carries the internal `id`
+        // column (a numeric autoincrement), not the external_id string.
+        $saved = $this->repo()->save(self::BIZ, [
+            'external_id' => 'nhanh-99',
+            'name'        => 'Numeric ID Book',
+            'price'       => 95000,
+            'is_active'   => true,
+            'subsite_id'  => self::SUB,
+        ]);
+
+        $numericId = (string) ($saved['id'] ?? '');
+        $this->assertNotSame('', $numericId, 'save must return an id');
+
+        $result = $this->provider->productDetail(self::SUB, self::BIZ, $numericId);
+
+        $this->assertArrayHasKey('product', $result, 'numeric internal id lookup must succeed');
+        $this->assertSame('Numeric ID Book', $result['product']['name']);
+    }
+
+    public function test_productDetail_escapes_name_and_description(): void
+    {
+        $this->repo()->save(self::BIZ, [
+            'external_id' => 'xss-book',
+            'name'        => '<script>alert(1)</script>',
+            'description' => '<b>Mô tả</b> <script>evil()</script>',
+            'price'       => 50000,
+            'is_active'   => true,
+            'subsite_id'  => self::SUB,
+        ]);
+
+        $result = $this->provider->productDetail(self::SUB, self::BIZ, 'xss-book');
+
+        $this->assertArrayHasKey('product', $result);
+        $this->assertStringNotContainsString('<script>', $result['product']['name']);
+        $this->assertStringNotContainsString('<script>', $result['product']['description']);
+    }
+}

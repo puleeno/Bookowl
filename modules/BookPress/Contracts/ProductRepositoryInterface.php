@@ -12,9 +12,15 @@ namespace PrestoWorld\Modules\BookPress\Contracts;
 interface ProductRepositoryInterface
 {
     /**
+     * @param string $subsiteId when non-empty, the row must carry exactly this
+     *                           subsite_id (fail-closed: rows with a NULL /
+     *                           empty subsite_id never match). Storefront
+     *                           detail lookups must always pass it; admin
+     *                           screens may omit it for a business-wide scope.
+     *
      * @return array<string, mixed>|null
      */
-    public function findById(string $businessId, string $productId): ?array;
+    public function findById(string $businessId, string $productId, string $subsiteId = ''): ?array;
 
     /**
      * Look up an imported Nhanh.vn product by its external reference.
