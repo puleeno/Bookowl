@@ -49,9 +49,44 @@ final class SubsiteController
             $pageData = array_merge($pageData, $this->catalogData($subsite, $pageType, $request));
         }
 
+        // Product detail page: fetch the product by slug (external id),
+        // scoped to the sub-site. Unknown / inactive products → 404.
+        if ($pageType === 'product') {
+            $productData = $this->productData($subsite, $slug);
+
+            if (($productData['not_found'] ?? false) === true) {
+                return Response::json(['error' => 'Product not found'], 404);
+            }
+
+            $pageData = array_merge($pageData, $productData);
+        }
+
         $html = $this->renderPage($request, $subsite, $store, $pageType, $pageData);
 
         return Response::html($html);
+    }
+
+    /**
+     * Build the SSR product detail data for a single product page.
+     *
+     * @param array<string, mixed> $subsite
+     *
+     * @return array<string, mixed>
+     */
+    private function productData(array $subsite, string $slug): array
+    {
+        $providerClass = \PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider::class;
+        if (!$this->app->has($providerClass)) {
+            return ['not_found' => true];
+        }
+
+        /** @var \PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider $provider */
+        $provider = $this->app->make($providerClass);
+
+        $subsiteId  = (string) ($subsite['subsite_id'] ?? '');
+        $businessId = (string) ($subsite['business_id'] ?? $this->app->config('bookpress.headless.business_id', ''));
+
+        return $provider->productDetail($subsiteId, $businessId, $slug);
     }
 
     /**

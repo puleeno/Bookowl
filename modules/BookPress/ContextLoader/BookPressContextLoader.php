@@ -410,11 +410,17 @@ final class BookPressContextLoader
      */
     protected function resolveTemplatePath(string $pageType, string $themeDir): ?string
     {
+        // Map internal page types to their theme template names.
+        // 'product' maps to 'book-detail' because the theme ships book-detail.html
+        // as the product detail layout; there is no product.html in timeless.
+        $pageTypeMap = ['product' => 'book-detail'];
+        $mapped = $pageTypeMap[$pageType] ?? $pageType;
+
         $candidates = [
-            'bookpress_' . $pageType . '/render.php',
-            'bookpress/' . $pageType . '.html',
-            'bookpress_' . $pageType . '.html',
-            $pageType . '.html',
+            'bookpress_' . $mapped . '/render.php',
+            'bookpress/' . $mapped . '.html',
+            'bookpress_' . $mapped . '.html',
+            $mapped . '.html',
             'index.html',
         ];
 

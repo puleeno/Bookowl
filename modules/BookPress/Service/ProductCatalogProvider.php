@@ -71,6 +71,123 @@ final class ProductCatalogProvider
     }
 
     /**
+     * Product detail data for a single product page.
+     *
+     * Fetches the product by external_id (the slug used in the URL), scoped to
+     * the subsite. Returns an array of scalar/HTML values ready for
+     * BookPressContextLoader::substitutePlaceholders() — keyed as 'product'
+     * sub-array so placeholders {{ product.name }}, {{ product.price }}, etc.
+     * are filled automatically.
+     *
+     * When the product is not found or not active, returns ['not_found' => true]
+     * so the controller can serve a 404 response.
+     *
+     * @return array<string, mixed>
+     */
+    public function productDetail(string $subsiteId, string $businessId, string $productId): array
+    {
+        $row = $this->products->findById($businessId, $productId);
+
+        if ($row === null) {
+            return ['not_found' => true];
+        }
+
+        // Respect subsite scope: product must belong to this subsite.
+        $rowSubsite = (string) ($row['subsite_id'] ?? '');
+        if ($rowSubsite !== '' && $subsiteId !== '' && $rowSubsite !== $subsiteId) {
+            return ['not_found' => true];
+        }
+
+        // Inactive products are not storefront-visible.
+        if (array_key_exists('is_active', $row) && !((bool) $row['is_active'])) {
+            return ['not_found' => true];
+        }
+
+        $name     = (string) ($row['name'] ?? '');
+        $price    = (int) ($row['price'] ?? 0);
+        $salePriceRaw = $row['sale_price'] ?? null;
+        $salePrice = ($salePriceRaw !== null && $salePriceRaw !== '') ? (int) $salePriceRaw : null;
+        $image    = (string) ($row['image'] ?? '');
+        if ($image === '') {
+            $image = self::PLACEHOLDER_IMAGE;
+        }
+        $stock    = (int) ($row['stock_available'] ?? $row['stock'] ?? 0);
+        $sku      = (string) ($row['sku'] ?? '');
+        $description = (string) ($row['description'] ?? $row['description_short'] ?? '');
+
+        // Extract book metadata from payload (Nhanh.vn import stores extra
+        // fields like author, publisher, year, pages inside the JSON payload).
+        $payload = $row['payload'] ?? [];
+        if (is_string($payload)) {
+            $payload = json_decode($payload, true) ?? [];
+        }
+        if (!is_array($payload)) {
+            $payload = [];
+        }
+
+        $author    = (string) ($payload['author'] ?? $row['author'] ?? '');
+        $publisher = (string) ($payload['publisher'] ?? $payload['brand'] ?? $row['publisher'] ?? '');
+        $year      = (string) ($payload['year'] ?? $payload['published_year'] ?? '');
+        $pages     = (string) ($payload['pages'] ?? $payload['page_count'] ?? '');
+        $brand     = (string) ($row['brand_id'] ?? $payload['brand'] ?? '');
+
+        // Categories for this product.
+        $categoryName = '';
+        try {
+            $cats = $this->products->categoriesOf($businessId, (string) ($row['external_id'] ?? $productId));
+            if ($cats !== []) {
+                $categoryName = (string) ($cats[0]['name'] ?? '');
+            }
+        } catch (\Throwable) {
+            // non-critical: leave empty
+        }
+
+        // Fixed rental fee: 20 000 VND / 45 days (BookPress business rule).
+        $rentalPrice = '20.000₫';
+        // Deposit is 20 % of sale_price (or price) rounded to nearest 1 000.
+        $basePrice = $salePrice ?? $price;
+        $depositAmount = $basePrice > 0 ? (int) round($basePrice * 0.2 / 1000) * 1000 : 0;
+        $deposit = $depositAmount > 0 ? $this->formatVnd($depositAmount) : '0₫';
+
+        // Discount percentage vs. original price.
+        $discountPercent = 0;
+        if ($price > 0 && $salePrice !== null && $salePrice > 0 && $price > $salePrice) {
+            $discountPercent = (int) round((1 - $salePrice / $price) * 100);
+        }
+
+        $displayPrice = $salePrice !== null && $salePrice > 0 ? $this->formatVnd($salePrice) : $this->formatVnd($price);
+        $originalPrice = $this->formatVnd($price);
+
+        $condition = (string) ($payload['condition'] ?? $row['condition'] ?? '');
+        $conditionNote = (string) ($payload['condition_note'] ?? '');
+
+        return [
+            'product' => [
+                'name'             => htmlspecialchars($name, ENT_QUOTES),
+                'price'            => $originalPrice,
+                'sale_price'       => $displayPrice,
+                'rental_price'     => $rentalPrice,
+                'deposit'          => $deposit,
+                'discount_percent' => (string) $discountPercent,
+                'image'            => htmlspecialchars($image, ENT_QUOTES),
+                'stock'            => (string) $stock,
+                'stock_label'      => $stock > 0 ? 'Còn ' . $this->formatNumber($stock) . ' cuốn' : 'Tạm hết',
+                'author'           => htmlspecialchars($author !== '' ? $author : 'Đang cập nhật', ENT_QUOTES),
+                'publisher'        => htmlspecialchars($publisher !== '' ? $publisher : 'Đang cập nhật', ENT_QUOTES),
+                'year'             => htmlspecialchars($year !== '' ? $year : '', ENT_QUOTES),
+                'pages'            => htmlspecialchars($pages !== '' ? $pages : '', ENT_QUOTES),
+                'sku'              => htmlspecialchars($sku, ENT_QUOTES),
+                'brand'            => htmlspecialchars($brand, ENT_QUOTES),
+                'category'         => htmlspecialchars($categoryName !== '' ? $categoryName : 'Sách', ENT_QUOTES),
+                'description'      => $description,
+                'condition'        => htmlspecialchars($condition !== '' ? $condition : 'Đang cập nhật', ENT_QUOTES),
+                'condition_note'   => htmlspecialchars($conditionNote !== '' ? $conditionNote : '', ENT_QUOTES),
+                'id'               => htmlspecialchars($productId, ENT_QUOTES),
+            ],
+        ];
+    }
+
+    /**
      * Catalog listing data: filtered / sorted / paginated products.
      *
      * @param array<string, mixed> $query request query params (q, category, sort, page)
