@@ -27,6 +27,7 @@ use PrestoWorld\Modules\BookPress\Controllers\Http\BookPressWpAdminController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\FacebookAccountController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\NhanhAccountController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\ProductAuditController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\SiteCartController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SiteCatalogController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SiteDashboardController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SiteLayoutController;
@@ -936,6 +937,12 @@ class Module extends WitalsModule
         $registry->addRoute('POST', $base . '/{siteId}/catalog/import', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
 
         $registry->addRoute('POST', $base . '/{siteId}/catalog/preview', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+
+        // Storefront cart — open to all visitors (guests + logged-in users).
+        $siteCart = [SiteCartController::class, 'handle'];
+        $registry->addRoute('GET', $base . '/{siteId}/cart', $siteCart, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}/cart/items', $siteCart, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('DELETE', $base . '/{siteId}/cart/items/{itemKey}', $siteCart, RouteRegistryInterface::PRIORITY_MODULE);
     }
 
     private function registerApiRoutes(RouteRegistryInterface $registry): void
