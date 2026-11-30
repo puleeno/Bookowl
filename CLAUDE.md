@@ -63,3 +63,12 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 ---
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
+
+## Project: BookPress & Gutenberg Theme Architecture
+
+- Context loader: `Presto\Context\Loader` (framework/presto/Context/Loader.php) renders layouts STORAGE→THEME→fallback, canvas+regions, hybrid SSR/CSR via gutenberg-core BlockRenderer.
+- Subsite loaders: `BookPressContextLoader` / `OwlPressContextLoader` wrap base loader with per-subsite theme dir, placeholder substitution `{{ VAR }}`, admin bar.
+- BookPress URL structure (do not change): `/bookpress/{siteId}/...` and `/bookpress/{siteId}/site-editor/{contextType}`.
+- Theme: `content/themes/timeless` (gutenberg theme). Context files live in `storage/contexts/{context-name}/layout.html` (+ template-canvas.php, render.php).
+- Context types: home, single, archive, product, product-list, category, brand, publisher, author, cart, checkout, account, orders, addresses, settings, ...
+- Home context is the most complex: aggregates posts, products, categories, brands, publishers, authors.

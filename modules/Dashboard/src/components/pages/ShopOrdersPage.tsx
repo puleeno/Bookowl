@@ -773,7 +773,6 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
               colorScheme: 'purple',
             },
             { id: 'pending', label: 'Chờ xử lý', count: orders.filter((o) => o.status === 'pending').length },
-            { id: 'confirmed', label: 'Đã chốt', count: confirmedOrders.length },
             { id: 'shipping', label: 'Đang giao', count: shippingOrders.length },
             { id: 'delivered', label: 'Đã giao', count: deliveredOrders.length },
             {

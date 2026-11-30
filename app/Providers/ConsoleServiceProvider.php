@@ -16,6 +16,7 @@ use App\Console\Commands\RewriteCacheClearCommand;
 use App\Console\Commands\CachePurgeCommand;
 use App\Console\Commands\ConfigShowCommand;
 use App\Console\Commands\BookTokensWorkCommand;
+use App\Console\Commands\NhanhOrdersWorkCommand;
 
 class ConsoleServiceProvider extends ServiceProvider
 {
@@ -32,6 +33,7 @@ class ConsoleServiceProvider extends ServiceProvider
             $kernel->register(CachePurgeCommand::class);
             $kernel->register(ConfigShowCommand::class);
             $kernel->register(BookTokensWorkCommand::class);
+$kernel->register(NhanhOrdersWorkCommand::class);
             return $kernel;
         });
     }

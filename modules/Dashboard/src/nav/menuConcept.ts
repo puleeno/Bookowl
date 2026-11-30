@@ -240,7 +240,7 @@ export function buildNavGroupsFromSubsystems(
   for (const cfg of NAV_GROUP_CONFIGS) {
     const matchedItems: NavItem[] = [];
 
-    for (const subsystemId of cfg.subsystemIds) {
+    for (const subsystemId of asArray(cfg.subsystemIds)) {
       const sub = subById.get(subsystemId);
       if (!sub) continue;
       placed.add(subsystemId);

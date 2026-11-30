@@ -128,6 +128,8 @@ $router->get('/api/feed', function ($request) {
         'postCount' => $postCount,
     ]);
 });
+// Create a community post (CSR composer → bow_social_posts).
+$router->post('/api/feed/posts', [\App\Http\Controllers\Api\FeedPostController::class, 'store']);
 $router->get('/api/admin/context/types', [\App\Http\Controllers\ContextApiController::class, 'types']);
 $router->get('/api/admin/context/blocks', [\App\Http\Controllers\ContextApiController::class, 'blocks']);
 $router->get('/api/admin/context/layout/{contextType::[a-z0-9\-]+}', [\App\Http\Controllers\ContextApiController::class, 'getLayout']);

@@ -1,0 +1,16 @@
+{
+  "verdict": "APPROVED",
+  "findings": [
+    {
+      "id": "category-pivot-scope",
+      "severity": "possible",
+      "summary": "categoriesOf() queries the category pivot with business_id while all other product lookups use subsite_id as the partition key. When the business_id passed to productDetail() differs from the one used when the pivot row was inserted (Nhanh import path), $categoryName silently defaults to 'Sách'. Verify that the pivot business_id always matches the subsite's business_id on real data."
+    },
+    {
+      "id": "silent-provider-guard-404",
+      "severity": "likely",
+      "summary": "productData() in SubsiteController returns ['not_found' => true] when the container binding for ProductCatalogProvider is missing, surfacing a 404 instead of a 500. A misconfigured install shows 'product not found' with no logged error. Consider letting the container throw BindingResolutionException so the problem surfaces immediately."
+    }
+  ],
+  "reviewDoc": "/Users/puleeno/Projects/bookowl.org/modules/BookPress/.agents/tasks/bookpress-product-fix/review.md"
+}

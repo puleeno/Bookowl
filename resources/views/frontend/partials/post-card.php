@@ -34,6 +34,23 @@ $isSaved = !empty($stats['isSaved']);
         <?= $view->e($post['content'] ?? '') ?>
     </p>
 
+    <?php if (!empty($post['payload']['rating'])): ?>
+        <div class="flex text-amber-400 text-sm">
+            <?php for ($i = 0; $i < 5; $i++): ?>
+                <?= $view->icon('Star', 'w-4 h-4' . ($i < (int) $post['payload']['rating'] ? ' fill-amber-400' : ' text-slate-300')) ?>
+            <?php endfor; ?>
+        </div>
+    <?php endif; ?>
+
+    <?php if (!empty($post['images']) && is_array($post['images'])): ?>
+        <div class="grid grid-cols-2 gap-2">
+            <?php foreach (array_slice($post['images'], 0, 4) as $image): ?>
+                <img src="<?= $view->e((string) $image) ?>" alt="" loading="lazy"
+                     class="w-full aspect-[4/3] object-cover rounded-xl border border-slate-200">
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+
     <?php if ($bookCard !== null): ?>
         <div class="bg-slate-50/80 rounded-2xl border border-slate-100 p-3.5 flex items-center space-x-4">
             <img src="<?= $view->e($bookCard['image'] ?? '') ?>" alt="<?= $view->e($bookCard['title'] ?? '') ?>" loading="lazy"

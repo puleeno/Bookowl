@@ -12,13 +12,11 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 {
     public function findById(string $businessId, string $productId, string $subsiteId = ''): ?array
     {
-        // Try bow_products first (new structure). Lookup order: external_id
-        // (Nhanh imports use numeric Nhanh ids as external_id), then — for
-        // numeric slugs like /product/59164 — the internal id column.
+        // Always lookup by external_id (slug text). Numeric IDs in URLs are
+        // not supported — products must have an external_id set.
         // When $subsiteId is given, subsite_id is the partition key (same
-        // convention as search()/findByExternalRef(): scope by subsite alone,
-        // ignoring business_id) and the scope is enforced in the SQL itself
-        // — fail-closed: rows with a NULL/empty subsite_id never match.
+        // convention as search()/findByExternalRef()); fail-closed: rows with
+        // a NULL/empty subsite_id never match.
         if ($this->db->hasTable($this->table('products'))) {
             $q = $this->db->select('*')
                 ->from($this->table('products'))
@@ -28,19 +26,6 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
             if ($row !== false) {
                 return $this->decoded($row);
-            }
-
-            // Numeric ID fallback: slug in URL is an internal product ID.
-            if (ctype_digit($productId)) {
-                $q = $this->db->select('*')
-                    ->from($this->table('products'))
-                    ->where('id', (int) $productId);
-                $q = $subsiteId !== '' ? $q->where('subsite_id', $subsiteId) : $q->where('business_id', $businessId);
-                $row = $q->run()->fetch();
-
-                if ($row !== false) {
-                    return $this->decoded($row);
-                }
             }
         }
 
@@ -55,19 +40,6 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
             if ($row !== false) {
                 return $this->decoded($row);
-            }
-
-            // Numeric ID fallback for legacy table.
-            if (ctype_digit($productId)) {
-                $q = $this->db->select('*')
-                    ->from($this->table('bookpress_products'))
-                    ->where('id', (int) $productId);
-                $q = $subsiteId !== '' ? $q->where('subsite_id', $subsiteId) : $q->where('business_id', $businessId);
-                $row = $q->run()->fetch();
-
-                if ($row !== false) {
-                    return $this->decoded($row);
-                }
             }
         }
 

@@ -69,7 +69,8 @@ async function boot() {
           <SellerCenterPage
             initialState={initialState}
             onBackToMain={() => {
-              window.location.href = '/';
+              const m = window.location.pathname.match(/^\/bookpress\/([^/]+)/);
+              window.location.href = m ? `/bookpress/${m[1]}/` : '/';
             }}
           />
         </MediaPickerProvider>

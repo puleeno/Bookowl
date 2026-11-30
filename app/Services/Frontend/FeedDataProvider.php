@@ -2005,6 +2005,21 @@ final class FeedDataProvider
     }
 
     /**
+     * Current reader identity (most recent active bow_users row).
+     *
+     * Public wrapper over queryCurrentUser for controllers that need to
+     * attribute user-generated content (e.g. the feed post composer).
+     *
+     * @return array{id: string, name: string, avatar: string}
+     */
+    public function currentUser(): array
+    {
+        $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+
+        return $this->queryCurrentUser($prefix);
+    }
+
+    /**
      * Query current user info from bow_users.
      */
     private function queryCurrentUser(string $prefix): array
@@ -2023,6 +2038,7 @@ final class FeedDataProvider
                 ->where('status', 'active')
                 ->orderBy('created_at', 'DESC')
                 ->limit(1)
+                ->run()
                 ->fetch();
 
             if (!$row) {

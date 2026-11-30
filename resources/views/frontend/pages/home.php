@@ -69,6 +69,7 @@ $isFollowing = (string) ($home['feed'] ?? 'all') === 'following';
             <!-- SSR Feed Posts — real data from FeedDataProvider, with
                  "Sách Mới & Nổi Bật" book blocks interleaved after every
                  4th post (same cadence as the CSR /api/feed pages). -->
+            <div id="feed-list" class="space-y-4">
             <?php foreach ($posts as $post):
                 $postType = (string) ($post['type'] ?? 'status');
                 $hasMediaUrl = !empty($post['media_url']);
@@ -104,6 +105,7 @@ $isFollowing = (string) ($home['feed'] ?? 'all') === 'following';
                     <?= $view->partial('post-card', ['post' => $post]) ?>
                 <?php endif; ?>
             <?php endforeach; ?>
+            </div>
 
             <?php if (empty($posts)): ?>
                 <div class="bg-white rounded-2xl border border-slate-200/80 p-8 shadow-2xs text-center space-y-3">

@@ -25,6 +25,13 @@
     var loading = false;
     var done = false;
 
+    // Composer prepends new posts into the SSR list above (bookowl:post-created),
+    // shifting the global feed by one raw post — keep this closure's cursor in
+    // sync so load-more doesn't repeat or skip posts at the SSR/CSR boundary.
+    document.addEventListener('bookowl:post-created', function () {
+        offset += 1;
+    });
+
     function escapeHtml(text) {
         var div = document.createElement('div');
         div.textContent = text == null ? '' : String(text);
