@@ -18,7 +18,8 @@
     "prestoworld/wp-bridge": "*",
     "prestoworld/search-engine": "dev-master",
     "prestoworld/gutenberg-core": "dev-master",
-    "prestoworld/wordpress-shim": "dev-master"
+    "prestoworld/wordpress-shim": "dev-master",
+    "erusev/parsedown": "^1.8"
   },
   "autoload": {
     "files": [
