@@ -75,13 +75,13 @@ final class OrderDataProvider
      *     status: string, page: int, pages: int, total: int, isDemo: bool
      * }
      */
-    public function list(string $status = 'all', int $page = 1, ?string $userId = null): array
+    public function list(string $status = 'all', int $page = 1, ?string $userId = null, ?string $guestKey = null): array
     {
         if (!in_array($status, self::FILTERS, true)) {
             $status = 'all';
         }
 
-        $orders = $this->fetchOrders($userId);
+        $orders = $this->fetchOrders($userId, $guestKey);
         $isDemo = $orders === [];
         if ($isDemo) {
             $orders = $this->demoOrders();
@@ -151,9 +151,13 @@ final class OrderDataProvider
     }
 
     /**
+     * Orders of the viewer only — a signed-in reader by customer_id, a
+     * guest by the cart key (customer_external_id) their checkout wrote.
+     * No key at all → no rows (avoids leaking other people's orders).
+     *
      * @return list<array<string, mixed>>
      */
-    private function fetchOrders(?string $userId = null): array
+    private function fetchOrders(?string $userId = null, ?string $guestKey = null): array
     {
         if ($this->db === null) {
             return [];
@@ -164,19 +168,31 @@ final class OrderDataProvider
             return [];
         }
 
-        // Trang chỉ hiển thị đơn của user đang đăng nhập — không có user thì
-        // không trả về đơn nào (tránh lộ đơn của người khác).
-        if ($userId === null || $userId === '') {
+        $userId = trim((string) $userId);
+        $guestKey = trim((string) $guestKey);
+        if ($userId === '' && $guestKey === '') {
             return [];
         }
 
         try {
-            $phone = $this->userPhone($userId);
+            $phone = $userId !== '' ? $this->userPhone($userId) : '';
             $rows = $this->db->select('*')
                 ->from($table)
-                ->where(function ($q) use ($userId, $phone) {
-                    $q->where('customer_id', $userId);
-                    if ($phone !== '') {
+                ->where(function ($q) use ($userId, $guestKey, $phone) {
+                    $hasKey = false;
+                    if ($userId !== '') {
+                        $q->where('customer_id', $userId);
+                        $hasKey = true;
+                    }
+                    if ($guestKey !== '') {
+                        if ($hasKey) {
+                            $q->orWhere('customer_external_id', $guestKey);
+                        } else {
+                            $q->where('customer_external_id', $guestKey);
+                            $hasKey = true;
+                        }
+                    }
+                    if ($phone !== '' && $hasKey) {
                         $q->orWhere('customer_mobile', $phone);
                     }
                 })
@@ -256,6 +272,7 @@ final class OrderDataProvider
                 'qty' => max(1, (int) ($entry['qty'] ?? $entry['quantity'] ?? 1)),
                 'price' => (int) ($entry['price'] ?? $entry['unit_price'] ?? 0),
                 'cover' => (string) ($entry['cover'] ?? $entry['image'] ?? ''),
+                'type' => (string) ($entry['type'] ?? 'buy'),
             ];
         }
 

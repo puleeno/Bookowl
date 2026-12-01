@@ -9,6 +9,7 @@
  * @var int $page
  * @var int $pages
  * @var int $total
+ * @var string $flash Confirmation message (e.g. after checkout)
  * @var array<string, mixed> $home
  */
 $tabs = [
@@ -42,6 +43,14 @@ $money = static fn (int $v): string => number_format($v, 0, ',', '.') . 'đ';
             <span class="text-slate-400">/</span>
             <span class="text-slate-700 font-bold">Đơn hàng</span>
         </nav>
+
+        <!-- Flash banner (checkout confirmation, …) -->
+        <?php if (($flash ?? '') !== ''): ?>
+            <div class="flex items-center gap-2 px-4 py-3 rounded-2xl border text-sm font-bold bg-emerald-50 text-emerald-700 border-emerald-200">
+                <?= $view->icon('CheckCircle2', 'w-4 h-4 shrink-0') ?>
+                <span><?= $view->e($flash) ?></span>
+            </div>
+        <?php endif; ?>
 
         <!-- Page header -->
         <div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-2xs space-y-1">
@@ -151,6 +160,12 @@ $money = static fn (int $v): string => number_format($v, 0, ',', '.') . 'đ';
                                         </p>
                                         <p class="text-xs text-slate-500 mt-0.5">
                                             x<?= (int) ($item['qty'] ?? 1) ?>
+                                            <?php $lineType = (string) ($item['type'] ?? 'buy'); ?>
+                                            <?php if ($lineType === 'rent'): ?>
+                                                <span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-bold">Thuê</span>
+                                            <?php elseif ($lineType === 'fee'): ?>
+                                                <span class="ml-1.5 px-1.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">Phí thuê</span>
+                                            <?php endif; ?>
                                         </p>
                                     </div>
                                     <p class="text-sm font-bold text-slate-900 tabular-nums whitespace-nowrap">

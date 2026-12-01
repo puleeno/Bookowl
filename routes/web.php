@@ -64,6 +64,9 @@ $router->get('/gio-hang', [\App\Http\Controllers\CartController::class, 'index']
 $router->post('/gio-hang/add', [\App\Http\Controllers\CartController::class, 'add']);
 $router->post('/gio-hang/update', [\App\Http\Controllers\CartController::class, 'update']);
 $router->post('/gio-hang/remove', [\App\Http\Controllers\CartController::class, 'remove']);
+// Frontend — Checkout: cart → bow_orders (status pending, source website).
+$router->get('/gio-hang/checkout', [\App\Http\Controllers\CheckoutController::class, 'show']);
+$router->post('/gio-hang/checkout', [\App\Http\Controllers\CheckoutController::class, 'place']);
 
 // Public pass-feed — shuffled, de-duplicated list of books listed for resell.
 $router->get('/feed/passing', [\App\Http\Controllers\FeedController::class, 'passing']);

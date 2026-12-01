@@ -174,6 +174,7 @@ final class ProductCatalogProvider
                 'rental_price'     => $rentalPrice,
                 'rental_price_raw' => '20000',
                 'deposit'          => $deposit,
+                'deposit_raw'      => (string) $depositAmount,
                 'discount_percent' => (string) $discountPercent,
                 'image'            => htmlspecialchars($image, ENT_QUOTES),
                 'stock'            => (string) $stock,

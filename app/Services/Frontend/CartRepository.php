@@ -14,13 +14,18 @@ use Cycle\Database\DatabaseInterface;
  *   - guest            → "guest:{sessionId}"
  *
  * items is a JSON array of line items:
- *   {sku, masterId, title, cover, price, quantity}
+ *   {sku, type, masterId, title, cover, price, quantity}
  * The cart never stores the variant edition as a separate DB id — the
- * public book page exposes variants by SKU, so the SKU is the line key.
+ * public book page exposes variants by SKU, so the SKU plus the order
+ * type (rent | buy) is the line key: the same book can sit in the cart
+ * both as a rental (deposit) and as a purchase at once.
  */
 final class CartRepository
 {
     private const MAX_QTY = 99;
+
+    /** Valid line types — "buy" is the default for legacy lines without a type. */
+    public const TYPES = ['rent', 'buy'];
 
     public function __construct(
         private readonly ?DatabaseInterface $db,
@@ -49,7 +54,7 @@ final class CartRepository
     /**
      * All line items in a cart (empty list when the cart is missing).
      *
-     * @return list<array{sku: string, masterId: int, title: string, cover: string, price: int, quantity: int}>
+     * @return list<array{sku: string, type: string, masterId: int, title: string, cover: string, price: int, quantity: int}>
      */
     public function items(string $key): array
     {
@@ -74,6 +79,7 @@ final class CartRepository
             }
             $items[] = [
                 'sku' => $sku,
+                'type' => self::normalizeType((string) ($item['type'] ?? '')),
                 'masterId' => (int) ($item['masterId'] ?? 0),
                 'title' => (string) ($item['title'] ?? ''),
                 'cover' => (string) ($item['cover'] ?? ''),
@@ -97,10 +103,10 @@ final class CartRepository
     }
 
     /**
-     * Add one unit-set of a SKU. Existing line for the SKU is incremented
-     * (capped at MAX_QTY) rather than duplicated.
+     * Add one unit-set of a SKU. Existing line for the same SKU + type is
+     * incremented (capped at MAX_QTY) rather than duplicated.
      *
-     * @param array{sku: string, masterId?: int, title?: string, cover?: string, price?: int, quantity?: int} $item
+     * @param array{sku: string, type?: string, masterId?: int, title?: string, cover?: string, price?: int, quantity?: int} $item
      */
     public function add(string $key, array $item): bool
     {
@@ -109,11 +115,12 @@ final class CartRepository
             return false;
         }
 
+        $type = self::normalizeType((string) ($item['type'] ?? ''));
         $quantity = max(1, min(self::MAX_QTY, (int) ($item['quantity'] ?? 1)));
 
         $items = $this->items($key);
         foreach ($items as $index => $line) {
-            if ($line['sku'] === $sku) {
+            if ($line['sku'] === $sku && $line['type'] === $type) {
                 $items[$index]['quantity'] = min(self::MAX_QTY, $line['quantity'] + $quantity);
 
                 return $this->write($key, $items);
@@ -122,6 +129,7 @@ final class CartRepository
 
         $items[] = [
             'sku' => $sku,
+            'type' => $type,
             'masterId' => (int) ($item['masterId'] ?? 0),
             'title' => (string) ($item['title'] ?? ''),
             'cover' => (string) ($item['cover'] ?? ''),
@@ -132,18 +140,19 @@ final class CartRepository
         return $this->write($key, $items);
     }
 
-    /** Set an exact quantity for a SKU line. qty <= 0 removes the line. */
-    public function setQuantity(string $key, string $sku, int $quantity): bool
+    /** Set an exact quantity for a SKU line (scoped by type). qty <= 0 removes the line. */
+    public function setQuantity(string $key, string $sku, int $quantity, string $type = 'buy'): bool
     {
         $sku = trim($sku);
         if ($key === '' || $sku === '') {
             return false;
         }
 
+        $type = self::normalizeType($type);
         $items = $this->items($key);
         $found = false;
         foreach ($items as $index => $line) {
-            if ($line['sku'] === $sku) {
+            if ($line['sku'] === $sku && $line['type'] === $type) {
                 $found = true;
                 if ($quantity <= 0) {
                     array_splice($items, $index, 1);
@@ -161,10 +170,10 @@ final class CartRepository
         return $this->write($key, $items);
     }
 
-    /** Remove a single SKU line. */
-    public function remove(string $key, string $sku): bool
+    /** Remove a single SKU line (scoped by type). */
+    public function remove(string $key, string $sku, string $type = 'buy'): bool
     {
-        return $this->setQuantity($key, $sku, 0);
+        return $this->setQuantity($key, $sku, 0, $type);
     }
 
     /** Empty the cart row (items reset to []). */
@@ -214,7 +223,7 @@ final class CartRepository
     }
 
     /**
-     * @param list<array{sku: string, masterId: int, title: string, cover: string, price: int, quantity: int}> $items
+     * @param list<array{sku: string, type: string, masterId: int, title: string, cover: string, price: int, quantity: int}> $items
      */
     private function write(string $key, array $items): bool
     {
@@ -262,6 +271,14 @@ final class CartRepository
         } catch (\Throwable) {
             return false;
         }
+    }
+
+    /** Coerce a raw type value to a known line type (legacy lines → buy). */
+    private static function normalizeType(string $type): string
+    {
+        $type = strtolower(trim($type));
+
+        return in_array($type, self::TYPES, true) ? $type : 'buy';
     }
 
     private function prefix(): string

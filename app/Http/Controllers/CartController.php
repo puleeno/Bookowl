@@ -78,6 +78,7 @@ class CartController
         [$key, $guestToken] = $this->resolveCart($request);
         $this->cart->add($key, [
             'sku' => $sku,
+            'type' => (string) $request->post('type', 'buy'),
             'masterId' => (int) $request->post('masterId', 0),
             'title' => (string) $request->post('title', ''),
             'cover' => (string) $request->post('cover', ''),
@@ -97,13 +98,14 @@ class CartController
     {
         $sku = trim((string) $request->post('sku', ''));
         $quantity = (int) $request->post('quantity', 0);
+        $type = (string) $request->post('type', 'buy');
 
         if ($sku === '') {
             return $this->withCartCookie($this->back('Không hợp lệ: thiếu mã sản phẩm.', 'error'), $this->resolveCart($request)[1]);
         }
 
         [$key, $guestToken] = $this->resolveCart($request);
-        $this->cart->setQuantity($key, $sku, $quantity);
+        $this->cart->setQuantity($key, $sku, $quantity, $type);
 
         return $this->withCartCookie($this->back('Đã cập nhật giỏ hàng.'), $guestToken);
     }
@@ -112,12 +114,13 @@ class CartController
     public function remove(Request $request): Response
     {
         $sku = trim((string) $request->post('sku', ''));
+        $type = (string) $request->post('type', 'buy');
         if ($sku === '') {
             return $this->withCartCookie($this->back('Không hợp lệ: thiếu mã sản phẩm.', 'error'), $this->resolveCart($request)[1]);
         }
 
         [$key, $guestToken] = $this->resolveCart($request);
-        $this->cart->remove($key, $sku);
+        $this->cart->remove($key, $sku, $type);
 
         return $this->withCartCookie($this->back('Đã xoá sách khỏi giỏ hàng.'), $guestToken);
     }

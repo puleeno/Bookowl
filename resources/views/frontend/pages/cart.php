@@ -87,6 +87,15 @@ $money = static fn (int $v): string => number_format($v, 0, ',', '.') . 'đ';
                                         <h3 class="text-sm sm:text-base font-black text-slate-900 leading-snug line-clamp-2">
                                             <?= $view->e($item['title'] !== '' ? $item['title'] : 'Sách') ?>
                                         </h3>
+                                        <?php if (($item['type'] ?? 'buy') === 'rent'): ?>
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-bold w-fit">
+                                                Thuê 45 ngày · cọc
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-50 text-slate-600 border border-slate-200 text-[10px] font-bold w-fit">
+                                                Mua sở hữu
+                                            </span>
+                                        <?php endif; ?>
                                         <p class="text-[11px] text-slate-400 font-mono truncate">SKU: <?= $view->e($item['sku']) ?></p>
                                     </div>
                                     <div class="text-right shrink-0">
@@ -100,6 +109,7 @@ $money = static fn (int $v): string => number_format($v, 0, ',', '.') . 'đ';
                                 <div class="flex items-center justify-between gap-2 mt-auto">
                                     <form action="/gio-hang/update" method="post" class="flex items-center gap-1.5">
                                         <input type="hidden" name="sku" value="<?= $view->e($item['sku']) ?>">
+                                        <input type="hidden" name="type" value="<?= $view->e($item['type'] ?? 'buy') ?>">
                                         <button type="submit" name="quantity" value="<?= (int) $item['quantity'] - 1 ?>"
                                                 class="w-7 h-7 rounded-lg border border-slate-200 text-slate-600 font-black hover:border-blue-300 hover:text-blue-600 transition-colors"
                                                 aria-label="Giảm số lượng">−</button>
@@ -117,6 +127,7 @@ $money = static fn (int $v): string => number_format($v, 0, ',', '.') . 'đ';
 
                                     <form action="/gio-hang/remove" method="post">
                                         <input type="hidden" name="sku" value="<?= $view->e($item['sku']) ?>">
+                                        <input type="hidden" name="type" value="<?= $view->e($item['type'] ?? 'buy') ?>">
                                         <button type="submit"
                                                 class="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg text-[11px] font-bold bg-rose-50 text-rose-600 border border-rose-100 hover:bg-rose-100 transition-colors">
                                             <?= $view->icon('Trash2', 'w-3 h-3') ?>
@@ -137,6 +148,20 @@ $money = static fn (int $v): string => number_format($v, 0, ',', '.') . 'đ';
                             <span>Tạm tính (<?= (int) $count ?> cuốn)</span>
                             <span class="font-bold tabular-nums"><?= $money((int) $subtotal) ?></span>
                         </div>
+                        <?php
+                        $rentCount = 0;
+                        foreach ($items as $lineItem) {
+                            if (($lineItem['type'] ?? 'buy') === 'rent') {
+                                $rentCount += (int) $lineItem['quantity'];
+                            }
+                        }
+                        ?>
+                        <?php if ($rentCount > 0): ?>
+                            <div class="flex items-center justify-between text-slate-600 text-xs">
+                                <span>Phí thuê 45 ngày (<?= $rentCount ?> cuốn × 20.000đ)</span>
+                                <span class="font-semibold tabular-nums"><?= $money($rentCount * 20000) ?> · tính khi đặt</span>
+                            </div>
+                        <?php endif; ?>
                         <div class="flex items-center justify-between text-slate-600">
                             <span>Phí vận chuyển</span>
                             <span class="font-bold text-emerald-600">Miễn phí</span>
@@ -146,7 +171,7 @@ $money = static fn (int $v): string => number_format($v, 0, ',', '.') . 'đ';
                         <span class="text-sm font-bold text-slate-900">Tổng cộng</span>
                         <span class="text-lg font-black text-rose-600 tabular-nums"><?= $money((int) $subtotal) ?></span>
                     </div>
-                    <a href="/orders"
+                    <a href="/gio-hang/checkout"
                        class="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold bg-rose-600 text-white hover:bg-rose-700 transition-colors">
                         <?= $view->icon('CreditCard', 'w-4 h-4') ?>
                         <span>Tiến hành đặt hàng</span>
