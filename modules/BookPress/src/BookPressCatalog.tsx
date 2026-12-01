@@ -216,7 +216,7 @@ export function BookPressCatalog({ siteState }: { siteState: any }) {
             </tr></thead>
             <tbody>
               {items.map((p) => (
-                <tr key={p.id}>
+                <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => openEdit(p)}>
                   <td style={s.td}>{p.id}</td>
                   <td style={s.td}>
                     {p.image ? (
@@ -230,6 +230,9 @@ export function BookPressCatalog({ siteState }: { siteState: any }) {
                   <td style={s.td}>{p.source || '—'}</td>
                   <td style={s.td}><span style={statusStyle(p.status || '')}>{p.status || '—'}</span></td>
                   <td style={s.td}>
+                    <button style={{ ...s.button, ...s.buttonSmall, marginRight: 6 }} onClick={() => window.open(`/bookpress/${siteId}/product/${p.id}`, '_blank')}>
+                      Xem
+                    </button>
                     <button style={{ ...s.button, ...s.buttonSmall }} onClick={() => openEdit(p)} disabled={loading}>
                       Sửa
                     </button>

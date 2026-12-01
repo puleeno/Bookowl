@@ -21,7 +21,6 @@ interface KanbanColumn {
 
 const COLUMNS: KanbanColumn[] = [
   { key: 'pending', label: 'Chờ xử lý / Giữ đơn', statuses: ['pending', 'on_hold'], accent: 'border-t-yellow-400', dot: 'bg-yellow-400', soft: 'bg-yellow-50 text-yellow-700', Icon: Bookmark },
-  { key: 'confirmed', label: 'Đã chốt', statuses: ['confirmed'], accent: 'border-t-blue-400', dot: 'bg-blue-400', soft: 'bg-blue-50 text-blue-700', Icon: CheckCircle2 },
   { key: 'processing', label: 'Đang xử lý', statuses: ['processing'], accent: 'border-t-sky-400', dot: 'bg-sky-400', soft: 'bg-sky-50 text-sky-700', Icon: Clock },
   { key: 'shipping', label: 'Đang giao', statuses: ['shipping'], accent: 'border-t-indigo-400', dot: 'bg-indigo-400', soft: 'bg-indigo-50 text-indigo-700', Icon: Truck },
   { key: 'delivered', label: 'Đã giao', statuses: ['delivered'], accent: 'border-t-emerald-400', dot: 'bg-emerald-400', soft: 'bg-emerald-50 text-emerald-700', Icon: CheckCircle2 },
