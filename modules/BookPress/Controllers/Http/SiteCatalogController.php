@@ -471,8 +471,7 @@ final class SiteCatalogController extends AbstractSiteController
             return $q;
         })();
 
-        $totalRow = $db->select('COUNT(*)')->from($table)->where('subsite_id', $this->subsiteId())->run()->fetch();
-        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+        $total = (int) $baseQuery()->count();
 
         $rows = $baseQuery()
             ->orderBy('created_at', 'DESC')

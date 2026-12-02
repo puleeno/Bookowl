@@ -139,21 +139,30 @@ export function BookPressOrders({ siteState }: { siteState: any }) {
       }
       setLoading(true);
       setError(null);
-      try {
-        const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/orders?page=1&per_page=100`, {
-          credentials: 'same-origin',
-          headers: { Accept: 'application/json' },
-        });
-        const payload = await res.json().catch(() => null);
-        if (!res.ok || payload?.success === false) {
-          throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
-        }
-        const data = payload?.data ?? payload ?? {};
-        const items = Array.isArray(data.items) ? data.items : [];
-        const fetched = items.map(mapApiOrderToShopOrder);
-        if (!cancelled) {
-          setOrders(createdOrder ? [createdOrder, ...fetched] : fetched);
-        }
+       try {
+         const all: any[] = [];
+         let page = 1;
+         let total = 0;
+         while (true) {
+           const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/orders?page=${page}&per_page=200`, {
+             credentials: 'same-origin',
+             headers: { Accept: 'application/json' },
+           });
+           const payload = await res.json().catch(() => null);
+           if (!res.ok || payload?.success === false) {
+             throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
+           }
+           const data = payload?.data ?? payload ?? {};
+           const items = Array.isArray(data.items) ? data.items : [];
+           all.push(...items);
+           total = Number(data.total ?? all.length);
+           if (items.length === 0 || all.length >= total || items.length < 200) break;
+           page += 1;
+         }
+         const fetched = all.map(mapApiOrderToShopOrder);
+         if (!cancelled) {
+           setOrders(createdOrder ? [createdOrder, ...fetched] : fetched);
+         }
       } catch (e: any) {
         if (!cancelled) {
           setError(e?.message ?? 'Không tải được đơn hàng.');

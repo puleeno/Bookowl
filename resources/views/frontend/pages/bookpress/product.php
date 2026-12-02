@@ -44,14 +44,19 @@
                     <h1 class="text-2xl font-bold mb-2"><?= $view->e($product['name']) ?></h1>
                     <p class="text-sm text-gray-600 mb-2">ISBN: <?= $view->e($product['isbn'] ?? '-') ?></p>
                     <div class="flex items-baseline">
-                        <span class="bp-price"><?= number_format($product['price'] ?? 0) ?>₫</span>
-                        <?php if (!empty($product['original_price']) && $product['original_price'] > $product['price']): ?>
-                            <span class="bp-old-price"><?= number_format($product['original_price']) ?>₫</span>
+                        <span class="bp-price"><?= $view->e($product['sale_price'] ?? $product['price'] ?? '0₫') ?></span>
+                        <?php if (!empty($product['original_price']) && $product['original_price'] !== $product['sale_price']): ?>
+                            <span class="bp-old-price"><?= $view->e($product['original_price'] ?? $product['price']) ?></span>
                         <?php endif; ?>
                     </div>
+                    <?php if (!empty($product['stock_label'])): ?>
+                        <p class="mt-2 text-sm font-semibold <?= (int)($product['stock'] ?? 0) > 0 ? 'text-green-700' : 'text-red-600' ?>">
+                            <?= $view->e($product['stock_label']) ?>
+                        </p>
+                    <?php endif; ?>
                     <form method="POST" action="/gio-hang/add" class="bp-add-to-cart">
                         <input type="hidden" name="product_id" value="<?= $view->e($product['id']) ?>" />
-                        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition">
+                        <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 transition" <?= (int)($product['stock'] ?? 0) <= 0 ? 'disabled' : '' ?>>
                             Thêm vào giỏ hàng
                         </button>
                     </form>

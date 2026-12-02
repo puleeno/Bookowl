@@ -11,6 +11,7 @@ use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\NhanhProductSourceInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\NhanhSync\Nhanh\NhanhSettings;
+use PrestoWorld\Modules\SocialFeed\Services\SlugComposer;
 use Witals\Framework\Application;
 
 /**
@@ -400,6 +401,8 @@ final class CatalogImportService
         $pending = [];
         /** @var list<string> $refs every local category external id seen */
         $refs = [];
+        /** @var array<string, string> $seenSlugs slug -> external_id mapping to avoid duplicates */
+        $seenSlugs = [];
 
         foreach ($kinds as $kind) {
             $nextCursor = null;
@@ -446,6 +449,14 @@ final class CatalogImportService
                         $name = 'Danh mục ' . $nhanhId;
                     }
 
+                    $slug = $this->slugify($name);
+
+                    // Skip if this slug was already imported from another feed
+                    // (prevents duplicate categories from product + internal category feeds)
+                    if (isset($seenSlugs[$slug])) {
+                        continue;
+                    }
+
                     $parentId = (int) ($item['parentId'] ?? 0);
                     $row = [
                         'external_id' => $externalId,
@@ -467,6 +478,7 @@ final class CatalogImportService
                     $existing === null ? $summary['created']++ : $summary['updated']++;
                     $row['local_id'] = (string) ($saved['id'] ?? '');
                     $refs[] = $externalId;
+                    $seenSlugs[$slug] = $externalId;
                     $pending[] = $row;
 
                     if ($this->trackSync($mappings, $payloads, $scope, 'category', $externalId, $row['local_id'], $item, $businessId)) {
@@ -549,12 +561,17 @@ final class CatalogImportService
     ): array {
         $locked = $errors !== [];
 
+        $slug = $this->app->has(SlugComposer::class)
+            ? $this->app->make(SlugComposer::class)->slugify($normalized['name'])
+            : '';
+
         return [
             'store_id' => $storeId,
             'subsite_id' => $subsiteId,
             'source' => 'nhanh',
             'external_ref' => $normalized['external_ref'],
             'name' => $normalized['name'],
+            'slug' => $slug !== '' ? $slug : $normalized['external_ref'],
             'sku' => $normalized['sku'],
             'description' => $normalized['description'],
             'price' => $normalized['price'] ?? 0,

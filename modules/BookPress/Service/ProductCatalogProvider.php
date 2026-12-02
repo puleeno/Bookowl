@@ -48,6 +48,14 @@ final class ProductCatalogProvider
     public function home(string $subsiteId, string $businessId): array
     {
         $categories = $this->categories($subsiteId, $businessId);
+        
+        // Build category hierarchy map for breadcrumb
+        $catTree = $this->categoryTree($businessId, $subsiteId);
+        $catById = [];
+        foreach ($catTree as $cat) {
+            $catById[(string) ($cat['external_id'] ?? '')] = $cat;
+        }
+        
         $counts = $this->categoryCounts($businessId, $subsiteId);
 
         $result = $this->products->search(
@@ -68,6 +76,56 @@ final class ProductCatalogProvider
             'sort_control' => $this->sortControl('newest', [], $catalogUrl),
             'catalog_url' => $catalogUrl,
         ];
+    }
+
+    /**
+     * Get full category tree for hierarchy lookups.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function categoryTree(string $businessId, string $subsiteId): array
+    {
+        return $this->categories->tree($businessId, $subsiteId);
+    }
+
+    /**
+     * Build breadcrumb HTML for product category hierarchy.
+     */
+    private function buildCategoryBreadcrumb(array $catById, string $categoryExternalId, string $subsiteId): string
+    {
+        $path = [];
+        $currentId = $categoryExternalId;
+        
+        while ($currentId !== '' && isset($catById[$currentId])) {
+            $cat = $catById[$currentId];
+            $name = (string) ($cat['name'] ?? '');
+            $slug = (string) ($cat['slug'] ?? '');
+            if ($name !== '') {
+                $path[] = ['name' => $name, 'slug' => $slug];
+            }
+            $parentId = (string) ($cat['parent_id'] ?? '');
+            if ($parentId === '' || $parentId === '0' || $parentId === '0.0') {
+                break;
+            }
+            $currentId = $parentId;
+        }
+        
+        $path = array_reverse($path);
+        if ($path === []) {
+            // Fallback: default "Sách" category
+            return '<a href="/bookpress/' . rawurlencode($subsiteId) . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
+        }
+        
+        $html = '';
+        foreach ($path as $i => $cat) {
+            $url = '/bookpress/' . rawurlencode($subsiteId) . '/catalog?category=' . rawurlencode($cat['slug']);
+            $html .= '<a href="' . htmlspecialchars($url, ENT_QUOTES) . '" class="hover:text-[#1C1C1E] transition-colors">' . htmlspecialchars($cat['name'], ENT_QUOTES) . '</a>';
+            if ($i < count($path) - 1) {
+                $html .= '<span>/</span>';
+            }
+        }
+        
+        return $html;
     }
 
     /**
@@ -135,15 +193,31 @@ final class ProductCatalogProvider
         $pages     = (string) ($payload['pages'] ?? $payload['page_count'] ?? '');
         $brand     = (string) ($row['brand_id'] ?? $payload['brand'] ?? '');
 
-        // Categories for this product.
+        // Categories for this product + breadcrumb hierarchy.
+        $cats = [];
         $categoryName = '';
+        $categoryExternalId = '';
+        $breadcrumbHtml = '';
         try {
             $cats = $this->products->categoriesOf($businessId, (string) ($row['external_id'] ?? $productId));
             if ($cats !== []) {
                 $categoryName = (string) ($cats[0]['name'] ?? '');
+                $categoryExternalId = (string) ($cats[0]['external_id'] ?? '');
+                
+                // Build breadcrumb from category tree
+                $catTree = $this->categoryTree($businessId, $subsiteId);
+                $catById = [];
+                foreach ($catTree as $cat) {
+                    $catById[(string) ($cat['external_id'] ?? '')] = $cat;
+                }
+                $breadcrumbHtml = $this->buildCategoryBreadcrumb($catById, $categoryExternalId, $subsiteId);
+            } else {
+                // Fallback breadcrumb when product has no categories
+                $breadcrumbHtml = '<a href="/bookpress/' . rawurlencode($subsiteId) . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
             }
         } catch (\Throwable) {
-            // non-critical: leave empty
+            // Fallback on error
+            $breadcrumbHtml = '<a href="/bookpress/' . rawurlencode($subsiteId) . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
         }
 
         // Fixed rental fee: 20 000 VND / 45 days (BookPress business rule).
@@ -186,6 +260,7 @@ final class ProductCatalogProvider
                 'sku'              => htmlspecialchars($sku, ENT_QUOTES),
                 'brand'            => htmlspecialchars($brand, ENT_QUOTES),
                 'category'         => htmlspecialchars($categoryName !== '' ? $categoryName : 'Sách', ENT_QUOTES),
+                'breadcrumb'       => $breadcrumbHtml,
                 'description'      => $description,
                 'condition'        => htmlspecialchars($condition !== '' ? $condition : 'Đang cập nhật', ENT_QUOTES),
                 'condition_note'   => htmlspecialchars($conditionNote !== '' ? $conditionNote : '', ENT_QUOTES),
@@ -273,6 +348,9 @@ final class ProductCatalogProvider
      * strict top-level rows (no parent) — the sections a reader actually
      * browses — rather than the full import taxonomy.
      *
+     * Also deduplicates by slug because the same category can come from both
+     * product categories and internal categories feeds with different external_ids.
+     *
      * @return list<array<string, mixed>>
      */
     private function categories(string $subsiteId, string $businessId): array
@@ -291,10 +369,18 @@ final class ProductCatalogProvider
             ->fetchAll();
 
         $top = [];
+        $seenSlugs = [];
         foreach ($rows as $row) {
             $row = is_array($row) ? $row : [];
             $parentId = $row['parent_id'] ?? null;
             if ($parentId === null || $parentId === '' || $parentId === 0 || $parentId === '0') {
+                $slug = (string) ($row['slug'] ?? '');
+                if ($slug !== '' && isset($seenSlugs[$slug])) {
+                    continue;
+                }
+                if ($slug !== '') {
+                    $seenSlugs[$slug] = true;
+                }
                 $top[] = $row;
             }
         }

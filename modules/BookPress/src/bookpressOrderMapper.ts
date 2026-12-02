@@ -106,15 +106,27 @@ export function mapApiOrderToShopOrder(raw: ApiOrder): ShopOrder {
 
 /** Fetch orders for a BookPress site and map to ShopOrder[]. */
 export async function fetchBookPressOrders(siteId: string): Promise<ShopOrder[]> {
-  const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/orders?page=1&per_page=100`, {
-    credentials: 'same-origin',
-    headers: { Accept: 'application/json' },
-  });
-  const payload = await res.json().catch(() => null);
-  if (!res.ok || payload?.success === false) {
-    throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
+  const all: any[] = [];
+  let page = 1;
+  const perPage = 200;
+  while (true) {
+    const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/orders?page=${page}&per_page=${perPage}`, {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+    const payload = await res.json().catch(() => null);
+    if (!res.ok || payload?.success === false) {
+      throw new Error(payload?.error || payload?.message || `HTTP ${res.status}`);
+    }
+    const data = payload?.data ?? payload ?? {};
+    const items = Array.isArray(data.items) ? data.items : [];
+    all.push(...items);
+    const total = Number(data.total ?? 0);
+    if (items.length < perPage || (total > 0 && all.length >= total)) break;
+    page += 1;
+    if (page > 50) break;
   }
-  const data = payload?.data ?? payload ?? {};
-  const items = Array.isArray(data.items) ? data.items : [];
-  return items.map(mapApiOrderToShopOrder);
+  return all
+    .filter((r) => !(r?.archived === true || r?.archived === 1 || r?.is_archived === true || r?.is_archived === 1))
+    .map(mapApiOrderToShopOrder);
 }

@@ -135,7 +135,7 @@ export function BookPressOrderDetail({ siteState }: { siteState: any }) {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/orders?page=1&per_page=100`, {
+        const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/orders?page=1&per_page=200`, {
           credentials: 'same-origin',
           headers: { Accept: 'application/json' },
         });

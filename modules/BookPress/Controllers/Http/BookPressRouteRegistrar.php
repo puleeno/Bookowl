@@ -58,34 +58,45 @@ final class BookPressRouteRegistrar{
 
     private function registerAssetRoutes(): void
     {
+        // Vite build output: /assets/modules/BookPress/ -> public/assets/modules/BookPress/
+        $this->registry->addRoute(
+            'GET',
+            '/assets/modules/BookPress/{path}',
+            [$this, 'serveAsset'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+
+        // Legacy /bookpress/assets/ for backward compatibility (serves from module public/)
         $this->registry->addRoute(
             'GET',
             '/bookpress/assets/{path}',
             [$this, 'serveAsset'],
             RouteRegistryInterface::PRIORITY_MODULE,
         );
-
     }
 
-    public function serveAsset(Request $request, string $path): Response
+public function serveAsset(Request $request, string $path): Response
     {
-        $assetPath = __DIR__ . '/../../public/' . $path;
+        // Vite build: /assets/modules/BookPress/... -> public/assets/modules/BookPress/...
+        if (str_starts_with($request->path(), '/assets/modules/BookPress/')) {
+            $assetPath = base_path('public/assets/modules/BookPress/' . $path);
+        } else {
+            // Legacy: /bookpress/assets/... -> modules/BookPress/public/...
+            $assetPath = __DIR__ . '/../../public/' . $path;
+        }
 
         if (!is_file($assetPath)) {
             return Response::json(['error' => 'Asset not found'], 404);
-    
-    }
+        }
 
         $content = file_get_contents($assetPath);
         if ($content === false) {
             return Response::json(['error' => 'Asset not readable'], 500);
-    
-    }
+        }
 
         $mimeType = $this->mimeType($path);
 
         return Response::html($content, 200, ['Content-Type' => $mimeType]);
-
     }
 
     private function mimeType(string $path): string

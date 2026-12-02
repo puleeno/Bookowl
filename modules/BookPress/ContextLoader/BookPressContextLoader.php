@@ -133,6 +133,7 @@ final class BookPressContextLoader
         $replacements['{{ STORE_LOGO }}'] = (string) ($data['store_logo'] ?? '');
         $replacements['{{ PAGE_TITLE }}'] = (string) ($data['page_type'] ?? 'home');
         $replacements['{{ SSL_BADGE }}'] = '';
+        $replacements['{{ BOOKPRESS_JS }}'] = $this->getBookPressJsUrl();
 
         foreach ($replacements as $placeholder => $replacement) {
             $html = str_replace($placeholder, $replacement, $html);
@@ -653,5 +654,26 @@ final class BookPressContextLoader
 
         $class = $themeClasses[$theme] ?? 'theme-amber';
         $html = str_replace('<body', '<body class="' . $class . '"', $html);
+    }
+
+    private function getBookPressJsUrl(): string
+    {
+        $manifestPath = base_path('public/assets/modules/BookPress/.vite/manifest.json');
+        if (!is_file($manifestPath)) {
+            return '';
+        }
+
+        $manifest = json_decode((string) file_get_contents($manifestPath), true);
+        if (!is_array($manifest)) {
+            return '';
+        }
+
+        foreach ($manifest as $node) {
+            if (isset($node['isEntry']) && $node['isEntry'] === true && isset($node['file'])) {
+                return '/assets/modules/BookPress/' . ltrim($node['file'], '/');
+            }
+        }
+
+        return '';
     }
 }
