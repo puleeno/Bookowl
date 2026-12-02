@@ -53,13 +53,13 @@ final class ChannelPublishController extends AbstractSiteController
 
             if ($tail === 'pending') {
                 return $method === 'GET'
-                    ? $this->listPending($request)
+                    ? $this->listPending($request, $siteId)
                     : $this->error('Method not allowed', 405);
             }
 
             if ($tail === 'published') {
                 return $method === 'POST'
-                    ? $this->markPublished($request)
+                    ? $this->markPublished($request, $siteId)
                     : $this->error('Method not allowed', 405);
             }
 
@@ -76,7 +76,7 @@ final class ChannelPublishController extends AbstractSiteController
      *
      * @return Response
      */
-    private function listPending(Request $request): Response
+    private function listPending(Request $request, string $siteId): Response
     {
         $platform = trim((string) $request->query('platform', ''));
         if ($platform === '') {
@@ -157,7 +157,7 @@ final class ChannelPublishController extends AbstractSiteController
      *
      * @return Response
      */
-    private function markPublished(Request $request): Response
+    private function markPublished(Request $request, string $siteId): Response
     {
         $body = $this->body($request);
         $externalId = trim((string) ($body['external_id'] ?? ''));
