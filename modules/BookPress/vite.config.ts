@@ -22,9 +22,10 @@ export default defineConfig({
       entry: 'src/index.tsx',
       formats: ['iife'],
       name: 'BookPressScreens',
-      fileName: () => 'bookpress-nhanh-screens.[hash].js',
+      fileName: () => 'bookpress-nhanh-screens-v2.[hash].js',
     },
     rollupOptions: {
+      external: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
       output: {
         globals: {
           react: 'React',
