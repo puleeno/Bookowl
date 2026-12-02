@@ -13,7 +13,9 @@ use PrestoWorld\Foundation\Admin\DashboardSubsystem;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
 use PrestoWorld\Modules\ContextBuilder\Gutenberg\GutenbergIntegration;
 use PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader;
+use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\CrossSalesLinkRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\DomainRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
@@ -24,6 +26,7 @@ use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\VoucherRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Controllers\Http\BookPressController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\BookPressWpAdminController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\CrossSalesController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\FacebookAccountController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\NhanhAccountController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\ProductAuditController;
@@ -36,9 +39,11 @@ use PrestoWorld\Modules\BookPress\Controllers\Http\SiteThemesController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SubsiteController;
 use PrestoWorld\Modules\BookPress\Headless\BookPressProvider;
 use PrestoWorld\Modules\BookPress\Service\CatalogImportService;
+use PrestoWorld\Modules\BookPress\Service\CrossSalesStockSyncService;
 use PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository;
+use PrestoWorld\Modules\BookPress\Storage\BookPress\CrossSalesLinkRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\DomainRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\ProductRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\RouteResolverRepository;
@@ -552,6 +557,9 @@ class Module extends WitalsModule
         // Account-scoped product audit API (no siteId in the path either).
         $this->registerAuditRoutes($registry);
 
+        // Account-scoped cross-sales link + stock sync API.
+        $this->registerCrossSalesRoutes($registry);
+
         // Account-scoped Facebook Graph API (OAuth callback + connection CRUD).
         $this->registerFacebookRoutes($registry);
 
@@ -1035,6 +1043,33 @@ class Module extends WitalsModule
     }
 
     /**
+     * Cross-sales link + stock sync endpoints.
+     *
+     * Site-scoped like other BookPress site APIs: /bookpress/api/{siteId}/cross-sales/...
+     * The siteId resolves to a business_id via SiteContextResolver, which scopes
+     * all link CRUD and stock sync operations.
+     */
+    private function registerCrossSalesRoutes(RouteRegistryInterface $registry): void
+    {
+        $prefix = rtrim((string) $this->app->config('bookpress.route_prefix', '/bookpress'), '/');
+        $base = $prefix . '/api/{siteId}/cross-sales';
+        $action = [CrossSalesController::class, 'handle'];
+
+        $routes = [
+            ['GET',  $base . '/links'],
+            ['POST', $base . '/links'],
+            ['DELETE', $base . '/links/{linkId}'],
+            ['PATCH', $base . '/links/{linkId}/status'],
+            ['POST', $base . '/sync'],
+            ['POST', $base . '/reconcile'],
+        ];
+
+        foreach ($routes as [$method, $path]) {
+            $registry->addRoute($method, $path, $action, RouteRegistryInterface::PRIORITY_MODULE);
+        }
+    }
+
+    /**
      * Per-account Facebook Graph API endpoints (connection CRUD, OAuth
      * callback, pages, posts, comments). Account-scoped like the Nhanh API.
      */
@@ -1076,6 +1111,7 @@ class Module extends WitalsModule
             ProductRepositoryInterface::class => ProductRepository::class,
             CategoryRepositoryInterface::class => CategoryRepository::class,
             TagRepositoryInterface::class => TagRepository::class,
+            CrossSalesLinkRepositoryInterface::class => CrossSalesLinkRepository::class,
         ];
 
         foreach ($bindings as $abstract => $concrete) {
@@ -1102,6 +1138,15 @@ class Module extends WitalsModule
                 ),
                 $this->resolve($app, ProductRepositoryInterface::class),
                 $app,
+            );
+        });
+
+        // Cross-sales stock sync service — links products between subsites
+        // and keeps stock in sync when a sale happens on either side.
+        $this->app->singleton(CrossSalesStockSyncService::class, function (Application $app) {
+            return new CrossSalesStockSyncService(
+                $this->resolve($app, CrossSalesLinkRepositoryInterface::class),
+                $this->resolve($app, ProductVariantRepositoryInterface::class),
             );
         });
     }
