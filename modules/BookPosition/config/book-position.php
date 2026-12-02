@@ -10,6 +10,6 @@ return [
     'business_id' => getenv('BOOK_POSITION_BUSINESS_ID') ?: '',
 
     // Trang mặc định / tối đa khi phân trang danh sách.
-    'per_page_default' => 50,
-    'per_page_max' => 200,
+    'per_page_default' => 100,
+    'per_page_max' => 1000,
 ];

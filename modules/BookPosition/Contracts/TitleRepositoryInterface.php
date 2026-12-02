@@ -40,8 +40,16 @@ interface TitleRepositoryInterface
     public function findByPosition(string $businessId, string $positionCode): array;
 
     /**
+     * Tìm đầu sách theo master product external_id.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function findByMaster(string $businessId, string $masterExternalId): ?array;
+
+    /**
      * Upsert theo (title, author, publisher, publication_year).
      * Bắt buộc: title, author, publisher. position_code nullable.
+     * Nếu có product_master_external_id → liên kết với master product.
      *
      * @param array<string, mixed> $data
      * @return array<string, mixed>

@@ -9,7 +9,7 @@ use PrestoWorld\Modules\BookPosition\Contracts\TitleRepositoryInterface;
 final class TitleRepository extends AbstractRepository implements TitleRepositoryInterface
 {
     /**
-     * @param array{title?: string, author?: string, publisher?: string, position_code?: string, status?: string} $filters
+     * @param array{title?: string, author?: string, publisher?: string, position_code?: string, product_master_external_id?: string, status?: string} $filters
      * @return array{items: list<array<string, mixed>>, total: int}
      */
     public function search(string $businessId, array $filters = [], int $offset = 0, int $limit = 50): array
@@ -29,6 +29,9 @@ final class TitleRepository extends AbstractRepository implements TitleRepositor
         }
         if (!empty($filters['position_code'])) {
             $query->where('position_code', (string) $filters['position_code']);
+        }
+        if (!empty($filters['product_master_external_id'])) {
+            $query->where('product_master_external_id', (string) $filters['product_master_external_id']);
         }
         if (!empty($filters['status'])) {
             $query->where('status', (string) $filters['status']);
@@ -113,6 +116,21 @@ final class TitleRepository extends AbstractRepository implements TitleRepositor
     }
 
     /**
+     * @return array<string, mixed>|null
+     */
+    public function findByMaster(string $businessId, string $masterExternalId): ?array
+    {
+        $row = $this->db->select('*')
+            ->from($this->table('titles'))
+            ->where('business_id', $businessId)
+            ->where('product_master_external_id', $masterExternalId)
+            ->run()
+            ->fetch();
+
+        return $row === false ? null : $this->decoded($row);
+    }
+
+    /**
      * @param array<string, mixed> $data
      * @return array<string, mixed>
      */
@@ -137,6 +155,7 @@ final class TitleRepository extends AbstractRepository implements TitleRepositor
         }
 
         $positionCode = $this->scopeValue($data['position_code'] ?? '');
+        $masterExternalId = $this->scopeValue($data['product_master_external_id'] ?? '');
 
         $now = time();
         $values = [
@@ -147,6 +166,7 @@ final class TitleRepository extends AbstractRepository implements TitleRepositor
             'publication_year' => $publicationYear,
             'title_code' => $titleCode,
             'position_code' => $positionCode,
+            'product_master_external_id' => $masterExternalId,
             'status' => (string) ($data['status'] ?? 'active'),
             'updated_at' => $now,
         ];

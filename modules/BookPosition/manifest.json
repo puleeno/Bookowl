@@ -13,9 +13,15 @@
         "config/book-position.php"
     ],
     "migrations": [
-        "Migrations/001_book_position_tables.php"
+        "Migrations/001_book_position_tables.php",
+        "Migrations/002_link_title_to_master_product.php",
+        "Migrations/003_link_position_to_inventory.php",
+        "Migrations/004_multi_level_warehouse_shelf_position.php"
     ],
-    "dependencies": {},
+    "dependencies": {
+        "book-catalog": "^1.0.0",
+        "ecommerce": "^1.0.0"
+    },
     "provides": [
         "book-position.positions",
         "book-position.titles",

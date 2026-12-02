@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPosition\Controllers\Http;
 
+use PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface;
 use PrestoWorld\Modules\BookPosition\Contracts\BookCopyRepositoryInterface;
 use PrestoWorld\Modules\BookPosition\Contracts\PositionRepositoryInterface;
 use PrestoWorld\Modules\BookPosition\Contracts\TitleRepositoryInterface;
+use PrestoWorld\Modules\Ecommerce\Domain\Inventory\Contracts\LocationRepositoryInterface;
+use PrestoWorld\Modules\Ecommerce\Domain\Inventory\Contracts\StockRepositoryInterface;
 use Witals\Framework\Application;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
@@ -98,6 +101,50 @@ final class BookPositionController
             return Response::json(['error' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
             return Response::json(['error' => 'Lỗi lấy danh sách đầu sách: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function searchMaster(Request $request): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $repo = $this->app->make(ProductMasterRepositoryInterface::class);
+
+            $keyword = (string) $request->query('keyword', '');
+            $status = (string) $request->query('status', '');
+            $publisher = (string) $request->query('publisher', '');
+
+            $filters = [];
+            if ($keyword !== '') {
+                $filters['keyword'] = $keyword;
+            }
+            if ($status !== '') {
+                $filters['status'] = $status;
+            }
+            if ($publisher !== '') {
+                $filters['publisher'] = $publisher;
+            }
+
+            $result = $repo->search($businessId, $filters, $this->offset($request), $this->limit($request));
+
+            // Chuẩn hóa lại dữ liệu trả về cho React component.
+            $items = [];
+            foreach ((array) ($result['items'] ?? []) as $row) {
+                $items[] = [
+                    'external_id' => $row['external_id'] ?? '',
+                    'sku' => $row['sku'] ?? '',
+                    'title' => $row['title'] ?? '',
+                    'authors' => $row['authors'] ?? [],
+                    'publisher' => $row['publisher'] ?? '',
+                    'publication_year' => $row['publication_year'] ?? null,
+                    'isbn_13' => $row['isbn_13'] ?? '',
+                    'status' => $row['status'] ?? 'active',
+                ];
+            }
+
+            return Response::json(['items' => $items, 'total' => (int) ($result['total'] ?? 0)]);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi tìm master product: ' . $e->getMessage()], 500);
         }
     }
 
@@ -264,6 +311,300 @@ final class BookPositionController
     }
 
     /* =================================================================== */
+    /* Tồn kho (tích hợp với module Inventory)                             */
+    /* =================================================================== */
+
+    public function positionStock(Request $request, string $code): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $positionRepo = $this->repo(PositionRepositoryInterface::class);
+            $position = $positionRepo->findByCode($businessId, $code);
+            if ($position === null) {
+                return Response::json(['error' => 'Không tìm thấy ô kệ.'], 404);
+            }
+
+            $stockRepo = $this->stockRepo();
+            $locationId = (string) ($position['inventory_location_id'] ?? '');
+
+            if ($locationId === '') {
+                return Response::json([
+                    'position_code' => $code,
+                    'inventory_location_id' => null,
+                    'message' => 'Ô kệ chưa liên kết với kho Inventory. Vui lòng chọn ô lưu kho trong module Inventory.',
+                    'items' => [],
+                    'total' => 0,
+                ]);
+            }
+
+            $items = $stockRepo->findByLocation($businessId, $locationId);
+
+            return Response::json([
+                'position_code' => $code,
+                'inventory_location_id' => $locationId,
+                'items' => $items,
+                'total' => count($items),
+            ]);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi lấy tồn kho tại ô: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function searchStock(Request $request): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $keyword = (string) $request->query('keyword', '');
+            if ($keyword === '') {
+                return Response::json(['error' => 'keyword là bắt buộc.'], 422);
+            }
+
+            // Tìm master product qua keyword để lấy external_id, sau đó tìm variants và stock.
+            $masterRepo = $this->masterRepo();
+            $masters = $masterRepo->search($businessId, ['keyword' => $keyword], 0, 20);
+
+            $masterItems = [];
+            foreach ((array) ($masters['items'] ?? []) as $m) {
+                $externalId = $m['external_id'] ?? '';
+                if (!$externalId) {
+                    continue;
+                }
+
+                $stockRepo = $this->stockRepo();
+                $stocks = $stockRepo->findByVariantOption($businessId, $externalId);
+
+                $masterItems[] = [
+                    'master_external_id' => $externalId,
+                    'title' => $m['title'] ?? '',
+                    'sku' => $m['sku'] ?? '',
+                    'stocks' => $stocks,
+                ];
+            }
+
+            return Response::json(['items' => $masterItems, 'total' => count($masterItems)]);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi tìm tồn kho: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function adjustStock(Request $request, string $id): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $copyRepo = $this->repo(BookCopyRepositoryInterface::class);
+            $copy = $copyRepo->findById($businessId, $id);
+            if ($copy === null) {
+                return Response::json(['error' => 'Không tìm thấy quyển sách.'], 404);
+            }
+
+            $data = (array) ($request->getJson() ?? []);
+
+            $operation = (string) ($data['operation'] ?? 'add'); // add | subtract | set
+            $quantity = (int) ($data['quantity'] ?? 0);
+            $reason = (string) ($data['reason'] ?? 'manual');
+            $referenceId = $data['reference_id'] ?? null;
+
+            if (!in_array($operation, ['add', 'subtract', 'set'], true)) {
+                return Response::json(['error' => 'operation phải là add, subtract hoặc set.'], 422);
+            }
+
+            $stockRepo = $this->stockRepo();
+
+            // Tìm stock item qua copy_code (barcode) -> variant_option_external_id.
+            // copy_code là barcode, không trực tiếp là variant_option_external_id.
+            // Tìm qua master product của title liên kết.
+            $titleRepo = $this->repo(TitleRepositoryInterface::class);
+            $title = $titleRepo->findById($businessId, (string) ($copy['title_id'] ?? ''));
+            $masterExternalId = (string) ($title['product_master_external_id'] ?? '');
+
+            if ($masterExternalId === '') {
+                return Response::json([
+                    'error' => 'Quyển sách chưa liên kết với master product. Không thể điều chỉnh tồn kho Inventory.',
+                ], 422);
+            }
+
+            $stocks = $stockRepo->findByVariantOption($businessId, $masterExternalId);
+            if (empty($stocks)) {
+                return Response::json([
+                    'error' => 'Không tìm thấy tồn kho Inventory cho master product này.',
+                ], 422);
+            }
+
+            // Điều chỉnh trên stock item đầu tiên tại location liên kết với ô kệ (nếu có).
+            $stockItem = $stocks[0];
+            $stockExternalId = $stockItem['external_id'] ?? null;
+
+            if (!$stockExternalId) {
+                return Response::json(['error' => 'Stock item không có external_id.'], 422);
+            }
+
+            $result = $stockRepo->adjustStock(
+                $businessId,
+                $stockExternalId,
+                $quantity,
+                $operation,
+                $reason,
+                $referenceId,
+            );
+
+            return Response::json([
+                'copy_id' => $id,
+                'copy_code' => $copy['copy_code'] ?? '',
+                'master_external_id' => $masterExternalId,
+                'result' => $result,
+            ]);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi điều chỉnh tồn kho: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /* =================================================================== */
+    /* Warehouses (kho vật lý - cấp cao nhất trong cây vị trí)             */
+    /* =================================================================== */
+
+    public function searchWarehouses(Request $request): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $repo = $this->repo(PositionRepositoryInterface::class);
+
+            return Response::json($repo->searchWarehouses($businessId, $this->filters($request, ['code', 'name', 'type', 'is_active', 'is_default']), $this->offset($request), $this->limit($request)));
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi lấy danh sách kho: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function saveWarehouse(Request $request, string $id = null): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $repo = $this->repo(PositionRepositoryInterface::class);
+            $data = (array) ($request->getJson() ?? []);
+
+            if ($id !== null && $id !== '') {
+                $data['id'] = $id;
+            }
+
+            $saved = $repo->saveWarehouse($businessId, $data);
+
+            return Response::json($saved, 200);
+        } catch (\InvalidArgumentException $e) {
+            return Response::json(['error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi lưu kho: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function getWarehouse(Request $request, string $id): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $repo = $this->repo(PositionRepositoryInterface::class);
+            $item = $repo->findWarehouseById($businessId, $id);
+            if ($item === null) {
+                return Response::json(['error' => 'Không tìm thấy kho.'], 404);
+            }
+
+            return Response::json($item);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi lấy kho: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function deleteWarehouse(Request $request, string $id): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $repo = $this->repo(PositionRepositoryInterface::class);
+            $deleted = $repo->deleteWarehouse($businessId, $id);
+
+            return Response::json(['deleted' => $deleted], $deleted ? 200 : 404);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi xóa kho: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /* =================================================================== */
+    /* Shelves (kệ - cấp giữa trong cây vị trí)                            */
+    /* =================================================================== */
+
+    public function searchShelves(Request $request): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $repo = $this->repo(PositionRepositoryInterface::class);
+
+            return Response::json($repo->searchShelves($businessId, $this->filters($request, ['warehouse_id', 'code', 'name', 'is_active']), $this->offset($request), $this->limit($request)));
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi lấy danh sách kệ: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function saveShelf(Request $request): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $repo = $this->repo(PositionRepositoryInterface::class);
+            $data = (array) ($request->getJson() ?? []);
+
+            $saved = $repo->saveShelf($businessId, $data);
+
+            return Response::json($saved, 200);
+        } catch (\InvalidArgumentException $e) {
+            return Response::json(['error' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi lưu kệ: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function getShelf(Request $request, string $id): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $repo = $this->repo(PositionRepositoryInterface::class);
+            $item = $repo->findShelfById($businessId, $id);
+            if ($item === null) {
+                return Response::json(['error' => 'Không tìm thấy kệ.'], 404);
+            }
+
+            return Response::json($item);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi lấy kệ: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function deleteShelf(Request $request, string $id): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $repo = $this->repo(PositionRepositoryInterface::class);
+            $deleted = $repo->deleteShelf($businessId, $id);
+
+            return Response::json(['deleted' => $deleted], $deleted ? 200 : 404);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi xóa kệ: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /* =================================================================== */
+    /* Cây kho đa cấp (Composite Pattern)                                  */
+    /* =================================================================== */
+
+    public function getTree(Request $request): Response
+    {
+        try {
+            $businessId = $this->businessId($request);
+            $repo = $this->repo(PositionRepositoryInterface::class);
+
+            $tree = $repo->getTree($businessId);
+
+            return Response::json(['items' => $tree, 'total' => count($tree)]);
+        } catch (\Throwable $e) {
+            return Response::json(['error' => 'Lỗi lấy cây kho: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /* =================================================================== */
     /* Helpers                                                              */
     /* =================================================================== */
 
@@ -276,6 +617,22 @@ final class BookPositionController
     {
         $obj = $this->app->make($interface);
         assert($obj instanceof $interface);
+
+        return $obj;
+    }
+
+    private function stockRepo(): StockRepositoryInterface
+    {
+        $obj = $this->app->make(StockRepositoryInterface::class);
+        assert($obj instanceof StockRepositoryInterface);
+
+        return $obj;
+    }
+
+    private function masterRepo(): ProductMasterRepositoryInterface
+    {
+        $obj = $this->app->make(ProductMasterRepositoryInterface::class);
+        assert($obj instanceof ProductMasterRepositoryInterface);
 
         return $obj;
     }
