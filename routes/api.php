@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\MediaLibraryController;
 use App\Http\Controllers\Api\InventoryController;
+use PrestoWorld\Modules\BookPress\Controllers\Http\ChannelPublishController;
 
 /** @var RouterInterface $router */
 
@@ -88,6 +89,12 @@ $router->get('/api/setup/modules', [\App\Http\Controllers\Api\SetupController::c
 // Public Inventory API — real-time stock query for connected channels
 $router->get('/api/inventory/stock/{variantExternalId}', [InventoryController::class, 'handle']);
 $router->get('/api/inventory/stock', [InventoryController::class, 'handle']);
+
+// BookPress channel publish — Tuyco integration (1 specific Bookpress site).
+//   GET  /bookpress/api/{siteId}/channel/pending?platform=oreka
+//   POST /bookpress/api/{siteId}/channel/published
+$router->get('/bookpress/api/{siteId}/channel/pending', [ChannelPublishController::class, 'handle']);
+$router->post('/bookpress/api/{siteId}/channel/published', [ChannelPublishController::class, 'handle']);
 
 // Pomodoro Timer (personalized for authenticated users)
 $router->get('/api/pomodoro', [\PrestoWorld\Modules\SocialFeed\Http\Controllers\Api\PomodoroController::class, 'handle']);
