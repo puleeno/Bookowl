@@ -8,14 +8,14 @@ use Cycle\Database\Table;
 use PrestoWorld\Database\MigrationInterface;
 
 /**
- * 002_link_title_to_master_product
+ * 002_link_title_to_product
  *
- * Liên kết bp_titles với pw_product_masters (master product / đầu sách chính
- * trong hệ thống BookCatalog). Một đầu sách trong kho (bp_titles) có thể tham
- * chiếu đến một master product qua product_master_external_id.
- *
- * Vì các lô sách cùng đầu sách đặt cùng ô, việc gán master product cho đầu sách
- * giúp quản lý vị trí sách liên được với danh mục sách chính của hệ thống.
+ * Liên kết bp_titles với bow_products (sản phẩm BookPress). Một đầu sách trong
+ * kho (bp_titles) có thể tham chiếu đến một sản phẩm BookPress qua
+ * product_external_id. Vì bow_products đã liên kết với master product
+ * (pw_product_masters), việc gán bow_products cho đầu sách giúp quản lý vị trí
+ * sách liên được với danh mục sách chính của hệ thống mà không cần trùng lắp
+ * dữ liệu master.
  */
 return new class implements MigrationInterface {
     public function up(DatabaseInterface $db, string $prefix): void
@@ -27,9 +27,9 @@ return new class implements MigrationInterface {
 
         $schema = $this->schema($db, $table);
 
-        // Tham chiếu đến pw_product_masters.external_id (business-scoped unique).
-        $schema->column('product_master_external_id')->string(64)->nullable();
-        $schema->index(['business_id', 'product_master_external_id']);
+        // Tham chiếu đến bow_products.external_id (business-scoped unique).
+        $schema->column('product_external_id')->string(64)->nullable();
+        $schema->index(['business_id', 'product_external_id']);
 
         $schema->save();
     }
@@ -44,7 +44,7 @@ return new class implements MigrationInterface {
         $schema = $this->schema($db, $table);
         // SQLite/MySQL: xóa cột nếu hỗ trợ, nếu không thì bỏ qua.
         try {
-            $schema->dropColumn('product_master_external_id');
+            $schema->dropColumn('product_external_id');
         } catch (\Throwable) {
             // Bỏ qua nếu driver không hỗ trợ dropColumn.
         }

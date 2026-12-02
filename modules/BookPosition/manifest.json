@@ -14,12 +14,13 @@
     ],
     "migrations": [
         "Migrations/001_book_position_tables.php",
-        "Migrations/002_link_title_to_master_product.php",
+        "Migrations/002_link_title_to_product.php",
         "Migrations/003_link_position_to_inventory.php",
-        "Migrations/004_multi_level_warehouse_shelf_position.php"
+        "Migrations/004_multi_level_warehouse_shelf_position.php",
+        "Migrations/005_rename_product_master_external_id_to_product_external_id.php"
     ],
     "dependencies": {
-        "book-catalog": "^1.0.0",
+        "book-press": "^1.0.0",
         "ecommerce": "^1.0.0"
     },
     "provides": [

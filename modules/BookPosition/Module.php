@@ -85,7 +85,7 @@ class Module extends WitalsModule
             ['method' => 'PUT', 'path' => "{$base}/titles/{id}", 'action' => [BookPositionController::class, 'saveTitle']],
             ['method' => 'DELETE', 'path' => "{$base}/titles/{id}", 'action' => [BookPositionController::class, 'deleteTitle']],
             ['method' => 'GET', 'path' => "{$base}/titles/by-key", 'action' => [BookPositionController::class, 'titleByKey']],
-            ['method' => 'GET', 'path' => "{$base}/titles/search-master", 'action' => [BookPositionController::class, 'searchMaster']],
+            ['method' => 'GET', 'path' => "{$base}/titles/search-product", 'action' => [BookPositionController::class, 'searchProduct']],
 
             // --- Book copies (quyển sách/lô sách) ---
             ['method' => 'GET', 'path' => "{$base}/copies", 'action' => [BookPositionController::class, 'copies']],

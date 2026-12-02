@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPosition\Controllers\Http;
 
-use PrestoWorld\Modules\BookCatalog\Contracts\ProductMasterRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPosition\Contracts\BookCopyRepositoryInterface;
 use PrestoWorld\Modules\BookPosition\Contracts\PositionRepositoryInterface;
 use PrestoWorld\Modules\BookPosition\Contracts\TitleRepositoryInterface;
@@ -104,25 +104,30 @@ final class BookPositionController
         }
     }
 
-    public function searchMaster(Request $request): Response
+    public function searchProduct(Request $request): Response
     {
         try {
             $businessId = $this->businessId($request);
-            $repo = $this->app->make(ProductMasterRepositoryInterface::class);
+            $repo = $this->app->make(ProductRepositoryInterface::class);
 
             $keyword = (string) $request->query('keyword', '');
             $status = (string) $request->query('status', '');
             $publisher = (string) $request->query('publisher', '');
+            $subsiteId = (string) $request->query('subsite_id', '');
 
             $filters = [];
             if ($keyword !== '') {
                 $filters['keyword'] = $keyword;
             }
             if ($status !== '') {
-                $filters['status'] = $status;
+                $filters['is_active'] = $status === 'active' ? true : ($status === 'inactive' ? false : null);
+                if ($filters['is_active'] === null) { unset($filters['is_active']); }
             }
             if ($publisher !== '') {
-                $filters['publisher'] = $publisher;
+                $filters['brand_id'] = $publisher; // reuse publisher field as brand filter
+            }
+            if ($subsiteId !== '') {
+                $filters['subsite_id'] = $subsiteId;
             }
 
             $result = $repo->search($businessId, $filters, $this->offset($request), $this->limit($request));
@@ -133,7 +138,7 @@ final class BookPositionController
                 $items[] = [
                     'external_id' => $row['external_id'] ?? '',
                     'sku' => $row['sku'] ?? '',
-                    'title' => $row['title'] ?? '',
+                    'title' => $row['name'] ?? $row['title'] ?? '',
                     'authors' => $row['authors'] ?? [],
                     'publisher' => $row['publisher'] ?? '',
                     'publication_year' => $row['publication_year'] ?? null,
@@ -144,7 +149,7 @@ final class BookPositionController
 
             return Response::json(['items' => $items, 'total' => (int) ($result['total'] ?? 0)]);
         } catch (\Throwable $e) {
-            return Response::json(['error' => 'Lỗi tìm master product: ' . $e->getMessage()], 500);
+            return Response::json(['error' => 'Lỗi tìm sản phẩm BookPress: ' . $e->getMessage()], 500);
         }
     }
 
@@ -359,13 +364,13 @@ final class BookPositionController
                 return Response::json(['error' => 'keyword là bắt buộc.'], 422);
             }
 
-            // Tìm master product qua keyword để lấy external_id, sau đó tìm variants và stock.
-            $masterRepo = $this->masterRepo();
-            $masters = $masterRepo->search($businessId, ['keyword' => $keyword], 0, 20);
+            // Tìm sản phẩm BookPress qua keyword để lấy external_id, sau đó tìm variants và stock.
+            $productRepo = $this->productRepo();
+            $products = $productRepo->search($businessId, ['keyword' => $keyword], 0, 20);
 
             $masterItems = [];
-            foreach ((array) ($masters['items'] ?? []) as $m) {
-                $externalId = $m['external_id'] ?? '';
+            foreach ((array) ($products['items'] ?? []) as $p) {
+                $externalId = (string) ($p['external_id'] ?? '');
                 if (!$externalId) {
                     continue;
                 }
@@ -374,9 +379,9 @@ final class BookPositionController
                 $stocks = $stockRepo->findByVariantOption($businessId, $externalId);
 
                 $masterItems[] = [
-                    'master_external_id' => $externalId,
-                    'title' => $m['title'] ?? '',
-                    'sku' => $m['sku'] ?? '',
+                    'product_external_id' => $externalId,
+                    'title' => $p['name'] ?? $p['title'] ?? '',
+                    'sku' => $p['sku'] ?? '',
                     'stocks' => $stocks,
                 ];
             }
@@ -412,21 +417,21 @@ final class BookPositionController
 
             // Tìm stock item qua copy_code (barcode) -> variant_option_external_id.
             // copy_code là barcode, không trực tiếp là variant_option_external_id.
-            // Tìm qua master product của title liên kết.
+            // Tìm qua product_external_id của title liên kết (bow_products).
             $titleRepo = $this->repo(TitleRepositoryInterface::class);
             $title = $titleRepo->findById($businessId, (string) ($copy['title_id'] ?? ''));
-            $masterExternalId = (string) ($title['product_master_external_id'] ?? '');
+            $productExternalId = (string) ($title['product_external_id'] ?? '');
 
-            if ($masterExternalId === '') {
+            if ($productExternalId === '') {
                 return Response::json([
-                    'error' => 'Quyển sách chưa liên kết với master product. Không thể điều chỉnh tồn kho Inventory.',
+                    'error' => 'Quyển sách chưa liên kết với sản phẩm BookPress. Không thể điều chỉnh tồn kho Inventory.',
                 ], 422);
             }
 
-            $stocks = $stockRepo->findByVariantOption($businessId, $masterExternalId);
+            $stocks = $stockRepo->findByVariantOption($businessId, $productExternalId);
             if (empty($stocks)) {
                 return Response::json([
-                    'error' => 'Không tìm thấy tồn kho Inventory cho master product này.',
+                    'error' => 'Không tìm thấy tồn kho Inventory cho sản phẩm BookPress này.',
                 ], 422);
             }
 
@@ -435,7 +440,7 @@ final class BookPositionController
             $stockExternalId = $stockItem['external_id'] ?? null;
 
             if (!$stockExternalId) {
-                return Response::json(['error' => 'Stock item không có external_id.'], 422);
+                return Response::json(['error' => 'Stock item không có external_id.'], 500);
             }
 
             $result = $stockRepo->adjustStock(
@@ -450,7 +455,7 @@ final class BookPositionController
             return Response::json([
                 'copy_id' => $id,
                 'copy_code' => $copy['copy_code'] ?? '',
-                'master_external_id' => $masterExternalId,
+                'product_external_id' => $productExternalId,
                 'result' => $result,
             ]);
         } catch (\Throwable $e) {
@@ -629,10 +634,10 @@ final class BookPositionController
         return $obj;
     }
 
-    private function masterRepo(): ProductMasterRepositoryInterface
+    private function productRepo(): ProductRepositoryInterface
     {
-        $obj = $this->app->make(ProductMasterRepositoryInterface::class);
-        assert($obj instanceof ProductMasterRepositoryInterface);
+        $obj = $this->app->make(ProductRepositoryInterface::class);
+        assert($obj instanceof ProductRepositoryInterface);
 
         return $obj;
     }

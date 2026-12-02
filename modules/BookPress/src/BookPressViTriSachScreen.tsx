@@ -257,12 +257,12 @@ function QueryTable<T extends Record<string, any>>({
   );
 }
 
-function MasterSearch({
+function ProductSearch({
   businessId,
   onSelect,
 }: {
   businessId: string;
-  onSelect: (master: any) => void;
+  onSelect: (product: any) => void;
 }) {
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState('active');
@@ -279,7 +279,7 @@ function MasterSearch({
     setLoading(true); setError(null);
     try {
       const params = new URLSearchParams({ keyword, status, publisher, page: String(pageNum), per_page: String(perPage) });
-      const data = await request(`${API}/titles/search-master?${params}`);
+      const data = await request(`${API}/titles/search-product?${params}`);
       setResults(Array.isArray(data?.items) ? data.items : []);
       setTotal((data?.total ?? 0));
       setPage(pageNum);
@@ -294,7 +294,7 @@ function MasterSearch({
 
   return (
     <div style={s.card}>
-      <p style={s.cardTitle}>Tìm sách trong danh mục (master product)</p>
+      <p style={s.cardTitle}>Tìm sách trong danh mục (sản phẩm BookPress)</p>
       <p style={s.cardHint}>Tìm sách theo tên, SKU, ISBN hoặc tác giả. Khi chọn sách, hệ thống sẽ liên kết với vị trí kho.</p>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 180px 180px auto', gap: 8, alignItems: 'end', marginBottom: 12 }}>
         <div style={s.field}>
@@ -454,8 +454,8 @@ export function BookPressViTriSachScreen({ siteState }: { siteState: any }) {
 
   const siteId = siteState?.siteId || 'default';
 
-  // Link master product đã chọn → tạo bp_titles + gán vị trí
-  const [selectedMaster, setSelectedMaster] = useState<any | null>(null);
+  // Link sản phẩm BookPress đã chọn → tạo bp_titles + gán vị trí
+  const [selectedProduct, setSelectedProduct] = useState<any | null>(null);
   const [positionCode, setPositionCode] = useState('');
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -510,7 +510,7 @@ export function BookPressViTriSachScreen({ siteState }: { siteState: any }) {
   }, [loadTree]);
 
   const handleLink = async () => {
-    if (!selectedMaster) return;
+    if (!selectedProduct) return;
     if (!positionCode.trim()) {
       setLinkError('Vui lòng nhập mã ô kệ.');
       return;
@@ -519,37 +519,37 @@ export function BookPressViTriSachScreen({ siteState }: { siteState: any }) {
     try {
       const existing = await request(`${API}/titles?business_id=${encodeURIComponent(siteId)}`);
       const titles = Array.isArray(existing?.items) ? existing.items : [];
-      const found = titles.find((t: any) => t.product_master_external_id === selectedMaster.external_id);
+      const found = titles.find((t: any) => t.product_external_id === selectedProduct.external_id);
 
       if (found) {
         await request(`${API}/titles/${found.id}`, {
           method: 'PUT',
           body: JSON.stringify({
-            title: selectedMaster.title,
-            author: Array.isArray(selectedMaster.authors) ? selectedMaster.authors.join(', ') : selectedMaster.authors,
-            publisher: selectedMaster.publisher,
-            publication_year: selectedMaster.publication_year,
+            title: selectedProduct.title,
+            author: Array.isArray(selectedProduct.authors) ? selectedProduct.authors.join(', ') : selectedProduct.authors,
+            publisher: selectedProduct.publisher,
+            publication_year: selectedProduct.publication_year,
             position_code: positionCode.trim(),
             status: 'active',
-            product_master_external_id: selectedMaster.external_id,
+            product_external_id: selectedProduct.external_id,
           }),
         });
       } else {
         await request(`${API}/titles`, {
           method: 'POST',
           body: JSON.stringify({
-            title: selectedMaster.title,
-            author: Array.isArray(selectedMaster.authors) ? selectedMaster.authors.join(', ') : selectedMaster.authors,
-            publisher: selectedMaster.publisher,
-            publication_year: selectedMaster.publication_year,
+            title: selectedProduct.title,
+            author: Array.isArray(selectedProduct.authors) ? selectedProduct.authors.join(', ') : selectedProduct.authors,
+            publisher: selectedProduct.publisher,
+            publication_year: selectedProduct.publication_year,
             position_code: positionCode.trim(),
             status: 'active',
-            product_master_external_id: selectedMaster.external_id,
+            product_external_id: selectedProduct.external_id,
           }),
         });
       }
       setLinkOk('Đã liên kết sách với vị trí kho.');
-      setSelectedMaster(null);
+      setSelectedProduct(null);
       setPositionCode('');
     } catch (e: any) {
       setLinkError(e?.message ?? 'Lỗi liên kết sách với vị trí.');
@@ -600,7 +600,7 @@ export function BookPressViTriSachScreen({ siteState }: { siteState: any }) {
       <div style={s.hero}>
         <div>
           <h1 style={s.title}>Quản lý vị trí sách trong kho</h1>
-          <p style={s.subtitle}>Mô hình đa cấp: cửa hàng online → kho vật lý → kệ → ô. Tìm sách trong danh mục master product → gán vị trí → quản lý quyển sách và tồn kho.</p>
+          <p style={s.subtitle}>Mô hình đa cấp: cửa hàng online → kho vật lý → kệ → ô. Tìm sách trong danh mục sản phẩm BookPress → gán vị trí → quản lý quyển sách và tồn kho.</p>
         </div>
         <div style={s.row}>
           <span style={statusStyle('active')}>Cửa hàng: {siteId}</span>
@@ -616,11 +616,11 @@ export function BookPressViTriSachScreen({ siteState }: { siteState: any }) {
       {/* Tab: Tìm sách & gán vị trí */}
       {tab === 'search' && (
         <>
-          <MasterSearch businessId={siteId} onSelect={(m) => { setSelectedMaster(m); setTab('search'); }} />
-          {selectedMaster && (
+          <ProductSearch businessId={siteId} onSelect={(m) => { setSelectedProduct(m); setTab('search'); }} />
+          {selectedProduct && (
             <div style={{ ...s.card, marginTop: 16 }}>
               <p style={s.cardTitle}>Gán vị trí cho sách đã chọn</p>
-              <p style={s.cardHint}>{selectedMaster.title}</p>
+              <p style={s.cardHint}>{selectedProduct.title}</p>
               <div style={s.field}>
                 <label style={s.label}>Mã ô kệ (position_code)</label>
                 <input style={s.input} type="text" placeholder="vd: A-01-05" value={positionCode} onChange={(e) => setPositionCode(e.target.value)} />
@@ -631,7 +631,7 @@ export function BookPressViTriSachScreen({ siteState }: { siteState: any }) {
                 <button style={{ ...s.button, ...s.buttonPrimary }} disabled={linkBusy || !positionCode.trim()} onClick={handleLink}>
                   {linkBusy ? 'Đang liên kết…' : 'Xác nhận gán vị trí'}
                 </button>
-                <button style={s.button} onClick={() => { setSelectedMaster(null); setPositionCode(''); setLinkError(null); setLinkOk(null); }}>Hủy</button>
+                <button style={s.button} onClick={() => { setSelectedProduct(null); setPositionCode(''); setLinkError(null); setLinkOk(null); }}>Hủy</button>
               </div>
             </div>
           )}
@@ -762,7 +762,7 @@ export function BookPressViTriSachScreen({ siteState }: { siteState: any }) {
             { key: 'publisher', label: 'Nhà xuất bản' },
             { key: 'publication_year', label: 'Năm XB' },
             { key: 'title_code', label: 'Mã đầu sách' },
-            { key: 'product_master_external_id', label: 'Mã master', render: (v) => <span style={s.mono}>{v || 'Chưa liên kết master'}</span> },
+            { key: 'product_external_id', label: 'Mã sản phẩm', render: (v) => <span style={s.mono}>{v || 'Chưa liên kết sản phẩm'}</span> },
             { key: 'position_code', label: 'Mã ô', render: (v) => <span style={s.mono}>{v || 'Chưa gán ô'}</span> },
             { key: 'status', label: 'Trạng thái', render: (v) => <span style={statusStyle(String(v))}>{v}</span> },
           ]}
@@ -853,12 +853,12 @@ export function BookPressViTriSachScreen({ siteState }: { siteState: any }) {
       {tab === 'stock' && (
         <div style={s.card}>
           <p style={s.cardTitle}>Tìm tồn kho theo sách</p>
-          <p style={s.cardHint}>Tìm sách trong danh mục master product, sau đó xem tồn kho tại các kho.</p>
+          <p style={s.cardHint}>Tìm sách trong danh mục sản phẩm BookPress, sau đó xem tồn kho tại các kho.</p>
           <div style={s.field}>
             <label style={s.label}>Tên sách / SKU / ISBN</label>
             <input style={s.input} type="text" placeholder="Nhập tên sách…" />
           </div>
-          <div style={s.empty}>Chức năng tìm tồn kho theo master product đang được hoàn thiện. Sử dụng tab "Cây kho" hoặc "Ô kệ" để xem tồn kho tại từng vị trí.</div>
+          <div style={s.empty}>Chức năng tìm tồn kho theo sản phẩm BookPress đang được hoàn thiện. Sử dụng tab "Cây kho" hoặc "Ô kệ" để xem tồn kho tại từng vị trí.</div>
         </div>
       )}
 
