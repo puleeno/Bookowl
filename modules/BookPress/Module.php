@@ -455,6 +455,13 @@ class Module extends WitalsModule
                 'position' => 90,
                 'url' => '#/bookpress-settings',
             ],
+            [
+                'id' => 'bookpress-vi-tri-sach',
+                'title' => 'Vị trí sách trong kho',
+                'icon' => 'Package',
+                'position' => 95,
+                'url' => '#/bookpress-vi-tri-sach',
+            ],
         ];
 
         foreach ($screens as $spec) {

@@ -97,7 +97,8 @@ return new class implements MigrationInterface {
         $schema->setPrimaryKeys(['id']);
 
         // Ràng buộc: 1 tổ hợp (tên + tác giả + NXB + năm) = 1 đầu sách duy nhất.
-        $schema->index(['business_id', 'title', 'author', 'publisher', 'publication_year'])->unique();
+        // Dùng title_code (sinh từ 4 trường) làm unique key thay vì composite index quá dài.
+        $schema->index(['business_id', 'title_code'])->unique();
         $schema->index(['business_id', 'position_code']);
         $schema->index(['business_id', 'status']);
         $schema->save();

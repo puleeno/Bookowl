@@ -3,7 +3,7 @@
     "name": "book-position",
     "version": "1.0.0",
     "description": "Quản lý vị trí đặt sách trong kho: ô trên kệ gắn nhãn, các lô sách cùng đầu sách (tên + tác giả + NXB + năm xuất bản) đặt cùng ô.",
-    "type": "feature",
+    "type": "support",
     "priority": 55,
     "author": "BookOwl Team",
     "namespace": "PrestoWorld\\Modules\\BookPosition",

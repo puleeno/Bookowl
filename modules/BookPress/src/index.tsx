@@ -19,6 +19,7 @@ import { BookPressFacebookScreen } from './BookPressFacebookScreen';
 import { BookPressFacebookCrawlScreen } from './BookPressFacebookCrawlScreen';
 import { BookPressThemes } from './BookPressThemes';
 import { BookPressMessages } from './BookPressMessages';
+import { BookPressViTriSachScreen } from './BookPressViTriSachScreen';
 
 const API = '/bookpress/api/nhanh';
 
@@ -834,6 +835,7 @@ w.__moduleScreens['bookpress-facebook'] = BookPressFacebookScreen;
 w.__moduleScreens['bookpress-facebook-crawl'] = BookPressFacebookCrawlScreen;
 w.__moduleScreens['bookpress-themes'] = BookPressThemes;
 w.__moduleScreens['bookpress-messages'] = BookPressMessages;
+w.__moduleScreens['bookpress-vi-tri-sach'] = BookPressViTriSachScreen;
 // POS sub-screens — all route to BookPressNhanhScreen (tabs handle the view)
 w.__moduleScreens['bookpress-pos-overview'] = BookPressNhanhScreen;
 w.__moduleScreens['bookpress-pos-products'] = BookPressPosProducts;

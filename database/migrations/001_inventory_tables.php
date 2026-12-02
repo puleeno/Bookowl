@@ -3,20 +3,26 @@
 declare(strict_types=1);
 
 use Cycle\Database\DatabaseInterface;
-use Cycle\Database\Schema\AbstractTable;
+use Cycle\Database\Table;
 use PrestoWorld\Database\MigrationInterface;
 
+/**
+ * 001_inventory_tables
+ *
+ * Tạo bảng cho module Inventory:
+ * - inventory_movements: phiếu nhập/xuất kho
+ * - inventory_items: chi tiết sản phẩm trong phiếu
+ */
 return new class implements MigrationInterface {
     public function up(DatabaseInterface $db, string $prefix): void
     {
-        $this->locations($db, $prefix);
-        $this->stockItems($db, $prefix);
-        $this->stockMovements($db, $prefix);
+        $this->inventoryMovements($db, $prefix);
+        $this->inventoryItems($db, $prefix);
     }
 
     public function down(DatabaseInterface $db, string $prefix): void
     {
-        $tables = ['stock_movements', 'stock_items', 'locations'];
+        $tables = ['inventory_items', 'inventory_movements'];
 
         foreach ($tables as $name) {
             $full = $prefix . $name;
@@ -28,107 +34,71 @@ return new class implements MigrationInterface {
         }
     }
 
-    private function locations(DatabaseInterface $db, string $prefix): void
+    private function inventoryMovements(DatabaseInterface $db, string $prefix): void
     {
-        $table = $this->table($db, $prefix, 'locations');
-        $table->primary('id');
-        $table->column('business_id')->string(64);
-        $table->column('external_id')->string(64);
-        $table->column('code')->string(64);
-        $table->column('name')->string(255);
-        $table->column('type')->string(32)->defaultValue('warehouse'); // warehouse, store, dropship, virtual
-        $table->column('address')->text()->nullable(); // JSON
-        $table->column('contact_name')->string(255)->nullable();
-        $table->column('contact_phone')->string(32)->nullable();
-        $table->column('contact_email')->string(128)->nullable();
-        $table->column('is_active')->boolean()->defaultValue(true);
-        $table->column('is_default')->boolean()->defaultValue(false);
-        $table->column('metadata')->text()->nullable(); // JSON
-        $table->column('created_at')->bigInteger()->defaultValue(0);
-        $table->column('updated_at')->bigInteger()->defaultValue(0);
+        $table = $prefix . 'inventory_movements';
 
-        $table->index(['business_id', 'external_id'])->unique();
-        $table->index(['business_id', 'code'])->unique();
-        $table->index(['business_id', 'type']);
-        $table->index(['business_id', 'is_active']);
-        $table->index(['business_id', 'is_default']);
-        $table->save();
+        if (!$db->hasTable($table)) {
+            $t = $db->table($table);
+            if (!$t instanceof Table) {
+                return;
+            }
+            $schema = $t->getSchema();
+            $schema->primary('id');
+            $schema->column('business_id')->string(64);
+            $schema->column('code')->string(64)->defaultValue('');
+            $schema->column('type')->integer()->defaultValue(1);
+            $schema->column('supplier_id')->integer()->defaultValue(0);
+            $schema->column('depot_id')->integer()->defaultValue(0);
+            $schema->column('user_id')->integer()->defaultValue(0);
+            $schema->column('warehouse_id')->integer()->defaultValue(0);
+            $schema->column('total_amount')->bigInteger()->defaultValue(0);
+            $schema->column('total_quantity')->integer()->defaultValue(0);
+            $schema->column('note')->text()->nullable();
+            $schema->column('status')->integer()->defaultValue(1);
+            $schema->column('created_at')->bigInteger()->defaultValue(0);
+            $schema->column('updated_at')->bigInteger()->defaultValue(0);
+            $schema->column('payload')->text()->nullable();
+            $schema->index(['business_id']);
+            $schema->index(['code']);
+            $schema->index(['type']);
+            $schema->index(['status']);
+            $schema->save();
+        }
     }
 
-    private function stockItems(DatabaseInterface $db, string $prefix): void
+    private function inventoryItems(DatabaseInterface $db, string $prefix): void
     {
-        $table = $this->table($db, $prefix, 'stock_items');
-        $table->primary('id');
-        $table->column('business_id')->string(64);
-        $table->column('external_id')->string(64);
-        $table->column('variant_option_external_id')->string(64);
-        $table->column('location_id')->string(64);
-        $table->column('location_code')->string(64);
-        $table->column('quantity_on_hand')->bigInteger()->defaultValue(0);
-        $table->column('quantity_reserved')->bigInteger()->defaultValue(0);
-        $table->column('quantity_available')->bigInteger()->defaultValue(0);
-        $table->column('reorder_point')->integer()->defaultValue(0);
-        $table->column('reorder_quantity')->integer()->defaultValue(0);
-        $table->column('cost_price')->bigInteger()->nullable();
-        $table->column('average_cost')->bigInteger()->nullable();
-        $table->column('status')->string(32)->defaultValue('active'); // active, low_stock, out_of_stock, discontinued
-        $table->column('metadata')->text()->nullable(); // JSON
-        $table->column('created_at')->bigInteger()->defaultValue(0);
-        $table->column('updated_at')->bigInteger()->defaultValue(0);
-        $table->column('last_counted_at')->bigInteger()->nullable();
+        $table = $prefix . 'inventory_items';
 
-        $table->index(['business_id', 'external_id'])->unique();
-        $table->index(['business_id', 'variant_option_external_id']);
-        $table->index(['business_id', 'location_id']);
-        $table->index(['business_id', 'status']);
-        $table->index(['variant_option_external_id', 'location_id'])->unique();
-        $table->save();
+        if (!$db->hasTable($table)) {
+            $t = $db->table($table);
+            if (!$t instanceof Table) {
+                return;
+            }
+            $schema = $t->getSchema();
+            $schema->primary('id');
+            $schema->column('movement_id')->integer()->defaultValue(0);
+            $schema->column('product_id')->integer()->defaultValue(0);
+            $schema->column('product_code')->string(64)->defaultValue('');
+            $schema->column('product_name')->string(255)->defaultValue('');
+            $schema->column('quantity')->integer()->defaultValue(0);
+            $schema->column('price')->bigInteger()->defaultValue(0);
+            $schema->column('amount')->bigInteger()->defaultValue(0);
+            $schema->column('unit')->string(32)->defaultValue('');
+            $schema->column('created_at')->bigInteger()->defaultValue(0);
+            $schema->column('payload')->text()->nullable();
+            $schema->index(['movement_id']);
+            $schema->index(['product_id']);
+            $schema->save();
+        }
     }
 
-    private function stockMovements(DatabaseInterface $db, string $prefix): void
-    {
-        $table = $this->table($db, $prefix, 'stock_movements');
-        $table->primary('id');
-        $table->column('business_id')->string(64);
-        $table->column('external_id')->string(64);
-        $table->column('stock_item_external_id')->string(64);
-        $table->column('variant_option_external_id')->string(64);
-        $table->column('location_id')->string(64);
-        $table->column('type')->string(32); // adjustment, reservation, release, transfer_in, transfer_out, receipt, count
-        $table->column('quantity_change')->bigInteger()->defaultValue(0);
-        $table->column('quantity_before')->bigInteger()->defaultValue(0);
-        $table->column('quantity_after')->bigInteger()->defaultValue(0);
-        $table->column('reason')->string(500);
-        $table->column('reference_id')->string(64)->nullable();
-        $table->column('reference_type')->string(32)->nullable(); // order, reservation, transfer, manual, po
-        $table->column('metadata')->text()->nullable(); // JSON
-        $table->column('created_at')->bigInteger()->defaultValue(0);
-
-        $table->index(['business_id', 'external_id'])->unique();
-        $table->index(['business_id', 'variant_option_external_id']);
-        $table->index(['business_id', 'location_id']);
-        $table->index(['business_id', 'type']);
-        $table->index(['business_id', 'reference_id']);
-        $table->index(['business_id', 'created_at']);
-        $table->save();
-    }
-
-    /**
-     * @param non-empty-string $name
-     */
-    private function table(DatabaseInterface $db, string $prefix, string $name): \Cycle\Database\Schema\AbstractTable
-    {
-        return $this->schema($db, $prefix . $name);
-    }
-
-    /**
-     * @param non-empty-string $name
-     */
     private function schema(DatabaseInterface $db, string $name): \Cycle\Database\Schema\AbstractTable
     {
         $table = $db->table($name);
 
-        if (!$table instanceof \Cycle\Database\Table) {
+        if (!$table instanceof Table) {
             throw new \RuntimeException("Expected concrete Cycle table for {$name}, got " . $table::class);
         }
 
