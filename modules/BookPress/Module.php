@@ -16,6 +16,7 @@ use PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader;
 use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\CrossSalesLinkRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\CrossSalesMappingRuleRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\DomainRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
@@ -44,6 +45,7 @@ use PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CrossSalesLinkRepository;
+use PrestoWorld\Modules\BookPress\Storage\BookPress\CrossSalesMappingRuleRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\DomainRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\ProductRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\RouteResolverRepository;
@@ -452,6 +454,13 @@ class Module extends WitalsModule
                 'icon' => 'Shield',
                 'position' => 80,
                 'url' => '#/bookpress-audit',
+            ],
+            [
+                'id' => 'bookpress-cross-sales',
+                'title' => 'Cross-sales & Mapping',
+                'icon' => 'Link',
+                'position' => 85,
+                'url' => '#/bookpress-cross-sales',
             ],
             [
                 'id' => 'bookpress-settings',
@@ -1060,6 +1069,10 @@ class Module extends WitalsModule
             ['POST', $base . '/links'],
             ['DELETE', $base . '/links/{linkId}'],
             ['PATCH', $base . '/links/{linkId}/status'],
+            ['GET',  $base . '/rules'],
+            ['POST', $base . '/rules'],
+            ['DELETE', $base . '/rules/{ruleId}'],
+            ['PATCH', $base . '/rules/{ruleId}/status'],
             ['POST', $base . '/sync'],
             ['POST', $base . '/reconcile'],
         ];
@@ -1112,6 +1125,7 @@ class Module extends WitalsModule
             CategoryRepositoryInterface::class => CategoryRepository::class,
             TagRepositoryInterface::class => TagRepository::class,
             CrossSalesLinkRepositoryInterface::class => CrossSalesLinkRepository::class,
+            CrossSalesMappingRuleRepositoryInterface::class => CrossSalesMappingRuleRepository::class,
         ];
 
         foreach ($bindings as $abstract => $concrete) {

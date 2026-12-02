@@ -43,7 +43,8 @@
         "bookpress-facebook": "bookpress-nhanh-screens",
         "bookpress-facebook-crawl": "bookpress-nhanh-screens",
         "bookpress-themes": "bookpress-nhanh-screens",
-        "bookpress-messages": "bookpress-nhanh-screens"
+        "bookpress-messages": "bookpress-nhanh-screens",
+        "bookpress-cross-sales": "bookpress-nhanh-screens"
     },
     "headless": {
         "providers": {

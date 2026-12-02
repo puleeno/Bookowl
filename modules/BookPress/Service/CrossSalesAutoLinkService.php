@@ -6,15 +6,18 @@ namespace PrestoWorld\Modules\BookPress\Service;
 
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Modules\BookPress\Contracts\CrossSalesLinkRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\CrossSalesMappingRuleRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface;
 
 /**
- * Auto-links cheephub products whose name contains "(BOL)" to their
- * bookowl counterparts (matched by SKU) using cross-sales links.
+ * Auto-links products between subsites using configurable mapping rules.
  *
- * Runs as a background task (console command) so that once a sale happens
- * on either side, stock is kept in sync via CrossSalesStockSyncService.
+ * Rules are defined per business (e.g. "cheephub name contains '(BOL)' →
+ * bookowl match by SKU"). Once linked, stock is kept in sync via
+ * CrossSalesStockSyncService.
+ *
+ * Runs as a background task (console command).
  */
 final class CrossSalesAutoLinkService
 {
@@ -22,109 +25,146 @@ final class CrossSalesAutoLinkService
         private SubsiteRepositoryInterface $subsites,
         private ProductRepositoryInterface $products,
         private CrossSalesLinkRepositoryInterface $links,
+        private CrossSalesMappingRuleRepositoryInterface $rules,
     ) {}
 
     /**
-     * Auto-link cheephub → bookowl for one business.
+     * Auto-link products for one business using all active mapping rules.
      *
      * @return array{linked: int, skipped: int, errors: list<string>}
      */
     public function autoLink(string $businessId, int $limit = 50, bool $dryRun = false): array
     {
-        $cheephub = $this->subsites->findBySiteId($businessId, 'cheephub');
-        $bookowl = $this->subsites->findBySiteId($businessId, 'bookowl');
-
-        if ($cheephub === null || $bookowl === null) {
-            return [
-                'linked' => 0,
-                'skipped' => 0,
-                'errors' => [
-                    'Both cheephub and bookowl subsites must exist for business ' . $businessId,
-                ],
-            ];
-        }
-
-        $cheephubProducts = $this->products->search($businessId, [
-            'subsite_id' => 'cheephub',
-            'keyword' => '(BOL)',
-        ], 0, $limit);
+        $businessRules = $this->rules->findActiveBySource($businessId, '');
+        // findActiveBySource filters by source_subsite_id too; we want all rules
+        // for this business, so fetch via search without source filter.
+        $result = $this->rules->search($businessId, ['status' => 'active'], 0, 1000, []);
+        $businessRules = $result['items'];
 
         $linked = 0;
         $skipped = 0;
         $errors = [];
 
-        foreach ($cheephubProducts['items'] as $cp) {
-            $sku = trim((string) ($cp['sku'] ?? ''));
-            $cpExternalId = (string) ($cp['external_id'] ?? '');
+        foreach ($businessRules as $raw) {
+            $sourceSubsiteId = (string) ($raw['source_subsite_id'] ?? '');
+            $targetSubsiteId = (string) ($raw['target_subsite_id'] ?? '');
+            $sourceMatchField = (string) ($raw['source_match_field'] ?? 'name');
+            $sourceMatchPattern = (string) ($raw['source_match_pattern'] ?? '');
+            $sourceMatchOperator = (string) ($raw['source_match_operator'] ?? 'contains');
+            $targetMatchField = (string) ($raw['target_match_field'] ?? 'sku');
 
-            if ($sku === '') {
+            if ($sourceMatchPattern === '') {
                 $skipped++;
                 continue;
             }
 
-            // Find matching bookowl product by SKU
-            $bookowlProducts = $this->products->search($businessId, [
-                'subsite_id' => 'bookowl',
-                'keyword' => $sku,
-            ], 0, 5);
+            // Find source products matching the rule's pattern
+            $filters = [
+                'subsite_id' => $sourceSubsiteId,
+                'keyword' => $sourceMatchPattern,
+            ];
+            $sourceProducts = $this->products->search($businessId, $filters, 0, $limit);
 
-            $matched = null;
-            foreach ($bookowlProducts['items'] as $bp) {
-                if ((string) ($bp['sku'] ?? '') === $sku) {
-                    $matched = $bp;
-                    break;
-                }
-            }
-
-            if ($matched === null) {
-                $skipped++;
-                continue;
-            }
-
-            $bpExternalId = (string) ($matched['external_id'] ?? '');
-
-            // Check if link already exists
-            $existing = $this->links->findByProducts(
-                $businessId,
-                'cheephub',
-                $cpExternalId,
-                'bookowl',
-                $bpExternalId,
-            );
-
-            if ($existing !== null) {
-                $skipped++;
-                continue;
-            }
-
-            if (!$dryRun) {
-                try {
-                    $this->links->save($businessId, [
-                        'source_subsite_id' => 'cheephub',
-                        'source_product_external_id' => $cpExternalId,
-                        'target_subsite_id' => 'bookowl',
-                        'target_product_external_id' => $bpExternalId,
-                        'sync_direction' => 'both',
-                        'status' => 'active',
-                        'notes' => 'Auto-linked: cheephub name contains (BOL)',
-                        'payload' => [],
-                    ]);
-                } catch (\Throwable $e) {
-                    $errors[] = sprintf(
-                        'cheephub %s → bookowl %s: %s',
-                        $cpExternalId,
-                        $bpExternalId,
-                        $e->getMessage(),
-                    );
+            foreach ($sourceProducts['items'] as $sp) {
+                $sourceValue = trim((string) ($sp[$sourceMatchField] ?? ''));
+                if ($sourceValue === '') {
                     $skipped++;
                     continue;
                 }
-            }
 
-            $linked++;
+                // Verify the source product actually matches the rule pattern
+                // (keyword search is broad; do an exact operator check)
+                if (!$this->patternMatches($sourceValue, $sourceMatchPattern, $sourceMatchOperator)) {
+                    $skipped++;
+                    continue;
+                }
+
+                $spExternalId = (string) ($sp['external_id'] ?? '');
+
+                // Find target products where target_match_field matches source value
+                $targetFilters = [
+                    'subsite_id' => $targetSubsiteId,
+                    'keyword' => $sourceValue,
+                ];
+                $targetProducts = $this->products->search($businessId, $targetFilters, 0, 5);
+
+                $matched = null;
+                foreach ($targetProducts['items'] as $tp) {
+                    if ((string) ($tp[$targetMatchField] ?? '') === $sourceValue) {
+                        $matched = $tp;
+                        break;
+                    }
+                }
+
+                if ($matched === null) {
+                    $skipped++;
+                    continue;
+                }
+
+                $tpExternalId = (string) ($matched['external_id'] ?? '');
+
+                // Check if link already exists
+                $existing = $this->links->findByProducts(
+                    $businessId,
+                    $sourceSubsiteId,
+                    $spExternalId,
+                    $targetSubsiteId,
+                    $tpExternalId,
+                );
+
+                if ($existing !== null) {
+                    $skipped++;
+                    continue;
+                }
+
+                if (!$dryRun) {
+                    try {
+                        $this->links->save($businessId, [
+                            'source_subsite_id' => $sourceSubsiteId,
+                            'source_product_external_id' => $spExternalId,
+                            'target_subsite_id' => $targetSubsiteId,
+                            'target_product_external_id' => $tpExternalId,
+                            'sync_direction' => (string) ($raw['sync_direction'] ?? 'both'),
+                            'status' => 'active',
+                            'notes' => 'Auto-linked by mapping rule #' . ((string) ($raw['id'] ?? '')),
+                            'payload' => [],
+                        ]);
+                    } catch (\Throwable $e) {
+                        $errors[] = sprintf(
+                            '%s/%s → %s/%s: %s',
+                            $sourceSubsiteId,
+                            $spExternalId,
+                            $targetSubsiteId,
+                            $tpExternalId,
+                            $e->getMessage(),
+                        );
+                        $skipped++;
+                        continue;
+                    }
+                }
+
+                $linked++;
+            }
         }
 
         return ['linked' => $linked, 'skipped' => $skipped, 'errors' => $errors];
+    }
+
+    /**
+     * Check whether $value matches $pattern using $operator.
+     */
+    private function patternMatches(string $value, string $pattern, string $operator): bool
+    {
+        if ($pattern === '') {
+            return false;
+        }
+
+        return match ($operator) {
+            'contains' => str_contains($value, $pattern),
+            'equals' => $value === $pattern,
+            'starts_with' => str_starts_with($value, $pattern),
+            default => str_contains($value, $pattern),
+        };
     }
 
     /**
