@@ -31,6 +31,12 @@ class SchemaMigrationManager
         array $moduleMigrationPaths = [],
         ?string $tablePrefix = null,
     ) {
+        if (in_array(strtolower($db->getType()), ['postgres', 'pgsql'], true)) {
+            // Some historical migrations contain raw MySQL SQL; translate it
+            // instead of rewriting every migration file for PostgreSQL.
+            $db = new PgsqlCompatDatabase($db);
+        }
+
         $this->db = $db;
         $this->basePath = rtrim($basePath, '/');
         $this->migrationsPath = $this->basePath . '/database/migrations';
@@ -174,7 +180,15 @@ class SchemaMigrationManager
             $migration = require $file;
 
             if ($migration instanceof MigrationInterface) {
-                $migration->up($this->db, $this->tablePrefix);
+                try {
+                    $migration->up($this->db, $this->tablePrefix);
+                } catch (\Throwable $e) {
+                    throw new \RuntimeException(
+                        "Migration {$name} failed: {$e->getMessage()}",
+                        (int) $e->getCode(),
+                        $e,
+                    );
+                }
                 $this->markExecuted($name, $batch);
                 $created[] = $name;
             }
