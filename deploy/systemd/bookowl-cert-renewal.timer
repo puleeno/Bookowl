@@ -1,0 +1,11 @@
+[Unit]
+Description=BookOwl Certificate Renewal Timer
+Requires=bookowl-cert-renewal.service
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=4h
+
+[Install]
+WantedBy=timers.target

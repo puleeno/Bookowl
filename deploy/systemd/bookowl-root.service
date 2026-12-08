@@ -1,0 +1,33 @@
+[Unit]
+Description=BookOwl Root Service - Nginx & Virtual Host Management
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/var/www/bookowl.org
+ExecStart=/var/www/bookowl.org/deploy/daemons/root/bookowl-root-daemon.php
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bookowl-root
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/bookowl.org /etc/nginx /var/log/nginx /run/nginx.pid
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE CAP_DAC_OVERRIDE CAP_CHOWN
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+
+# Environment
+Environment=BOOKOWL_ENV=production
+Environment=BOOKOWL_DEPLOY_PATH=/var/www/bookowl.org
+
+[Install]
+WantedBy=multi-user.target

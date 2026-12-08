@@ -1,0 +1,181 @@
+# BookOwl Virtual Host Template
+# This template is used by bookowl-root-daemon to generate site-specific configs
+# Variables: {{DOMAIN}}, {{SITE_ID}}, {{ROOT_PATH}}, {{PHP_VERSION}}, {{SSL_CERT_PATH}}, {{SSL_KEY_PATH}}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{DOMAIN}} www.{{DOMAIN}};
+
+    root {{ROOT_PATH}};
+    index index.php index.html index.htm;
+
+    access_log /var/log/nginx/bookowl-{{SITE_ID}}-access.log combined buffer=32k flush=2s;
+    error_log /var/log/nginx/bookowl-{{SITE_ID}}-error.log warn;
+
+    # Security headers
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Gzip compression
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css text/xml text/javascript application/javascript application/xml+rss application/json;
+
+    # ACME HTTP-01 challenge (Let's Encrypt verification)
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ROOT_PATH}};
+        allow all;
+        access_log off;
+        try_files $uri =404;
+    }
+
+    # Rate limiting for API endpoints
+    location /api/ {
+        limit_req zone=api burst=20 nodelay;
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # Rate limiting for login
+    location ~* /(login|register|password/reset) {
+        limit_req zone=login burst=5 nodelay;
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # Main location
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # PHP handling
+    location ~ \.php$ {
+        fastcgi_pass php_fpm;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        include fastcgi_params;
+        fastcgi_intercept_errors on;
+        fastcgi_buffer_size 16k;
+        fastcgi_buffers 4 16k;
+        fastcgi_connect_timeout 300;
+        fastcgi_send_timeout 300;
+        fastcgi_read_timeout 300;
+
+        # PHP-FPM environment variables
+        fastcgi_param BOOKOWL_SITE_ID {{SITE_ID}};
+        fastcgi_param BOOKOWL_DOMAIN {{DOMAIN}};
+    }
+
+    # Static assets caching
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot|webp|avif)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        access_log off;
+        try_files $uri =404;
+    }
+
+    # Fonts
+    location ~* \.(woff|woff2|ttf|eot)$ {
+        add_header Access-Control-Allow-Origin "*";
+    }
+
+    # Deny access to sensitive files
+    location ~ /\.(htaccess|htpasswd|git|env|gitignore|gitattributes) {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    location ~ /\. {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    location ~ /storage/ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    location ~ /config/ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    location ~ /database/ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    location ~ /tests/ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    location ~ /\.php$ {
+        deny all;
+        access_log off;
+        log_not_found off;
+    }
+
+    # BookPress specific routes
+    location /bookpress/ {
+        try_files $uri $uri/ /bookpress/index.php?$query_string;
+    }
+
+    location /bookpress/{{SITE_ID}}/ {
+        try_files $uri $uri/ /bookpress/{{SITE_ID}}/index.php?$query_string;
+    }
+
+    # Sitemap and robots.txt
+    location = /sitemap.xml {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location = /robots.txt {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    # Health check endpoint
+    location /health {
+        access_log off;
+        return 200 "healthy\n";
+        add_header Content-Type text/plain;
+    }
+
+    # WebSocket support for real-time features
+    location /ws/ {
+        proxy_pass http://php_fpm;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 86400;
+    }
+}
+
+# HTTPS server block (populated by certbot)
+# server {
+#     listen 443 ssl http2;
+#     listen [::]:443 ssl http2;
+#     server_name {{DOMAIN}} www.{{DOMAIN}};
+#
+#     root {{ROOT_PATH}};
+#     index index.php index.html index.htm;
+#
+#     ssl_certificate {{SSL_CERT_PATH}};
+#     ssl_certificate_key {{SSL_KEY_PATH}};
+#
+#     include /etc/letsencrypt/options-ssl-nginx.conf;
+#     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+#
+#     # ... same location blocks as above ...
+# }

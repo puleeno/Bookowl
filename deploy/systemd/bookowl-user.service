@@ -1,0 +1,36 @@
+[Unit]
+Description=BookOwl User Service - Blogger Image Upload & Watermark Removal
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=bookowl
+Group=bookowl
+WorkingDirectory=/var/www/bookowl.org
+ExecStart=/var/www/bookowl.org/deploy/daemons/bookowl/bookowl-user-daemon.php
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bookowl-user
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/bookowl.org/storage /var/www/bookowl.org/public/uploads /tmp
+CapabilityBoundingSet=
+
+# Environment
+Environment=BOOKOWL_ENV=production
+Environment=BOOKOWL_DEPLOY_PATH=/var/www/bookowl.org
+Environment=VISUALGPT_API_KEY=${VISUALGPT_API_KEY}
+Environment=BLOGGER_CLIENT_ID=${BLOGGER_CLIENT_ID}
+Environment=BLOGGER_CLIENT_SECRET=${BLOGGER_CLIENT_SECRET}
+Environment=BLOGGER_REFRESH_TOKEN=${BLOGGER_REFRESH_TOKEN}
+
+[Install]
+WantedBy=multi-user.target

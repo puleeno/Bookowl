@@ -1,0 +1,27 @@
+/var/log/bookowl-*.log {
+    daily
+    missingok
+    rotate 30
+    compress
+    delaycompress
+    notifempty
+    create 640 bookowl bookowl
+    sharedscripts
+    postrotate
+        systemctl reload bookowl-root bookowl-user > /dev/null 2>&1 || true
+    endscript
+}
+
+/var/log/nginx/bookowl-*-access.log /var/log/nginx/bookowl-*-error.log {
+    daily
+    missingok
+    rotate 14
+    compress
+    delaycompress
+    notifempty
+    create 640 www-data www-data
+    sharedscripts
+    postrotate
+        [ -f /run/nginx.pid ] && kill -USR1 `cat /run/nginx.pid` > /dev/null 2>&1 || true
+    endscript
+}
