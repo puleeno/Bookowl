@@ -21,7 +21,7 @@
 	url = git@github.com:PrestoWorld/timeless-theme.git
 [submodule "modules/ZaloBusiness"]
 	path = modules/ZaloBusiness
-	url = https://github.com/BookowlNest/Zalo-Business-Module.git
+	url = git@github.com:BookowlNest/Zalo-Business-Module.git
 [submodule "modules/Inventory"]
 	path = modules/Inventory
 	url = git@github.com:BookowlNest/Inventory-Prestoworld-Module.git
@@ -66,7 +66,7 @@
 	url = git@github.com:PrestoWorld/user-follows-module.git
 [submodule "modules/WarehousePricing"]
 	path = modules/WarehousePricing
-	url = https://github.com/BookowlNest/warehouse-pricing-prestoworld-module.git
+	url = git@github.com:BookowlNest/warehouse-pricing-prestoworld-module.git
 [submodule "mobile-app"]
 	path = mobile-app
 	url = git@github.com:BookowlNest/Bookowl-Mobile-App.git
