@@ -27,9 +27,9 @@ define('SECURE_AUTH_SALT', 'Ym9va293bC1zZWN1cmUtYXV0aC1zYWx0LWNoYW5nZS1tZQ');
 define('LOGGED_IN_SALT', 'Ym9va293bC1sb2dnZWQtaW4tc2FsdC1jaGFuZ2UtbWU');
 define('NONCE_SALT', 'Ym9va293bC1ub25jZS1zYWx0LWNoYW5nZS1tZQ');
 
-define('APP_ENV', 'local');
-define('APP_DEBUG', true);
-define('APP_URL', 'http://bookowl.localhost');
+define('APP_ENV', getenv('APP_ENV') ?: 'local');
+define('APP_DEBUG', filter_var(getenv('APP_DEBUG') ?: 'true', FILTER_VALIDATE_BOOLEAN));
+define('APP_URL', getenv('APP_URL') ?: 'https://bookowl.org');
 
 define('PW_DEBUG', true);
 define('PW_ACTIVE_THEME', 'jankx');

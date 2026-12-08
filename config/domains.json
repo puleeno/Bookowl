@@ -1,0 +1,14 @@
+{
+  "domains": [
+    {
+      "domain": "bookowl.org",
+      "site_id": "main",
+      "root_path": "/var/www/bookowl.org/public",
+      "php_version": "8.3",
+      "ssl_enabled": true,
+      "include_www": true,
+      "ssl_email": "admin@bookowl.org",
+      "created_at": "2026-12-08T00:00:00Z"
+    }
+  ]
+}
