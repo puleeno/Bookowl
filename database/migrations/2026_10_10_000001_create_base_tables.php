@@ -57,7 +57,7 @@ return new class implements MigrationInterface {
                 $schema = $table->getSchema();
                 $schema->primary('id');
                 $schema->column('option_name')->string(255)->nullable(false);
-                $schema->column('option_value')->type('longtext')->nullable();
+                $schema->column('option_value')->type('longText')->nullable();
                 $schema->column('autoload')->string(20)->nullable(false)->defaultValue('yes');
                 $schema->index(['option_name'])->unique();
                 $schema->save();

@@ -90,7 +90,8 @@ return new class implements MigrationInterface {
         $table = $this->table($db, $prefix, 'product_categories');
         $table->primary('id');
         $table->column('business_id')->string(64);
-        $table->column('product_id')->bigInteger();
+        // Joins bow_products.external_id (string), not the integer PK.
+        $table->column('product_id')->string(64);
         $table->column('category_id')->string(64);
         $table->column('created_at')->bigInteger()->defaultValue(0);
 
@@ -105,7 +106,8 @@ return new class implements MigrationInterface {
         $table = $this->table($db, $prefix, 'product_tags');
         $table->primary('id');
         $table->column('business_id')->string(64);
-        $table->column('product_id')->bigInteger();
+        // Joins bow_products.external_id (string), not the integer PK.
+        $table->column('product_id')->string(64);
         $table->column('tag_id')->string(64);
         $table->column('created_at')->bigInteger()->defaultValue(0);
 
@@ -137,6 +139,16 @@ return new class implements MigrationInterface {
 
     private function productAttributes(DatabaseInterface $db, string $prefix): void
     {
+        $name = $prefix . 'product_attributes';
+
+        // Ecommerce Domain/Attribute owns product_attributes (UUID primary key,
+        // see 001_attribute_tables). The legacy BookPress definition below uses
+        // an auto-increment integer PK and would rewrite that schema; skip it
+        // when the canonical table already exists.
+        if ($db->hasTable($name)) {
+            return;
+        }
+
         $table = $this->table($db, $prefix, 'product_attributes');
         $table->primary('id');
         $table->column('business_id')->string(64);
@@ -200,7 +212,7 @@ return new class implements MigrationInterface {
             description, price, sale_price, stock, image, images, is_active, status, payload, created_at, updated_at)
             SELECT business_id, external_id, store_id, subsite_id, source, external_ref, name, slug, sku,
             description, price, sale_price, stock, image, images, is_active, 
-            CASE WHEN is_active = 1 THEN "active" ELSE "inactive" END, payload, created_at, updated_at 
+            CASE WHEN is_active = 1 THEN \'active\' ELSE \'inactive\' END, payload, created_at, updated_at 
             FROM ' . $prefix . 'bookpress_products');
 
         // Migrate categories/tags mappings if possible (by matching)

@@ -64,7 +64,7 @@ return new class implements MigrationInterface {
         $schema->column('total_posts')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('total_sold')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('error_message')->text()->nullable();
-        $schema->column('payload')->type('longtext')->nullable();     // JSON extra (page name, category, etc.)
+        $schema->column('payload')->type('longText')->nullable();     // JSON extra (page name, category, etc.)
         $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('updated_at')->bigInteger()->nullable(false)->defaultValue(0);
 
@@ -94,7 +94,7 @@ return new class implements MigrationInterface {
         $schema->column('master_id')->bigInteger()->nullable();       // linked bow_product_masters.id
         $schema->column('book_title')->string(500)->nullable();       // denormalized from Gemini
         $schema->column('post_url')->string(1000)->nullable();        // facebook.com/.../posts/...
-        $schema->column('post_text')->type('longtext')->nullable();   // raw post text
+        $schema->column('post_text')->type('longText')->nullable();   // raw post text
         $schema->column('cover_url')->string(1000)->nullable();       // first image URL
         $schema->column('quantity_on_hand')->bigInteger()->nullable(false)->defaultValue(0); // stock from crawler
         $schema->column('quantity_available')->bigInteger()->nullable(false)->defaultValue(0);
@@ -133,7 +133,7 @@ return new class implements MigrationInterface {
         $schema->column('old_value')->text()->nullable();
         $schema->column('new_value')->text()->nullable();
         $schema->column('reason')->string(500)->nullable();
-        $schema->column('metadata')->type('longtext')->nullable();    // JSON
+        $schema->column('metadata')->type('longText')->nullable();    // JSON
         $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
 
         $schema->index(['business_id', 'post_id', 'created_at']);

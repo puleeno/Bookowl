@@ -139,7 +139,7 @@ return new class implements MigrationInterface {
         $schema->primary('id');
         $schema->column('post_id')->integer()->index();
         $schema->column('meta_key')->string(191)->index();
-        $schema->column('meta_value')->type('longtext')->nullable();
+        $schema->column('meta_value')->type('longText')->nullable();
         $schema->index(['post_id', 'meta_key']);
         $schema->save();
     }

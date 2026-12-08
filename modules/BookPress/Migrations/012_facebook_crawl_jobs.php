@@ -88,10 +88,10 @@ return new class implements MigrationInterface {
         $schema->column('business_id')->string(64)->nullable(false);
         $schema->column('post_id')->string(64)->nullable(false);       // Facebook post ID
         $schema->column('post_url')->string(1000)->nullable();
-        $schema->column('post_text')->type('longtext')->nullable();
+        $schema->column('post_text')->type('longText')->nullable();
         $schema->column('timestamp')->bigInteger()->nullable()->defaultValue(0);
-        $schema->column('images')->type('longtext')->nullable();        // JSON array of image URLs
-        $schema->column('comments')->type('longtext')->nullable();      // JSON array of comments
+        $schema->column('images')->type('longText')->nullable();        // JSON array of image URLs
+        $schema->column('comments')->type('longText')->nullable();      // JSON array of comments
         $schema->column('is_sold')->boolean()->nullable(false)->defaultValue(false);
         $schema->column('gemini_title')->string(500)->nullable();       // Gemini extracted title
         $schema->column('gemini_author')->string(255)->nullable();

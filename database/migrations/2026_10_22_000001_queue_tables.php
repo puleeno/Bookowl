@@ -50,7 +50,7 @@ return new class implements MigrationInterface {
         $schema = $table->getSchema();
         $schema->primary('id');
         $schema->column('queue')->string(255)->nullable(false)->defaultValue('default');
-        $schema->column('payload')->type('longtext')->nullable(false);
+        $schema->column('payload')->type('longText')->nullable(false);
         $schema->column('attempts')->integer()->nullable(false)->defaultValue(0);
         $schema->column('reserved_at')->integer()->nullable();
         $schema->column('available_at')->integer()->nullable(false)->defaultValue(0);
@@ -75,8 +75,8 @@ return new class implements MigrationInterface {
         $schema->primary('id');
         $schema->column('connection')->string(255)->nullable(false)->defaultValue('default');
         $schema->column('queue')->string(255)->nullable(false)->defaultValue('default');
-        $schema->column('payload')->type('longtext')->nullable(false);
-        $schema->column('exception')->type('longtext')->nullable(false);
+        $schema->column('payload')->type('longText')->nullable(false);
+        $schema->column('exception')->type('longText')->nullable(false);
         $schema->column('failed_at')->type('datetime')->nullable(false);
         $schema->index(['queue']);
         $schema->save();

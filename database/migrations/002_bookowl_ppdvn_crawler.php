@@ -52,7 +52,7 @@ return new class implements MigrationInterface {
         $schema->column('is_primary')->boolean()->nullable(false)->defaultValue(false);
         $schema->column('source')->string(64)->nullable(); // 'ppdvn', 'manual', etc.
         $schema->column('source_ref')->string(100)->nullable(); // reference to source system
-        $schema->column('payload')->type('longtext')->nullable(); // JSON for extra metadata
+        $schema->column('payload')->type('longText')->nullable(); // JSON for extra metadata
         $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('updated_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->index(['business_id', 'master_id'], ['name' => 'idx_bi_biz_master']);
@@ -82,7 +82,7 @@ return new class implements MigrationInterface {
         $schema->column('status')->string(32)->nullable(false)->defaultValue('active'); // active, paused, completed
         $schema->column('total_records')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('error_message')->text()->nullable();
-        $schema->column('payload')->type('longtext')->nullable();
+        $schema->column('payload')->type('longText')->nullable();
         $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('updated_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->index(['source', 'source_type'], ['name' => 'idx_cs_source_type'])->unique();

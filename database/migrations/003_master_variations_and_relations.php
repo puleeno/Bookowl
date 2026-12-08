@@ -108,7 +108,7 @@ return new class implements MigrationInterface {
         $schema->column('cover_image')->string(500)->nullable();
         $schema->column('status')->string(32)->nullable(false)->defaultValue('active');
         $schema->column('is_default')->boolean()->nullable(false)->defaultValue(false);
-        $schema->column('payload')->type('longtext')->nullable();
+        $schema->column('payload')->type('longText')->nullable();
         $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('updated_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->index(['business_id', 'external_id'], ['name' => 'idx_pmv_biz_ext'])->unique();

@@ -53,7 +53,7 @@ return new class implements MigrationInterface {
         $schema->column('business_id')->string(64)->nullable(false);
         $schema->column('name')->string(255)->nullable(false);          // tên kho hàng
         $schema->column('code')->string(64)->nullable();                // mã kho (tùy chọn)
-        $schema->column('description')->type('longtext')->nullable();   // mô tả
+        $schema->column('description')->type('longText')->nullable();   // mô tả
         $schema->column('is_active')->boolean()->nullable(false)->defaultValue(true);
         $schema->column('created_at')->bigInteger()->nullable(false)->defaultValue(0);
         $schema->column('updated_at')->bigInteger()->nullable(false)->defaultValue(0);
