@@ -1,0 +1,30 @@
+[Unit]
+Description=Bookowl Agents Panel - Control panel web server (React SPA + axum API)
+After=network.target bookowl-agents-service.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/home/bookowl/bookowl.org/agents/panel
+EnvironmentFile=-/home/bookowl/bookowl.org/agents/service/.env
+Environment=BOOKOWL_PANEL_BIND=127.0.0.1
+Environment=BOOKOWL_PANEL_PORT=8888
+ExecStart=/home/bookowl/bookowl.org/agents/target/release/bookowl-agents-panel
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bookowl-agents-panel
+
+# The panel is the server control plane: it shells out to systemctl, nginx and
+# certbot. Binaries and the SPA live under /home, so ProtectHome must stay off.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/home/bookowl/bookowl.org/agents/panel /home/bookowl/bookowl.org/storage/logs /home/bookowl/bookowl.org/agents/service/run /etc/letsencrypt /var/lib/letsencrypt /var/log/letsencrypt /etc/nginx /var/log/nginx /run/nginx.pid /tmp
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

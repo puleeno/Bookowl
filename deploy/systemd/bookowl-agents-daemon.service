@@ -1,0 +1,26 @@
+[Unit]
+Description=Bookowl Agents CLI Daemon - agent worker daemon
+After=network.target bookowl-agents-service.service
+Wants=network.target bookowl-agents-service.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/home/bookowl/bookowl.org
+EnvironmentFile=-/home/bookowl/bookowl.org/agents/service/.env
+ExecStart=/home/bookowl/bookowl.org/agents/target/release/bookowl-agents daemon
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bookowl-agents-daemon
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/home/bookowl/bookowl.org /home/bookowl/bookowl.org/agents/service/run /tmp
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

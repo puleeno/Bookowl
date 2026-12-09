@@ -1,0 +1,31 @@
+[Unit]
+Description=Bookowl Agents Service - Rust backend API (DB writes)
+After=network.target postgresql.service
+Wants=network.target postgresql.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/home/bookowl/bookowl.org
+ExecStart=/home/bookowl/bookowl.org/agents/target/release/bookowl-agents-service run \
+    --env-file agents/service/.env \
+    --workdir /home/bookowl/bookowl.org \
+    --mem-limit-mb 1024 \
+    --api-port 8081 \
+    --pid-file agents/service/run/service.pid \
+    --log-file agents/service/run/service.log
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=bookowl-agents-service
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/home/bookowl/bookowl.org /home/bookowl/bookowl.org/agents/service/run /home/bookowl/bookowl.org/agents/target/release /tmp
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
