@@ -70,56 +70,41 @@ check_nginx_config() {
     fi
 }
 
-check_php_fpm() {
-    local version=$1
-    if systemctl is-active --quiet "php${version}-fpm"; then
-        log_info "PHP${version}-FPM is running"
-        return 0
-    else
-        log_error "PHP${version}-FPM is NOT running"
-        return 1
-    fi
-}
-
 check_certificates() {
-    local config="/var/www/bookowl.org/config/domains.json"
-    if [[ ! -f $config ]]; then
-        log_warn "Domains config not found"
+    # Only bookowl.org (and www) use a real Let's Encrypt certificate; every
+    # other host terminates TLS at Cloudflare and uses the self-signed origin
+    # fallback, so it is expected to be absent from certbot.
+    if ! certbot certificates 2>/dev/null | grep -q "Certificate Name: bookowl.org"; then
+        log_error "Let's Encrypt certificate for bookowl.org NOT found"
         return 1
     fi
 
-    local domains=$(jq -r '.domains[].domain' "$config")
-    local all_ok=0
-
-    for domain in $domains; do
-        if certbot certificates | grep -q "$domain"; then
-            local expiry=$(certbot certificates | grep -A 5 "$domain" | grep "Expiry Date" | head -1 | sed 's/.*Expiry Date: //')
-            local expiry_epoch=$(date -d "$expiry" +%s 2>/dev/null || date -j -f "%b %d %H:%M:%S %Y %Z" "$expiry" +%s 2>/dev/null)
-            local now_epoch=$(date +%s)
-            local days_left=$(( (expiry_epoch - now_epoch) / 86400 ))
-
-            if [[ $days_left -gt 30 ]]; then
-                log_info "Certificate for $domain exists (expires in ${days_left} days)"
-            elif [[ $days_left -gt 0 ]]; then
-                log_warn "Certificate for $domain expires in ${days_left} days (renewal needed soon)"
-            else
-                log_error "Certificate for $domain has EXPIRED"
-                all_ok=1
-            fi
-
-            # Test ACME challenge accessibility
-            if curl -sf "http://$domain/.well-known/acme-challenge/test" >/dev/null 2>&1 || curl -sf "http://$domain/.well-known/acme-challenge/" | grep -q "404"; then
-                log_info "ACME challenge endpoint accessible for $domain"
-            else
-                log_warn "ACME challenge endpoint may not be accessible for $domain"
-            fi
+    local expiry
+    expiry=$(certbot certificates 2>/dev/null | grep "Expiry Date" | head -1 | sed 's/.*Expiry Date: //')
+    local expiry_epoch now_epoch days_left
+    expiry_epoch=$(date -d "$expiry" +%s 2>/dev/null || true)
+    now_epoch=$(date +%s)
+    if [[ -n ${expiry_epoch:-} ]]; then
+        days_left=$(( (expiry_epoch - now_epoch) / 86400 ))
+        if [[ $days_left -gt 30 ]]; then
+            log_info "bookowl.org certificate valid (expires in ${days_left} days)"
+        elif [[ $days_left -gt 0 ]]; then
+            log_warn "bookowl.org certificate expires in ${days_left} days (renewal needed soon)"
         else
-            log_error "Certificate for $domain NOT found"
-            all_ok=1
+            log_error "bookowl.org certificate has EXPIRED"
+            return 1
         fi
-    done
+    else
+        log_warn "Could not parse certificate expiry"
+    fi
 
-    return $all_ok
+    if certbot renew --dry-run >/dev/null 2>&1; then
+        log_info "certbot renewal dry-run succeeded"
+    else
+        log_warn "certbot renewal dry-run failed (check certbot logs)"
+        return 1
+    fi
+    return 0
 }
 
 main() {
@@ -130,16 +115,21 @@ main() {
     local failed=0
 
     echo "--- Services ---"
-    check_service bookowl-root || failed=1
-    check_service bookowl-user || failed=1
+    check_service bookowl-roadrunner || failed=1
+    check_service bookowl-queue || failed=1
+    check_service bookowl-book-tokens || failed=1
+    check_service bookowl-agents-panel || failed=1
+    check_service bookowl-agents-service || failed=1
     check_service nginx || failed=1
-    check_php_fpm 8.3 || failed=1
+    check_service postgresql || failed=1
 
     echo ""
     echo "--- Ports ---"
     check_port 80 "HTTP" || failed=1
     check_port 443 "HTTPS" || failed=1
-    check_port 9000 "PHP-FPM" || failed=1
+    check_port 8080 "RoadRunner" || failed=1
+    check_port 8081 "Agents write API (loopback)" || failed=1
+    check_port 8888 "Agents panel (loopback)" || failed=1
 
     echo ""
     echo "--- Configuration ---"
@@ -151,7 +141,7 @@ main() {
 
     echo ""
     echo "--- Resources ---"
-    check_disk /var/www/bookowl.org || failed=1
+    check_disk /home/bookowl/bookowl.org || failed=1
     check_disk /var/log/nginx || failed=1
     check_memory || failed=1
 

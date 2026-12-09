@@ -16,6 +16,7 @@ See [docs/quick-start.md](docs/quick-start.md) for detailed setup.
 
 | Document | Purpose |
 |----------|---------|
+| [deploy/README.md](deploy/README.md) | **System operations**: production topology, domains/nginx routing, systemd services, PostgreSQL, TLS/Cloudflare, agents panel, runbook & troubleshooting |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Namespace ownership, directory structure, dependency flow |
 | [docs/quick-start.md](docs/quick-start.md) | Local dev setup, common commands |
 | [docs/root-user.md](docs/root-user.md) | Create and secure a root user |
