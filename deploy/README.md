@@ -195,7 +195,7 @@ Các nhóm API chính:
 | Tiến trình | `GET /api/processes` |
 | Log | `GET /api/logs` |
 | nginx | `GET /api/nginx/status`, `POST /api/nginx/reload` |
-| TLS | `GET /api/tls` |
+| TLS | `GET /api/tls`, `POST /api/tls/renew` (`{\"dry_run\":true}` mặc định) |
 | Crawler | `/api/crawler/*`, `/api/facebook/*` |
 | Hosting/backup | `/api/hosting`, `/api/backups` |
 
@@ -248,6 +248,19 @@ certbot certificates
 certbot renew --dry-run
 systemctl list-timers | grep certbot   # certbot.timer tự gia hạn
 ```
+
+Gia hạn thủ công/kiểm tra cũng có thể chạy từ panel `admin.bookowl.org` →
+**TLS & Chứng chỉ**:
+
+- **Kiểm tra gia hạn (dry-run)** → `POST /api/tls/renew` với `{"dry_run": true}`.
+- **Gia hạn ngay** → `POST /api/tls/renew` với `{"dry_run": false}`.
+
+Panel gọi `certbot renew --non-interactive --no-random-sleep-on-renew`
+(kèm `--dry-run` khi kiểm tra) nên chạy ngay thay vì chờ random delay tới 8 phút
+của certbot. `certbot.timer` vẫn tự gia hạn định kỳ.
+
+Deploy hook `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh` reload nginx
+sau khi certbot cài chứng chỉ mới (webroot authenticator không tự reload).
 
 Thêm domain mới vào cùng cert:
 
