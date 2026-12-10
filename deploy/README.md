@@ -314,6 +314,17 @@ nginx -t && systemctl reload nginx
 Catch-all server (default_server) nhận mọi host chưa có server block và vẫn áp
 dụng `$tenant_prefix`, nên subdomain lạ tự rơi vào BookPress.
 
+Bản copy cấu hình đang chạy được lưu trong repo tại `deploy/nginx/live/`
+(`nginx.conf`, `conf.d/`, `snippets/bookowl-*.conf`). Sau mỗi lần sửa nginx trên
+server, đồng bộ lại để lưu lịch sử:
+
+```bash
+sudo ./deploy/scripts/sync-nginx-config.sh
+git add deploy/nginx/live && git commit -m "chore(nginx): sync live config"
+```
+
+Xem chi tiết trong `deploy/nginx/live/README.md`.
+
 ```bash
 nginx -t && systemctl reload nginx
 ```
