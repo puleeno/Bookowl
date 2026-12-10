@@ -9,7 +9,6 @@ use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardWidgetRepository;
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenRegistryInterface;
 use PrestoWorld\Contracts\Admin\Menu\MenuContextRepository;
-use PrestoWorld\Foundation\Admin\DashboardSubsystem;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
 use PrestoWorld\Modules\ContextBuilder\Gutenberg\GutenbergIntegration;
 use PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader;
@@ -287,15 +286,6 @@ class Module extends WitalsModule
     public function boot(): void
     {
         $this->registerRoutes();
-
-        DashboardSubsystem::register(
-            $this->app,
-            'marketing',
-            'Kênh Bán & Marketing',
-            'BookPress Sub-site, Voucher, Hội sách',
-            'Globe',
-            60,
-        );
 
         $this->registerNhanhScreen();
         $this->registerSiteScreens();
@@ -1239,19 +1229,6 @@ private function registerSharedAdminBridge(): void
             }
 
             // Register main pages
-            $bridge->registerPage(new $adapterClass(
-                slug: 'bookpress',
-                title: 'BookPress',
-                menuTitle: 'BookPress',
-                capability: 'manage_options',
-                parentSlug: null,
-                icon: 'dashicons-book-alt',
-                position: 60,
-                renderCallback: function () {
-                    echo '<div id="presto-admin-root" data-page="bookpress" data-context="wp-admin"></div>';
-                },
-                spaComponent: 'bookpress'
-            ));
 
             $pages = [
                 ['slug' => 'bookpress-site-dashboard', 'title' => 'Tổng quan sub-site', 'menuTitle' => 'Tổng quan sub-site', 'icon' => 'dashicons-dashboard', 'position' => 62, 'component' => 'bookpress-site-dashboard'],
