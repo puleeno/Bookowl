@@ -107,6 +107,18 @@ check_certificates() {
     return 0
 }
 
+check_agents_auth() {
+    local login_code api_code
+    login_code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: admin.bookowl.org' http://127.0.0.1/ 2>/dev/null || true)
+    api_code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: admin.bookowl.org' http://127.0.0.1/api/overview 2>/dev/null || true)
+    if [ "$login_code" = "200" ] && [ "$api_code" = "401" ]; then
+        log_info "agents panel login reachable (200) and API guarded (401)"
+        return 0
+    fi
+    log_warn "agents auth check failed (login=$login_code api=$api_code)"
+    return 1
+}
+
 main() {
     echo "=== BookOwl Health Check ==="
     echo "Timestamp: $(date)"
@@ -130,6 +142,10 @@ main() {
     check_port 8080 "RoadRunner" || failed=1
     check_port 8081 "Agents write API (loopback)" || failed=1
     check_port 8888 "Agents panel (loopback)" || failed=1
+
+    echo ""
+    echo "--- Agents auth ---"
+    check_agents_auth || failed=1
 
     echo ""
     echo "--- Configuration ---"

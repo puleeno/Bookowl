@@ -36,7 +36,7 @@ Cloudflare  ──(Full: HTTPS tới origin, chấp nhận self-signed)──►
                         │                                          │
               admin.bookowl.org                          mọi host khác
                         │                                          │
-                 basic auth + proxy                     map $host $tenant_prefix
+                 RBAC login + proxy                     map $host $tenant_prefix
                         ▼                                          ▼
              agents panel :8888                        RoadRunner :8080
              (Rust axum, SPA)                                   │
@@ -46,7 +46,7 @@ Cloudflare  ──(Full: HTTPS tới origin, chấp nhận self-signed)──►
 nginx chịu trách nhiệm:
 
 - Kết thúc TLS (cert thật cho `bookowl.org`, self-signed fallback cho host khác).
-- Basic auth cho `admin.bookowl.org`.
+- Không basic auth; panel tự xác thực bằng Bookowl RBAC (`admin.bookowl.org`).
 - Map `Host` → tiền tố tenant (`$tenant_prefix`) trước khi proxy sang RoadRunner.
 - Pass-through các path tĩnh/API (`/assets/`, `/content/`, `/bookpress/`, …).
 
@@ -68,7 +68,7 @@ qua `map $host $tenant_prefix`.
 | `chosachcu.com`, `www.chosachcu.com` | `/bookpress/cheephub` | BookPress subsite `cheephub` |
 | `sachcugiare.vn`, `www.sachcugiare.vn` | `/bookpress/cheephub` | BookPress subsite `cheephub` |
 | `cheephub.com`, `www.cheephub.com` | `/owlroyalty/cheephub` | OwlRoyalty storefront |
-| `admin.bookowl.org` | `agents panel :8888` | Basic auth, server block riêng |
+| `admin.bookowl.org` | `agents panel :8888` | RBAC login (role `root`), server block riêng |
 | `<label>.bookowl.org` | `/bookpress/<label>` | **Tự động** — chỉ cần thêm DNS |
 
 ### Thêm một BookPress subsite mới
@@ -173,14 +173,38 @@ php witals db:seed
 ### 5.1 Panel — `admin.bookowl.org`
 
 - Chạy tại `127.0.0.1:8888` (Rust axum + SPA React đã build trong `agents/panel/dist`).
-- nginx proxy `admin.bookowl.org` → `bookowl_agents`, có **HTTP Basic Auth**.
-- File mật khẩu: `/etc/nginx/bookowl.htpasswd` (user mặc định `admin`).
-  Đổi mật khẩu trước khi dùng lâu dài:
+- nginx proxy `admin.bookowl.org` → `bookowl_agents`; **không còn HTTP Basic Auth**.
+  Việc xác thực do panel tự làm bằng tài khoản Bookowl/RBAC.
+- Đăng nhập tại `https://admin.bookowl.org/` với username/email và mật khẩu.
 
-  ```bash
-  htpasswd /etc/nginx/bookowl.htpasswd admin
-  systemctl reload nginx
-  ```
+**Quy tắc đăng nhập (RBAC):**
+
+| Kiểm tra | Nguồn |
+|---|---|
+| Mật khẩu | `bow_users.password_hash` (bcrypt `$2y$`, panel tự chuẩn hoá sang `$2b$`) |
+| Trạng thái | `bow_users.status = 'active'` |
+| Quyền vào panel | role `root` — `bow_acl_subject_roles.subject = '<user_id>'` (hoặc `user-<user_id>`) **hoặc** `bow_users.role = 'root'` |
+
+- Chỉ tài khoản có role `root` mới đăng nhập được; user thường bị từ chối `403`.
+- Phiên là cookie `HttpOnly` + `SameSite=Lax` (+ `Secure` khi qua HTTPS), lưu
+  trong bộ nhớ panel, TTL 12 giờ. Restart panel sẽ buộc đăng nhập lại.
+- Mọi `/api/*` (trừ `/api/auth/login`, `/api/auth/logout`) đều yêu cầu phiên hợp lệ;
+  SPA và asset tĩnh vẫn công khai nhưng không chứa dữ liệu.
+
+Cấp/thu quyền root cho một tài khoản:
+
+```bash
+sudo -u bookowl psql -d bookowl -c \
+  "INSERT INTO bow_acl_subject_roles (subject, role) VALUES ('<user_id>', 'root') \
+   ON CONFLICT (subject, role) DO NOTHING;"
+```
+
+Gỡ quyền:
+
+```bash
+sudo -u bookowl psql -d bookowl -c \
+  "DELETE FROM bow_acl_subject_roles WHERE subject = '<user_id>' AND role = 'root';"
+```
 
 - Panel chạy bằng `root` vì cần gọi `systemctl`, `nginx`, `certbot`; unit đã bỏ
   `ProtectHome` và mở `ReadWritePaths` cần thiết.
@@ -189,6 +213,7 @@ Các nhóm API chính:
 
 | Nhóm | Endpoint |
 |---|---|
+| Xác thực | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` |
 | Tổng quan | `GET /api/overview` |
 | Tài nguyên | `GET /api/resources` (CPU/RAM/disk/network) |
 | Dịch vụ | `GET /api/services`, `POST /api/daemon/control` |
@@ -285,7 +310,6 @@ nginx -t && systemctl reload nginx
 | `snippets/bookowl-proxy-headers.conf` | Header proxy + WebSocket upgrade + timeout |
 | `snippets/bookowl-acme.conf` | ACME HTTP-01 |
 | `snippets/bookowl-ssl.conf` | TLS session/protocol/HSTS dùng chung |
-| `/etc/nginx/bookowl.htpasswd` | Basic auth cho admin |
 
 Catch-all server (default_server) nhận mọi host chưa có server block và vẫn áp
 dụng `$tenant_prefix`, nên subdomain lạ tự rơi vào BookPress.
@@ -352,9 +376,9 @@ curl -sI -H 'Host: bookowl.org' http://127.0.0.1/
 curl -sI -H 'Host: store.bookowl.org' http://127.0.0.1/
 curl -sI -H 'Host: test.bookowl.org' http://127.0.0.1/   # 404 trang BookPress
 
-# Panel (401 nếu không auth, 200 khi có auth)
-curl -s -o /dev/null -w '%{http_code}\n' -u admin \
-  -H 'Host: admin.bookowl.org' http://127.0.0.1/
+# Panel: trang login 200, API 401 khi chưa đăng nhập
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: admin.bookowl.org' http://127.0.0.1/
+curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: admin.bookowl.org' http://127.0.0.1/api/overview
 
 # Script có sẵn
 ./deploy/scripts/health-check.sh
@@ -375,7 +399,8 @@ su -s /bin/bash bookowl -c \
 | Triệu chứng | Nguyên nhân thường gặp | Cách xử lý |
 |---|---|---|
 | `502 Bad Gateway` | RoadRunner chết / chưa restart | `systemctl status bookowl-roadrunner`, xem `journalctl`, restart |
-| `admin.bookowl.org` trả 500 | nginx không đọc được htpasswd, hoặc panel chết | `ls -l /etc/nginx/bookowl.htpasswd` (phải `root:nginx 640`); `systemctl status bookowl-agents-panel` |
+| `admin.bookowl.org` trả 500 | panel chết, hoặc sai proxy headers | `systemctl status bookowl-agents-panel`; `ss -ltnp \| grep 8888` |
+| Không đăng nhập được panel | sai mật khẩu, user không `active`, hoặc thiếu role `root` | Kiểm tra `bow_users.status`, `bow_acl_subject_roles`; `journalctl -u bookowl-agents-panel -n 50` |
 | CSS/JS trả `text/html` | Request rơi vào route app thay vì file tĩnh | Kiểm tra `bookowl-app-passthrough.conf`, `curl -I` đúng `Content-Type`, clear cache |
 | Trang vẫn load JS hash cũ | Page cache giữ HTML cũ | `rm -rf storage/framework/cache/pw/page/*` + restart RoadRunner |
 | Panel API 500 khi gọi certbot | Panel bị sandbox không ghi được `/etc/letsencrypt` | Kiểm tra `ReadWritePaths` trong unit panel |
@@ -397,13 +422,15 @@ pgrep -af 'rr serve|bookowl-agents|php .*index.php'
 
 - `bookowl-agents-service` (8081) và panel (8888) **chỉ loopback**; không mở
   firewall/port ra ngoài.
-- Panel công khai duy nhất qua `admin.bookowl.org` + basic auth.
-- Đổi mật khẩu basic auth mặc định; không commit mật khẩu vào repo.
+- Panel công khai duy nhất qua `admin.bookowl.org`, xác thực bằng Bookowl RBAC;
+  chỉ role `root` được vào. Không commit mật khẩu vào repo.
+- Không dùng chung mật khẩu admin Bookowl cho người khác; cấp role `root` qua
+  `bow_acl_subject_roles` khi thật sự cần.
 - Giữ `.env` quyền `640`, owner `bookowl`.
 - Cloudflare nên bật proxy cho mọi bản ghi; origin chỉ nên nhận traffic từ
   Cloudflare (nếu cần, giới hạn firewall theo dải IP Cloudflare).
 - RoadRunner chạy user `bookowl`; panel/service chạy `root` vì cần quyền hệ
-  thống — hạn chế tối đa endpoint nguy hiểm (`/api/shell`) và luôn sau basic auth.
+  thống — hạn chế tối đa endpoint nguy hiểm (`/api/shell`) và luôn sau RBAC login.
 
 ---
 
