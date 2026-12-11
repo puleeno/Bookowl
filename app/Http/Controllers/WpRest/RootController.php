@@ -24,13 +24,18 @@ class RootController extends RestController
     /** GET /wp-json/ — the apiFetch root (`__unstableBase` entity). */
     public function index(Request $request): Response
     {
+        $this->themeRepository($request);
         $site = $this->siteSettings();
+        $siteId = $this->resolveRequestSiteId($request);
+        $baseUrl = $siteId !== ''
+            ? $this->siteUrl() . '/bookpress/' . rawurlencode($siteId)
+            : $this->siteUrl();
 
         $record = [
             'name' => $site['title'],
             'description' => $site['description'],
-            'url' => $this->siteUrl(),
-            'home' => $this->siteUrl(),
+            'url' => $baseUrl,
+            'home' => $baseUrl,
             'gmt_offset' => $site['gmt_offset'],
             'timezone_string' => $site['timezone_string'],
             'site_icon' => 0,
@@ -55,14 +60,17 @@ class RootController extends RestController
     }
 
     /** GET /wp-json/wp/v2/settings */
-    public function settings(): Response
+    public function settings(Request $request): Response
     {
+        $this->themeRepository($request);
+
         return $this->respond($this->siteSettings());
     }
 
     /** POST /wp-json/wp/v2/settings (PUT arrives as POST + method override). */
     public function saveSettings(Request $request): Response
     {
+        $this->themeRepository($request);
         $payload = $request->getJson();
         if (!is_array($payload) || $payload === []) {
             return $this->error('rest_invalid_param', 'Invalid settings payload.', 400);
@@ -92,8 +100,10 @@ class RootController extends RestController
     }
 
     /** GET /wp-json/wp/v2/users/me */
-    public function me(): Response
+    public function me(Request $request): Response
     {
+        $this->themeRepository($request);
+
         return $this->respond($this->meRecord());
     }
 
@@ -103,6 +113,8 @@ class RootController extends RestController
      */
     public function users(Request $request): Response
     {
+        $this->themeRepository($request);
+
         return $this->collection($request, [$this->meRecord()]);
     }
 
@@ -119,16 +131,43 @@ class RootController extends RestController
         $role = '';
         $roles = [];
 
+        $userId = '';
+        $isRoot = false;
+        $isSubsiteOwner = false;
+
         if ($auth !== null && $auth->getToken() !== null) {
             $payload = $auth->getToken()->getPayload();
             $id = (int) ($payload['sub'] ?? $payload['user_id'] ?? $payload['id'] ?? 0);
+            $userId = (string) ($payload['user_id'] ?? $payload['sub'] ?? $payload['id'] ?? '');
             $name = (string) ($payload['name'] ?? $payload['display_name'] ?? $payload['username'] ?? '');
             $email = (string) ($payload['email'] ?? '');
             $role = strtolower((string) ($payload['role'] ?? ($payload['roles'][0] ?? '')));
             $roles = is_array($payload['roles'] ?? null) ? $payload['roles'] : ($role !== '' ? [$role] : []);
+
+            try {
+                if ($userId !== '' && $this->app->has(\PrestoWorld\AccessControl\AccessControlManager::class)) {
+                    $acl = $this->app->make(\PrestoWorld\AccessControl\AccessControlManager::class);
+                    $isRoot = $acl->hasRole($userId, 'root');
+                }
+            } catch (\Throwable) {
+            }
+
+            $siteId = $this->resolveRequestSiteId($this->activeRequest);
+            if ($siteId !== '' && $userId !== '') {
+                try {
+                    $resolverClass = \PrestoWorld\Modules\BookPress\Service\SiteContextResolver::class;
+                    if ($this->app->has($resolverClass)) {
+                        $ctx = $this->app->make($resolverClass)->resolve($siteId);
+                        if (is_array($ctx) && (string) ($ctx['owner_id'] ?? '') === $userId) {
+                            $isSubsiteOwner = true;
+                        }
+                    }
+                } catch (\Throwable) {
+                }
+            }
         }
 
-        $caps = $this->capabilities($role);
+        $caps = $this->capabilities($role, $isRoot || $isSubsiteOwner);
 
         return [
             'id' => $id,
@@ -159,12 +198,13 @@ class RootController extends RestController
      */
     public function viewConfig(Request $request): Response
     {
+        $repo = $this->themeRepository($request);
         $kind = $this->scalarQuery($request, 'kind');
         $name = $this->scalarQuery($request, 'name');
 
         $config = (new ViewConfig())->for($kind, $name, [
             'allItemsLabel' => $this->allItemsLabel($kind, $name),
-            'patternCategories' => PatternsController::categoryMap($this->themeRepository()->patterns()),
+            'patternCategories' => PatternsController::categoryMap($repo->patterns()),
             'partAreas' => WpDefaults::defaultTemplatePartAreas(),
         ]);
 
@@ -203,7 +243,7 @@ class RootController extends RestController
      */
     private function siteSettings(): array
     {
-        return $this->loadStoredSettings() + [
+        $defaults = [
             'title' => (string) $this->app->config('theme.default_title', 'PrestoWorld'),
             'description' => '',
             'url' => $this->siteUrl(),
@@ -236,6 +276,34 @@ class RootController extends RestController
             'ping_sites' => '',
             'blog_public' => 1,
         ];
+
+        $siteId = $this->resolveRequestSiteId($this->activeRequest);
+        if ($siteId !== '') {
+            try {
+                $resolverClass = \PrestoWorld\Modules\BookPress\Service\SiteContextResolver::class;
+                if ($this->app->has($resolverClass)) {
+                    $ctx = $this->app->make($resolverClass)->resolve($siteId);
+                    if (is_array($ctx)) {
+                        $subsite = $ctx['subsite'] ?? [];
+                        $store = $ctx['store'] ?? [];
+                        $title = trim((string) ($store['store_name'] ?? $subsite['title'] ?? ''));
+                        if ($title !== '') {
+                            $defaults['title'] = $title;
+                        }
+                        $desc = trim((string) ($store['description'] ?? $subsite['description'] ?? ''));
+                        if ($desc !== '') {
+                            $defaults['description'] = $desc;
+                        }
+                        $defaults['url'] = $this->siteUrl() . '/bookpress/' . rawurlencode($siteId);
+                    }
+                }
+            } catch (\Throwable) {
+            }
+
+            return $defaults;
+        }
+
+        return $this->loadStoredSettings() + $defaults;
     }
 
     /**
@@ -273,7 +341,7 @@ class RootController extends RestController
      *
      * @return array<string, bool>
      */
-    private function capabilities(string $role): array
+    private function capabilities(string $role, bool $elevated = false): array
     {
         $caps = [
             'read' => true,
@@ -307,7 +375,7 @@ class RootController extends RestController
             'delete_users' => true,
         ];
 
-        if (!in_array($role, ['admin', 'super_admin', 'administrator', 'editor'], true)) {
+        if (!$elevated && !in_array($role, ['root', 'admin', 'super_admin', 'administrator', 'editor'], true)) {
             return array_map(static fn (): bool => false, $caps) + ['read' => true];
         }
 

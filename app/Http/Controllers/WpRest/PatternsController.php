@@ -20,14 +20,14 @@ class PatternsController extends RestController
     /** GET /wp-json/wp/v2/block-patterns/patterns */
     public function patterns(Request $request): Response
     {
-        return $this->fullCollection($this->themeRepository()->patterns());
+        return $this->fullCollection($this->themeRepository($request)->patterns());
     }
 
     /** GET /wp-json/wp/v2/block-patterns/categories */
     public function categories(Request $request): Response
     {
         $categories = [];
-        foreach (self::categoryMap($this->themeRepository()->patterns()) as $slug => $label) {
+        foreach (self::categoryMap($this->themeRepository($request)->patterns()) as $slug => $label) {
             $categories[] = [
                 'name' => $slug,
                 'label' => $label,

@@ -25,10 +25,11 @@ class TemplatesController extends RestController
     /** GET /wp-json/wp/v2/templates */
     public function index(Request $request): Response
     {
+        $repo = $this->themeRepository($request);
         $defaultTypes = WpDefaults::defaultTemplateTypes();
         $items = [];
 
-        foreach ($this->themeRepository()->templateFiles() as $slug => $content) {
+        foreach ($repo->templateFiles() as $slug => $content) {
             $items[] = $this->buildTemplateRecord((string) $slug, $content, 'wp_template', $defaultTypes);
         }
 
@@ -40,6 +41,7 @@ class TemplatesController extends RestController
     /** GET /wp-json/wp/v2/templates/lookup?slug=front-page */
     public function lookup(Request $request): Response
     {
+        $repo = $this->themeRepository($request);
         $slug = $this->scalarQuery($request, 'slug');
         if ($slug === '') {
             return $this->error('rest_missing_callback_param', 'Missing required parameter: slug.', 400);
@@ -53,7 +55,7 @@ class TemplatesController extends RestController
         // home/index rather than a miss (an empty object would leave the
         // editor without an entity to edit).
         foreach (WpTemplateHierarchy::for($slug, $isCustom, $prefix) as $candidate) {
-            $content = $this->themeRepository()->templateContent($candidate);
+            $content = $repo->templateContent($candidate);
             if ($content !== null && trim($content) !== '') {
                 return $this->respond(
                     $this->buildTemplateRecord($candidate, $content, 'wp_template', WpDefaults::defaultTemplateTypes()),
@@ -71,9 +73,14 @@ class TemplatesController extends RestController
     /** GET /wp-json/wp/v2/templates/{id} */
     public function show(Request $request, string $id): Response
     {
-        ['slug' => $slug] = $this->splitId($id);
+        $repo = $this->themeRepository($request);
+        ['theme' => $theme, 'slug' => $slug] = $this->splitId($id);
 
-        $content = $this->themeRepository()->templateContent($slug);
+        if ($theme !== '' && $theme !== $repo->stylesheet()) {
+            return $this->error('rest_post_not_found', 'Invalid template.', 404);
+        }
+
+        $content = $repo->templateContent($slug);
         if ($content === null) {
             return $this->error('rest_post_not_found', 'Invalid template.', 404);
         }
@@ -86,6 +93,7 @@ class TemplatesController extends RestController
     /** POST /wp-json/wp/v2/templates  (create) */
     public function create(Request $request): Response
     {
+        $repo = $this->themeRepository($request);
         $payload = $request->getJson();
         if (!is_array($payload)) {
             return $this->error('rest_invalid_param', 'Invalid JSON body.', 400);
@@ -98,7 +106,7 @@ class TemplatesController extends RestController
             return $this->error('rest_missing_param', 'Template content is required.', 400);
         }
 
-        if (!$this->themeRepository()->writeTemplate($slug, $content)) {
+        if (!$repo->writeTemplate($slug, $content)) {
             return $this->error('rest_cannot_create', 'Could not save the template.', 500);
         }
 
@@ -121,10 +129,11 @@ class TemplatesController extends RestController
      */
     public function mutate(Request $request, string $id): Response
     {
+        $this->themeRepository($request);
         $override = $this->methodOverride($request);
 
         if ($override === 'DELETE') {
-            return $this->destroy($id);
+            return $this->destroy($request, $id);
         }
 
         return $this->update($request, $id);
@@ -134,14 +143,19 @@ class TemplatesController extends RestController
 
     private function update(Request $request, string $id): Response
     {
-        ['slug' => $slug] = $this->splitId($id);
+        $repo = $this->themeRepository($request);
+        ['theme' => $theme, 'slug' => $slug] = $this->splitId($id);
+
+        if ($theme !== '' && $theme !== $repo->stylesheet()) {
+            return $this->error('rest_post_not_found', 'Invalid template.', 404);
+        }
 
         $payload = $request->getJson();
         if (!is_array($payload)) {
             return $this->error('rest_invalid_param', 'Invalid JSON body.', 400);
         }
 
-        $existing = $this->themeRepository()->templateContent($slug);
+        $existing = $repo->templateContent($slug);
         $content = $this->payloadContent($payload['content'] ?? '');
 
         if ($content === '') {
@@ -152,7 +166,7 @@ class TemplatesController extends RestController
             return $this->error('rest_post_not_found', 'Invalid template.', 404);
         }
 
-        if (!$this->themeRepository()->writeTemplate($slug, $content)) {
+        if (!$repo->writeTemplate($slug, $content)) {
             return $this->error('rest_cannot_edit', 'Could not save the template.', 500);
         }
 
@@ -167,20 +181,25 @@ class TemplatesController extends RestController
         );
     }
 
-    private function destroy(string $id): Response
+    private function destroy(Request $request, string $id): Response
     {
-        ['slug' => $slug] = $this->splitId($id);
+        $repo = $this->themeRepository($request);
+        ['theme' => $theme, 'slug' => $slug] = $this->splitId($id);
 
-        $previous = $this->themeRepository()->templateContent($slug);
+        if ($theme !== '' && $theme !== $repo->stylesheet()) {
+            return $this->error('rest_post_not_found', 'Invalid template.', 404);
+        }
+
+        $previous = $repo->templateContent($slug);
         if ($previous === null) {
             return $this->error('rest_post_not_found', 'Invalid template.', 404);
         }
 
         $previousRecord = $this->buildTemplateRecord($slug, $previous, 'wp_template', WpDefaults::defaultTemplateTypes());
 
-        // Removing the site override reverts to the theme file (which may not
+        // Removing the site/subsite override reverts to the theme file (which may not
         // exist — WP then reports the record as gone on the next read).
-        $this->themeRepository()->deleteTemplate($slug);
+        $repo->deleteTemplate($slug);
 
         return $this->respond([
             'deleted' => true,

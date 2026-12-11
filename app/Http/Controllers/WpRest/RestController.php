@@ -22,7 +22,10 @@ abstract class RestController
 {
     use RestHeaders;
 
-    protected ?ThemeRepository $theme = null;
+    /** @var array<string, ThemeRepository> */
+    protected array $themesByScope = [];
+
+    protected ?Request $activeRequest = null;
 
     public function __construct(protected Application $app)
     {
@@ -154,10 +157,24 @@ abstract class RestController
     // Shared data sources
     // ---------------------------------------------------------------------
 
-    protected function themeRepository(): ThemeRepository
+    protected function themeRepository(?Request $request = null): ThemeRepository
     {
-        if ($this->theme !== null) {
-            return $this->theme;
+        if ($request !== null) {
+            $this->activeRequest = $request;
+        }
+
+        $siteId = $this->resolveRequestSiteId($this->activeRequest);
+        $scopeKey = $siteId !== '' ? 'bookpress:' . $siteId : '__global__';
+
+        if (isset($this->themesByScope[$scopeKey])) {
+            return $this->themesByScope[$scopeKey];
+        }
+
+        if ($siteId !== '') {
+            $bookPressRepo = $this->createBookPressThemeRepository($siteId);
+            if ($bookPressRepo !== null) {
+                return $this->themesByScope[$scopeKey] = $bookPressRepo;
+            }
         }
 
         $stylesheet = (string) $this->app->config('theme.active', 'timeless');
@@ -167,11 +184,91 @@ abstract class RestController
             $dir = $this->app->basePath('content/themes/' . $stylesheet);
         }
 
+        if (!is_dir($dir)) {
+            $fallback = $this->app->basePath('content/themes/timeless');
+            if (is_dir($fallback)) {
+                $stylesheet = 'timeless';
+                $dir = $fallback;
+            }
+        }
+
         $storageDir = $this->app->basePath('storage/contexts');
 
-        $this->theme = new ThemeRepository($dir, $stylesheet, $storageDir);
+        $repo = new ThemeRepository($dir, $stylesheet, $storageDir);
+        $this->themesByScope[$scopeKey] = $repo;
 
-        return $this->theme;
+        return $repo;
+    }
+
+    protected function resolveRequestSiteId(?Request $request = null): string
+    {
+        if ($request !== null) {
+            $path = '/' . ltrim($request->path(), '/');
+            if (preg_match('#^/bookpress/([^/]+)/wp-json(?:/|$)#', $path, $matches) === 1) {
+                return rawurldecode($matches[1]);
+            }
+        }
+
+        $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+        if ($requestUri !== '' && preg_match('#^/?bookpress/([^/]+)/wp-json(?:/|$|\?)#', $requestUri, $matches) === 1) {
+            return rawurldecode($matches[1]);
+        }
+
+        try {
+            $ctxClass = \PrestoWorld\Site\Contracts\SiteContextInterface::class;
+            if ($this->app->has($ctxClass)) {
+                $site = $this->app->make($ctxClass)->current();
+                if ($site->isBookPress() && $site->slug !== '') {
+                    return $site->slug;
+                }
+            }
+        } catch (\Throwable) {
+        }
+
+        return '';
+    }
+
+    private function createBookPressThemeRepository(string $siteId): ?ThemeRepository
+    {
+        $loaderClass = \PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader::class;
+        $dbTemplatesClass = \PrestoWorld\Modules\BookPress\Contracts\BookPressTemplateRepositoryInterface::class;
+        $bookPressThemeRepoClass = \PrestoWorld\Modules\BookPress\ContextLoader\BookPressThemeRepository::class;
+
+        if (!$this->app->has($loaderClass) || !$this->app->has($dbTemplatesClass) || !class_exists($bookPressThemeRepoClass)) {
+            return null;
+        }
+
+        try {
+            $loader = $this->app->make($loaderClass);
+            $dbTemplates = $this->app->make($dbTemplatesClass);
+            $themeDir = $loader->resolveThemeDirForSubsite($siteId);
+            $stylesheet = basename($themeDir);
+            $storageDir = $this->app->basePath('storage/contexts');
+
+            $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
+            $storeId = '0';
+
+            $resolverClass = \PrestoWorld\Modules\BookPress\Service\SiteContextResolver::class;
+            if ($this->app->has($resolverClass)) {
+                $ctx = $this->app->make($resolverClass)->resolve($siteId);
+                if (is_array($ctx)) {
+                    $businessId = (string) ($ctx['business_id'] ?? $businessId);
+                    $storeId = (string) ($ctx['store_id'] ?? $storeId);
+                }
+            }
+
+            return new $bookPressThemeRepoClass(
+                $themeDir,
+                $stylesheet,
+                $storageDir,
+                $siteId,
+                $businessId,
+                $storeId,
+                $dbTemplates,
+            );
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -392,16 +489,21 @@ abstract class RestController
     protected function buildUserGlobalStyles(): array
     {
         $repo = $this->themeRepository();
-        $overridePath = $this->app->basePath('storage/global-styles.json');
         $data = [];
-        if (is_file($overridePath)) {
-            try {
-                $decoded = json_decode((string) file_get_contents($overridePath), true, 512, JSON_THROW_ON_ERROR);
-                if (is_array($decoded)) {
-                    $data = $decoded;
+
+        if ($repo instanceof \PrestoWorld\Modules\BookPress\ContextLoader\BookPressThemeRepository) {
+            $data = $repo->loadGlobalStyles() ?? [];
+        } else {
+            $overridePath = $this->app->basePath('storage/global-styles.json');
+            if (is_file($overridePath)) {
+                try {
+                    $decoded = json_decode((string) file_get_contents($overridePath), true, 512, JSON_THROW_ON_ERROR);
+                    if (is_array($decoded)) {
+                        $data = $decoded;
+                    }
+                } catch (\JsonException) {
+                    $data = [];
                 }
-            } catch (\JsonException) {
-                $data = [];
             }
         }
 
@@ -464,7 +566,12 @@ abstract class RestController
      */
     protected function restUrl(string $path = ''): string
     {
-        $base = $this->siteUrl() . '/wp-json/wp/v2/';
+        $siteId = $this->resolveRequestSiteId($this->activeRequest);
+        $prefix = $siteId !== ''
+            ? '/bookpress/' . rawurlencode($siteId) . '/wp-json/wp/v2/'
+            : '/wp-json/wp/v2/';
+
+        $base = $this->siteUrl() . $prefix;
 
         return $path === '' ? rtrim($base, '/') : $base . ltrim($path, '/');
     }
@@ -513,6 +620,16 @@ abstract class RestController
             [$theme, $slug] = explode('//', $decoded, 2);
 
             return ['theme' => $theme, 'slug' => $slug];
+        }
+
+        // Reverse proxies (e.g. Nginx merge_slashes) collapse `{theme}//{slug}`
+        // into `{theme}/{slug}`. Mirror WP's `_sanitize_template_id()`.
+        $lastSlash = strrpos($decoded, '/');
+        if ($lastSlash !== false) {
+            return [
+                'theme' => substr($decoded, 0, $lastSlash),
+                'slug' => substr($decoded, $lastSlash + 1),
+            ];
         }
 
         return ['theme' => $this->themeRepository()->stylesheet(), 'slug' => $decoded];

@@ -13,6 +13,7 @@ use PrestoWorld\Gutenberg\Kernel\Kernel;
 use PrestoWorld\Modules\ContextBuilder\Gutenberg\GutenbergIntegration;
 use PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader;
 use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\BookPressTemplateRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\CrossSalesLinkRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\CrossSalesMappingRuleRepositoryInterface;
@@ -42,6 +43,7 @@ use PrestoWorld\Modules\BookPress\Service\CatalogImportService;
 use PrestoWorld\Modules\BookPress\Service\CrossSalesStockSyncService;
 use PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use PrestoWorld\Modules\BookPress\Storage\BookPress\BookPressTemplateRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CrossSalesLinkRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CrossSalesMappingRuleRepository;
@@ -1116,6 +1118,7 @@ class Module extends WitalsModule
             TagRepositoryInterface::class => TagRepository::class,
             CrossSalesLinkRepositoryInterface::class => CrossSalesLinkRepository::class,
             CrossSalesMappingRuleRepositoryInterface::class => CrossSalesMappingRuleRepository::class,
+            BookPressTemplateRepositoryInterface::class => BookPressTemplateRepository::class,
         ];
 
         foreach ($bindings as $abstract => $concrete) {

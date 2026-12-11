@@ -52,7 +52,19 @@ class Module extends WitalsModule
 
         // Gutenberg engine kernel (vendor/prestoworld/gutenberg-core).
         $this->app->singleton(Kernel::class, function ($app) {
-            return Gutenberg::boot($this->resolveThemePath(), $this->renderServices($app));
+            $themePath = $this->resolveThemePath();
+            $kernel = Gutenberg::boot($themePath, $this->renderServices($app));
+            $kernel->renderContext()->set(
+                'template_repository',
+                new \PrestoWorld\Gutenberg\Templates\TemplateRepository(
+                    new \PrestoWorld\WpRest\LayeredGutenbergTemplateSource(
+                        $themePath,
+                        $app->basePath('storage/contexts'),
+                    )
+                ),
+            );
+
+            return $kernel;
         });
 
         $this->app->singleton('Presto\\Context\\Loader', function ($app) {
@@ -188,6 +200,13 @@ class Module extends WitalsModule
         $themePath = getenv('PW_THEME_DIR');
         if (!is_string($themePath) || $themePath === '') {
             $themePath = $this->app->basePath('content/themes/' . $this->app->config('theme.active', 'timeless'));
+        }
+
+        if (!is_dir($themePath)) {
+            $fallback = $this->app->basePath('content/themes/timeless');
+            if (is_dir($fallback)) {
+                return $fallback;
+            }
         }
 
         return $themePath;
