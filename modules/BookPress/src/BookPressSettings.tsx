@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { BookPressImportSettings } from './BookPressImportSettings';
 
 const palette = {
   bg: '#f8fafc',
@@ -87,6 +88,8 @@ export function BookPressSettings({ siteState }: { siteState: any }) {
         <p style={s.cardHint}>Cấu hình meta tags, sitemap, robots.txt.</p>
         <div style={s.empty}>Chức năng đang được phát triển.</div>
       </div>
+
+      <BookPressImportSettings siteState={siteState} />
     </div>
   );
 }
