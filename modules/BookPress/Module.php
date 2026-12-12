@@ -1187,6 +1187,17 @@ class Module extends WitalsModule
                 ),
                 $this->resolve($app, ProductRepositoryInterface::class),
                 $app,
+                null,
+                null,
+                $this->resolve($app, \Cycle\Database\DatabaseInterface::class),
+            );
+        });
+
+        // Nhanh product-import options extension (categories filter).
+        $this->app->singleton(BookPressProductImportExtension::class, function (Application $app) {
+            return new BookPressProductImportExtension(
+                $this->resolve($app, CategoryRepositoryInterface::class),
+                $app,
             );
         });
 

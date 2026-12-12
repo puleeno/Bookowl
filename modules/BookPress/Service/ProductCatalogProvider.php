@@ -403,7 +403,7 @@ final class ProductCatalogProvider
             return [];
         }
 
-        $rows = $this->db->select(
+        $query = $this->db->select(
             new Fragment('pc.category_id AS category_id'),
             new Fragment('COUNT(DISTINCT p.id) AS cnt'),
         )
@@ -411,7 +411,13 @@ final class ProductCatalogProvider
             ->join('INNER', $this->table('products') . ' AS p')
             ->on('p.external_id', 'pc.product_id')
             ->where('p.subsite_id', $subsiteId)
-            ->where('pc.business_id', $businessId)
+            ->where('pc.business_id', $businessId);
+
+        if ($this->productsHaveSoftDeleteColumn()) {
+            $query->where('p.is_deleted', 0);
+        }
+
+        $rows = $query
             ->groupBy('pc.category_id')
             ->run()
             ->fetchAll();

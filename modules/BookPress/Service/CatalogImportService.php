@@ -50,6 +50,7 @@ final class CatalogImportService
         private Application $app,
         ?CatalogNormalizer $normalizer = null,
         ?CatalogValidator $validator = null,
+        private ?DatabaseInterface $db = null,
     ) {
         $this->normalizer = $normalizer ?? new CatalogNormalizer();
         $this->validator = $validator ?? new CatalogValidator();
@@ -74,6 +75,7 @@ final class CatalogImportService
      *     total: int,
      *     versions: int,
      *     locked: int,
+     *     soft_deleted: int,
      *     categories: array{created: int, updated: int, versions: int, linked: int},
      * }
      */
@@ -164,19 +166,35 @@ final class CatalogImportService
                     continue;
                 }
 
+                // Extension transform: products outside the allowed
+                // categories are still imported, flagged is_deleted so
+                // they leave frontend/search but keep order history
+                // resolvable. Absent flag = preserve stored state.
+                if ($extensions !== null) {
+                    $item = $extensions->filterItem('products', $item, $context);
+                }
+                $isSoftDeleted = (bool) ($item['is_deleted'] ?? false);
+
                 $normalized = $this->normalizer->normalize($item);
                 $errors = $this->validator->validate($normalized);
 
                 $existing = $this->products->findByExternalRef($businessId, $subsiteId, $externalRef);
 
-                $saved = $this->products->save($businessId, array_merge(
+                $saveData = array_merge(
                     $this->mapNormalized($normalized, $errors, $storeId, $subsiteId, $item),
                     $existing !== null ? ['external_id' => $existing['external_id']] : [],
-                ));
+                );
+                if (array_key_exists('is_deleted', $item)) {
+                    $saveData['is_deleted'] = $isSoftDeleted;
+                }
+                $saved = $this->products->save($businessId, $saveData);
 
                 $existing === null ? $created++ : $updated++;
                 if ($errors !== []) {
                     $locked++;
+                }
+                if ($isSoftDeleted) {
+                    $softDeleted++;
                 }
 
                 if ($categoryRefs !== null) {
@@ -203,12 +221,20 @@ final class CatalogImportService
             }
         } while (true);
 
+        // Products the API no longer returns (category disabled after
+        // they were imported active; the server-side categoryIds filter
+        // hides them from the response) are soft-deleted in place.
+        if ($extensions !== null) {
+            $softDeleted += $this->sweepSoftDeletedProducts($extensions, $context, $businessId, $subsiteId);
+        }
+
         return [
             'created' => $created,
             'updated' => $updated,
             'total' => $created + $updated,
             'versions' => $versions,
             'locked' => $locked,
+            'soft_deleted' => $softDeleted,
             'categories' => $categorySummary,
         ];
     }
@@ -234,6 +260,7 @@ final class CatalogImportService
      *     updated: int,
      *     total: int,
      *     locked: int,
+     *     soft_deleted: int,
      *     categories: array{created: int, updated: int, versions: int, linked: int},
      *     items: list<array{
      *         external_ref: string,
@@ -248,6 +275,7 @@ final class CatalogImportService
      *         category_refs: list<string>,
      *         validation_errors: array<string, list<string>>,
      *         would_be_locked: bool,
+     *         is_deleted: bool,
      *     }>,
      * }
      */
@@ -330,6 +358,15 @@ final class CatalogImportService
                     continue;
                 }
 
+                $isSoftDeleted = false;
+                if ($extensions !== null) {
+                    $raw = $extensions->filterItem('products', $raw, $context);
+                    $isSoftDeleted = (bool) ($raw['is_deleted'] ?? false);
+                    if ($isSoftDeleted) {
+                        $softDeleted++;
+                    }
+                }
+
                 $normalized = $this->normalizer->normalize($raw);
                 $errors = $this->validator->validate($normalized);
 
@@ -353,6 +390,7 @@ final class CatalogImportService
                         : $normalized['category_refs'],
                     'validation_errors' => $errors,
                     'would_be_locked' => $wouldBeLocked,
+                    'is_deleted' => $isSoftDeleted,
                 ];
 
                 $created++; // preview counts every valid external ref as "would create"
@@ -377,6 +415,7 @@ final class CatalogImportService
             'updated' => 0,
             'total' => $created,
             'locked' => $locked,
+            'soft_deleted' => $softDeleted,
             'categories' => $categorySummary,
             'items' => $items,
         ];
@@ -555,6 +594,20 @@ final class CatalogImportService
         }
 
         return ['summary' => $summary, 'refs' => array_values(array_unique($refs))];
+    }
+
+    private function slugify(string $value): string
+    {
+        if ($this->app->has(SlugComposer::class)) {
+            $slug = $this->app->make(SlugComposer::class)->slugify($value);
+            if ($slug !== '') {
+                return $slug;
+            }
+        }
+
+        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($value)), '-');
+
+        return $slug !== '' ? $slug : 'category';
     }
 
     /**

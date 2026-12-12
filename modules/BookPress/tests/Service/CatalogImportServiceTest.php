@@ -51,6 +51,7 @@ class CatalogImportServiceTest extends TestCase
         // bookpress_products, so run the unified table + audit columns too.
         (require $root . '/modules/BookPress/Migrations/008_unified_products_bow_products.php')->up($this->db, self::PREFIX);
         (require $root . '/database/migrations/2026_11_07_000002_bow_products_audit_flags.php')->up($this->db, self::PREFIX);
+        (require $root . '/database/migrations/2026_12_12_000001_bow_products_soft_delete.php')->up($this->db, self::PREFIX);
 
         $this->products = new \PrestoWorld\Modules\BookPress\Storage\BookPress\ProductRepository($this->db, self::PREFIX);
 
@@ -352,6 +353,163 @@ class CatalogImportServiceTest extends TestCase
             ->run()->fetchAll();
         $this->assertCount(1, $links);
         $this->assertSame('nhanh:2', (string) ((array) $links[0])['category_id']);
+    }
+
+    public function test_import_soft_deletes_products_from_disabled_categories(): void
+    {
+        $categories = new \PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository($this->db, self::PREFIX);
+        $categories->save('biz-1', [
+            'external_id' => 'nhanh:1', 'name' => 'Sách', 'is_active' => true,
+            'store_id' => 'store-1', 'subsite_id' => 'subsite-1',
+        ]);
+        $categories->save('biz-1', [
+            'external_id' => 'nhanh:2', 'name' => 'Tạp chí', 'is_active' => false,
+            'store_id' => 'store-1', 'subsite_id' => 'subsite-1',
+        ]);
+
+        // BookPress registers its product-import extension into Nhanh's
+        // generic registry; mode=enabled_categories comes from the caller
+        // options here (in prod: the sub-site's import settings).
+        $registry = new \PrestoWorld\Modules\NhanhSync\Extension\SyncOptionsExtensionRegistry();
+        $registry->register(new \PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExtension($categories));
+        $this->app->instance(\PrestoWorld\Modules\NhanhSync\Extension\SyncOptionsExtensionRegistry::class, $registry);
+
+        $capturedFilters = null;
+        $source = $this->createMock(NhanhProductSourceInterface::class);
+        $source->method('fetchProducts')->willReturnCallback(function (array $query) use (&$capturedFilters) {
+            $capturedFilters = $query['filters'] ?? [];
+
+            return [
+                'code' => 1,
+                'data' => ['items' => [
+                    ['id' => 'nh-p1', 'code' => 'SKU-1', 'name' => 'Sách Hay', 'prices' => ['retail' => 100000], 'categoryId' => 1],
+                    ['id' => 'nh-p2', 'code' => 'SKU-2', 'name' => 'Tạp chí Cũ', 'prices' => ['retail' => 50000], 'categoryId' => 2],
+                ]],
+                'paginator' => ['next' => ''],
+            ];
+        });
+
+        $importer = new CatalogImportService($source, $this->products, $this->app);
+        $summary = $importer->importProducts(
+            SyncScope::account('user-1'), 'biz-1', 'store-1', 'subsite-1',
+            [
+                'page_size' => 10,
+                'categories' => false,
+                'bookpress_product_import' => ['mode' => 'enabled_categories'],
+            ],
+        );
+
+        // Server-side: only the enabled category id goes to the API
+        // (parent filters include children server-side too).
+        $this->assertSame([1], $capturedFilters['categoryIds'] ?? null);
+
+        // Both products are stored; the disabled-category one is
+        // soft-deleted so order history keeps resolving it.
+        $this->assertSame(2, $summary['created']);
+        $this->assertSame(1, $summary['soft_deleted']);
+        $this->assertArrayNotHasKey('skipped', $summary);
+
+        $p1 = $this->products->findByExternalRef('biz-1', 'subsite-1', 'nh-p1');
+        $p2 = $this->products->findByExternalRef('biz-1', 'subsite-1', 'nh-p2');
+        $this->assertNotNull($p1);
+        $this->assertNotNull($p2, 'excluded product is still imported (soft-deleted)');
+        $this->assertEmpty($p1['is_deleted'] ?? 0);
+        $this->assertNotEmpty($p2['is_deleted'] ?? 0);
+
+        // Default search hides soft-deleted rows; explicit filter shows them.
+        $visible = $this->products->search('biz-1', ['subsite_id' => 'subsite-1'], 0, 10);
+        $this->assertSame(1, $visible['total']);
+        $all = $this->products->search('biz-1', ['subsite_id' => 'subsite-1', 'is_deleted' => 'all'], 0, 10);
+        $this->assertSame(2, $all['total']);
+    }
+
+    public function test_import_resolves_categories_before_filtering_first_import(): void
+    {
+        // No categories stored yet: the category pull runs first, so the
+        // enabled-categories filter sees them and does not soft-delete
+        // everything.
+        $categoryRepo = new \PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository($this->db, self::PREFIX);
+        $this->app->instance(\PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface::class, $categoryRepo);
+        $this->app->instance(\Cycle\Database\DatabaseInterface::class, $this->db);
+        $registry = new \PrestoWorld\Modules\NhanhSync\Extension\SyncOptionsExtensionRegistry();
+        $registry->register(new \PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExtension($categoryRepo));
+        $this->app->instance(\PrestoWorld\Modules\NhanhSync\Extension\SyncOptionsExtensionRegistry::class, $registry);
+
+        $source = $this->createMock(NhanhProductSourceInterface::class);
+        $source->method('fetchProductCategories')->willReturn([
+            'code' => 1,
+            'data' => ['items' => [
+                ['id' => 1, 'name' => 'Sách', 'parentId' => 0, 'status' => 1],
+            ]],
+            'paginator' => ['next' => ''],
+        ]);
+        $source->method('fetchProducts')->willReturn([
+            'code' => 1,
+            'data' => ['items' => [
+                ['id' => 'nh-p1', 'code' => 'SKU-1', 'name' => 'Sách Hay', 'prices' => ['retail' => 100000], 'categoryId' => 1],
+            ]],
+            'paginator' => ['next' => ''],
+        ]);
+
+        $importer = new CatalogImportService($source, $this->products, $this->app);
+        $summary = $importer->importProducts(
+            SyncScope::account('user-1'), 'biz-1', 'store-1', 'subsite-1',
+            [
+                'page_size' => 10,
+                'bookpress_product_import' => ['mode' => 'enabled_categories'],
+            ],
+        );
+
+        $this->assertSame(1, $summary['created']);
+        $this->assertSame(0, $summary['soft_deleted']);
+        $p1 = $this->products->findByExternalRef('biz-1', 'subsite-1', 'nh-p1');
+        $this->assertNotNull($p1);
+        $this->assertEmpty($p1['is_deleted'] ?? 0);
+    }
+
+    public function test_import_sweeps_products_whose_category_was_disabled(): void
+    {
+        $categories = new \PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository($this->db, self::PREFIX);
+        $categories->save('biz-1', [
+            'external_id' => 'nhanh:2', 'name' => 'Tạp chí', 'is_active' => false,
+            'store_id' => 'store-1', 'subsite_id' => 'subsite-1',
+        ]);
+
+        // Product imported earlier while its category was still active.
+        $this->products->save('biz-1', [
+            'external_id' => 'bp_existing', 'external_ref' => 'nh-old',
+            'name' => 'Tạp chí Cũ', 'source' => 'nhanh',
+            'store_id' => 'store-1', 'subsite_id' => 'subsite-1', 'is_deleted' => false,
+        ]);
+        $this->products->syncCategories('biz-1', 'bp_existing', ['nhanh:2']);
+
+        $this->app->instance(\Cycle\Database\DatabaseInterface::class, $this->db);
+        $registry = new \PrestoWorld\Modules\NhanhSync\Extension\SyncOptionsExtensionRegistry();
+        $registry->register(new \PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExtension($categories));
+        $this->app->instance(\PrestoWorld\Modules\NhanhSync\Extension\SyncOptionsExtensionRegistry::class, $registry);
+
+        // The server-side categoryIds filter means the API returns
+        // nothing for the disabled category this run.
+        $source = $this->createMock(NhanhProductSourceInterface::class);
+        $source->method('fetchProducts')->willReturn([
+            'code' => 1, 'data' => ['items' => []], 'paginator' => ['next' => ''],
+        ]);
+
+        $importer = new CatalogImportService($source, $this->products, $this->app);
+        $summary = $importer->importProducts(
+            SyncScope::account('user-1'), 'biz-1', 'store-1', 'subsite-1',
+            [
+                'page_size' => 10,
+                'categories' => false,
+                'bookpress_product_import' => ['mode' => 'enabled_categories'],
+            ],
+        );
+
+        $this->assertSame(1, $summary['soft_deleted'], 'stored product swept to soft-delete');
+
+        $row = $this->products->findById('biz-1', 'bp_existing', 'subsite-1');
+        $this->assertNotNull($row, 'findById still resolves for order history');
+        $this->assertNotEmpty($row['is_deleted'] ?? 0);
     }
 
     private function app(): \Witals\Framework\Application
