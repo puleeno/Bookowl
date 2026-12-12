@@ -12,9 +12,13 @@
 
     var FEED_ENDPOINT = '/api/feed';
     var CSR_APP_ID = 'csr-app';
+    // Author profile pages mount their continuation feed under a distinct
+    // id so the compiled islands app (which mounts #csr-app with the
+    // global feed) never hijacks an author's own post list.
+    var AUTHOR_FEED_ID = 'author-feed-csr';
     var DEFAULT_LIMIT = 8;
 
-    var appEl = document.getElementById(CSR_APP_ID);
+    var appEl = document.getElementById(CSR_APP_ID) || document.getElementById(AUTHOR_FEED_ID);
     if (!appEl) {
         return;
     }
@@ -22,6 +26,7 @@
     var offset = parseInt(appEl.getAttribute('data-feed-offset') || '0', 10) || 0;
     var limit = parseInt(appEl.getAttribute('data-feed-limit') || String(DEFAULT_LIMIT), 10) || DEFAULT_LIMIT;
     var feed = appEl.getAttribute('data-feed') || 'all';
+    var author = appEl.getAttribute('data-author') || '';
     var loading = false;
     var done = false;
 
@@ -197,7 +202,9 @@
         setStatus('loading');
 
         var url = FEED_ENDPOINT + '?limit=' + encodeURIComponent(limit) + '&offset=' + encodeURIComponent(offset);
-        if (feed === 'following') {
+        if (author) {
+            url += '&author=' + encodeURIComponent(author);
+        } else if (feed === 'following') {
             url += '&feed=' + encodeURIComponent(feed);
         }
         fetch(url, { credentials: 'same-origin' })

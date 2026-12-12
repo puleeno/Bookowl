@@ -152,15 +152,26 @@ final class FeedDataProvider
      * by those users (the "Theo dõi" feed) and the global demo/db fallbacks
      * are skipped so an empty following list yields an empty feed.
      *
+     * When $authorId is not null the feed is restricted to that author's
+     * posts only (author profile page); the bow_posts fallback is skipped
+     * and demo posts are filtered by author id instead.
+     *
      * @param list<string>|null $followingIds
      * @return list<array<string, mixed>>
      */
-    public function feed(int $limit = 3, int $offset = 0, ?array $followingIds = null): array
+    public function feed(int $limit = 3, int $offset = 0, ?array $followingIds = null, ?string $authorId = null): array
     {
         $limit = max(1, min(50, $limit));
         $offset = max(0, $offset);
 
-        $social = $this->socialFeedPosts($limit, $offset, $followingIds);
+        $social = $this->socialFeedPosts($limit, $offset, $followingIds, $authorId);
+        if ($authorId !== null) {
+            if ($social !== [] || $offset > 0) {
+                return $social;
+            }
+
+            return array_slice($this->demoPostsByAuthor($authorId), $offset, $limit);
+        }
         if ($followingIds !== null) {
             return $social;
         }
@@ -177,6 +188,23 @@ final class FeedDataProvider
     }
 
     /**
+     * Demo posts authored by the given author id.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function demoPostsByAuthor(string $authorId): array
+    {
+        return array_values(array_filter(
+            $this->demoPosts(),
+            static function (array $post) use ($authorId): bool {
+                $author = is_array($post['author'] ?? null) ? $post['author'] : [];
+
+                return isset($author['id']) && (string) $author['id'] === $authorId;
+            },
+        ));
+    }
+
+    /**
      * Community feed with "Sách Mới & Nổi Bật" book blocks interleaved.
      *
      * A 3-card book block is inserted after every 4th post of the GLOBAL
@@ -188,24 +216,24 @@ final class FeedDataProvider
      * Book sources rotate server-side: each block index pulls from a
      * different shop (product_masters.business_id). No shop name is shown.
      *
-     * When $followingIds is not null (the "Theo dõi" feed) the interleaved
-     * global book blocks are skipped — that feed only carries followed
-     * users' own posts.
+     * When $followingIds is not null (the "Theo dõi" feed) or $authorId is
+     * not null (author profile feed) the interleaved global book blocks are
+     * skipped — those feeds only carry their own users' posts.
      *
      * @param list<string>|null $followingIds
      * @return list<array<string, mixed>> posts with 'books_block' items mixed in
      */
-    public function feedWithBlocks(int $limit = 8, int $offset = 0, ?array $followingIds = null): array
+    public function feedWithBlocks(int $limit = 8, int $offset = 0, ?array $followingIds = null, ?string $authorId = null): array
     {
         $limit = max(1, min(50, $limit));
         $offset = max(0, $offset);
 
-        $posts = $this->feed($limit, $offset, $followingIds);
+        $posts = $this->feed($limit, $offset, $followingIds, $authorId);
         if ($posts === []) {
             return [];
         }
 
-        if ($followingIds !== null) {
+        if ($followingIds !== null || $authorId !== null) {
             return $posts;
         }
 
@@ -1711,7 +1739,7 @@ final class FeedDataProvider
         }
     }
 
-    private function socialFeedPosts(int $limit, int $offset = 0, ?array $followingIds = null): array
+    private function socialFeedPosts(int $limit, int $offset = 0, ?array $followingIds = null, ?string $authorId = null): array
     {
         if ($this->db === null) {
             return [];
@@ -1735,6 +1763,10 @@ final class FeedDataProvider
             if ($followingIds !== null) {
                 // Restrict to posts authored by followed users (social_posts.user_id).
                 $query->where('user_id', 'IN', $followingIds);
+            }
+            if ($authorId !== null && $authorId !== '') {
+                // Author profile feed: only this author's posts.
+                $query->where('user_id', $authorId);
             }
             $rows = $query
                 ->orderBy('created_at', 'DESC')
@@ -2390,5 +2422,222 @@ final class FeedDataProvider
         }
 
         return null;
+    }
+
+    /**
+     * Author profile page data: identity, counts, follow state and the
+     * author's own feed (same post shape and first page size as home).
+     *
+     * Identity comes from findAuthor() (demo / bow_social_posts user_id);
+     * when the id matches a bow_users row its display name, avatar and
+     * join date enrich the profile. There is no bio/cover column anywhere,
+     * so bio stays empty and the cover falls back to the author's latest
+     * post media, then the shared book-cover placeholder.
+     *
+     * @return array{
+     *     id: string, name: string, avatar: string, verified: bool, badge: string,
+     *     cover: string, bio: string, joinedLabel: string,
+     *     postCount: int, followerCount: int, followingCount: int,
+     *     isFollowing: bool, isSelf: bool,
+     *     posts: list<array<string, mixed>>, feedOffset: int,
+     * }|null
+     */
+    public function authorProfile(string $id): ?array
+    {
+        $author = $this->findAuthor($id);
+        if ($author === null) {
+            return null;
+        }
+
+        $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+        $currentUser = $this->queryCurrentUser($prefix);
+
+        $joinedLabel = '';
+        if ($this->db !== null && $this->db->hasTable($prefix . 'users')) {
+            try {
+                $rows = $this->db->select('id', 'display_name', 'username', 'avatar_attachment', 'created_at')
+                    ->from($prefix . 'users')
+                    ->where('id', ctype_digit((string) $author['id']) ? (int) $author['id'] : $author['id'])
+                    ->limit(1)
+                    ->fetchAll();
+                $row = $rows[0] ?? null;
+                if (is_array($row)) {
+                    $joined = (string) ($row['created_at'] ?? '');
+                    $ts = $joined !== '' ? strtotime($joined) : false;
+                    if ($ts !== false) {
+                        $joinedLabel = 'Tham gia tháng ' . date('m/Y', $ts);
+                    }
+                }
+            } catch (\Throwable) {
+                // Keep the social_posts identity as-is.
+            }
+        }
+
+        $posts = $this->feed(8, 0, null, (string) $author['id']);
+        $cover = self::FALLBACK_BOOK_COVER;
+        $firstPost = $posts[0] ?? null;
+        if (is_array($firstPost)) {
+            $images = is_array($firstPost['images'] ?? null) ? $firstPost['images'] : [];
+            $bookCard = is_array($firstPost['bookCard'] ?? null) ? $firstPost['bookCard'] : [];
+            $cover = (string) ($images[0] ?? ($bookCard['image'] ?? ($firstPost['thumbnail_url'] ?? '')));
+            if ($cover === '') {
+                $cover = self::FALLBACK_BOOK_COVER;
+            }
+        }
+
+        $postCount = $this->authorPostCount((string) $author['id'], $prefix);
+        $followerCount = $this->authorFollowerCount((string) $author['id'], $prefix);
+        $followingCount = $this->authorFollowingCount((string) $author['id'], $prefix);
+        $isSelf = ($currentUser['id'] ?? '') !== '' && ($currentUser['id'] ?? '') === (string) $author['id'];
+
+        return [
+            'id' => (string) $author['id'],
+            'name' => (string) ($author['name'] ?? 'Độc giả'),
+            'avatar' => (string) ($author['avatar'] ?? ''),
+            'verified' => !empty($author['verified']),
+            'badge' => (string) ($author['badge'] ?? ''),
+            'cover' => $cover,
+            'bio' => '',
+            'joinedLabel' => $joinedLabel,
+            'postCount' => $postCount,
+            'followerCount' => $followerCount,
+            'followingCount' => $followingCount,
+            'isFollowing' => !$isSelf && in_array((string) $author['id'], $this->currentFollowingIds(), true),
+            'isSelf' => $isSelf,
+            'posts' => $posts,
+            'feedOffset' => count($posts),
+        ];
+    }
+
+    /**
+     * Toggle following the given author for the current reader.
+     *
+     * Writes to bow_user_follows (business_id = '') with the same identity
+     * the "Theo dõi" feed uses (queryCurrentUser). Idempotent per state:
+     * following an already-followed author keeps the single row.
+     *
+     * @return array{ok: bool, status: int, following: bool, followers: int, error: string}
+     */
+    public function toggleFollow(string $authorId): array
+    {
+        $fail = static fn (int $status, string $error, bool $following = false, int $followers = 0): array => [
+            'ok' => false,
+            'status' => $status,
+            'following' => $following,
+            'followers' => $followers,
+            'error' => $error,
+        ];
+
+        if ($this->findAuthor($authorId) === null) {
+            return $fail(404, 'Không tìm thấy tác giả.');
+        }
+
+        $prefix = getenv('PW_TABLE_PREFIX') ?: 'pw_';
+        if ($this->db === null || !$this->db->hasTable($prefix . 'user_follows')) {
+            return $fail(503, 'Chức năng theo dõi hiện chưa khả dụng.');
+        }
+
+        $currentUser = $this->queryCurrentUser($prefix);
+        $followerId = (string) ($currentUser['id'] ?? '');
+        if ($followerId === '') {
+            return $fail(401, 'Bạn cần đăng nhập để theo dõi tác giả.');
+        }
+        if ($followerId === $authorId) {
+            return $fail(422, 'Không thể tự theo dõi mình.');
+        }
+
+        $table = $prefix . 'user_follows';
+        try {
+            $existing = $this->db->select('id')
+                ->from($table)
+                ->where('follower_id', $followerId)
+                ->where('following_id', $authorId)
+                ->run()
+                ->fetch();
+
+            if ($existing !== false) {
+                $this->db->delete($table)
+                    ->where('follower_id', $followerId)
+                    ->where('following_id', $authorId)
+                    ->run();
+                $following = false;
+            } else {
+                $this->db->insert($table)->values([
+                    'external_id' => 'follow_' . bin2hex(random_bytes(8)),
+                    'business_id' => '',
+                    'follower_id' => $followerId,
+                    'following_id' => $authorId,
+                    'created_at' => time(),
+                ])->run();
+                $following = true;
+            }
+        } catch (\Throwable) {
+            return $fail(500, 'Không cập nhật được trạng thái theo dõi. Vui lòng thử lại.');
+        }
+
+        return [
+            'ok' => true,
+            'status' => 200,
+            'following' => $following,
+            'followers' => $this->authorFollowerCount($authorId, $prefix),
+            'error' => '',
+        ];
+    }
+
+    private function authorPostCount(string $authorId, string $prefix): int
+    {
+        if ($this->db !== null && $this->db->hasTable($prefix . 'social_posts')) {
+            try {
+                $rows = $this->db->select('id')
+                    ->from($prefix . 'social_posts')
+                    ->where('user_id', $authorId)
+                    ->where('status', 'published')
+                    ->where('business_id', '')
+                    ->fetchAll();
+                if ($rows !== []) {
+                    return count($rows);
+                }
+            } catch (\Throwable) {
+                // Fall through to the demo count.
+            }
+        }
+
+        return count($this->demoPostsByAuthor($authorId));
+    }
+
+    private function authorFollowerCount(string $authorId, string $prefix): int
+    {
+        if ($this->db === null || !$this->db->hasTable($prefix . 'user_follows')) {
+            return 0;
+        }
+
+        try {
+            $rows = $this->db->select('id')
+                ->from($prefix . 'user_follows')
+                ->where('following_id', $authorId)
+                ->fetchAll();
+
+            return count($rows);
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
+    private function authorFollowingCount(string $authorId, string $prefix): int
+    {
+        if ($this->db === null || !$this->db->hasTable($prefix . 'user_follows')) {
+            return 0;
+        }
+
+        try {
+            $rows = $this->db->select('id')
+                ->from($prefix . 'user_follows')
+                ->where('follower_id', $authorId)
+                ->fetchAll();
+
+            return count($rows);
+        } catch (\Throwable) {
+            return 0;
+        }
     }
 }

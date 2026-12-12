@@ -118,10 +118,14 @@ $router->get('/api/feed', function ($request) {
     $offset = (int) $request->query('offset', 0);
 
     // feed=following restricts the feed to users the reader follows.
+    // author={id} restricts it to one author's posts (author profile page)
+    // and takes precedence over the global book-block interleave.
     $feed = (string) $request->query('feed', 'all');
-    $followingIds = $feed === 'following' ? $provider->currentFollowingIds() : null;
+    $authorId = (string) $request->query('author', '');
+    $authorId = $authorId !== '' ? $authorId : null;
+    $followingIds = ($authorId === null && $feed === 'following') ? $provider->currentFollowingIds() : null;
 
-    $items = $provider->feedWithBlocks($limit, $offset, $followingIds);
+    $items = $provider->feedWithBlocks($limit, $offset, $followingIds, $authorId);
 
     $postCount = 0;
     foreach ($items as $item) {
@@ -137,6 +141,8 @@ $router->get('/api/feed', function ($request) {
 });
 // Create a community post (CSR composer → bow_social_posts).
 $router->post('/api/feed/posts', [\App\Http\Controllers\Api\FeedPostController::class, 'store']);
+// Toggle following an author (author profile header button).
+$router->post('/api/follow/{authorId::[A-Za-z0-9_\-]+}', [\App\Http\Controllers\Api\FollowController::class, 'toggle']);
 $router->get('/api/admin/context/types', [\App\Http\Controllers\ContextApiController::class, 'types']);
 $router->get('/api/admin/context/blocks', [\App\Http\Controllers\ContextApiController::class, 'blocks']);
 $router->get('/api/admin/context/layout/{contextType::[a-z0-9\-]+}', [\App\Http\Controllers\ContextApiController::class, 'getLayout']);

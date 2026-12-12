@@ -18,10 +18,10 @@ class AuthorController
 
     public function show(Request $request, string $id): Response
     {
-        $author = $this->data->findAuthor($id);
+        $profile = $this->data->authorProfile($id);
         $home = $this->data->home();
 
-        if ($author === null) {
+        if ($profile === null) {
             $content = $this->view->render('pages/404', [
                 'home' => $home,
                 'message' => "Không tìm thấy tác giả [{$id}].",
@@ -38,12 +38,13 @@ class AuthorController
             return Response::html($html, 404);
         }
 
-        $authorName = (string) ($author['name'] ?? 'Độc giả');
+        $authorName = (string) ($profile['name'] ?? 'Độc giả');
         $title = $authorName . ' - BookOwl';
         $description = 'Xem các bài viết và hoạt động của ' . $authorName . ' trên BookOwl.';
 
         $content = $this->view->render('pages/author', [
-            'author' => $author,
+            'profile' => $profile,
+            'author' => $profile,
             'home' => $home,
         ]);
 
@@ -51,6 +52,7 @@ class AuthorController
             'title' => $title,
             'description' => $description,
             'content' => $content,
+            'ogImage' => (string) ($profile['avatar'] ?? ''),
             'notificationCount' => $home['notificationCount'] ?? 0,
             'cartCount' => $home['cartCount'] ?? 0,
             'currentUser' => $home['currentUser'] ?? ['id' => '', 'name' => '', 'avatar' => ''],

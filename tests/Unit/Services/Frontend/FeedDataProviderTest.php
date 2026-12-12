@@ -214,4 +214,72 @@ class FeedDataProviderTest extends TestCase
         ));
         $this->assertSame(1, $blockCount);
     }
+
+    public function testFeedByAuthorUsesDemoPostsOfThatAuthorOnly(): void
+    {
+        $provider = new FeedDataProvider(null, null);
+
+        $feed = $provider->feed(8, 0, null, 'author-1');
+
+        $this->assertCount(1, $feed);
+        $this->assertSame('post-1', $feed[0]['id']);
+        $this->assertSame('author-1', $feed[0]['author']['id']);
+    }
+
+    public function testFeedWithBlocksByAuthorSkipsBookBlocks(): void
+    {
+        $provider = new FeedDataProvider(null, null);
+
+        $items = $provider->feedWithBlocks(8, 0, null, 'author-2');
+
+        $this->assertCount(1, $items);
+        $this->assertSame('post-2', $items[0]['id']);
+    }
+
+    public function testAuthorProfileForDemoAuthor(): void
+    {
+        $provider = new FeedDataProvider(null, null);
+
+        $profile = $provider->authorProfile('author-1');
+
+        $this->assertNotNull($profile);
+        $this->assertSame('author-1', $profile['id']);
+        $this->assertSame('Quán Sách Tri Thức', $profile['name']);
+        $this->assertSame('Nhà sách uy tín', $profile['badge']);
+        $this->assertSame(1, $profile['postCount']);
+        $this->assertSame(0, $profile['followerCount']);
+        $this->assertSame(0, $profile['followingCount']);
+        $this->assertFalse($profile['isFollowing']);
+        $this->assertFalse($profile['isSelf']);
+        $this->assertCount(1, $profile['posts']);
+        $this->assertSame(1, $profile['feedOffset']);
+        $this->assertStringContainsString('photo-1544716278', $profile['cover']);
+    }
+
+    public function testAuthorProfileReturnsNullForUnknownAuthor(): void
+    {
+        $provider = new FeedDataProvider(null, null);
+
+        $this->assertNull($provider->authorProfile('nope-xyz'));
+    }
+
+    public function testToggleFollowUnknownAuthorReturns404(): void
+    {
+        $provider = new FeedDataProvider(null, null);
+
+        $result = $provider->toggleFollow('nope-xyz');
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame(404, $result['status']);
+    }
+
+    public function testToggleFollowWithoutFollowsTableReturns503(): void
+    {
+        $provider = new FeedDataProvider(null, null);
+
+        $result = $provider->toggleFollow('author-1');
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame(503, $result['status']);
+    }
 }
