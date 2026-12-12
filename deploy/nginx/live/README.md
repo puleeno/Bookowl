@@ -36,3 +36,10 @@ sudo nginx -t && sudo systemctl reload nginx
 
 Các file `*.template` ở thư mục cha là mẫu dùng bởi `deploy/scripts/deploy.sh`
 cho host mới; snapshot `live/` phản ánh đúng cấu hình của máy chủ hiện tại.
+
+## Vhost do agents tự sinh
+
+`POST /api/tls/issue` của panel agents có thể tạo thêm
+`conf.d/20-bookowl-tls-<domain>.conf` sau khi cấp chứng chỉ Let's Encrypt.
+Các file này cũng sẽ được `sync-nginx-config.sh` copy vào snapshot khi tồn tại;
+có thể xoá an toàn nếu domain tương ứng không còn dùng.

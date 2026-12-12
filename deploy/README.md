@@ -45,7 +45,7 @@ Cloudflare  ──(Full: HTTPS tới origin, chấp nhận self-signed)──►
 
 nginx chịu trách nhiệm:
 
-- Kết thúc TLS (cert thật cho `bookowl.org`, self-signed fallback cho host khác).
+- Kết thúc TLS (cert Let's Encrypt cho `bookowl.org`, `sachcugiare.vn`; self-signed fallback cho host khác).
 - Không basic auth; panel tự xác thực bằng Bookowl RBAC (`admin.bookowl.org`).
 - Map `Host` → tiền tố tenant (`$tenant_prefix`) trước khi proxy sang RoadRunner.
 - Pass-through các path tĩnh/API (`/assets/`, `/content/`, `/bookpress/`, …).
@@ -220,7 +220,7 @@ Các nhóm API chính:
 | Tiến trình | `GET /api/processes` |
 | Log | `GET /api/logs` |
 | nginx | `GET /api/nginx/status`, `POST /api/nginx/reload` |
-| TLS | `GET /api/tls`, `POST /api/tls/renew` (`{\"dry_run\":true}` mặc định) |
+| TLS | `GET /api/tls`, `POST /api/tls/renew` (`{\"dry_run\":true}` mặc định), `POST /api/tls/issue` |
 | Crawler | `/api/crawler/*`, `/api/facebook/*` |
 | Hosting/backup | `/api/hosting`, `/api/backups` |
 
@@ -258,9 +258,12 @@ Sau khi build: `systemctl restart bookowl-agents-panel bookowl-agents-service`.
 Cloudflare kết thúc TLS công khai và kết nối origin bằng HTTPS ở chế độ **Full**
 (không strict). Vì vậy:
 
-- `bookowl.org` / `www.bookowl.org`: dùng cert Let's Encrypt thật tại
+- `bookowl.org` / `www.bookowl.org`: cert Let's Encrypt tại
   `/etc/letsencrypt/live/bookowl.org/`.
-- Mọi host khác (`store`, `market`, `admin`, `*.bookowl.org`, domain ngoài):
+- `sachcugiare.vn` / `www.sachcugiare.vn` (BookPress `cheephub`): cert Let's Encrypt
+  tại `/etc/letsencrypt/live/sachcugiare.vn/`, server block riêng trong
+  `10-bookowl-domains.conf`.
+- Mọi host còn lại (`store`, `market`, `admin`, `*.bookowl.org`, domain ngoài):
   dùng **self-signed fallback** `/etc/nginx/ssl/bookowl-fallback.crt|key`
   (CN `bookowl.org`, hạn 10 năm). Cloudflare chấp nhận cert này.
 - `/.well-known/acme-challenge/` được phục vụ từ `/var/www/certbot/webroot`
@@ -279,6 +282,19 @@ Gia hạn thủ công/kiểm tra cũng có thể chạy từ panel `admin.bookow
 
 - **Kiểm tra gia hạn (dry-run)** → `POST /api/tls/renew` với `{"dry_run": true}`.
 - **Gia hạn ngay** → `POST /api/tls/renew` với `{"dry_run": false}`.
+- **Cấp chứng chỉ cho domain** → `POST /api/tls/issue` với
+  `{"domain": "sachcugiare.vn", "include_www": true, "email": "..."}`.
+
+`POST /api/tls/issue` là luồng "agents tự setup SSL":
+
+1. Chạy `certbot certonly --webroot -w /var/www/certbot/webroot -d <domain>
+   [-d www.<domain>] --cert-name <domain> --key-type ecdsa --expand`.
+2. Nếu nginx chưa có `server_name <domain>`, agents tạo
+   `/etc/nginx/conf.d/20-bookowl-tls-<domain>.conf` (HTTP→HTTPS + HTTPS server
+   block dùng cert mới). Tenant BookPress lấy từ `site_id` trong
+   `config/domains.json` (`cheephub` → `/bookpress/cheephub`).
+3. `nginx -t`, rollback file vhost nếu lỗi, rồi reload nginx.
+4. certbot tự tạo renewal config; `certbot.timer` + deploy hook lo gia hạn.
 
 Panel gọi `certbot renew --non-interactive --no-random-sleep-on-renew`
 (kèm `--dry-run` khi kiểm tra) nên chạy ngay thay vì chờ random delay tới 8 phút
@@ -287,13 +303,16 @@ của certbot. `certbot.timer` vẫn tự gia hạn định kỳ.
 Deploy hook `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx.sh` reload nginx
 sau khi certbot cài chứng chỉ mới (webroot authenticator không tự reload).
 
-Thêm domain mới vào cùng cert:
+Thêm domain mới vào cùng cert (thủ công):
 
 ```bash
 certbot certonly --webroot -w /var/www/certbot/webroot \
   -d bookowl.org -d www.bookowl.org -d <domain-mới>
 nginx -t && systemctl reload nginx
 ```
+
+Hoặc thêm domain vào `config/domains.json` (kèm `site_id` BookPress) rồi dùng
+panel → **TLS & Chứng chỉ** → **Cấp / gia hạn SSL**.
 
 > Let's Encrypt đã ngừng OCSP (2025) nên `ssl_stapling` đã được bỏ để tránh warning.
 
@@ -304,7 +323,8 @@ nginx -t && systemctl reload nginx
 | File | Vai trò |
 |---|---|
 | `/etc/nginx/conf.d/00-bookowl-upstreams.conf` | Upstream + `map $host $tenant_prefix` + `map $bookpress_site` |
-| `/etc/nginx/conf.d/10-bookowl-domains.conf` | Các `server` block: catch-all, apex, admin |
+| `/etc/nginx/conf.d/10-bookowl-domains.conf` | Các `server` block: catch-all, apex, `sachcugiare.vn`, admin |
+| `/etc/nginx/conf.d/20-bookowl-tls-<domain>.conf` | Vhost HTTPS do agents tự sinh khi cấp cert mới |
 | `snippets/bookowl-tenant-locations.conf` | `location = /` và `location /` → `$tenant_prefix` |
 | `snippets/bookowl-app-passthrough.conf` | Pass-through `/assets/`, `/content/`, `/bookpress/`, `/owlpress/`, `/owlroyalty/`, `/api/`, `/admin`, `/dashboard`, … |
 | `snippets/bookowl-proxy-headers.conf` | Header proxy + WebSocket upgrade + timeout |
