@@ -70,41 +70,54 @@ check_nginx_config() {
     fi
 }
 
-check_certificates() {
-    # Only bookowl.org (and www) use a real Let's Encrypt certificate; every
-    # other host terminates TLS at Cloudflare and uses the self-signed origin
-    # fallback, so it is expected to be absent from certbot.
-    if ! certbot certificates 2>/dev/null | grep -q "Certificate Name: bookowl.org"; then
-        log_error "Let's Encrypt certificate for bookowl.org NOT found"
+check_one_certificate() {
+    local name=$1
+    local block expiry expiry_epoch now_epoch days_left
+    block=$(certbot certificates 2>/dev/null | awk -v name="Certificate Name: $name" '
+        index($0, name) { found = 1 }
+        found && /Expiry Date:/ { print; exit }
+    ')
+    if [[ -z $block ]]; then
+        log_error "Let's Encrypt certificate for $name NOT found"
         return 1
     fi
 
-    local expiry
-    expiry=$(certbot certificates 2>/dev/null | grep "Expiry Date" | head -1 | sed 's/.*Expiry Date: //')
-    local expiry_epoch now_epoch days_left
+    expiry=$(echo "$block" | sed 's/.*Expiry Date: //')
     expiry_epoch=$(date -d "$expiry" +%s 2>/dev/null || true)
     now_epoch=$(date +%s)
     if [[ -n ${expiry_epoch:-} ]]; then
         days_left=$(( (expiry_epoch - now_epoch) / 86400 ))
         if [[ $days_left -gt 30 ]]; then
-            log_info "bookowl.org certificate valid (expires in ${days_left} days)"
+            log_info "$name certificate valid (expires in ${days_left} days)"
         elif [[ $days_left -gt 0 ]]; then
-            log_warn "bookowl.org certificate expires in ${days_left} days (renewal needed soon)"
+            log_warn "$name certificate expires in ${days_left} days (renewal needed soon)"
         else
-            log_error "bookowl.org certificate has EXPIRED"
+            log_error "$name certificate has EXPIRED"
             return 1
         fi
     else
-        log_warn "Could not parse certificate expiry"
+        log_warn "Could not parse $name certificate expiry"
     fi
+    return 0
+}
 
-    if certbot renew --dry-run >/dev/null 2>&1; then
+check_certificates() {
+    # Every host with a dedicated server block terminates TLS at the origin
+    # with a real Let's Encrypt certificate. Other hosts use the self-signed
+    # fallback and are not expected to appear in certbot.
+    local failed=0
+    check_one_certificate bookowl.org || failed=1
+    check_one_certificate sachcugiare.vn || failed=1
+
+    # `--no-random-sleep-on-renew` avoids certbot's up-to-8-minute delay, which
+    # only exists to spread load for the systemd timer.
+    if certbot renew --dry-run --no-random-sleep-on-renew --non-interactive >/dev/null 2>&1; then
         log_info "certbot renewal dry-run succeeded"
     else
         log_warn "certbot renewal dry-run failed (check certbot logs)"
-        return 1
+        failed=1
     fi
-    return 0
+    return $failed
 }
 
 check_agents_auth() {

@@ -273,9 +273,13 @@ Cloudflare kết thúc TLS công khai và kết nối origin bằng HTTPS ở ch
 
 ```bash
 certbot certificates
-certbot renew --dry-run
+certbot renew --dry-run --no-random-sleep-on-renew
 systemctl list-timers | grep certbot   # certbot.timer tự gia hạn
 ```
+
+`deploy/scripts/health-check.sh` kiểm tra cả cert `bookowl.org` và
+`sachcugiare.vn` (còn hạn > 30 ngày) rồi chạy `certbot renew --dry-run`
+kèm `--no-random-sleep-on-renew` để tránh chờ tới 8 phút.
 
 Gia hạn thủ công/kiểm tra cũng có thể chạy từ panel `admin.bookowl.org` →
 **TLS & Chứng chỉ**:
