@@ -9,6 +9,7 @@ use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\TagRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Service\CatalogImportService;
+use PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExtension;
 use PrestoWorld\Modules\BookPress\Service\OrderCustomer\OrderCustomerTransformerResolver;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use Witals\Framework\Http\Request;
@@ -34,6 +35,7 @@ use Witals\Framework\Http\Response;
  *   PUT    /bookpress/api/{siteId}/catalog/tags/{id}
  *   DELETE /bookpress/api/{siteId}/catalog/tags/{id}
  *   POST   /bookpress/api/{siteId}/catalog/import
+ *   GET|PUT /bookpress/api/{siteId}/catalog/import-settings
  */
 final class SiteCatalogController extends AbstractSiteController
 {
@@ -77,6 +79,14 @@ final class SiteCatalogController extends AbstractSiteController
                 return $method === 'POST'
                     ? $this->preview($request)
                     : $this->error('Method not allowed', 405);
+            }
+
+            if ($tail === 'import-settings') {
+                return match ($method) {
+                    'GET' => $this->showImportSettings(),
+                    'PUT', 'POST' => $this->saveImportSettings($request),
+                    default => $this->error('Method not allowed', 405),
+                };
             }
 
             if ($tail === 'product-links') {
@@ -385,6 +395,208 @@ final class SiteCatalogController extends AbstractSiteController
         );
 
         return $this->ok($result, 200);
+    }
+
+    /**
+     * Nhanh product-import scope for this sub-site: import everything,
+     * only categories enabled (is_active) in BookPress, or an explicit
+     * selection. The slice lives in the owner's Nhanh sync settings
+     * (extensions.bookpress_product_import) and is mirrored to this
+     * sub-site's config (nhanh_import) so the BookPress catalog import
+     * path resolves the same state without a Nhanh settings lookup.
+     */
+    private function showImportSettings(): Response
+    {
+        return $this->ok($this->importSettingsPayload());
+    }
+
+    private function saveImportSettings(Request $request): Response
+    {
+        $body = $this->body($request);
+        $extension = $this->importExtension();
+        $context = $this->importSettingsContext();
+
+        $slice = $extension->validateSettings([
+            'mode' => $body['mode'] ?? 'all',
+            'category_refs' => $body['category_refs'] ?? [],
+        ], $context);
+
+        $this->storeImportSettings($slice, $context);
+
+        return $this->ok($this->importSettingsPayload());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function importSettingsPayload(): array
+    {
+        $extension = $this->importExtension();
+        $context = $this->importSettingsContext();
+        $state = $extension->validateSettings($this->loadImportSettings($context), $context);
+
+        return [
+            'mode' => $state['mode'],
+            'category_refs' => $state['category_refs'],
+            'enabled_category_refs' => $extension->enabledCategoryRefs($context),
+            'categories' => $extension->categories($context),
+            'schema' => $extension->schemaGroups($context),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function importSettingsContext(): array
+    {
+        return [
+            'scope' => SyncScope::account($this->userId),
+            'business_id' => $this->businessId(),
+            'store_id' => $this->storeId(),
+            'subsite_id' => $this->subsiteId(),
+        ];
+    }
+
+    private function importExtension(): BookPressProductImportExtension
+    {
+        $app = function_exists('app') ? app() : null;
+        if ($app !== null && $app->has(BookPressProductImportExtension::class)) {
+            $resolved = $app->make(BookPressProductImportExtension::class);
+            if ($resolved instanceof BookPressProductImportExtension) {
+                return $resolved;
+            }
+        }
+
+        return new BookPressProductImportExtension($this->categories, $app);
+    }
+
+    /**
+     * Sub-site config mirror (config.nhanh_import) wins when present —
+     * it is the per-sub-site source the BookPress screens edit; otherwise
+     * fall back to the owner's Nhanh sync settings slice.
+     *
+     * @param array<string, mixed> $context
+     *
+     * @return array<string, mixed>
+     */
+    private function loadImportSettings(array $context): array
+    {
+        $mirror = $this->subsiteImportMirror();
+        if ($mirror !== null) {
+            return $mirror;
+        }
+
+        $service = $this->nhanhConnectionService();
+        if ($service !== null) {
+            try {
+                return $service->extensionSettings(
+                    SyncScope::account($this->userId),
+                    BookPressProductImportExtension::KEY,
+                    $context,
+                );
+            } catch (\Throwable) {
+                // sync_settings not migrated yet — defaults apply.
+            }
+        }
+
+        return $this->importExtension()->defaults($context);
+    }
+
+    /**
+     * @param array<string, mixed> $slice validated extension slice
+     * @param array<string, mixed> $context
+     */
+    private function storeImportSettings(array $slice, array $context): void
+    {
+        $this->storeSubsiteImportMirror($slice);
+
+        $service = $this->nhanhConnectionService();
+        if ($service !== null) {
+            try {
+                $service->saveExtensionSettings(
+                    SyncScope::account($this->userId),
+                    BookPressProductImportExtension::KEY,
+                    $slice,
+                    $context,
+                );
+            } catch (\Throwable) {
+                // The mirror alone keeps the BookPress import path working.
+            }
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function subsiteImportMirror(): ?array
+    {
+        $repo = $this->subsiteRepository();
+        if ($repo === null) {
+            return null;
+        }
+
+        try {
+            $result = $repo->search($this->businessId(), ['subsite_id' => $this->subsiteId()], 0, 1);
+            $row = $result['items'][0] ?? null;
+            $slice = is_array($row) ? ($row['config']['nhanh_import'] ?? null) : null;
+
+            return is_array($slice) ? $slice : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $slice
+     */
+    private function storeSubsiteImportMirror(array $slice): void
+    {
+        $repo = $this->subsiteRepository();
+        if ($repo === null) {
+            return;
+        }
+
+        try {
+            $result = $repo->search($this->businessId(), ['subsite_id' => $this->subsiteId()], 0, 1);
+            $row = $result['items'][0] ?? null;
+            if (!is_array($row)) {
+                return;
+            }
+            $config = is_array($row['config'] ?? null) ? $row['config'] : [];
+            $config['nhanh_import'] = $slice;
+            $row['config'] = $config;
+            $repo->save($this->businessId(), $row);
+        } catch (\Throwable) {
+            // Best-effort mirror; the Nhanh sync settings slice is primary.
+        }
+    }
+
+    private function subsiteRepository(): ?\PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface
+    {
+        $app = function_exists('app') ? app() : null;
+        $class = \PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface::class;
+        if ($app === null || !$app->has($class)) {
+            return null;
+        }
+        $resolved = $app->make($class);
+
+        return $resolved instanceof $class ? $resolved : null;
+    }
+
+    private function nhanhConnectionService(): ?\PrestoWorld\Modules\NhanhSync\Service\NhanhConnectionService
+    {
+        $app = function_exists('app') ? app() : null;
+        $class = 'PrestoWorld\\Modules\\NhanhSync\\Service\\NhanhConnectionService';
+        if ($app === null || !$app->has($class)) {
+            return null;
+        }
+        try {
+            $resolved = $app->make($class);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $resolved instanceof \PrestoWorld\Modules\NhanhSync\Service\NhanhConnectionService ? $resolved : null;
     }
 
     /**

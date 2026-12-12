@@ -13,6 +13,7 @@ use PrestoWorld\Gutenberg\Kernel\Kernel;
 use PrestoWorld\Modules\ContextBuilder\Gutenberg\GutenbergIntegration;
 use PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader;
 use PrestoWorld\Modules\BookCatalog\Contracts\ProductVariantRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\BookPressTemplateRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\CrossSalesLinkRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\CrossSalesMappingRuleRepositoryInterface;
@@ -39,9 +40,11 @@ use PrestoWorld\Modules\BookPress\Controllers\Http\SiteThemesController;
 use PrestoWorld\Modules\BookPress\Controllers\Http\SubsiteController;
 use PrestoWorld\Modules\BookPress\Headless\BookPressProvider;
 use PrestoWorld\Modules\BookPress\Service\CatalogImportService;
+use PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExtension;
 use PrestoWorld\Modules\BookPress\Service\CrossSalesStockSyncService;
 use PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use PrestoWorld\Modules\BookPress\Storage\BookPress\BookPressTemplateRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CrossSalesLinkRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CrossSalesMappingRuleRepository;
@@ -97,6 +100,12 @@ class Module extends WitalsModule
         }
 
         $this->bindRepositories();
+
+        // BookPress contribution to NhanhDataConnector's generic options
+        // extension point (import only products from enabled categories).
+        // NhanhDataConnector itself never depends on BookPress; the soft
+        // registration below is a no-op when its registry is not bound.
+        $this->registerNhanhImportExtension();
 
         // SSR product catalog provider — turns the storefront's hardcoded
         // demo products / categories / sort into real sub-site data.
@@ -952,11 +961,18 @@ class Module extends WitalsModule
 
         $registry->addRoute('POST', $base . '/{siteId}/catalog/preview', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
 
-        // Storefront cart — open to all visitors (guests + logged-in users).
+        $registry->addRoute('GET', $base . '/{siteId}/catalog/import-settings', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('PUT', $base . '/{siteId}/catalog/import-settings', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}/catalog/import-settings', $siteCatalog, RouteRegistryInterface::PRIORITY_MODULE);
+
+        // Storefront cart & checkout — open to all visitors (guests + logged-in users).
         $siteCart = [SiteCartController::class, 'handle'];
         $registry->addRoute('GET', $base . '/{siteId}/cart', $siteCart, RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('POST', $base . '/{siteId}/cart/items', $siteCart, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('PATCH', $base . '/{siteId}/cart/items/{itemKey}', $siteCart, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('PUT', $base . '/{siteId}/cart/items/{itemKey}', $siteCart, RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('DELETE', $base . '/{siteId}/cart/items/{itemKey}', $siteCart, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}/checkout', $siteCart, RouteRegistryInterface::PRIORITY_MODULE);
     }
 
     private function registerApiRoutes(RouteRegistryInterface $registry): void
@@ -1100,6 +1116,34 @@ class Module extends WitalsModule
         }
     }
 
+    /**
+     * Register the BookPress product-import extension into
+     * NhanhDataConnector's options registry when that module is present.
+     * Soft dependency: no registry bound (module disabled / bare install)
+     * means Nhanh imports run unfiltered, exactly as before. Idempotent —
+     * the registry dedupes by extension key.
+     */
+    private function registerNhanhImportExtension(): void
+    {
+        $registryClass = 'PrestoWorld\\Modules\\NhanhSync\\Extension\\SyncOptionsExtensionRegistry';
+        if (!class_exists($registryClass)) {
+            return;
+        }
+
+        try {
+            if (!$this->app->has($registryClass)) {
+                return;
+            }
+            $registry = $this->app->make($registryClass);
+            if ($registry instanceof \PrestoWorld\Modules\NhanhSync\Extension\SyncOptionsExtensionRegistry) {
+                $registry->register($this->resolve($this->app, BookPressProductImportExtension::class));
+            }
+        } catch (\Throwable) {
+            // NhanhDataConnector unavailable: BookPress keeps working,
+            // its catalog import simply runs without the category filter.
+        }
+    }
+
     private function bindRepositories(): void
     {
         $prefix = fn (Application $app): string => (string) ($app->config('bookpress.table_prefix', 'pw_') ?: 'pw_');
@@ -1116,6 +1160,7 @@ class Module extends WitalsModule
             TagRepositoryInterface::class => TagRepository::class,
             CrossSalesLinkRepositoryInterface::class => CrossSalesLinkRepository::class,
             CrossSalesMappingRuleRepositoryInterface::class => CrossSalesMappingRuleRepository::class,
+            BookPressTemplateRepositoryInterface::class => BookPressTemplateRepository::class,
         ];
 
         foreach ($bindings as $abstract => $concrete) {
@@ -1141,6 +1186,17 @@ class Module extends WitalsModule
                     $this->resolve($app, \PrestoWorld\Modules\Ecommerce\Services\NhanhClient::class)
                 ),
                 $this->resolve($app, ProductRepositoryInterface::class),
+                $app,
+                null,
+                null,
+                $this->resolve($app, \Cycle\Database\DatabaseInterface::class),
+            );
+        });
+
+        // Nhanh product-import options extension (categories filter).
+        $this->app->singleton(BookPressProductImportExtension::class, function (Application $app) {
+            return new BookPressProductImportExtension(
+                $this->resolve($app, CategoryRepositoryInterface::class),
                 $app,
             );
         });

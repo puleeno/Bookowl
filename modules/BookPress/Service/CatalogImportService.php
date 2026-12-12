@@ -10,8 +10,10 @@ use PrestoWorld\Core\SyncCore\Storage\SyncPayloadVersionRepository;
 use PrestoWorld\Modules\BookPress\Contracts\CategoryRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\NhanhProductSourceInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
+use PrestoWorld\Modules\NhanhSync\Extension\SyncOptionsExtensionRegistry;
 use PrestoWorld\Modules\NhanhSync\Nhanh\NhanhSettings;
 use PrestoWorld\Modules\SocialFeed\Services\SlugComposer;
+use Cycle\Database\DatabaseInterface;
 use Witals\Framework\Application;
 
 /**
@@ -48,6 +50,7 @@ final class CatalogImportService
         private Application $app,
         ?CatalogNormalizer $normalizer = null,
         ?CatalogValidator $validator = null,
+        private ?DatabaseInterface $db = null,
     ) {
         $this->normalizer = $normalizer ?? new CatalogNormalizer();
         $this->validator = $validator ?? new CatalogValidator();
@@ -72,6 +75,7 @@ final class CatalogImportService
      *     total: int,
      *     versions: int,
      *     locked: int,
+     *     soft_deleted: int,
      *     categories: array{created: int, updated: int, versions: int, linked: int},
      * }
      */
@@ -90,7 +94,12 @@ final class CatalogImportService
         $pageSize = max(1, min(100, (int) ($options['page_size'] ?? $settings->pageSize())));
         $maxPages = max(1, (int) ($options['max_pages'] ?? 20));
 
-        // Categories first — products link against the imported set.
+        $extensions = $this->extensions();
+        $context = $this->importContext($scope, $businessId, $storeId, $subsiteId, $settings, $options);
+
+        // Categories first — products link against the imported set, and
+        // the import-category extension resolves its allowed refs from
+        // the just-pulled categories (first import included).
         $categoryRefs = null;
         $categorySummary = ['created' => 0, 'updated' => 0, 'versions' => 0, 'linked' => 0];
         if (($options['categories'] ?? true) !== false) {
@@ -99,16 +108,30 @@ final class CatalogImportService
             $categoryRefs = array_flip($pulled['refs']);
         }
 
+        // Consumer extensions (BookPress product-import categories) filter
+        // the options now: they may inject API filters (e.g. categoryIds)
+        // and resolve the slice that soft-deletes excluded products below.
+        // No registry bound (bare installs/tests) = import everything.
+        if ($extensions !== null) {
+            $options = $extensions->filterPullOptions('products', $options, $context);
+            $context['extensions'] = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];
+            $context['options'] = $options;
+        }
+
         [$mappings, $payloads] = $this->syncRepos();
 
         $filters = [];
         if (isset($options['updated_at_from'])) {
             $filters['updatedAtFrom'] = (int) $options['updated_at_from'];
         }
+        if (is_array($options['filters'] ?? null)) {
+            $filters = array_merge($filters, $options['filters']);
+        }
 
         $created = 0;
         $updated = 0;
         $locked = 0;
+        $softDeleted = 0;
         $versions = 0;
         $nextCursor = null;
         $pages = 0;
@@ -143,19 +166,35 @@ final class CatalogImportService
                     continue;
                 }
 
+                // Extension transform: products outside the allowed
+                // categories are still imported, flagged is_deleted so
+                // they leave frontend/search but keep order history
+                // resolvable. Absent flag = preserve stored state.
+                if ($extensions !== null) {
+                    $item = $extensions->filterItem('products', $item, $context);
+                }
+                $isSoftDeleted = (bool) ($item['is_deleted'] ?? false);
+
                 $normalized = $this->normalizer->normalize($item);
                 $errors = $this->validator->validate($normalized);
 
                 $existing = $this->products->findByExternalRef($businessId, $subsiteId, $externalRef);
 
-                $saved = $this->products->save($businessId, array_merge(
+                $saveData = array_merge(
                     $this->mapNormalized($normalized, $errors, $storeId, $subsiteId, $item),
                     $existing !== null ? ['external_id' => $existing['external_id']] : [],
-                ));
+                );
+                if (array_key_exists('is_deleted', $item)) {
+                    $saveData['is_deleted'] = $isSoftDeleted;
+                }
+                $saved = $this->products->save($businessId, $saveData);
 
                 $existing === null ? $created++ : $updated++;
                 if ($errors !== []) {
                     $locked++;
+                }
+                if ($isSoftDeleted) {
+                    $softDeleted++;
                 }
 
                 if ($categoryRefs !== null) {
@@ -182,12 +221,20 @@ final class CatalogImportService
             }
         } while (true);
 
+        // Products the API no longer returns (category disabled after
+        // they were imported active; the server-side categoryIds filter
+        // hides them from the response) are soft-deleted in place.
+        if ($extensions !== null) {
+            $softDeleted += $this->sweepSoftDeletedProducts($extensions, $context, $businessId, $subsiteId);
+        }
+
         return [
             'created' => $created,
             'updated' => $updated,
             'total' => $created + $updated,
             'versions' => $versions,
             'locked' => $locked,
+            'soft_deleted' => $softDeleted,
             'categories' => $categorySummary,
         ];
     }
@@ -213,6 +260,7 @@ final class CatalogImportService
      *     updated: int,
      *     total: int,
      *     locked: int,
+     *     soft_deleted: int,
      *     categories: array{created: int, updated: int, versions: int, linked: int},
      *     items: list<array{
      *         external_ref: string,
@@ -227,6 +275,7 @@ final class CatalogImportService
      *         category_refs: list<string>,
      *         validation_errors: array<string, list<string>>,
      *         would_be_locked: bool,
+     *         is_deleted: bool,
      *     }>,
      * }
      */
@@ -243,7 +292,10 @@ final class CatalogImportService
         $pageSize = max(1, min(100, (int) ($options['page_size'] ?? $settings->pageSize())));
         $maxPages = max(1, (int) ($options['max_pages'] ?? 20));
 
-        // Categories first — products link against the imported set.
+        $extensions = $this->extensions();
+        $context = $this->importContext($scope, $businessId, $storeId, $subsiteId, $settings, $options);
+
+        // Categories first — same order as importProducts.
         $categoryRefs = null;
         $categorySummary = ['created' => 0, 'updated' => 0, 'versions' => 0, 'linked' => 0];
         if (($options['categories'] ?? true) !== false) {
@@ -252,14 +304,26 @@ final class CatalogImportService
             $categoryRefs = array_flip($pulled['refs']);
         }
 
+        // Same extension filtering as importProducts: excluded products
+        // stay in the preview, flagged is_deleted (would soft-delete).
+        if ($extensions !== null) {
+            $options = $extensions->filterPullOptions('products', $options, $context);
+            $context['extensions'] = is_array($options['extensions'] ?? null) ? $options['extensions'] : [];
+            $context['options'] = $options;
+        }
+
         $filters = [];
         if (isset($options['updated_at_from'])) {
             $filters['updatedAtFrom'] = (int) $options['updated_at_from'];
+        }
+        if (is_array($options['filters'] ?? null)) {
+            $filters = array_merge($filters, $options['filters']);
         }
 
         $created = 0;
         $updated = 0;
         $locked = 0;
+        $softDeleted = 0;
         $nextCursor = null;
         $items = [];
         $pages = 0;
@@ -294,6 +358,15 @@ final class CatalogImportService
                     continue;
                 }
 
+                $isSoftDeleted = false;
+                if ($extensions !== null) {
+                    $raw = $extensions->filterItem('products', $raw, $context);
+                    $isSoftDeleted = (bool) ($raw['is_deleted'] ?? false);
+                    if ($isSoftDeleted) {
+                        $softDeleted++;
+                    }
+                }
+
                 $normalized = $this->normalizer->normalize($raw);
                 $errors = $this->validator->validate($normalized);
 
@@ -317,6 +390,7 @@ final class CatalogImportService
                         : $normalized['category_refs'],
                     'validation_errors' => $errors,
                     'would_be_locked' => $wouldBeLocked,
+                    'is_deleted' => $isSoftDeleted,
                 ];
 
                 $created++; // preview counts every valid external ref as "would create"
@@ -341,6 +415,7 @@ final class CatalogImportService
             'updated' => 0,
             'total' => $created,
             'locked' => $locked,
+            'soft_deleted' => $softDeleted,
             'categories' => $categorySummary,
             'items' => $items,
         ];
@@ -521,6 +596,20 @@ final class CatalogImportService
         return ['summary' => $summary, 'refs' => array_values(array_unique($refs))];
     }
 
+    private function slugify(string $value): string
+    {
+        if ($this->app->has(SlugComposer::class)) {
+            $slug = $this->app->make(SlugComposer::class)->slugify($value);
+            if ($slug !== '') {
+                return $slug;
+            }
+        }
+
+        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($value)), '-');
+
+        return $slug !== '' ? $slug : 'category';
+    }
+
     /**
      * @param array<string, mixed> $row
      *
@@ -622,6 +711,139 @@ final class CatalogImportService
         $payloads->record((int) ($mapping['id'] ?? 0), 'nhanh', $resource, $externalId, $item, $scope);
 
         return true;
+    }
+
+    /**
+     * Soft-delete already-stored products whose linked categories are all
+     * excluded by the current import settings. Runs only when an
+     * extension resolved a filtering slice for this run; products are
+     * flagged is_deleted in place (no full-row rewrite) so every other
+     * field — including audit/lock state — is preserved.
+     *
+     * @param array<string, mixed> $context
+     */
+    private function sweepSoftDeletedProducts(
+        SyncOptionsExtensionRegistry $extensions,
+        array $context,
+        string $businessId,
+        string $subsiteId,
+    ): int {
+        $resolved = $context['extensions'][\PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExtension::KEY] ?? null;
+        if (!is_array($resolved) || ($resolved['resolved'] ?? false) !== true) {
+            return 0;
+        }
+
+        $extension = $extensions->get(\PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExtension::KEY);
+        if (!$extension instanceof \PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExtension) {
+            return 0;
+        }
+
+        try {
+            $db = $this->db ?? $this->app->make(DatabaseInterface::class);
+        } catch (\Throwable) {
+            return 0;
+        }
+        if (!$db instanceof DatabaseInterface) {
+            return 0;
+        }
+        $prefix = (string) ($this->app->config('bookpress.table_prefix', 'pw_') ?: 'pw_');
+        $table = $prefix . 'products';
+        try {
+            if (!$db->hasTable($table)) {
+                return 0;
+            }
+            $resolvedTable = $db->table($table);
+            if (!$resolvedTable instanceof \Cycle\Database\Table || !$resolvedTable->getSchema()->hasColumn('is_deleted')) {
+                return 0;
+            }
+        } catch (\Throwable) {
+            return 0;
+        }
+
+        $swept = 0;
+        $offset = 0;
+        $size = 200;
+        do {
+            $result = $this->products->search($businessId, [
+                'subsite_id' => $subsiteId,
+                'is_deleted' => 'all',
+            ], $offset, $size);
+            $rows = is_array($result['items'] ?? null) ? $result['items'] : [];
+
+            foreach ($rows as $row) {
+                if (!is_array($row) || !empty($row['is_deleted'])) {
+                    continue;
+                }
+                $externalId = (string) ($row['external_id'] ?? '');
+                if ($externalId === '') {
+                    continue;
+                }
+                $refs = $this->products->getCategories($businessId, $externalId);
+                if ($refs === [] || !$extension->softDeleteForCategoryRefs($refs, $context)) {
+                    continue;
+                }
+                $db->update($table, ['is_deleted' => 1], ['id' => (int) ($row['id'] ?? 0)])->run();
+                $swept++;
+            }
+
+            $offset += count($rows);
+        } while (count($rows) === $size);
+
+        return $swept;
+    }
+
+    /**
+     * Nhanh options extension registry when the host app bound one
+     * (BookPress registers its product-import extension there); null in
+     * bare installs/tests = import everything, no filtering.
+     */
+    private function extensions(): ?SyncOptionsExtensionRegistry
+    {
+        if (!$this->app->has(SyncOptionsExtensionRegistry::class)) {
+            return null;
+        }
+
+        $resolved = $this->app->make(SyncOptionsExtensionRegistry::class);
+
+        return $resolved instanceof SyncOptionsExtensionRegistry ? $resolved : null;
+    }
+
+    /**
+     * Extension context for one import run. The settings slice is read
+     * defensively: NhanhSettings always exposes settings(), test doubles
+     * may not.
+     *
+     * @param mixed $settings NhanhSettings (or a duck-typed double)
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
+     */
+    private function importContext(
+        SyncScope $scope,
+        string $businessId,
+        string $storeId,
+        string $subsiteId,
+        mixed $settings,
+        array $options,
+    ): array {
+        $settingsData = [];
+        try {
+            if (is_object($settings) && method_exists($settings, 'settings')) {
+                $resolved = $settings->settings();
+                $settingsData = is_object($resolved) ? ($resolved->data ?? []) : [];
+            }
+        } catch (\Throwable) {
+            $settingsData = [];
+        }
+
+        return [
+            'scope' => $scope,
+            'business_id' => $businessId,
+            'store_id' => $storeId,
+            'subsite_id' => $subsiteId,
+            'settings' => is_array($settingsData) ? $settingsData : [],
+            'options' => $options,
+        ];
     }
 
     /**

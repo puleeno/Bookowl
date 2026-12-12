@@ -9,7 +9,9 @@ use PrestoWorld\Gutenberg\Gutenberg;
 use PrestoWorld\Gutenberg\Kernel\Kernel;
 use PrestoWorld\Gutenberg\Contracts\ParserInterface;
 use Witals\Framework\Contracts\Container;
+use PrestoWorld\Modules\BookPress\Contracts\BookPressTemplateRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ContextRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\ContextBuilder\BlockRegistry;
 use PrestoWorld\Modules\ContextBuilder\ContextLoader as BaseContextLoader;
@@ -55,9 +57,12 @@ final class BookPressContextLoader
     public function renderSubsite(string $subsiteId, string $pageType, array $data = []): string
     {
         $themeDir = $this->resolveThemeDir($subsiteId);
+        $themeSlug = basename($themeDir);
 
         // Switch theme dir cho subsite này (per-subsite theme).
         $this->baseLoader->setThemeDir($themeDir);
+
+        $previousTemplateRepo = $this->kernel?->renderContext()->get('template_repository');
 
         // Re-key the gutenberg kernel's TemplateRepository/PatternRegistry to
         // the same theme dir. The kernel is a singleton booted once with a
@@ -66,47 +71,75 @@ final class BookPressContextLoader
         // nothing (the observed blank page).
         if ($this->kernel !== null) {
             $this->kernel->setThemeDir($themeDir);
-        }
-
-        $theme = isset($data['theme']) && is_string($data['theme']) ? $data['theme'] : 'amber';
-        $contextType = $this->contextType($subsiteId, $pageType);
-
-        // 1. Try storage/user-edited layout first, then theme default.
-        $layout = $this->baseLoader->loadLayout($contextType);
-
-        if ($layout !== []) {
-            $html = $this->baseLoader->render($contextType, array_merge($data, [
-                'theme' => $theme,
-                'regions' => $layout,
-            ]));
-        } else {
-            // 2. Fallback: render template file via gutenberg-core.
-            $templatePath = $this->resolveTemplatePath($pageType, $themeDir);
-            if ($templatePath !== null) {
-                $html = $this->baseLoader->renderTemplate($templatePath, array_merge($data, [
-                    'theme' => $theme,
-                ]));
-
-                // renderTemplate() returns the raw block HTML — wrap it in the
-                // theme's template-canvas.php shell (html/head/body) so the
-                // output is a complete document like branches 1 and 3.
-                $html = $this->wrapWithCanvas($html, $subsiteId, $pageType, $data);
-            } else {
-                // 3. Final fallback: legacy canvas include.
-                $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
-                ob_start();
-                $BP_HEAD_CSS = $this->collectHeadCss();
-                $BP_ADMIN_BAR = $this->renderAdminBar($subsiteId, $pageType);
-                include $canvasPath;
-                $html = (string) ob_get_clean();
+            $dbTemplates = $this->templateRepository();
+            if ($dbTemplates !== null) {
+                $this->kernel->renderContext()->set(
+                    'template_repository',
+                    new \PrestoWorld\Gutenberg\Templates\TemplateRepository(
+                        new BookPressGutenbergTemplateSource(
+                            $subsiteId,
+                            $themeSlug,
+                            $themeDir,
+                            $dbTemplates,
+                        )
+                    ),
+                );
             }
         }
 
-        // Always substitute {{ VAR }} placeholders and apply theme styles.
-        $html = $this->substitutePlaceholders($html, $data);
-        $this->applyThemeStyles($html, $theme);
+        try {
+            $theme = isset($data['theme']) && is_string($data['theme']) ? $data['theme'] : 'amber';
+            $contextType = $this->contextType($subsiteId, $pageType);
 
-        return $html;
+            // 1. Database -> subsite_id -> theme -> template (highest priority for BookPress Gutenberg)
+            $dbHtml = $this->renderDatabaseTemplate($subsiteId, $themeSlug, $pageType, $themeDir, array_merge($data, [
+                'theme' => $theme,
+            ]));
+
+            if ($dbHtml !== null) {
+                $html = $this->wrapWithCanvas($dbHtml, $subsiteId, $pageType, $data);
+            } else {
+                // 2. Legacy layout.html override (SiteLayoutController) if present.
+                $layout = $this->baseLoader->loadLayout($contextType);
+
+                if ($layout !== []) {
+                    $html = $this->baseLoader->render($contextType, array_merge($data, [
+                        'theme' => $theme,
+                        'regions' => $layout,
+                    ]));
+                } else {
+                    // 3. Default theme template: themes/<theme name>/templates/<template>.html
+                    // Pass absolute path so global storage/contexts/ never leaks across BookPress subsites.
+                    $templatePath = $this->resolveTemplatePath($pageType, $themeDir);
+                    if ($templatePath !== null) {
+                        $fullThemePath = $themeDir . '/templates/' . $templatePath;
+                        $html = $this->baseLoader->renderTemplate($fullThemePath, array_merge($data, [
+                            'theme' => $theme,
+                        ]));
+
+                        $html = $this->wrapWithCanvas($html, $subsiteId, $pageType, $data);
+                    } else {
+                        // 4. Final fallback: legacy canvas include.
+                        $canvasPath = $this->resolveSubsiteCanvas($subsiteId);
+                        ob_start();
+                        $BP_HEAD_CSS = $this->collectHeadCss();
+                        $BP_ADMIN_BAR = $this->renderAdminBar($subsiteId, $pageType);
+                        include $canvasPath;
+                        $html = (string) ob_get_clean();
+                    }
+                }
+            }
+
+            // Always substitute {{ VAR }} placeholders and apply theme styles.
+            $html = $this->substitutePlaceholders($html, $data);
+            $this->applyThemeStyles($html, $theme);
+
+            return $html;
+        } finally {
+            if ($this->kernel !== null && $previousTemplateRepo !== null) {
+                $this->kernel->renderContext()->set('template_repository', $previousTemplateRepo);
+            }
+        }
     }
 
     private function substitutePlaceholders(string $html, array $data): string
@@ -382,21 +415,146 @@ final class BookPressContextLoader
             return $envThemeDir;
         }
 
+        $basePath = dirname(__DIR__, 3);
+
+        if ($subsiteId !== '' && $this->container !== null) {
+            try {
+                if ($this->container->has(RouteResolverInterface::class)) {
+                    $resolver = $this->container->make(RouteResolverInterface::class);
+                    if ($resolver instanceof RouteResolverInterface) {
+                        $subsite = $resolver->resolveBySiteId($subsiteId);
+                        $slug = is_array($subsite) ? trim((string) ($subsite['theme'] ?? '')) : '';
+                        if ($slug !== '' && is_dir($basePath . '/content/themes/' . $slug)) {
+                            return $basePath . '/content/themes/' . $slug;
+                        }
+                    }
+                }
+            } catch (\Throwable) {
+                // fall through
+            }
+        }
+
         if ($this->themeRepository !== null) {
             // Try to find subsite's theme from repository.
-            // subsiteId is used as store_id lookup.
             $theme = $this->themeRepository->findByStore('', $subsiteId);
             if ($theme !== null && isset($theme['slug']) && $theme['slug'] !== '') {
-                $candidate = dirname(__DIR__, 3) . '/content/themes/' . $theme['slug'];
+                $candidate = $basePath . '/content/themes/' . $theme['slug'];
                 if (is_dir($candidate)) {
                     return $candidate;
                 }
             }
         }
 
-        $basePath = dirname(__DIR__, 3);
-
         return $basePath . '/content/themes/timeless';
+    }
+
+    /**
+     * Resolve the exact template slug currently rendered for a BookPress subsite pageType.
+     *
+     * Mirrors the render priority in renderSubsite():
+     *   For each candidate in hierarchy (bookpress_{mapped}, {mapped}, index):
+     *     DB override (subsite_id -> theme -> slug) OR theme file (themes/{theme}/templates/{slug}.html)
+     */
+    public function resolveRenderedTemplateSlug(string $subsiteId, string $pageType): string
+    {
+        $themeDir = $this->resolveThemeDir($subsiteId);
+        $themeSlug = basename($themeDir);
+        $mapped = $this->mapPageTypeToSlug($pageType);
+        $dbTemplates = $this->templateRepository();
+
+        foreach (['bookpress_' . $mapped, $mapped, 'index'] as $slug) {
+            if ($dbTemplates !== null) {
+                $row = $dbTemplates->findTemplate(
+                    $subsiteId,
+                    $themeSlug,
+                    BookPressTemplateRepositoryInterface::TYPE_TEMPLATE,
+                    $slug,
+                );
+                if ($row !== null && trim((string) ($row['content'] ?? '')) !== '') {
+                    return $slug;
+                }
+            }
+
+            if (is_file($themeDir . '/templates/' . $slug . '.html')) {
+                return $slug;
+            }
+        }
+
+        $rel = $this->resolveTemplatePath($pageType, $themeDir);
+        if ($rel !== null) {
+            return basename($rel, '.html');
+        }
+
+        return 'index';
+    }
+
+    private function mapPageTypeToSlug(string $pageType): string
+    {
+        $pageType = trim($pageType) !== '' ? trim($pageType) : 'home';
+        $pageTypeMap = ['product' => 'book-detail'];
+
+        return $pageTypeMap[$pageType] ?? $pageType;
+    }
+
+    /**
+     * Render a DB-stored template if one exists for the resolved hierarchy candidate.
+     *
+     * Stops as soon as a specific theme template exists on disk without a DB override
+     * so an override on `index` never shadows `home.html`.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function renderDatabaseTemplate(
+        string $subsiteId,
+        string $themeSlug,
+        string $pageType,
+        string $themeDir,
+        array $data,
+    ): ?string {
+        $dbTemplates = $this->templateRepository();
+        if ($dbTemplates === null || $this->kernel === null) {
+            return null;
+        }
+
+        $mapped = $this->mapPageTypeToSlug($pageType);
+
+        foreach (['bookpress_' . $mapped, $mapped, 'index'] as $slug) {
+            $row = $dbTemplates->findTemplate(
+                $subsiteId,
+                $themeSlug,
+                BookPressTemplateRepositoryInterface::TYPE_TEMPLATE,
+                $slug,
+            );
+            if ($row !== null && isset($row['content'])) {
+                $blocks = $this->kernel->parser()->parse((string) $row['content']);
+                return $this->kernel->renderer()->render($blocks, $data);
+            }
+
+            // Theme ships this specific template without a DB override — let
+            // branch 3 render the theme file instead of falling through to DB `index`.
+            if ($slug !== 'index' && is_file($themeDir . '/templates/' . $slug . '.html')) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private function templateRepository(): ?BookPressTemplateRepositoryInterface
+    {
+        if ($this->container === null) {
+            return null;
+        }
+
+        try {
+            if ($this->container->has(BookPressTemplateRepositoryInterface::class)) {
+                $repo = $this->container->make(BookPressTemplateRepositoryInterface::class);
+                return $repo instanceof BookPressTemplateRepositoryInterface ? $repo : null;
+            }
+        } catch (\Throwable) {
+        }
+
+        return null;
     }
 
     /**

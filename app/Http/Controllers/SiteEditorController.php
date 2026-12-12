@@ -6,6 +6,8 @@ namespace App\Http\Controllers;
 
 use App\Foundation\Application;
 use App\Http\Rest\WpNonce;
+use PrestoWorld\Gutenberg\WpTemplateHierarchy;
+use PrestoWorld\WpRest\ThemeRepository;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
@@ -69,24 +71,216 @@ class SiteEditorController
         }
 
         $isBookPress = $siteId !== null && $siteId !== '';
-        $restRoot = $isBookPress ? '/bookpress/' . $siteId . '/wp-json/' : '/wp-json/';
+        $restRoot = $isBookPress ? '/bookpress/' . rawurlencode($siteId) . '/wp-json/' : '/wp-json/';
+
+        $resolvedTarget = $this->resolveEditorTarget(
+            $request,
+            $isBookPress ? $siteId : null,
+            $templateSlug,
+        );
 
         $state = [
             'restRoot' => $restRoot,
             'restNonce' => WpNonce::create($this->app),
             'siteUrl' => $this->siteUrl(),
-            'dashboardUrl' => '/dashboard',
+            'dashboardUrl' => $isBookPress ? '/bookpress/' . rawurlencode($siteId) . '/dashboard' : '/dashboard',
             'isBlockTheme' => true,
             'user' => $this->currentUser(),
             'contextType' => $contextType,
             'contextTypes' => $contextTypes,
-            'previewUrl' => '/',
-            'templateSlug' => $templateSlug,
+            'previewUrl' => $isBookPress ? '/bookpress/' . rawurlencode($siteId) : '/',
+            'templateSlug' => $resolvedTarget['slug'],
+            'stylesheet' => $resolvedTarget['stylesheet'],
+            'templateId' => $resolvedTarget['templateId'],
+            'canonicalPostType' => $resolvedTarget['postType'],
+            'canonicalPostId' => $resolvedTarget['postId'],
         ];
 
         return Response::html($this->renderPage($state), 200, [
             'Cache-Control' => 'no-cache, no-store, must-revalidate',
         ]);
+    }
+
+    /**
+     * Resolve the active theme stylesheet and the exact rendered template entity id
+     * (`{stylesheet}//{slug}`) so the Site Editor loads the template currently
+     * being rendered — matching WordPress behavior.
+     *
+     * @return array{stylesheet: string, slug: string, templateId: string, postType: string, postId: string}
+     */
+    protected function resolveEditorTarget(Request $request, ?string $siteId, string $pageType): array
+    {
+        $repo = $this->resolveThemeRepositoryForEditor($siteId);
+        $stylesheet = $repo->stylesheet();
+
+        if ($siteId !== null && $siteId !== '') {
+            $loaderClass = \PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader::class;
+            if ($this->app->has($loaderClass)) {
+                $loader = $this->app->make($loaderClass);
+                $renderedSlug = $loader->resolveRenderedTemplateSlug($siteId, $pageType);
+            } else {
+                $renderedSlug = $this->resolveTemplateSlugFromRepo($repo, $pageType);
+            }
+        } else {
+            $renderedSlug = $this->resolveTemplateSlugFromRepo($repo, $pageType);
+        }
+
+        $defaultTemplateId = $stylesheet . '//' . $renderedSlug;
+
+        $queryPostType = (string) $request->query('postType', '');
+        $queryPostId = (string) $request->query('postId', '');
+
+        if ($queryPostId === '') {
+            return [
+                'stylesheet' => $stylesheet,
+                'slug' => $renderedSlug,
+                'templateId' => $defaultTemplateId,
+                'postType' => 'wp_template',
+                'postId' => $defaultTemplateId,
+            ];
+        }
+
+        if ($queryPostType === '' || $queryPostType === 'wp_template') {
+            $candidateSlug = $this->extractSlugFromEntityId($queryPostId);
+            if ($repo->templateContent($candidateSlug) !== null) {
+                $resolvedId = $stylesheet . '//' . $candidateSlug;
+                return [
+                    'stylesheet' => $stylesheet,
+                    'slug' => $candidateSlug,
+                    'templateId' => $resolvedId,
+                    'postType' => 'wp_template',
+                    'postId' => $resolvedId,
+                ];
+            }
+
+            // Requested slug does not exist as a standalone template (e.g. ?postId=about)
+            // — open the template that actually renders for this page instead of 404.
+            return [
+                'stylesheet' => $stylesheet,
+                'slug' => $renderedSlug,
+                'templateId' => $defaultTemplateId,
+                'postType' => 'wp_template',
+                'postId' => $defaultTemplateId,
+            ];
+        }
+
+        if ($queryPostType === 'wp_template_part') {
+            $partSlug = $this->extractSlugFromEntityId($queryPostId);
+            $partId = $repo->partContent($partSlug) !== null ? $stylesheet . '//' . $partSlug : $queryPostId;
+
+            return [
+                'stylesheet' => $stylesheet,
+                'slug' => $partSlug,
+                'templateId' => $defaultTemplateId,
+                'postType' => 'wp_template_part',
+                'postId' => $partId,
+            ];
+        }
+
+        return [
+            'stylesheet' => $stylesheet,
+            'slug' => $renderedSlug,
+            'templateId' => $defaultTemplateId,
+            'postType' => $queryPostType,
+            'postId' => $queryPostId,
+        ];
+    }
+
+    protected function resolveThemeRepositoryForEditor(?string $siteId): ThemeRepository
+    {
+        if ($siteId !== null && $siteId !== '') {
+            $loaderClass = \PrestoWorld\Modules\BookPress\ContextLoader\BookPressContextLoader::class;
+            $dbClass = \PrestoWorld\Modules\BookPress\Contracts\BookPressTemplateRepositoryInterface::class;
+            if ($this->app->has($loaderClass) && $this->app->has($dbClass)) {
+                $loader = $this->app->make($loaderClass);
+                $dbTemplates = $this->app->make($dbClass);
+                $themeDir = $loader->resolveThemeDirForSubsite($siteId);
+                $stylesheet = basename($themeDir);
+                $businessId = (string) $this->app->config('bookpress.headless.business_id', '');
+                $storeId = '0';
+                $resolverClass = \PrestoWorld\Modules\BookPress\Service\SiteContextResolver::class;
+                if ($this->app->has($resolverClass)) {
+                    $ctx = $this->app->make($resolverClass)->resolve($siteId);
+                    if (is_array($ctx)) {
+                        $businessId = (string) ($ctx['business_id'] ?? $businessId);
+                        $storeId = (string) ($ctx['store_id'] ?? $storeId);
+                    }
+                }
+
+                return new \PrestoWorld\Modules\BookPress\ContextLoader\BookPressThemeRepository(
+                    $themeDir,
+                    $stylesheet,
+                    $this->app->basePath('storage/contexts'),
+                    $siteId,
+                    $businessId,
+                    $storeId,
+                    $dbTemplates,
+                );
+            }
+        }
+
+        $stylesheet = (string) $this->app->config('theme.active', 'timeless');
+        $dir = $this->app->config('theme.path', null);
+        if (!is_string($dir) || $dir === '') {
+            $dir = $this->app->basePath('content/themes/' . $stylesheet);
+        }
+        if (!is_dir($dir)) {
+            $fallback = $this->app->basePath('content/themes/timeless');
+            if (is_dir($fallback)) {
+                $stylesheet = 'timeless';
+                $dir = $fallback;
+            }
+        }
+
+        return new ThemeRepository($dir, $stylesheet, $this->app->basePath('storage/contexts'));
+    }
+
+    protected function resolveTemplateSlugFromRepo(ThemeRepository $repo, string $contextType): string
+    {
+        $map = [
+            'post' => 'single',
+            'product' => 'book-detail',
+        ];
+        $normalized = $map[$contextType] ?? $contextType;
+
+        if ($normalized !== '' && $repo->templateContent($normalized) !== null) {
+            return $normalized;
+        }
+
+        if ($normalized !== '') {
+            foreach (WpTemplateHierarchy::for($normalized) as $candidate) {
+                if ($repo->templateContent($candidate) !== null) {
+                    return $candidate;
+                }
+            }
+        }
+
+        foreach (['home', 'index'] as $fallback) {
+            if ($repo->templateContent($fallback) !== null) {
+                return $fallback;
+            }
+        }
+
+        $files = $repo->templateFiles();
+        $first = array_key_first($files);
+
+        return is_string($first) && $first !== '' ? $first : 'index';
+    }
+
+    protected function extractSlugFromEntityId(string $id): string
+    {
+        $decoded = rawurldecode($id);
+        if (str_contains($decoded, '//')) {
+            [, $slug] = explode('//', $decoded, 2);
+            return $slug;
+        }
+
+        $lastSlash = strrpos($decoded, '/');
+        if ($lastSlash !== false) {
+            return substr($decoded, $lastSlash + 1);
+        }
+
+        return $decoded;
     }
 
     /**
@@ -224,7 +418,10 @@ class SiteEditorController
         $title = 'Site Editor';
         $rootUrl = htmlspecialchars((string) ($state['restRoot'] ?? '/wp-json/'), ENT_QUOTES);
         $nonce = htmlspecialchars((string) ($state['restNonce'] ?? ''), ENT_QUOTES);
-        $templateSlug = htmlspecialchars((string) ($state['templateSlug'] ?? 'home'), ENT_QUOTES);
+        $canonicalPostType = (string) ($state['canonicalPostType'] ?? 'wp_template');
+        $canonicalPostId = (string) ($state['canonicalPostId'] ?? ($state['templateId'] ?? 'home'));
+        $canonicalPostTypeJson = json_encode($canonicalPostType, JSON_UNESCAPED_SLASHES) ?: '"wp_template"';
+        $canonicalPostIdJson = json_encode($canonicalPostId, JSON_UNESCAPED_SLASHES) ?: '"home"';
 
         $editorSettings = [
             'siteUrl' => (string) ($state['siteUrl'] ?? '/'),
@@ -290,16 +487,21 @@ body{overflow:hidden;background:#f0f0f1;font-family:-apple-system,BlinkMacSystem
 window.IS_GUTENBERG_PLUGIN = true;
 window.wpApiSettings = { root: "{$rootUrl}", nonce: "{$nonce}", version: "6.7" };
 window.__SITE_EDITOR_SETTINGS__ = {$settingsJson};
-/* Pre-set the template in the URL so the WordPress router opens it directly
-   (like wp-site-editor.php?postType=wp_template&postId=home) instead of the
-   template library. */
+/* Pre-set or canonicalize the template id (`{stylesheet}//{slug}`) in the URL
+   so the WordPress router opens the currently rendered template directly and
+   `@wordpress/core-data` matches the REST entity `id` key. */
 (function() {
-  var slug = "{$templateSlug}";
+  var targetPostType = {$canonicalPostTypeJson};
+  var targetPostId = {$canonicalPostIdJson};
   var params = new URLSearchParams(window.location.search);
-  if (!params.has('postId') && slug) {
-    params.set('postType', 'wp_template');
-    params.set('postId', slug);
-    window.history.replaceState({}, '', window.location.pathname + '?' + params.toString());
+  if (!params.has('p')) {
+    var currentPostType = params.get('postType');
+    var currentPostId = params.get('postId');
+    if (targetPostId && (!currentPostId || currentPostId !== targetPostId || !currentPostType)) {
+      params.set('postType', currentPostType || targetPostType || 'wp_template');
+      params.set('postId', targetPostId);
+      window.history.replaceState({}, '', window.location.pathname + '?' + params.toString());
+    }
   }
 })();
 </script>

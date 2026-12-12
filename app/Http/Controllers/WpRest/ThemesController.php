@@ -19,6 +19,7 @@ class ThemesController extends RestController
     /** GET /wp-json/wp/v2/themes */
     public function index(Request $request): Response
     {
+        $this->themeRepository($request);
         $status = $this->scalarQuery($request, 'status');
         if ($status !== '' && $status !== 'active') {
             return $this->fullCollection([]);
@@ -30,6 +31,7 @@ class ThemesController extends RestController
     /** GET /wp-json/wp/v2/themes/{stylesheet} */
     public function show(Request $request, string $stylesheet): Response
     {
+        $this->themeRepository($request);
         $record = $this->buildThemeRecord();
 
         if (rawurldecode($stylesheet) !== $record['stylesheet']) {

@@ -361,6 +361,14 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
                 'updated_at' => $now,
             ];
 
+            // Soft-delete flag (migration 2026_12_12_000001): written only
+            // when the caller sets it explicitly and the column exists —
+            // absent means "preserve", so stock/order syncs never revive
+            // or hide a product as a side effect.
+            if (array_key_exists('is_deleted', $data) && $this->hasColumn($this->table('products'), 'is_deleted')) {
+                $values['is_deleted'] = (bool) $data['is_deleted'];
+            }
+
             $existing = $this->db->select('id')
                 ->from($this->table('products'))
                 ->where('business_id', $businessId)
@@ -651,6 +659,18 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
         if (array_key_exists('is_active', $filters)) {
             $query->where('is_active', $filters['is_active']);
+        }
+
+        // Soft-deleted products (excluded Nhanh categories) stay stored
+        // for order history but are hidden from listings/search by
+        // default. Pass is_deleted explicitly (0/1) to filter either
+        // way, or ''/'all' to list everything.
+        if ($this->hasColumn($this->table('products'), 'is_deleted')) {
+            if (!array_key_exists('is_deleted', $filters)) {
+                $query->where('p.is_deleted', 0);
+            } elseif ($filters['is_deleted'] !== '' && $filters['is_deleted'] !== 'all') {
+                $query->where('p.is_deleted', (bool) $filters['is_deleted'] ? 1 : 0);
+            }
         }
 
         if (!empty($filters['keyword'])) {

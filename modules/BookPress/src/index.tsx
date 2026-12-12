@@ -538,7 +538,7 @@ function PreviewCard({ connected }: { connected: boolean }) {
       if (!res.ok) throw new Error(payload?.error || `HTTP ${res.status}`);
       const data = payload?.data ?? payload;
       setResult(data);
-      setMessage({ ok: true, text: `Xem trước ${data.total ?? 0} sản phẩm (${data.locked ?? 0} sẽ bị khóa nếu import).` });
+      setMessage({ ok: true, text: `Xem trước ${data.total ?? 0} sản phẩm (${data.locked ?? 0} sẽ bị khóa nếu import, ${data.soft_deleted ?? 0} sẽ bị ẩn soft-delete do ngoài phạm vi danh mục).` });
     } catch (e: any) { setMessage({ ok: false, text: e?.message ?? 'Lỗi không xác định' }); }
     finally { setBusy(false); }
   };
@@ -553,7 +553,7 @@ function PreviewCard({ connected }: { connected: boolean }) {
       {message && <div style={{ marginBottom: 12 }}><Alert ok={message.ok} text={message.text} /></div>}
       <div style={s.row}>
         <button style={{ ...s.button, ...s.buttonPrimary }} disabled={busy} onClick={runPreview}>{busy ? 'Đang xem trước…' : 'Xem trước dữ liệu'}</button>
-        {result ? <span style={{ fontSize: 12, color: palette.muted }}>Tổng: {result.total ?? 0} · Tạo mới: {result.created ?? 0} · Cập nhật: {result.updated ?? 0} · Bị khóa: {result.locked ?? 0}</span> : null}
+        {result ? <span style={{ fontSize: 12, color: palette.muted }}>Tổng: {result.total ?? 0} · Tạo mới: {result.created ?? 0} · Cập nhật: {result.updated ?? 0} · Bị khóa: {result.locked ?? 0} · Soft-delete: {result.soft_deleted ?? 0}</span> : null}
       </div>
       {items.length > 0 && (
         <div style={{ marginTop: 14 }}>
@@ -573,7 +573,7 @@ function PreviewCard({ connected }: { connected: boolean }) {
                     <td style={s.td}>{item.price != null ? Number(item.price).toLocaleString('vi-VN') + ' ₫' : '—'}</td>
                     <td style={s.td}>{item.sale_price != null ? Number(item.sale_price).toLocaleString('vi-VN') + ' ₫' : '—'}</td>
                     <td style={s.td}>{item.stock ?? '—'}</td>
-                    <td style={s.td}><span style={statusStyle(item.would_be_locked ? 'failed' : 'completed')}>{item.would_be_locked ? 'Sẽ bị khóa' : 'OK'}</span></td>
+                    <td style={s.td}><span style={statusStyle(item.is_deleted ? 'failed' : item.would_be_locked ? 'failed' : 'completed')}>{item.is_deleted ? 'Sẽ soft-delete' : item.would_be_locked ? 'Sẽ bị khóa' : 'OK'}</span></td>
                     <td style={{ ...s.td, fontSize: 12, color: item.validation_errors && Object.keys(item.validation_errors).length ? palette.red : palette.muted }}>
                       {item.validation_errors && Object.keys(item.validation_errors).length
                         ? Object.entries(item.validation_errors).map(([f, msgs]: any) => `${f}: ${(msgs || []).join(', ')}`).join('; ')

@@ -31,7 +31,7 @@ class BlockEditorController extends RestController
     /** GET /wp-json/wp-block-editor/v1/settings */
     public function settings(Request $request): Response
     {
-        $settingsJson = $this->themeRepository()->themeJson();
+        $settingsJson = $this->themeRepository($request)->themeJson();
 
         return $this->respond([
             'canPublish' => true,
@@ -91,6 +91,7 @@ class BlockEditorController extends RestController
      */
     public function navigationFallback(Request $request): Response
     {
+        $this->themeRepository($request);
         $token = $this->auth?->getToken();
         if ($token === null) {
             return $this->unauthorized();

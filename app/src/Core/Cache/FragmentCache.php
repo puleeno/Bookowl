@@ -109,10 +109,20 @@ final class FragmentCache
         // layout, …) nên đổi attr ⇒ HTML div đổi ⇒ không được dùng key cũ.
         $attrs = json_encode($attributes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
+        $siteScope = '';
+        try {
+            if (function_exists('app') && app() !== null && app()->has(\PrestoWorld\Site\Contracts\SiteContextInterface::class)) {
+                $siteScope = app()->make(\PrestoWorld\Site\Contracts\SiteContextInterface::class)->current()->slug;
+            }
+        } catch (\Throwable) {
+            $siteScope = '';
+        }
+
         return sha1(
             CacheSalt::current('fragment')
             . CacheGen::current('fragment')
-            . $slug
+            . $siteScope
+            . ':' . $slug
             . ($attrs === false ? '' : $attrs)
         );
     }

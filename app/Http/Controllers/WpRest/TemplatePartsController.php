@@ -20,18 +20,21 @@ class TemplatePartsController extends RestController
     /** GET /wp-json/wp/v2/template-parts */
     public function index(Request $request): Response
     {
+        $this->themeRepository($request);
+
         return $this->fullCollection($this->items());
     }
 
     /** GET /wp-json/wp/v2/template-parts/lookup?slug=header */
     public function lookup(Request $request): Response
     {
+        $repo = $this->themeRepository($request);
         $slug = $this->scalarQuery($request, 'slug');
         if ($slug === '') {
             return $this->error('rest_missing_callback_param', 'Missing required parameter: slug.', 400);
         }
 
-        $content = $this->themeRepository()->partContent($slug);
+        $content = $repo->partContent($slug);
         if ($content === null) {
             return $this->emptyObject();
         }
@@ -42,9 +45,14 @@ class TemplatePartsController extends RestController
     /** GET /wp-json/wp/v2/template-parts/{id} */
     public function show(Request $request, string $id): Response
     {
-        ['slug' => $slug] = $this->splitId($id);
+        $repo = $this->themeRepository($request);
+        ['theme' => $theme, 'slug' => $slug] = $this->splitId($id);
 
-        $content = $this->themeRepository()->partContent($slug);
+        if ($theme !== '' && $theme !== $repo->stylesheet()) {
+            return $this->error('rest_post_not_found', 'Invalid template part.', 404);
+        }
+
+        $content = $repo->partContent($slug);
         if ($content === null) {
             return $this->error('rest_post_not_found', 'Invalid template part.', 404);
         }
@@ -55,6 +63,7 @@ class TemplatePartsController extends RestController
     /** POST /wp-json/wp/v2/template-parts  (create) */
     public function create(Request $request): Response
     {
+        $repo = $this->themeRepository($request);
         $payload = $request->getJson();
         if (!is_array($payload)) {
             return $this->error('rest_invalid_param', 'Invalid JSON body.', 400);
@@ -67,11 +76,11 @@ class TemplatePartsController extends RestController
             return $this->error('rest_missing_param', 'Template part content is required.', 400);
         }
 
-        if (!$this->themeRepository()->writePart($slug, $content)) {
+        if (!$repo->writePart($slug, $content)) {
             return $this->error('rest_cannot_create', 'Could not save the template part.', 500);
         }
 
-        $this->themeRepository()->savePartMeta($slug, [
+        $repo->savePartMeta($slug, [
             'area' => $this->payloadString($payload['area'] ?? ''),
             'title' => $this->payloadString($payload['title'] ?? ''),
         ]);
@@ -86,6 +95,7 @@ class TemplatePartsController extends RestController
      */
     public function mutate(Request $request, string $id): Response
     {
+        $this->themeRepository($request);
         $override = $this->methodOverride($request);
 
         if ($override === 'DELETE') {
@@ -130,14 +140,19 @@ class TemplatePartsController extends RestController
 
     private function update(Request $request, string $id): Response
     {
-        ['slug' => $slug] = $this->splitId($id);
+        $repo = $this->themeRepository($request);
+        ['theme' => $theme, 'slug' => $slug] = $this->splitId($id);
+
+        if ($theme !== '' && $theme !== $repo->stylesheet()) {
+            return $this->error('rest_post_not_found', 'Invalid template part.', 404);
+        }
 
         $payload = $request->getJson();
         if (!is_array($payload)) {
             return $this->error('rest_invalid_param', 'Invalid JSON body.', 400);
         }
 
-        $existing = $this->themeRepository()->partContent($slug);
+        $existing = $repo->partContent($slug);
         $content = $this->payloadContent($payload['content'] ?? '');
 
         if ($content === '') {
@@ -148,12 +163,12 @@ class TemplatePartsController extends RestController
             return $this->error('rest_post_not_found', 'Invalid template part.', 404);
         }
 
-        if (!$this->themeRepository()->writePart($slug, $content)) {
+        if (!$repo->writePart($slug, $content)) {
             return $this->error('rest_cannot_edit', 'Could not save the template part.', 500);
         }
 
         if (isset($payload['area']) || isset($payload['title'])) {
-            $this->themeRepository()->savePartMeta($slug, [
+            $repo->savePartMeta($slug, [
                 'area' => $this->payloadString($payload['area'] ?? ''),
                 'title' => $this->payloadString($payload['title'] ?? ''),
             ]);
@@ -164,16 +179,21 @@ class TemplatePartsController extends RestController
 
     private function destroy(string $id): Response
     {
-        ['slug' => $slug] = $this->splitId($id);
+        $repo = $this->themeRepository();
+        ['theme' => $theme, 'slug' => $slug] = $this->splitId($id);
 
-        $previous = $this->themeRepository()->partContent($slug);
+        if ($theme !== '' && $theme !== $repo->stylesheet()) {
+            return $this->error('rest_post_not_found', 'Invalid template part.', 404);
+        }
+
+        $previous = $repo->partContent($slug);
         if ($previous === null) {
             return $this->error('rest_post_not_found', 'Invalid template part.', 404);
         }
 
         $previousRecord = $this->record($slug, $previous);
 
-        $this->themeRepository()->deletePart($slug);
+        $repo->deletePart($slug);
 
         return $this->respond([
             'deleted' => true,

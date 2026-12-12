@@ -23,11 +23,12 @@ class GlobalStylesController extends RestController
     /** GET /wp-json/wp/v2/global-styles/themes/{stylesheet} */
     public function baseStyles(Request $request, string $stylesheet): Response
     {
-        if (rawurldecode($stylesheet) !== $this->themeRepository()->stylesheet()) {
+        $repo = $this->themeRepository($request);
+        if (rawurldecode($stylesheet) !== $repo->stylesheet()) {
             return $this->error('rest_theme_not_found', 'No theme found with that stylesheet.', 404);
         }
 
-        $themeJson = $this->themeRepository()->themeJson();
+        $themeJson = $repo->themeJson();
 
         return $this->respond([
             'version' => $themeJson['version'] ?? 3,
@@ -40,11 +41,12 @@ class GlobalStylesController extends RestController
     /** GET /wp-json/wp/v2/global-styles/themes/{stylesheet}/variations */
     public function variations(Request $request, string $stylesheet): Response
     {
-        if (rawurldecode($stylesheet) !== $this->themeRepository()->stylesheet()) {
+        $repo = $this->themeRepository($request);
+        if (rawurldecode($stylesheet) !== $repo->stylesheet()) {
             return $this->error('rest_theme_not_found', 'No theme found with that stylesheet.', 404);
         }
 
-        $items = $this->themeRepository()->styleVariations();
+        $items = $repo->styleVariations();
 
         foreach ($items as $i => $item) {
             if (!isset($item['title'])) {
@@ -58,6 +60,7 @@ class GlobalStylesController extends RestController
     /** GET /wp-json/wp/v2/global-styles/{id} */
     public function show(Request $request, string $id): Response
     {
+        $this->themeRepository($request);
         if ($this->splitId($id)['slug'] !== '1') {
             return $this->error('rest_global_styles_not_found', 'No global styles found with that id.', 404);
         }
@@ -70,6 +73,7 @@ class GlobalStylesController extends RestController
      */
     public function mutate(Request $request, string $id): Response
     {
+        $repo = $this->themeRepository($request);
         if ($this->splitId($id)['slug'] !== '1') {
             return $this->error('rest_global_styles_not_found', 'No global styles found with that id.', 404);
         }
@@ -82,6 +86,20 @@ class GlobalStylesController extends RestController
         $payload = $request->getJson();
         if (!is_array($payload) || $payload === []) {
             return $this->error('rest_invalid_param', 'Invalid JSON body.', 400);
+        }
+
+        if ($repo instanceof \PrestoWorld\Modules\BookPress\ContextLoader\BookPressThemeRepository) {
+            $stored = $repo->loadGlobalStyles() ?? [];
+            foreach (['version', 'settings', 'styles', 'title'] as $key) {
+                if (array_key_exists($key, $payload)) {
+                    $stored[$key] = $payload[$key];
+                }
+            }
+            $stored['isGlobalStylesUserThemeJSON'] = true;
+            $stored['id'] = 1;
+            $repo->saveGlobalStyles($stored);
+
+            return $this->respond($this->buildUserGlobalStyles());
         }
 
         $stored = [];
