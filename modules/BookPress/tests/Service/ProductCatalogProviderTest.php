@@ -188,4 +188,34 @@ class ProductCatalogProviderTest extends TestCase
         $this->assertStringNotContainsString('<script>', $result['product']['name']);
         $this->assertStringNotContainsString('<script>', $result['product']['description']);
     }
+
+    /**
+     * Regression: categoryCounts() must not fatal when the soft-delete
+     * migration has not run yet on an older install.
+     */
+    public function test_home_renders_without_soft_delete_column(): void
+    {
+        $result = $this->provider->home(self::SUB, self::BIZ);
+
+        $this->assertArrayHasKey('home_products', $result);
+        $this->assertArrayHasKey('category_filter', $result);
+    }
+
+    public function test_home_renders_with_soft_delete_column(): void
+    {
+        (require dirname(__DIR__, 4) . '/database/migrations/2026_12_12_000001_bow_products_soft_delete.php')
+            ->up($this->db, self::PREFIX);
+
+        $provider = new ProductCatalogProvider(
+            new ProductRepository($this->db, self::PREFIX),
+            new CategoryRepository($this->db, self::PREFIX),
+            $this->db,
+            self::PREFIX,
+        );
+
+        $result = $provider->home(self::SUB, self::BIZ);
+
+        $this->assertArrayHasKey('home_products', $result);
+        $this->assertArrayHasKey('category_filter', $result);
+    }
 }

@@ -33,6 +33,9 @@ final class ProductCatalogProvider
     private const PLACEHOLDER_IMAGE =
         '/content/themes/timeless/assets/images/vintage_book_collection_1790916263231.jpg';
 
+    /** Cached soft-delete column probe (null = not checked yet). */
+    private ?bool $hasSoftDeleteColumn = null;
+
     public function __construct(
         private ProductRepositoryInterface $products,
         private CategoryRepositoryInterface $categories,
@@ -698,6 +701,35 @@ final class ProductCatalogProvider
     private function table(string $name): string
     {
         return $this->prefix . $name;
+    }
+
+    /**
+     * Whether bow_products has the soft-delete flag.
+     *
+     * The column is added by the 2026_12_12_000001_bow_products_soft_delete
+     * migration. Installs that have not run it yet must keep rendering, so the
+     * check is defensive and cached for the lifetime of this provider.
+     */
+    private function productsHaveSoftDeleteColumn(): bool
+    {
+        if ($this->hasSoftDeleteColumn !== null) {
+            return $this->hasSoftDeleteColumn;
+        }
+
+        try {
+            $table = $this->table('products');
+            if (!$this->db->hasTable($table)) {
+                return $this->hasSoftDeleteColumn = false;
+            }
+
+            $resolved = $this->db->table($table);
+
+            return $this->hasSoftDeleteColumn =
+                $resolved instanceof \Cycle\Database\Table
+                && $resolved->getSchema()->hasColumn('is_deleted');
+        } catch (\Throwable) {
+            return $this->hasSoftDeleteColumn = false;
+        }
     }
 
     private function formatVnd(int $amount): string
