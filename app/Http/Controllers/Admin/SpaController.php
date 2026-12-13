@@ -161,9 +161,9 @@ class SpaController
         // controller-level check stays as a safety net (same pattern as
         // SiteEditorController) so a valid token is still required to render
         // the SPA shell — a missing/expired token can never look "logged in".
-        if ($this->auth?->getToken() === null) {
-            $redirect = urlencode($request->uri());
-            return Response::html('', 302, ['Location' => '/login?redirect=' . $redirect]);
+        // Authenticated users without a root/admin role are sent home.
+        if (($denied = $this->denyDashboardAccess($request)) !== null) {
+            return $denied;
         }
 
         return $this->serveNewDashboard($request, $screen);
@@ -175,7 +175,76 @@ class SpaController
      */
     public function dashboardRecord(Request $request, string $screen, string $id): Response
     {
+        if (($denied = $this->denyDashboardAccess($request)) !== null) {
+            return $denied;
+        }
+
         return $this->serveNewDashboard($request, $screen);
+    }
+
+    /** Roles allowed on /dashboard itself: ACL root plus admin equivalents. */
+    protected const DASHBOARD_ROLES = ['root', 'admin', 'super_admin', 'administrator'];
+
+    /**
+     * Dashboard access guard (safety net behind AdminAuthMiddleware):
+     * guests go to login, authenticated users without a root/admin role
+     * are redirected to the home page. Returns null when access is allowed.
+     */
+    protected function denyDashboardAccess(Request $request): ?Response
+    {
+        $token = $this->auth?->getToken();
+        if ($token === null) {
+            $redirect = urlencode($request->uri());
+            return Response::html('', 302, ['Location' => '/login?redirect=' . $redirect]);
+        }
+
+        if (!$this->isDashboardPrivilegedUser($token)) {
+            return Response::html('', 302, ['Location' => '/']);
+        }
+
+        return null;
+    }
+
+    protected function isDashboardPrivilegedUser(\Witals\Framework\Contracts\Auth\TokenInterface $token): bool
+    {
+        $payload = $token->getPayload();
+
+        $userId = $payload['user_id'] ?? null;
+        if (
+            $this->access !== null
+            && (is_int($userId) || is_string($userId))
+            && (string) $userId !== ''
+            && $this->access->hasRole((string) $userId, 'root')
+        ) {
+            return true;
+        }
+
+        $actor = $this->auth?->getActor();
+        if ($actor !== null) {
+            if (method_exists($actor, 'hasRole')) {
+                foreach (self::DASHBOARD_ROLES as $role) {
+                    if ($actor->hasRole($role)) {
+                        return true;
+                    }
+                }
+            }
+            if (property_exists($actor, 'role') && in_array($actor->role, self::DASHBOARD_ROLES, true)) {
+                return true;
+            }
+            if ($actor instanceof \ArrayAccess && isset($actor['role']) && in_array($actor['role'], self::DASHBOARD_ROLES, true)) {
+                return true;
+            }
+        }
+
+        $role = $payload['role'] ?? $payload['roles'] ?? null;
+        if (is_string($role)) {
+            return in_array(strtolower($role), self::DASHBOARD_ROLES, true);
+        }
+        if (is_array($role)) {
+            return !empty(array_intersect(array_map('strtolower', $role), self::DASHBOARD_ROLES));
+        }
+
+        return false;
     }
 
     protected function serveNewDashboard(Request $request, ?string $screen = null): Response

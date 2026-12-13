@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Models\MediaRelation;
+use App\Repositories\MediaRelationRepository;
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Core\Cache\CacheInvalidation;
 use PrestoWorld\Core\Media\WpMediaShims;
@@ -27,6 +29,8 @@ class MediaLibraryController
     private const PER_PAGE_MAX = 100;
 
     private string $prefix;
+
+    private ?MediaRelationRepository $relations = null;
 
     public function __construct(
         protected DatabaseInterface $db,
@@ -57,8 +61,27 @@ class MediaLibraryController
             return Response::json(['error' => 'Media library unavailable: ' . $e->getMessage()], 500);
         }
 
+        // Quan hệ ảnh ↔ product/post/feed (bow_media_relations) — nạp theo
+        // lô cho trang hiện tại; bảng chưa migrate thì bỏ qua, không phá
+        // danh sách media.
+        $relationsByMedia = [];
+        try {
+            $relationsByMedia = $this->relations()->forMediaMany(
+                array_map(static fn (array $row): int => (int) ($row['id'] ?? 0), $rows),
+            );
+        } catch (\Throwable) {
+            $relationsByMedia = [];
+        }
+
         return Response::json([
-            'items' => array_map(fn (array $row): array => $this->serialize($row, $baseUrl), $rows),
+            'items' => array_map(
+                fn (array $row): array => $this->serialize(
+                    $row,
+                    $baseUrl,
+                    $relationsByMedia[(int) ($row['id'] ?? 0)] ?? [],
+                ),
+                $rows,
+            ),
             'total' => (int) $total,
             'page' => $page,
             'perPage' => $perPage,
@@ -83,7 +106,30 @@ class MediaLibraryController
             $byMime[$group] = ($byMime[$group] ?? 0) + 1;
         }
 
-        return Response::json(['total' => count($rows), 'byMime' => $byMime]);
+        // Ảnh đã map master (qua bow_media_relations) vs chưa map — chưa
+        // map thì không được upload lên Blogger.
+        $mappedMedia = 0;
+        $unmappedMedia = 0;
+        try {
+            $mappedIds = array_flip($this->relations()->mappedMediaIds());
+            $allIds = $this->db->select('id')->from($shims->table())->run()->fetchAll();
+            foreach ($allIds as $idRow) {
+                if (isset($mappedIds[(int) ($idRow['id'] ?? 0)])) {
+                    $mappedMedia++;
+                } else {
+                    $unmappedMedia++;
+                }
+            }
+        } catch (\Throwable) {
+            // Bảng quan hệ chưa migrate: giữ nguyên 0.
+        }
+
+        return Response::json([
+            'total' => count($rows),
+            'byMime' => $byMime,
+            'mappedMedia' => $mappedMedia,
+            'unmappedMedia' => $unmappedMedia,
+        ]);
     }
 
     public function upload(Request $request): Response
@@ -156,8 +202,15 @@ class MediaLibraryController
 
         CacheInvalidation::onContentChange('media-update');
 
+        $relations = [];
+        try {
+            $relations = $this->relations()->forMedia($id);
+        } catch (\Throwable) {
+            $relations = [];
+        }
+
         return Response::json([
-            'item' => $this->serialize($shims->find($id) ?? [], $this->resolveBaseUrl($request)),
+            'item' => $this->serialize($shims->find($id) ?? [], $this->resolveBaseUrl($request), $relations),
         ]);
     }
 
@@ -196,9 +249,10 @@ class MediaLibraryController
 
     /**
      * @param array<string, mixed> $row
+     * @param list<MediaRelation> $relations Quan hệ của ảnh này (bow_media_relations)
      * @return array<string, mixed>
      */
-    private function serialize(array $row, string $baseUrl): array
+    private function serialize(array $row, string $baseUrl, array $relations = []): array
     {
         $relativePath = (string) ($row['relative_path'] ?? '');
         $url = (string) ($row['url'] ?? '');
@@ -226,6 +280,12 @@ class MediaLibraryController
             'isImage' => str_starts_with($mime, 'image/'),
             'bloggerStatus' => (string) ($row['blogger_status'] ?? 'pending'),
             'bloggerUrl' => (string) ($row['blogger_url'] ?? ''),
+            'relations' => array_map(
+                static fn (MediaRelation $relation): array => $relation->toArray(),
+                $relations,
+            ),
+            'masterId' => $this->resolveMasterId($relations),
+            'mapped' => $this->resolveMasterId($relations) !== null,
         ];
     }
 
@@ -261,6 +321,26 @@ class MediaLibraryController
             $files,
             static fn (array $file): bool => $file['error'] === UPLOAD_ERR_OK && $file['tmp_name'] !== '',
         ));
+    }
+
+    private function relations(): MediaRelationRepository
+    {
+        return $this->relations ??= new MediaRelationRepository($this->db, $this->prefix);
+    }
+
+    /**
+     * @param list<MediaRelation> $relations
+     */
+    private function resolveMasterId(array $relations): ?int
+    {
+        foreach ($relations as $relation) {
+            $masterId = $relation->resolvedMasterId();
+            if ($masterId !== null) {
+                return $masterId;
+            }
+        }
+
+        return null;
     }
 
     private function shims(?Request $request): WpMediaShims

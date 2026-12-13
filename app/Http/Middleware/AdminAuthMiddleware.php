@@ -21,12 +21,23 @@ use Witals\Framework\Http\Response;
  * If not authenticated, redirects to login page (401 JSON for /api/*).
  * If authenticated but not admin, returns 403 Forbidden.
  *
+ * Exception — the /dashboard SPA itself is reserved for root/admin
+ * roles: any other authenticated user is redirected to the home page
+ * instead of seeing the 403 page. Editors keep access to the other
+ * admin surfaces (site editor, REST namespace) but not to /dashboard.
+ *
  * Auth is ALWAYS enforced for the protected prefixes — there is no
  * development bypass anymore; use a real login to access admin surfaces.
  */
 class AdminAuthMiddleware
 {
     use RestHeaders;
+
+    /** Roles allowed on the general admin surfaces (editor included). */
+    protected const ADMIN_ROLES = ['admin', 'super_admin', 'administrator', 'editor'];
+
+    /** Roles allowed on /dashboard itself: ACL root plus admin equivalents. */
+    protected const DASHBOARD_ROLES = ['root', 'admin', 'super_admin', 'administrator'];
 
     protected ?AuthContextInterface $auth;
 
@@ -73,10 +84,20 @@ class AdminAuthMiddleware
             return $this->deny($request);
         }
 
-        // Check if user has admin role
+        // Check if user has admin role. The /dashboard SPA is stricter:
+        // only root/admin roles may enter, everyone else goes home.
         $actor = $this->auth->getActor();
+        $isDashboard = str_starts_with($path, '/dashboard');
 
-        if (!$this->isAdmin($actor, $token)) {
+        $allowed = $isDashboard
+            ? $this->isAdmin($actor, $token, self::DASHBOARD_ROLES, false)
+            : $this->isAdmin($actor, $token);
+
+        if (!$allowed) {
+            if ($isDashboard) {
+                return $this->redirectToHome();
+            }
+
             return $this->forbidden();
         }
 
@@ -137,9 +158,16 @@ class AdminAuthMiddleware
     }
 
     /**
-     * Check if the actor has admin privileges
+     * Check if the actor has admin privileges.
+     *
+     * @param list<string> $roles Roles accepted for the surface being
+     *                            checked (defaults to the general admin set).
+     * @param bool $respectActorIsAdmin Whether the actor's own isAdmin()
+     *                                  shortcut may grant access. The
+     *                                  /dashboard check passes false so the
+     *                                  role list alone decides there.
      */
-    protected function isAdmin(?object $actor, ?\Witals\Framework\Contracts\Auth\TokenInterface $token = null): bool
+    protected function isAdmin(?object $actor, ?\Witals\Framework\Contracts\Auth\TokenInterface $token = null, array $roles = self::ADMIN_ROLES, bool $respectActorIsAdmin = true): bool
     {
         // The ACL root role is assigned by user_id and is not necessarily
         // present in the actor or in an already-issued token's role claim.
@@ -156,17 +184,21 @@ class AdminAuthMiddleware
 
         // 1. Check actor if available
         if ($actor !== null) {
-            if (method_exists($actor, 'isAdmin')) {
+            if ($respectActorIsAdmin && method_exists($actor, 'isAdmin')) {
                 return $actor->isAdmin();
             }
             if (method_exists($actor, 'hasRole')) {
-                return $actor->hasRole('admin') || $actor->hasRole('super_admin') || $actor->hasRole('administrator');
+                foreach ($roles as $role) {
+                    if ($actor->hasRole($role)) {
+                        return true;
+                    }
+                }
             }
             if (property_exists($actor, 'role')) {
-                return in_array($actor->role, ['admin', 'super_admin', 'administrator', 'editor'], true);
+                return in_array($actor->role, $roles, true);
             }
             if ($actor instanceof \ArrayAccess && isset($actor['role'])) {
-                return in_array($actor['role'], ['admin', 'super_admin', 'administrator', 'editor'], true);
+                return in_array($actor['role'], $roles, true);
             }
         }
 
@@ -176,11 +208,11 @@ class AdminAuthMiddleware
             $role = $payload['role'] ?? $payload['roles'] ?? null;
             
             if (is_string($role)) {
-                return in_array(strtolower($role), ['admin', 'super_admin', 'administrator', 'editor'], true);
+                return in_array(strtolower($role), $roles, true);
             }
             if (is_array($role)) {
                 $check = array_map('strtolower', $role);
-                return !empty(array_intersect($check, ['admin', 'super_admin', 'administrator', 'editor']));
+                return !empty(array_intersect($check, $roles));
             }
         }
 
@@ -212,6 +244,15 @@ class AdminAuthMiddleware
         $loginUrl = '/login?redirect=' . urlencode($currentUrl);
 
         return Response::html('', 302, ['Location' => $loginUrl]);
+    }
+
+    /**
+     * Redirect authenticated non-root/admin users away from /dashboard
+     * back to the site home page.
+     */
+    protected function redirectToHome(): Response
+    {
+        return Response::html('', 302, ['Location' => '/']);
     }
 
     /**

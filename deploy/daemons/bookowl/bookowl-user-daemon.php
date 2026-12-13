@@ -122,6 +122,22 @@ class BookOwlUserDaemon
         $removeWatermark = $data['remove_watermark'] ?? false;
         $retryCount = $data['retry_count'] ?? 0;
 
+        // Gate: chỉ upload khi đã xác định được sản phẩm BookPress và map
+        // được master tương ứng (queue-image.php ghi master_id +
+        // bookpress_product_id). Job cũ/chưa map → skipped_unmapped,
+        // không gọi uploadToBlogger, file giữ nguyên.
+        $masterId = (int) ($data['master_id'] ?? 0);
+        $bookpressProductId = trim((string) ($data['bookpress_product_id'] ?? ''));
+        if ($masterId <= 0 || $bookpressProductId === '') {
+            $this->log("Skipping unmapped image (master_id={$masterId}, product_id={$bookpressProductId}): {$imagePath}", 'error');
+            $this->moveToProcessed($queueFile, array_merge($data, [
+                'status' => 'skipped_unmapped',
+                'error' => 'chưa xác định/map được master product cho sản phẩm BookPress này',
+                'processed_at' => date('c'),
+            ]));
+            return;
+        }
+
         if (!file_exists($imagePath)) {
             $this->log("Image not found: $imagePath", 'error');
             $this->moveToProcessed($queueFile, $data, 'failed: image not found');

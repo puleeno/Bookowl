@@ -6,7 +6,10 @@ namespace Tests\Unit\Services\Frontend;
 
 use App\Services\Frontend\FeedDataProvider;
 use Cycle\Database\DatabaseInterface;
+use Cycle\Database\Query\DeleteQuery;
+use Cycle\Database\Query\InsertQuery;
 use Cycle\Database\Query\SelectQuery;
+use Cycle\Database\StatementInterface;
 use PHPUnit\Framework\TestCase;
 use PrestoWorld\Modules\Schema\PostRepository;
 
@@ -281,5 +284,285 @@ class FeedDataProviderTest extends TestCase
 
         $this->assertFalse($result['ok']);
         $this->assertSame(503, $result['status']);
+    }
+
+    public function testFeedByAuthorFiltersSocialPostsByUserId(): void
+    {
+        $db = $this->createMock(DatabaseInterface::class);
+        $db->method('hasTable')->willReturn(true);
+
+        $query = $this->createMock(SelectQuery::class);
+        $query->method('from')->willReturnSelf();
+        $query->method('orderBy')->willReturnSelf();
+        $query->method('limit')->willReturnSelf();
+
+        $whereCalls = [];
+        $query->method('where')->willReturnCallback(
+            function (...$args) use (&$whereCalls, $query) {
+                $whereCalls[] = $args;
+
+                return $query;
+            },
+        );
+
+        $query->method('fetchAll')->willReturn([
+            [
+                'id' => 'uuid-user7-1',
+                'external_id' => 'social-user7-1',
+                'user_id' => 'user-7',
+                'user_name' => 'Tác Giả Bảy',
+                'user_avatar' => '',
+                'content' => 'Bài viết của user-7',
+                'type' => 'status',
+                'images' => '[]',
+                'payload' => '{}',
+                'like_count' => 0,
+                'comment_count' => 0,
+                'share_count' => 0,
+                'created_at' => time() - 600,
+            ],
+        ]);
+        $db->method('select')->willReturn($query);
+
+        $repo = $this->createMock(PostRepository::class);
+        $provider = new FeedDataProvider($repo, $db);
+
+        $feed = $provider->feed(5, 0, null, 'user-7');
+
+        $this->assertCount(1, $feed);
+        $this->assertSame('user-7', $feed[0]['author']['id']);
+        $this->assertContains(['status', 'published'], $whereCalls);
+        $this->assertContains(['business_id', ''], $whereCalls);
+        $this->assertContains(['user_id', 'user-7'], $whereCalls);
+    }
+
+    public function testAuthorProfileFromDatabaseAuthor(): void
+    {
+        $db = $this->createMock(DatabaseInterface::class);
+        $db->method('hasTable')->willReturn(true);
+
+        $statement = $this->createMock(StatementInterface::class);
+        $statement->method('fetch')->willReturn($this->currentUserRow(9));
+
+        $query = $this->selectQueryMock($statement);
+
+        // fetchAll() call order inside authorProfile():
+        // findAuthor, joined lookup, author feed, post count,
+        // follower count, following count, currentFollowingIds.
+        $query->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [[
+                'user_id' => 'user-7',
+                'user_name' => 'Tác Giả Bảy',
+                'user_avatar' => 'https://example.com/seven.jpg',
+            ]],
+            [[
+                'id' => 'user-7',
+                'display_name' => 'Tác Giả Bảy',
+                'username' => 'user7',
+                'avatar_attachment' => null,
+                'created_at' => '2026-01-15 10:00:00',
+            ]],
+            [[
+                'id' => 'uuid-user7-1',
+                'external_id' => 'social-user7-1',
+                'user_id' => 'user-7',
+                'user_name' => 'Tác Giả Bảy',
+                'user_avatar' => 'https://example.com/seven.jpg',
+                'content' => 'Bài viết của user-7',
+                'type' => 'status',
+                'images' => '["https://example.com/cover.jpg"]',
+                'payload' => '{}',
+                'like_count' => 0,
+                'comment_count' => 0,
+                'share_count' => 0,
+                'created_at' => time() - 600,
+            ]],
+            [['id' => 'uuid-user7-1']],
+            [['id' => 1], ['id' => 2], ['id' => 3]],
+            [['id' => 4], ['id' => 5]],
+            [['following_id' => 'user-7']],
+        );
+        $db->method('select')->willReturn($query);
+
+        $repo = $this->createMock(PostRepository::class);
+        $provider = new FeedDataProvider($repo, $db);
+
+        $profile = $provider->authorProfile('user-7');
+
+        $this->assertNotNull($profile);
+        $this->assertSame('user-7', $profile['id']);
+        $this->assertSame('Tác Giả Bảy', $profile['name']);
+        $this->assertSame('https://example.com/seven.jpg', $profile['avatar']);
+        $this->assertSame('https://example.com/cover.jpg', $profile['cover']);
+        $this->assertSame('', $profile['bio']);
+        $this->assertSame('Tham gia tháng 01/2026', $profile['joinedLabel']);
+        $this->assertSame(1, $profile['postCount']);
+        $this->assertSame(3, $profile['followerCount']);
+        $this->assertSame(2, $profile['followingCount']);
+        $this->assertTrue($profile['isFollowing']);
+        $this->assertFalse($profile['isSelf']);
+        $this->assertCount(1, $profile['posts']);
+        $this->assertSame(1, $profile['feedOffset']);
+    }
+
+    public function testToggleFollowInsertsRowWhenNotFollowing(): void
+    {
+        $db = $this->createMock(DatabaseInterface::class);
+        $db->method('hasTable')->willReturn(true);
+
+        $statement = $this->createMock(StatementInterface::class);
+        $statement->method('fetch')->willReturnOnConsecutiveCalls(
+            $this->currentUserRow(5),
+            false,
+        );
+
+        $query = $this->selectQueryMock($statement);
+        $query->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [['id' => 1]],
+        );
+        $db->method('select')->willReturn($query);
+
+        $inserted = null;
+        $insert = $this->createMock(InsertQuery::class);
+        $insert->expects($this->once())
+            ->method('values')
+            ->willReturnCallback(
+                function (array $values) use (&$inserted, $insert) {
+                    $inserted = $values;
+
+                    return $insert;
+                },
+            );
+        $db->method('insert')->willReturn($insert);
+
+        $repo = $this->createMock(PostRepository::class);
+        $provider = new FeedDataProvider($repo, $db);
+
+        $result = $provider->toggleFollow('author-1');
+
+        $this->assertTrue($result['ok']);
+        $this->assertSame(200, $result['status']);
+        $this->assertTrue($result['following']);
+        $this->assertSame(1, $result['followers']);
+        $this->assertSame('', $result['error']);
+
+        $this->assertIsArray($inserted);
+        $this->assertSame('5', $inserted['follower_id']);
+        $this->assertSame('author-1', $inserted['following_id']);
+        $this->assertSame('', $inserted['business_id']);
+        $this->assertStringStartsWith('follow_', (string) $inserted['external_id']);
+        $this->assertIsInt($inserted['created_at']);
+        $this->assertGreaterThan(0, $inserted['created_at']);
+    }
+
+    public function testToggleFollowDeletesExistingRowWhenFollowing(): void
+    {
+        $db = $this->createMock(DatabaseInterface::class);
+        $db->method('hasTable')->willReturn(true);
+
+        $statement = $this->createMock(StatementInterface::class);
+        $statement->method('fetch')->willReturnOnConsecutiveCalls(
+            $this->currentUserRow(5),
+            ['id' => 11],
+        );
+
+        $query = $this->selectQueryMock($statement);
+        $query->method('fetchAll')->willReturnOnConsecutiveCalls(
+            [],
+        );
+        $db->method('select')->willReturn($query);
+
+        $delete = $this->createMock(DeleteQuery::class);
+        $delete->method('where')->willReturnSelf();
+        $delete->expects($this->once())->method('run')->willReturn(1);
+        $db->method('delete')->willReturn($delete);
+        $db->expects($this->never())->method('insert');
+
+        $repo = $this->createMock(PostRepository::class);
+        $provider = new FeedDataProvider($repo, $db);
+
+        $result = $provider->toggleFollow('author-1');
+
+        $this->assertTrue($result['ok']);
+        $this->assertSame(200, $result['status']);
+        $this->assertFalse($result['following']);
+        $this->assertSame(0, $result['followers']);
+    }
+
+    public function testToggleFollowSelfReturns422(): void
+    {
+        $db = $this->createMock(DatabaseInterface::class);
+        $db->method('hasTable')->willReturn(true);
+        $db->expects($this->never())->method('insert');
+        $db->expects($this->never())->method('delete');
+
+        $statement = $this->createMock(StatementInterface::class);
+        $statement->method('fetch')->willReturn($this->currentUserRow('author-1'));
+
+        $query = $this->selectQueryMock($statement);
+        $db->method('select')->willReturn($query);
+
+        $repo = $this->createMock(PostRepository::class);
+        $provider = new FeedDataProvider($repo, $db);
+
+        $result = $provider->toggleFollow('author-1');
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame(422, $result['status']);
+        $this->assertStringContainsString('tự theo dõi', $result['error']);
+    }
+
+    public function testToggleFollowGuestReturns401(): void
+    {
+        $db = $this->createMock(DatabaseInterface::class);
+        $db->method('hasTable')->willReturn(true);
+        $db->expects($this->never())->method('insert');
+        $db->expects($this->never())->method('delete');
+
+        $statement = $this->createMock(StatementInterface::class);
+        $statement->method('fetch')->willReturn(false);
+
+        $query = $this->selectQueryMock($statement);
+        $db->method('select')->willReturn($query);
+
+        $repo = $this->createMock(PostRepository::class);
+        $provider = new FeedDataProvider($repo, $db);
+
+        $result = $provider->toggleFollow('author-1');
+
+        $this->assertFalse($result['ok']);
+        $this->assertSame(401, $result['status']);
+        $this->assertStringContainsString('đăng nhập', $result['error']);
+    }
+
+    /**
+     * Fluent SelectQuery mock: chainable builders return themselves and
+     * run() hands back the given statement (Cycle's run() contract).
+     */
+    private function selectQueryMock(?StatementInterface $statement = null): SelectQuery
+    {
+        $query = $this->createMock(SelectQuery::class);
+        $query->method('from')->willReturnSelf();
+        $query->method('where')->willReturnSelf();
+        $query->method('orderBy')->willReturnSelf();
+        $query->method('limit')->willReturnSelf();
+        if ($statement !== null) {
+            $query->method('run')->willReturn($statement);
+        }
+
+        return $query;
+    }
+
+    /**
+     * @return array{id: mixed, display_name: string, username: string, avatar_attachment: string}
+     */
+    private function currentUserRow(mixed $id): array
+    {
+        return [
+            'id' => $id,
+            'display_name' => 'Reader',
+            'username' => 'reader',
+            'avatar_attachment' => '',
+        ];
     }
 }
