@@ -105,6 +105,31 @@ final class GutenbergTemplateLayersTest extends TestCase
         $this->assertStringContainsString('var targetPostId = "timeless//single";', $resPost->getContent());
     }
 
+    public function test_site_editor_injects_theme_stylesheet_into_canvas_assets(): void
+    {
+        mkdir($this->themeDir . '/assets/css/dist', 0777, true);
+        file_put_contents($this->themeDir . '/assets/css/dist/theme.css', 'body{color:#111}');
+
+        $app = $this->makeTestApp();
+        $auth = new AuthContext();
+        $auth->start(new class implements TokenInterface {
+            public function getId(): string { return 'tok1'; }
+            public function getPayload(): array { return ['user_id' => '1', 'role' => 'admin', 'name' => 'Admin']; }
+            public function isExpired(): bool { return false; }
+            public function getExpiresAt(): ?\DateTimeInterface { return null; }
+        });
+
+        $ctrl = new SiteEditorController($app, $auth);
+        $response = $ctrl->show(new Request('GET', '/site-editor/home'), null, 'home');
+        $content = $response->getContent();
+
+        // The editor canvas is an iframe with its own document: the theme
+        // stylesheet has to be declared through __unstableResolvedAssets or
+        // the template renders unstyled.
+        $this->assertStringContainsString('__unstableResolvedAssets', $content);
+        $this->assertStringContainsString('/themes/timeless/assets/css/dist/theme.css', $content);
+    }
+
     private function makeTestApp(): Application
     {
         $themeDir = $this->themeDir;

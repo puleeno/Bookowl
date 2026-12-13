@@ -91,6 +91,7 @@ class SiteEditorController
             'previewUrl' => $isBookPress ? '/bookpress/' . rawurlencode($siteId) : '/',
             'templateSlug' => $resolvedTarget['slug'],
             'stylesheet' => $resolvedTarget['stylesheet'],
+            'themeDir' => $resolvedTarget['themeDir'] ?? null,
             'templateId' => $resolvedTarget['templateId'],
             'canonicalPostType' => $resolvedTarget['postType'],
             'canonicalPostId' => $resolvedTarget['postId'],
@@ -106,7 +107,7 @@ class SiteEditorController
      * (`{stylesheet}//{slug}`) so the Site Editor loads the template currently
      * being rendered — matching WordPress behavior.
      *
-     * @return array{stylesheet: string, slug: string, templateId: string, postType: string, postId: string}
+     * @return array{stylesheet: string, themeDir: string, slug: string, templateId: string, postType: string, postId: string}
      */
     protected function resolveEditorTarget(Request $request, ?string $siteId, string $pageType): array
     {
@@ -133,6 +134,7 @@ class SiteEditorController
         if ($queryPostId === '') {
             return [
                 'stylesheet' => $stylesheet,
+                'themeDir' => $repo->themeDir(),
                 'slug' => $renderedSlug,
                 'templateId' => $defaultTemplateId,
                 'postType' => 'wp_template',
@@ -146,6 +148,7 @@ class SiteEditorController
                 $resolvedId = $stylesheet . '//' . $candidateSlug;
                 return [
                     'stylesheet' => $stylesheet,
+                    'themeDir' => $repo->themeDir(),
                     'slug' => $candidateSlug,
                     'templateId' => $resolvedId,
                     'postType' => 'wp_template',
@@ -157,6 +160,7 @@ class SiteEditorController
             // — open the template that actually renders for this page instead of 404.
             return [
                 'stylesheet' => $stylesheet,
+                'themeDir' => $repo->themeDir(),
                 'slug' => $renderedSlug,
                 'templateId' => $defaultTemplateId,
                 'postType' => 'wp_template',
@@ -170,6 +174,7 @@ class SiteEditorController
 
             return [
                 'stylesheet' => $stylesheet,
+                'themeDir' => $repo->themeDir(),
                 'slug' => $partSlug,
                 'templateId' => $defaultTemplateId,
                 'postType' => 'wp_template_part',
@@ -179,6 +184,7 @@ class SiteEditorController
 
         return [
             'stylesheet' => $stylesheet,
+            'themeDir' => $repo->themeDir(),
             'slug' => $renderedSlug,
             'templateId' => $defaultTemplateId,
             'postType' => $queryPostType,
@@ -423,6 +429,13 @@ class SiteEditorController
         $canonicalPostTypeJson = json_encode($canonicalPostType, JSON_UNESCAPED_SLASHES) ?: '"wp_template"';
         $canonicalPostIdJson = json_encode($canonicalPostId, JSON_UNESCAPED_SLASHES) ?: '"home"';
 
+        // The editor canvas is an <iframe> with its own document, so the host
+        // page's stylesheets do not reach it. WordPress feeds the canvas via
+        // `settings.__unstableResolvedAssets.styles`; without it the template
+        // renders as raw unstyled markup. Theme CSS is linked (not inlined) so
+        // relative url(...) font/image references keep resolving.
+        $canvasHead = $this->editorCanvasHead((string) ($state['themeDir'] ?? ''));
+
         $editorSettings = [
             'siteUrl' => (string) ($state['siteUrl'] ?? '/'),
             'homeUrl' => (string) ($state['previewUrl'] ?? '/'),
@@ -436,6 +449,14 @@ class SiteEditorController
             //   TypeError: can't access property "styles", e is undefined
             //   TypeError: can't access property "length", e.color.duotone is undefined
             'styles' => [],
+            // HTML injected into the canvas iframe <head>. The editor canvas
+            // is a separate document, so the theme stylesheet/webfonts linked
+            // on this page must be re-declared here or the template renders
+            // as raw unstyled markup.
+            '__unstableResolvedAssets' => [
+                'styles' => $canvasHead,
+                'scripts' => '',
+            ],
             'color' => [
                 'custom' => [],
                 'customDuotone' => [],
@@ -528,6 +549,78 @@ window.__SITE_EDITOR_SETTINGS__ = {$settingsJson};
 </body>
 </html>
 HTML;
+    }
+
+    /**
+     * Stylesheets + webfonts injected into the Site Editor canvas iframe.
+     *
+     * WordPress ships the canvas content styles through
+     * `settings.__unstableResolvedAssets.styles`; the iframe has its own
+     * document, so the style links in this controller's page <head> never
+     * reach it. Without this the template loads as raw unstyled markup.
+     */
+    protected function editorCanvasHead(string $themeDir): string
+    {
+        // Mirror the public canvas <head>: webfonts + the theme's compiled
+        // stylesheet. The block-library bundle is deliberately NOT loaded —
+        // the public storefront does not load it either (the theme is pure
+        // Tailwind), and its unlayered rules would outrank the theme's
+        // @layer utilities in the canvas cascade.
+        $head = '<link rel="preconnect" href="https://fonts.googleapis.com">'
+            . '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+            . '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap">';
+
+        // Active theme's compiled stylesheet. Linked rather than inlined so
+        // relative url(...) references (fonts, images) keep resolving against
+        // the stylesheet URL instead of the editor page URL.
+        $themeUrl = $this->themeUrl($themeDir);
+        if ($themeUrl !== '') {
+            $themeDir = rtrim(str_replace('\\', '/', $themeDir), '/');
+            $themeCss = null;
+            foreach (['/assets/css/dist/theme.css', '/assets/css/theme.css', '/style.css'] as $candidate) {
+                if ($themeDir !== '' && is_file($themeDir . $candidate)) {
+                    $themeCss = $candidate;
+                    break;
+                }
+            }
+            if ($themeCss !== null) {
+                $head .= '<link rel="stylesheet" href="'
+                    . htmlspecialchars($themeUrl . $themeCss, ENT_QUOTES)
+                    . '">';
+            }
+        }
+
+        return $head;
+    }
+
+    /**
+     * Map an absolute theme directory to its public URL ('' when outside the
+     * web root or not symlinked into content/themes).
+     */
+    protected function themeUrl(string $themeDir): string
+    {
+        $themeDir = rtrim(str_replace('\\', '/', $themeDir), '/');
+        if ($themeDir === '') {
+            return '';
+        }
+
+        $base = rtrim(str_replace('\\', '/', $this->app->basePath()), '/');
+        if ($base !== '' && str_starts_with($themeDir, $base . '/')) {
+            $relative = ltrim(substr($themeDir, strlen($base)), '/');
+            if (is_dir($this->app->basePath('public/' . $relative))) {
+                return '/public/' . $relative;
+            }
+
+            return '/' . $relative;
+        }
+
+        // Theme lives outside the web root but is symlinked under content/themes.
+        $slug = basename($themeDir);
+        if ($slug !== '' && is_dir($this->app->basePath('content/themes/' . $slug))) {
+            return '/content/themes/' . rawurlencode($slug);
+        }
+
+        return '';
     }
 
     protected function mime(string $path): string
