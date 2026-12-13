@@ -12,8 +12,8 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 {
     public function findById(string $businessId, string $productId, string $subsiteId = ''): ?array
     {
-        // Always lookup by external_id (slug text). Numeric IDs in URLs are
-        // not supported — products must have an external_id set.
+        // Lookup order: external_id (Nhanh ids / slugs), then — for numeric
+        // slugs like /product/59164 — the internal id column.
         // When $subsiteId is given, subsite_id is the partition key (same
         // convention as search()/findByExternalRef()); fail-closed: rows with
         // a NULL/empty subsite_id never match.
@@ -26,6 +26,18 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
             if ($row !== false) {
                 return $this->decoded($row);
+            }
+
+            if (ctype_digit($productId)) {
+                $q = $this->db->select('*')
+                    ->from($this->table('products'))
+                    ->where('id', (int) $productId);
+                $q = $subsiteId !== '' ? $q->where('subsite_id', $subsiteId) : $q->where('business_id', $businessId);
+                $row = $q->run()->fetch();
+
+                if ($row !== false) {
+                    return $this->decoded($row);
+                }
             }
         }
 
@@ -40,6 +52,18 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
 
             if ($row !== false) {
                 return $this->decoded($row);
+            }
+
+            if (ctype_digit($productId)) {
+                $q = $this->db->select('*')
+                    ->from($this->table('bookpress_products'))
+                    ->where('id', (int) $productId);
+                $q = $subsiteId !== '' ? $q->where('subsite_id', $subsiteId) : $q->where('business_id', $businessId);
+                $row = $q->run()->fetch();
+
+                if ($row !== false) {
+                    return $this->decoded($row);
+                }
             }
         }
 

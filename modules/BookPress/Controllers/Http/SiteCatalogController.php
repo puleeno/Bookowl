@@ -701,23 +701,27 @@ final class SiteCatalogController extends AbstractSiteController
             $itemCount = 0;
             $lineItems = [];
             $decoded = null;
+            $products = null;
             if (is_string($payload) && $payload !== '') {
                 $decoded = json_decode($payload, true);
                 $products = $decoded['products'] ?? $decoded['items'] ?? null;
-                if (is_array($products)) {
-                    $itemCount = count($products);
-                    foreach ($products as $product) {
-                        if (!is_array($product)) {
-                            continue;
-                        }
-                        $lineItems[] = [
-                            'id' => (string) ($product['id'] ?? $product['productId'] ?? ''),
-                            'name' => (string) ($product['name'] ?? $product['title'] ?? ''),
-                            'price' => (int) ($product['price'] ?? $product['displaySalePrice'] ?? $product['totalAmount'] ?? 0),
-                            'quantity' => (int) ($product['quantity'] ?? 1),
-                            'image' => (string) ($product['image'] ?? ''),
-                        ];
+            }
+            if (!is_array($products) && is_string($row['items'] ?? null) && $row['items'] !== '') {
+                $products = json_decode((string) $row['items'], true);
+            }
+            if (is_array($products)) {
+                $itemCount = count($products);
+                foreach ($products as $product) {
+                    if (!is_array($product)) {
+                        continue;
                     }
+                    $lineItems[] = [
+                        'id' => (string) ($product['id'] ?? $product['product_id'] ?? $product['productId'] ?? ''),
+                        'name' => (string) ($product['name'] ?? $product['title'] ?? ''),
+                        'price' => (int) ($product['price'] ?? $product['displaySalePrice'] ?? $product['totalAmount'] ?? 0),
+                        'quantity' => (int) ($product['quantity'] ?? $product['qty'] ?? 1),
+                        'image' => (string) ($product['image'] ?? $product['cover'] ?? ''),
+                    ];
                 }
             }
 

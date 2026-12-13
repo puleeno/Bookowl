@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
+use Cycle\Database\DatabaseInterface;
+use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
 use PrestoWorld\Modules\Ecommerce\Domain\Order\Contracts\CartRepositoryInterface;
 use Witals\Framework\Application;
@@ -11,19 +13,30 @@ use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
 /**
- * Storefront cart API for BookPress sub-sites.
+ * Storefront cart & checkout API for BookPress sub-sites.
  *
  * Open to all visitors — no store-owner auth required.
  * Customer identity:
  *   - Logged-in user   → user_id from token
- *   - Guest            → 'guest_' . md5(remote_ip)
+ *   - Guest            → 'guest_' . token from bp_cart_id cookie (or IP fallback)
  *
- *   POST   /bookpress/api/{siteId}/cart/items
  *   GET    /bookpress/api/{siteId}/cart
+ *   POST   /bookpress/api/{siteId}/cart/items
+ *   PATCH  /bookpress/api/{siteId}/cart/items/{itemKey}
  *   DELETE /bookpress/api/{siteId}/cart/items/{itemKey}
+ *   POST   /bookpress/api/{siteId}/checkout
  */
 final class SiteCartController
 {
+    private const CART_COOKIE = 'bp_cart_id';
+
+    private const CART_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+
+    private const RENT_FEE = 20000;
+
+    private const PLACEHOLDER_IMAGE =
+        '/content/themes/timeless/assets/images/vintage_book_collection_1790916263231.jpg';
+
     public function __construct(
         private Application $app,
         private RouteResolverInterface $resolver,
@@ -35,7 +48,6 @@ final class SiteCartController
         $method = strtoupper($request->method());
         $path   = rtrim($request->path(), '/');
 
-        // Determine operation from the last path segment(s)
         // Tail after /bookpress/api/{siteId}
         $prefix = rtrim((string) $this->app->config('bookpress.route_prefix', '/bookpress'), '/');
         $base   = $prefix . '/api/' . $siteId;
@@ -47,26 +59,38 @@ final class SiteCartController
                 return $this->error('Sub-site không tồn tại.', 404);
             }
 
-            $businessId  = (string) ($subsite['business_id'] ?? $this->app->config('bookpress.headless.business_id', ''));
-            $customerId  = $this->resolveCustomerId($request);
+            $businessId = (string) ($subsite['business_id'] ?? $this->app->config('bookpress.headless.business_id', ''));
+            [$customerId, $guestToken] = $this->resolveCustomer($request, $method === 'POST');
 
             // POST /bookpress/api/{siteId}/cart/items — add item
             if ($tail === 'cart/items' && $method === 'POST') {
-                return $this->addItem($request, $businessId, $customerId);
+                return $this->withCartCookie($this->addItem($request, $siteId, $businessId, $customerId), $guestToken);
             }
 
             // GET /bookpress/api/{siteId}/cart — view cart
             if ($tail === 'cart' && $method === 'GET') {
-                return $this->getCart($businessId, $customerId);
+                return $this->withCartCookie($this->getCart($businessId, $customerId), $guestToken);
             }
 
-            // DELETE /bookpress/api/{siteId}/cart/items/{itemKey}
-            if (str_starts_with($tail, 'cart/items/') && $method === 'DELETE') {
-                $itemKey = substr($tail, strlen('cart/items/'));
+            // PATCH/PUT/DELETE /bookpress/api/{siteId}/cart/items/{itemKey}
+            if (str_starts_with($tail, 'cart/items/')) {
+                $itemKey = rawurldecode(substr($tail, strlen('cart/items/')));
                 if ($itemKey === '') {
                     return $this->error('Thiếu item key.', 400);
                 }
-                return $this->removeItem($businessId, $customerId, $itemKey);
+
+                if ($method === 'PATCH' || $method === 'PUT') {
+                    return $this->withCartCookie($this->updateItem($request, $businessId, $customerId, $itemKey), $guestToken);
+                }
+
+                if ($method === 'DELETE') {
+                    return $this->withCartCookie($this->removeItem($businessId, $customerId, $itemKey), $guestToken);
+                }
+            }
+
+            // POST /bookpress/api/{siteId}/checkout — place BookPress order
+            if ($tail === 'checkout' && $method === 'POST') {
+                return $this->withCartCookie($this->checkout($request, $subsite, $siteId, $businessId, $customerId), $guestToken);
             }
 
             return $this->error('Not found', 404);
@@ -77,17 +101,53 @@ final class SiteCartController
         }
     }
 
-    private function addItem(Request $request, string $businessId, string $customerId): Response
+    private function addItem(Request $request, string $siteId, string $businessId, string $customerId): Response
     {
-        $body       = $this->body($request);
-        $productId  = trim((string) ($body['product_id'] ?? ''));
-        $quantity   = max(1, (int) ($body['quantity'] ?? 1));
-        $type       = in_array($body['type'] ?? '', ['rent', 'buy'], true) ? $body['type'] : 'buy';
-        $price      = isset($body['price']) ? (int) $body['price'] : 0;
-        $name       = trim((string) ($body['name'] ?? ''));
+        $body      = $this->body($request);
+        $productId = trim((string) ($body['product_id'] ?? ''));
+        $quantity  = max(1, min(99, (int) ($body['quantity'] ?? 1)));
+        $type      = in_array($body['type'] ?? '', ['rent', 'buy'], true) ? $body['type'] : 'buy';
+        $price     = isset($body['price']) ? max(0, (int) $body['price']) : 0;
+        $name      = trim((string) ($body['name'] ?? ''));
+        $image     = trim((string) ($body['image'] ?? ''));
+        $sku       = trim((string) ($body['sku'] ?? ''));
+        $url       = trim((string) ($body['url'] ?? ''));
 
         if ($productId === '') {
             return $this->error('Thiếu product_id.', 400);
+        }
+
+        // Resolve canonical product data from the subsite catalog when available.
+        $product = $this->findProduct($businessId, $productId, $siteId);
+        if ($product !== null) {
+            if (array_key_exists('is_active', $product) && !((bool) $product['is_active'])) {
+                return $this->error('Sản phẩm không còn kinh doanh.', 400);
+            }
+            if ($this->resolveStock($product) <= 0) {
+                return $this->error('Sản phẩm tạm hết hàng.', 400);
+            }
+
+            $canonicalId = (string) ($product['external_id'] ?? $product['id'] ?? $productId);
+            $productId   = $canonicalId;
+            $name        = trim((string) ($product['name'] ?? $name));
+            $sku         = trim((string) ($product['sku'] ?? $sku));
+            if ($sku === '') {
+                $sku = $canonicalId;
+            }
+            $image       = $this->resolveImage($product);
+            $saleRaw     = $product['sale_price'] ?? null;
+            $buyPrice    = ($saleRaw !== null && $saleRaw !== '' && (int) $saleRaw > 0)
+                ? (int) $saleRaw
+                : (int) ($product['price'] ?? 0);
+            $deposit     = $buyPrice > 0 ? (int) round($buyPrice * 0.2 / 1000) * 1000 : 0;
+            $price       = $type === 'rent' ? $deposit : $buyPrice;
+            $slug        = trim((string) ($product['slug'] ?? ''));
+            $segment     = $slug !== '' && $slug !== $canonicalId ? ($slug . '-' . $canonicalId . '.html') : ($canonicalId . '.html');
+            $url         = '/bookpress/' . rawurlencode($siteId) . '/product/' . rawurlencode($segment);
+        }
+
+        if ($image === '') {
+            $image = self::PLACEHOLDER_IMAGE;
         }
 
         // item_key ensures rent and buy are tracked as separate cart lines
@@ -95,61 +155,347 @@ final class SiteCartController
         $itemData = [
             'item_key'   => $itemKey,
             'product_id' => $productId,
+            'sku'        => $sku !== '' ? $sku : $productId,
             'quantity'   => $quantity,
             'type'       => $type,
             'price'      => $price,
+            'rental_fee' => $type === 'rent' ? self::RENT_FEE : 0,
             'name'       => $name,
+            'image'      => $image,
+            'url'        => $url,
         ];
 
         $cart = $this->cart->addItem($businessId, $customerId, $itemData);
 
-        return Response::json([
-            'success' => true,
-            'data'    => [
-                'cart'       => $cart,
-                'item_count' => count($cart['items'] ?? []),
-            ],
-        ], 200, ['Content-Type' => 'application/json']);
+        return $this->cartResponse($cart);
     }
 
     private function getCart(string $businessId, string $customerId): Response
     {
         $cart = $this->cart->find($businessId, $customerId);
 
-        return Response::json([
-            'success' => true,
-            'data'    => [
-                'cart'       => $cart ?? ['items' => [], 'metadata' => []],
-                'item_count' => $cart ? count($cart['items'] ?? []) : 0,
-            ],
-        ], 200, ['Content-Type' => 'application/json']);
+        return $this->cartResponse($cart ?? ['items' => [], 'metadata' => []]);
+    }
+
+    private function updateItem(Request $request, string $businessId, string $customerId, string $itemKey): Response
+    {
+        $body     = $this->body($request);
+        $quantity = (int) ($body['quantity'] ?? 0);
+
+        if ($quantity <= 0) {
+            return $this->removeItem($businessId, $customerId, $itemKey);
+        }
+
+        $quantity = min(99, $quantity);
+        $cart     = $this->cart->updateItem($businessId, $customerId, $itemKey, ['quantity' => $quantity]);
+
+        return $this->cartResponse($cart);
     }
 
     private function removeItem(string $businessId, string $customerId, string $itemKey): Response
     {
         $cart = $this->cart->removeItem($businessId, $customerId, $itemKey);
 
+        return $this->cartResponse($cart);
+    }
+
+    /**
+     * @param array<string, mixed> $subsite
+     */
+    private function checkout(
+        Request $request,
+        array $subsite,
+        string $siteId,
+        string $businessId,
+        string $customerId,
+    ): Response {
+        $body          = $this->body($request);
+        $name          = trim((string) ($body['name'] ?? $body['customer_name'] ?? ''));
+        $phone         = trim((string) ($body['phone'] ?? $body['customer_mobile'] ?? ''));
+        $address       = trim((string) ($body['address'] ?? $body['shipping_address'] ?? ''));
+        $note          = mb_substr(trim((string) ($body['note'] ?? $body['customer_note'] ?? '')), 0, 500);
+        $paymentMethod = trim((string) ($body['payment_method'] ?? 'cod'));
+        if (!in_array($paymentMethod, ['cod', 'bank_transfer'], true)) {
+            $paymentMethod = 'cod';
+        }
+
+        if ($name === '' || mb_strlen($name) > 255) {
+            return $this->error('Vui lòng nhập họ tên người nhận.', 400);
+        }
+        if ($phone === '' || !preg_match('/^[0-9+().\- ]{8,20}$/', $phone)) {
+            return $this->error('Vui lòng nhập số điện thoại hợp lệ.', 400);
+        }
+        if ($address === '' || mb_strlen($address) > 500) {
+            return $this->error('Vui lòng nhập địa chỉ nhận sách.', 400);
+        }
+
+        $cart  = $this->cart->find($businessId, $customerId);
+        $lines = is_array($cart['items'] ?? null) ? $cart['items'] : [];
+        if ($lines === []) {
+            return $this->error('Giỏ hàng đang trống.', 400);
+        }
+
+        $summary   = $this->summarize($lines);
+        $code      = sprintf('ORD-%s-%s', date('ymd'), strtoupper(bin2hex(random_bytes(3))));
+        $now       = time();
+        $orderLines = [];
+        foreach ($lines as $line) {
+            if (!is_array($line)) {
+                continue;
+            }
+            $qty   = max(1, (int) ($line['quantity'] ?? 1));
+            $price = max(0, (int) ($line['price'] ?? 0));
+            $type  = ($line['type'] ?? 'buy') === 'rent' ? 'rent' : 'buy';
+            $orderLines[] = [
+                'id'         => (string) ($line['product_id'] ?? ''),
+                'product_id' => (string) ($line['product_id'] ?? ''),
+                'sku'        => (string) ($line['sku'] ?? ''),
+                'name'       => (string) ($line['name'] ?? 'Sách'),
+                'image'      => (string) ($line['image'] ?? ''),
+                'price'      => $price,
+                'quantity'   => $qty,
+                'qty'        => $qty,
+                'type'       => $type,
+            ];
+        }
+
+        if ($summary['rent_count'] > 0) {
+            $orderLines[] = [
+                'id'         => 'rental-fee',
+                'product_id' => '',
+                'sku'        => 'RENT-45D',
+                'name'       => 'Phí thuê 45 ngày',
+                'image'      => '',
+                'price'      => self::RENT_FEE,
+                'quantity'   => $summary['rent_count'],
+                'qty'        => $summary['rent_count'],
+                'type'       => 'fee',
+            ];
+        }
+
+        if (!$this->app->has(DatabaseInterface::class)) {
+            return $this->error('Không thể kết nối cơ sở dữ liệu.', 500);
+        }
+
+        /** @var DatabaseInterface $db */
+        $db     = $this->app->make(DatabaseInterface::class);
+        $prefix = (string) $this->app->config('bookpress.table_prefix', getenv('PW_TABLE_PREFIX') ?: 'pw_');
+        $table  = $prefix . 'orders';
+
+        if (!$db->hasTable($table)) {
+            return $this->error('Bảng đơn hàng chưa sẵn sàng.', 500);
+        }
+
+        $userId = str_starts_with($customerId, 'guest_') ? '' : $customerId;
+        $payload = [
+            'products' => $orderLines,
+            'customer' => [
+                'name'    => $name,
+                'mobile'  => $phone,
+                'address' => $address,
+            ],
+            'payment' => [
+                'method' => $paymentMethod === 'bank_transfer' ? 'Chuyển khoản ngân hàng' : 'Thanh toán khi nhận hàng (COD)',
+            ],
+            'info' => [
+                'description' => $note,
+            ],
+        ];
+
+        $encodedItems   = json_encode($orderLines, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
+        $encodedPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+
+        $values = [
+            'business_id'          => $businessId,
+            'external_id'          => $code,
+            'code'                 => $code,
+            'subsite_id'           => $siteId,
+            'store_id'             => (string) ($subsite['store_id'] ?? ''),
+            'status'               => 'pending',
+            'source'               => 'bookpress',
+            'customer_id'          => $userId,
+            'customer_external_id' => $customerId,
+            'customer_name'        => $name,
+            'customer_mobile'      => $phone,
+            'items'                => $encodedItems,
+            'payload'              => $encodedPayload,
+            'subtotal'             => $summary['subtotal'],
+            'tax_total'            => 0,
+            'discount_total'       => 0,
+            'shipping_fee'         => 0,
+            'total'                => $summary['total'],
+            'total_amount'         => $summary['total'],
+            'shipping_address'     => $address,
+            'customer_note'        => $note,
+            'created_at'           => $now,
+            'updated_at'           => $now,
+        ];
+
+        $tableObj = $db->table($table);
+        if (method_exists($tableObj, 'hasColumn')) {
+            $values = array_filter(
+                $values,
+                static fn (string $col): bool => $tableObj->hasColumn($col),
+                ARRAY_FILTER_USE_KEY,
+            );
+        }
+
+        $db->insert($table)->values($values)->run();
+
+        $this->cart->clear($businessId, $customerId);
+
         return Response::json([
             'success' => true,
             'data'    => [
-                'cart'       => $cart,
-                'item_count' => count($cart['items'] ?? []),
+                'order' => [
+                    'code'             => $code,
+                    'status'           => 'pending',
+                    'subsite_id'       => $siteId,
+                    'customer_name'    => $name,
+                    'customer_mobile'  => $phone,
+                    'shipping_address' => $address,
+                    'payment_method'   => $paymentMethod,
+                    'subtotal'         => $summary['subtotal'],
+                    'rental_fee_total' => $summary['rental_fee_total'],
+                    'total'            => $summary['total'],
+                    'items'            => $orderLines,
+                    'created_at'       => $now,
+                ],
+            ],
+        ], 201, ['Content-Type' => 'application/json']);
+    }
+
+    /**
+     * @param array<string, mixed> $cart
+     */
+    private function cartResponse(array $cart): Response
+    {
+        $items   = is_array($cart['items'] ?? null) ? array_values($cart['items']) : [];
+        $summary = $this->summarize($items);
+
+        return Response::json([
+            'success' => true,
+            'data'    => [
+                'cart'             => array_merge($cart, ['items' => $items]),
+                'item_count'       => $summary['total_quantity'],
+                'line_count'       => count($items),
+                'subtotal'         => $summary['subtotal'],
+                'rent_count'       => $summary['rent_count'],
+                'rent_fee'         => self::RENT_FEE,
+                'rental_fee_total' => $summary['rental_fee_total'],
+                'total'            => $summary['total'],
             ],
         ], 200, ['Content-Type' => 'application/json']);
     }
 
     /**
-     * Resolve customer identity:
-     *  - Authenticated user → user_id from token
-     *  - Guest              → 'guest_' . md5(remote_ip)
+     * @param list<mixed> $items
+     *
+     * @return array{subtotal: int, rent_count: int, rental_fee_total: int, total: int, total_quantity: int}
      */
-    private function resolveCustomerId(Request $request): string
+    private function summarize(array $items): array
     {
-        // Try auth_user() first (may be populated by AuthMiddleware)
+        $subtotal      = 0;
+        $rentCount     = 0;
+        $totalQuantity = 0;
+
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $qty   = max(1, (int) ($item['quantity'] ?? 1));
+            $price = max(0, (int) ($item['price'] ?? 0));
+            $type  = ($item['type'] ?? 'buy') === 'rent' ? 'rent' : 'buy';
+
+            $totalQuantity += $qty;
+            $subtotal      += $price * $qty;
+            if ($type === 'rent') {
+                $rentCount += $qty;
+            }
+        }
+
+        $rentalFeeTotal = $rentCount * self::RENT_FEE;
+
+        return [
+            'subtotal'         => $subtotal,
+            'rent_count'       => $rentCount,
+            'rental_fee_total' => $rentalFeeTotal,
+            'total'            => $subtotal + $rentalFeeTotal,
+            'total_quantity'   => $totalQuantity,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function findProduct(string $businessId, string $productId, string $siteId): ?array
+    {
+        if (!$this->app->has(ProductRepositoryInterface::class)) {
+            return null;
+        }
+
+        /** @var ProductRepositoryInterface $repo */
+        $repo = $this->app->make(ProductRepositoryInterface::class);
+
+        return $repo->findById($businessId, $productId, $siteId);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function resolveStock(array $row): int
+    {
+        $onHand    = (int) ($row['stock_on_hand'] ?? 0);
+        $reserved  = (int) ($row['stock_reserved'] ?? 0);
+        $available = $row['stock_available'] ?? null;
+
+        if ($onHand > 0 || $reserved > 0) {
+            return max(0, (int) ($available ?? 0));
+        }
+
+        return max(0, (int) ($available ?? 0), (int) ($row['stock'] ?? 0));
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function resolveImage(array $row): string
+    {
+        if (!empty($row['image']) && is_string($row['image'])) {
+            return $row['image'];
+        }
+
+        $payload = $row['payload'] ?? [];
+        if (is_string($payload) && $payload !== '') {
+            $payload = json_decode($payload, true) ?? [];
+        }
+        if (is_array($payload)) {
+            $avatar = $payload['images']['avatar'] ?? $payload['image'] ?? '';
+            if (is_string($avatar) && $avatar !== '') {
+                return $avatar;
+            }
+            $others = $payload['images']['others'] ?? null;
+            if (is_array($others) && !empty($others[0]) && is_string($others[0])) {
+                return $others[0];
+            }
+        }
+
+        return self::PLACEHOLDER_IMAGE;
+    }
+
+    /**
+     * Resolve customer identity + optional guest cookie token to persist:
+     *  - Authenticated user → [$userId, '']
+     *  - Guest with bp_cart_id cookie → ['guest_' . $token, '']
+     *  - Guest without cookie → generate token when $issueCookie is true, else IP fallback
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function resolveCustomer(Request $request, bool $issueCookie): array
+    {
         $user = function_exists('auth_user') ? auth_user() : null;
 
         if (!is_array($user)) {
-            // ModuleRouter may bypass AuthMiddleware; try cookie token directly
             $tokenId = $request->cookie('token');
             if ($tokenId !== null) {
                 try {
@@ -166,22 +512,48 @@ final class SiteCartController
 
         $userId = is_array($user) ? trim((string) ($user['user_id'] ?? '')) : '';
         if ($userId !== '') {
-            return $userId;
+            return [$userId, ''];
         }
 
-        // Guest: derive stable key from IP
-        $ip = $this->remoteIp($request);
+        $cookieToken = trim((string) $request->cookie(self::CART_COOKIE, ''));
+        if ($cookieToken !== '' && preg_match('/^[a-f0-9]{32}$/', $cookieToken)) {
+            return ['guest_' . $cookieToken, ''];
+        }
 
-        return 'guest_' . md5($ip);
+        if ($issueCookie) {
+            $newToken = bin2hex(random_bytes(16));
+
+            return ['guest_' . $newToken, $newToken];
+        }
+
+        return ['guest_' . md5($this->remoteIp($request)), ''];
+    }
+
+    private function withCartCookie(Response $response, string $guestToken): Response
+    {
+        if ($guestToken === '') {
+            return $response;
+        }
+
+        $secure = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            || (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443);
+
+        $cookie = sprintf(
+            '%s=%s; Path=/; Max-Age=%d; %sHttpOnly; SameSite=Lax',
+            self::CART_COOKIE,
+            urlencode($guestToken),
+            self::CART_COOKIE_MAX_AGE,
+            $secure ? 'Secure; ' : '',
+        );
+
+        return $response->withHeader('Set-Cookie', $cookie);
     }
 
     private function remoteIp(Request $request): string
     {
-        // Respect trusted proxy headers if present
         foreach (['HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP', 'REMOTE_ADDR'] as $key) {
             $val = $_SERVER[$key] ?? '';
             if ($val !== '') {
-                // X-Forwarded-For may be a comma-separated list; take the first
                 return trim(explode(',', $val)[0]);
             }
         }

@@ -49,13 +49,22 @@ final class SubsiteController
             $pageData = array_merge($pageData, $this->catalogData($subsite, $pageType, $request));
         }
 
-        // Product detail page: fetch the product by slug (external id),
+        // Product detail page: fetch the product by slug (or `<slug>-<id>.html`),
         // scoped to the sub-site. Unknown / inactive products → 404.
+        // Redirect non-canonical URLs (e.g. /product/40111) to `<slug>-<id>.html`.
         if ($pageType === 'product') {
-            $productData = $this->productData($subsite, $slug);
+            $decodedSlug = rawurldecode($slug);
+            $productData = $this->productData($subsite, $decodedSlug);
 
             if (($productData['not_found'] ?? false) === true) {
                 return Response::json(['error' => 'Product not found'], 404);
+            }
+
+            $canonicalSlug = (string) ($productData['canonical_slug'] ?? '');
+            if ($canonicalSlug !== '' && $decodedSlug !== $canonicalSlug) {
+                $targetUrl = '/bookpress/' . rawurlencode($siteId) . '/product/' . rawurlencode($canonicalSlug);
+
+                return Response::redirect($targetUrl, 301);
             }
 
             $pageData = array_merge($pageData, $productData);
@@ -479,7 +488,10 @@ HTML;
             'ssl_status' => $subsite['ssl_status'] ?? 'none',
             'is_custom_domain' => $subsite['custom_domain'] !== null && $subsite['custom_domain'] !== '',
             'store_domain' => $this->buildStoreDomain($subsite),
+            'home_url' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
             'catalog_url' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')) . '/catalog',
+            'cart_url' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')) . '/cart',
+            'checkout_url' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')) . '/checkout',
         ];
     }
 

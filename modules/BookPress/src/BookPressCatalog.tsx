@@ -230,7 +230,11 @@ export function BookPressCatalog({ siteState }: { siteState: any }) {
                   <td style={s.td}>{p.source || '—'}</td>
                   <td style={s.td}><span style={statusStyle(p.status || '')}>{p.status || '—'}</span></td>
                   <td style={s.td}>
-                    <button style={{ ...s.button, ...s.buttonSmall, marginRight: 6 }} onClick={() => window.open(`/bookpress/${siteId}/product/${p.id}`, '_blank')}>
+                    <button style={{ ...s.button, ...s.buttonSmall, marginRight: 6 }} onClick={() => {
+                      const extId = p.external_id || p.id;
+                      const seg = p.slug ? `${p.slug}-${extId}.html` : `${extId}.html`;
+                      window.open(`/bookpress/${siteId}/product/${seg}`, '_blank');
+                    }}>
                       Xem
                     </button>
                     <button style={{ ...s.button, ...s.buttonSmall }} onClick={() => openEdit(p)} disabled={loading}>

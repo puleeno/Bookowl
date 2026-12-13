@@ -218,4 +218,55 @@ class ProductCatalogProviderTest extends TestCase
         $this->assertArrayHasKey('home_products', $result);
         $this->assertArrayHasKey('category_filter', $result);
     }
+
+    public function test_productDetail_resolves_pretty_html_url_and_payload_fallbacks(): void
+    {
+        $this->repo()->save(self::BIZ, [
+            'external_id'     => '40111',
+            'name'            => '36 truyện ngắn Hà Nội - Quốc Văn 2010 (Truyện Ngắn) BGB',
+            'slug'            => '36-truyen-ngan-ha-noi-quoc-van-2010-truyen-ngan-bgb',
+            'price'           => 75000,
+            'stock'           => 1,
+            'stock_on_hand'   => 0,
+            'stock_reserved'  => 0,
+            'stock_available' => 0,
+            'image'           => '',
+            'payload'         => [
+                'images' => [
+                    'avatar' => 'https://pos.nvncdn.com/fd8fa9-218756/ps/cover.jpeg',
+                ],
+            ],
+            'is_active'       => true,
+            'subsite_id'      => self::SUB,
+        ]);
+
+        $pretty = '36-truyen-ngan-ha-noi-quoc-van-2010-truyen-ngan-bgb-40111.html';
+        $result = $this->provider->productDetail(self::SUB, self::BIZ, $pretty);
+
+        $this->assertArrayHasKey('product', $result);
+        $this->assertSame($pretty, $result['canonical_slug']);
+        $this->assertSame('/bookpress/sub-1/product/' . $pretty, $result['product']['url']);
+        $this->assertSame('1', $result['product']['stock']);
+        $this->assertSame('https://pos.nvncdn.com/fd8fa9-218756/ps/cover.jpeg', $result['product']['image']);
+
+        // Home card links must also use the pretty .html format.
+        $home = $this->provider->home(self::SUB, self::BIZ);
+        $this->assertStringContainsString('/bookpress/sub-1/product/' . $pretty, $home['home_products']);
+    }
+
+    public function test_productDetail_resolves_pretty_html_url_with_hyphenated_external_id(): void
+    {
+        $this->repo()->save(self::BIZ, [
+            'external_id' => 'book-1',
+            'name'        => 'Dune',
+            'slug'        => 'dune',
+            'price'       => 120000,
+            'is_active'   => true,
+            'subsite_id'  => self::SUB,
+        ]);
+
+        $result = $this->provider->productDetail(self::SUB, self::BIZ, 'dune-book-1.html');
+        $this->assertArrayHasKey('product', $result);
+        $this->assertSame('Dune', $result['product']['name']);
+    }
 }

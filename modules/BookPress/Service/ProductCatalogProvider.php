@@ -72,7 +72,7 @@ final class ProductCatalogProvider
         $catalogUrl = $this->catalogUrl($subsiteId);
 
         return [
-            'home_products' => $this->cards($result['items'], $catalogUrl),
+            'home_products' => $this->cards($result['items'], $catalogUrl, $subsiteId),
             'result_count' => $this->formatNumber($result['total']),
             'category_count' => $this->formatNumber(count($categories)),
             'category_filter' => $this->categoryFilter($categories, $counts, '', $catalogUrl, (int) $result['total']),
@@ -155,7 +155,7 @@ final class ProductCatalogProvider
         // Subsite scope is enforced at the DB level by passing $subsiteId to
         // findById(): rows with a NULL/empty subsite_id are never returned,
         // matching the strict subsite_id filter the catalog listing uses.
-        $row = $this->products->findById($businessId, $productId, $subsiteId);
+        $row = $this->resolveProductRow($subsiteId, $businessId, $productId);
 
         if ($row === null) {
             return ['not_found' => true];
@@ -166,22 +166,8 @@ final class ProductCatalogProvider
             return ['not_found' => true];
         }
 
-        $name     = (string) ($row['name'] ?? '');
-        $price    = (int) ($row['price'] ?? 0);
-        $salePriceRaw = $row['sale_price'] ?? null;
-        $salePrice = ($salePriceRaw !== null && $salePriceRaw !== '') ? (int) $salePriceRaw : null;
-        $image    = (string) ($row['image'] ?? '');
-        if ($image === '') {
-            $image = self::PLACEHOLDER_IMAGE;
-        }
-        $stock    = (int) ($row['stock_available'] ?? $row['stock'] ?? 0);
-        $sku      = (string) ($row['sku'] ?? '');
-        $description = (string) ($row['description'] ?? $row['description_short'] ?? '');
-        // Stored tenant HTML rendered to shoppers: strip tags, escape the rest.
-        $description = htmlspecialchars(strip_tags($description), ENT_QUOTES);
-
         // Extract book metadata from payload (Nhanh.vn import stores extra
-        // fields like author, publisher, year, pages inside the JSON payload).
+        // fields like author, publisher, year, pages, images inside JSON payload).
         $payload = $row['payload'] ?? [];
         if (is_string($payload)) {
             $payload = json_decode($payload, true) ?? [];
@@ -189,6 +175,26 @@ final class ProductCatalogProvider
         if (!is_array($payload)) {
             $payload = [];
         }
+
+        $name         = (string) ($row['name'] ?? '');
+        $price        = (int) ($row['price'] ?? 0);
+        $salePriceRaw = $row['sale_price'] ?? null;
+        $salePrice    = ($salePriceRaw !== null && $salePriceRaw !== '') ? (int) $salePriceRaw : null;
+        $image        = $this->resolveImage($row, $payload);
+        $stock        = $this->resolveStock($row);
+        $externalId   = (string) ($row['external_id'] ?? '');
+        $internalId   = (string) ($row['id'] ?? '');
+        $resolvedId   = $externalId !== '' ? $externalId : ($internalId !== '' ? $internalId : $productId);
+        $sku          = trim((string) ($row['sku'] ?? ''));
+        if ($sku === '') {
+            $sku = $resolvedId;
+        }
+        $description  = (string) ($row['description'] ?? $row['description_short'] ?? $payload['description'] ?? '');
+        // Stored tenant HTML rendered to shoppers: strip tags, escape the rest.
+        $description  = htmlspecialchars(strip_tags($description), ENT_QUOTES);
+
+        $canonicalSlug = $this->productSlugSegment($row, $resolvedId);
+        $detailUrl     = $this->productUrl($subsiteId, $row, $resolvedId);
 
         $author    = (string) ($payload['author'] ?? $row['author'] ?? '');
         $publisher = (string) ($payload['publisher'] ?? $payload['brand'] ?? $row['publisher'] ?? '');
@@ -243,6 +249,7 @@ final class ProductCatalogProvider
         $conditionNote = (string) ($payload['condition_note'] ?? '');
 
         return [
+            'canonical_slug' => $canonicalSlug,
             'product' => [
                 'name'             => htmlspecialchars($name, ENT_QUOTES),
                 'price'            => $originalPrice,
@@ -267,7 +274,10 @@ final class ProductCatalogProvider
                 'description'      => $description,
                 'condition'        => htmlspecialchars($condition !== '' ? $condition : 'Đang cập nhật', ENT_QUOTES),
                 'condition_note'   => htmlspecialchars($conditionNote !== '' ? $conditionNote : '', ENT_QUOTES),
-                'id'               => htmlspecialchars($productId, ENT_QUOTES),
+                'id'               => htmlspecialchars($resolvedId, ENT_QUOTES),
+                'internal_id'      => htmlspecialchars($internalId !== '' ? $internalId : $resolvedId, ENT_QUOTES),
+                'slug'             => htmlspecialchars($canonicalSlug, ENT_QUOTES),
+                'url'              => htmlspecialchars($detailUrl, ENT_QUOTES),
             ],
         ];
     }
@@ -318,7 +328,7 @@ final class ProductCatalogProvider
             'category_count' => $this->formatNumber(count($categories)),
             'book_grid_cards' => $result['items'] === []
                 ? $this->emptyState($catalogUrl)
-                : $this->cards($result['items'], $catalogUrl),
+                : $this->cards($result['items'], $catalogUrl, $subsiteId),
             'category_filter' => $this->categoryFilter($categories, $counts, $categorySlug, $catalogUrl, $grandTotal, $query),
             'sort_control' => $this->sortControl($sortKey, $query, $catalogUrl),
             'pagination' => $this->pagination($page, $lastPage, $total, $query, $catalogUrl),
@@ -595,11 +605,11 @@ final class ProductCatalogProvider
     /**
      * @param list<array<string, mixed>> $products
      */
-    private function cards(array $products, string $catalogUrl): string
+    private function cards(array $products, string $catalogUrl, string $subsiteId = ''): string
     {
         $html = '';
         foreach ($products as $product) {
-            $html .= $this->card($product, $catalogUrl);
+            $html .= $this->card($product, $catalogUrl, $subsiteId);
         }
 
         return $html;
@@ -608,23 +618,30 @@ final class ProductCatalogProvider
     /**
      * @param array<string, mixed> $product
      */
-    private function card(array $product, string $catalogUrl): string
+    private function card(array $product, string $catalogUrl, string $subsiteId = ''): string
     {
-        // Always use external_id (slug) for URLs — numeric IDs are not routable.
-        // Products without an external_id are skipped (no detail URL).
-        $id = (string) ($product['external_id'] ?? '');
+        $id = (string) ($product['external_id'] ?? $product['id'] ?? '');
         $name = (string) ($product['name'] ?? '');
-        $image = (string) ($product['image'] ?? '');
-        if ($image === '') {
-            $image = self::PLACEHOLDER_IMAGE;
+        $payload = $product['payload'] ?? [];
+        if (is_string($payload)) {
+            $payload = json_decode($payload, true) ?? [];
         }
+        $image = $this->resolveImage($product, is_array($payload) ? $payload : []);
 
         $price = (int) ($product['price'] ?? 0);
         $salePrice = $product['sale_price'] ?? null;
         $salePrice = $salePrice === null || $salePrice === '' ? null : (int) $salePrice;
-        $stock = (int) ($product['stock_available'] ?? $product['stock'] ?? 0);
+        $stock = $this->resolveStock($product);
 
-        $detailUrl = ($catalogUrl === '' || $id === '') ? '#' : rtrim($catalogUrl, '/') . '/../product/' . rawurlencode($id);
+        $detailUrl = '#';
+        if ($id !== '') {
+            if ($subsiteId !== '') {
+                $detailUrl = $this->productUrl($subsiteId, $product, $id);
+            } elseif ($catalogUrl !== '') {
+                $basePrefix = preg_replace('#/catalog/?$#', '', rtrim($catalogUrl, '/')) ?? rtrim($catalogUrl, '/');
+                $detailUrl = $basePrefix . '/product/' . rawurlencode($this->productSlugSegment($product, $id));
+            }
+        }
         $e = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES);
 
         $discountBadge = '';
@@ -740,5 +757,211 @@ final class ProductCatalogProvider
     private function formatNumber(int $value): string
     {
         return number_format($value, 0, ',', '.');
+    }
+
+    /**
+     * Resolve a product row from either raw ID/external_id or pretty
+     * `<slug>-<id>.html` URL segments.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function resolveProductRow(string $subsiteId, string $businessId, string $slugOrId): ?array
+    {
+        $slugOrId = trim($slugOrId);
+        if ($slugOrId === '') {
+            return null;
+        }
+
+        // Soft-deleted products (excluded import categories) stay stored
+        // for order history but are not storefront-visible.
+        $visible = static fn (?array $row): ?array => $row !== null && empty($row['is_deleted']) ? $row : null;
+
+        $row = $visible($this->products->findById($businessId, $slugOrId, $subsiteId));
+        if ($row !== null) {
+            return $row;
+        }
+
+        $stem = str_ends_with(strtolower($slugOrId), '.html')
+            ? substr($slugOrId, 0, -5)
+            : $slugOrId;
+
+        if ($stem !== $slugOrId) {
+            $row = $visible($this->products->findById($businessId, $stem, $subsiteId));
+            if ($row !== null) {
+                return $row;
+            }
+        }
+
+        // Try splitting at trailing hyphens from right to left (supports both
+        // `<slug>-40111` and `<slug>-book-1` where external_id contains `-`).
+        $pos = strlen($stem);
+        for ($i = 0; $i < 4; $i++) {
+            $dash = strrpos(substr($stem, 0, $pos), '-');
+            if ($dash === false) {
+                break;
+            }
+            $candidateId = substr($stem, $dash + 1);
+            if ($candidateId !== '') {
+                $row = $visible($this->products->findById($businessId, $candidateId, $subsiteId));
+                if ($row !== null) {
+                    return $row;
+                }
+            }
+            $pos = $dash;
+        }
+
+        return null;
+    }
+
+    /**
+     * Build the canonical `<slug>-<id>.html` segment for a product URL.
+     *
+     * @param array<string, mixed> $product
+     */
+    private function productSlugSegment(array $product, string $fallbackId = ''): string
+    {
+        $id = (string) ($product['external_id'] ?? $fallbackId);
+        if ($id === '') {
+            $id = (string) ($product['id'] ?? '');
+        }
+        $slug = trim((string) ($product['slug'] ?? ''));
+        if ($slug === '') {
+            $slug = $this->slugify((string) ($product['name'] ?? ''));
+        } else {
+            $slug = $this->slugify($slug);
+        }
+
+        if ($id === '') {
+            return $slug !== '' ? $slug . '.html' : '';
+        }
+
+        if ($slug === '' || $slug === $this->slugify($id)) {
+            return $id . '.html';
+        }
+
+        return $slug . '-' . $id . '.html';
+    }
+
+    /**
+     * Build `/bookpress/{subsiteId}/product/{slug}-{id}.html`.
+     *
+     * @param array<string, mixed> $product
+     */
+    private function productUrl(string $subsiteId, array $product, string $fallbackId = ''): string
+    {
+        $segment = $this->productSlugSegment($product, $fallbackId);
+        if ($subsiteId === '' || $segment === '') {
+            return '#';
+        }
+
+        return '/bookpress/' . rawurlencode($subsiteId) . '/product/' . rawurlencode($segment);
+    }
+
+    /**
+     * Resolve effective stock: use `stock_available` when inventory reservation
+     * is tracked (`stock_on_hand` or `stock_reserved` > 0), otherwise fall back
+     * to `stock` (populated from Nhanh.vn `inventory.remain`).
+     *
+     * @param array<string, mixed> $row
+     */
+    private function resolveStock(array $row): int
+    {
+        $onHand = (int) ($row['stock_on_hand'] ?? 0);
+        $reserved = (int) ($row['stock_reserved'] ?? 0);
+        $available = $row['stock_available'] ?? null;
+
+        if ($onHand > 0 || $reserved > 0) {
+            return max(0, (int) ($available ?? 0));
+        }
+
+        return max(0, (int) ($available ?? 0), (int) ($row['stock'] ?? 0));
+    }
+
+    /**
+     * Resolve product cover URL from column, images list, or Nhanh payload.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $payload
+     */
+    private function resolveImage(array $row, array $payload): string
+    {
+        $candidates = [];
+
+        if (!empty($row['image']) && is_string($row['image'])) {
+            $candidates[] = $row['image'];
+        }
+
+        $rowImages = $row['images'] ?? null;
+        if (is_string($rowImages) && $rowImages !== '') {
+            $decoded = json_decode($rowImages, true);
+            if (is_array($decoded)) {
+                $rowImages = $decoded;
+            }
+        }
+        if (is_array($rowImages)) {
+            if (!empty($rowImages['avatar']) && is_string($rowImages['avatar'])) {
+                $candidates[] = $rowImages['avatar'];
+            }
+            foreach ($rowImages as $img) {
+                if (is_string($img)) {
+                    $candidates[] = $img;
+                }
+            }
+        }
+
+        $payloadImages = $payload['images'] ?? null;
+        if (is_array($payloadImages)) {
+            if (!empty($payloadImages['avatar']) && is_string($payloadImages['avatar'])) {
+                $candidates[] = $payloadImages['avatar'];
+            }
+            if (!empty($payloadImages['others']) && is_array($payloadImages['others'])) {
+                foreach ($payloadImages['others'] as $other) {
+                    if (is_string($other)) {
+                        $candidates[] = $other;
+                    }
+                }
+            }
+        }
+        if (!empty($payload['image']) && is_string($payload['image'])) {
+            $candidates[] = $payload['image'];
+        }
+
+        foreach ($candidates as $candidate) {
+            $candidate = trim($candidate);
+            if ($candidate !== '' && (str_starts_with($candidate, 'http://') || str_starts_with($candidate, 'https://') || str_starts_with($candidate, '/'))) {
+                return $candidate;
+            }
+        }
+
+        return self::PLACEHOLDER_IMAGE;
+    }
+
+    private function slugify(string $value): string
+    {
+        $from = [
+            'à','á','ạ','ả','ã','â','ầ','ấ','ậ','ẩ','ẫ','ă','ằ','ắ','ặ','ẳ','ẵ',
+            'đ','è','é','ẹ','ẻ','ẽ','ê','ề','ế','ệ','ể','ễ','ì','í','ị','ỉ','ĩ',
+            'ò','ó','ọ','ỏ','õ','ô','ồ','ố','ộ','ổ','ỗ','ơ','ờ','ớ','ợ','ở','ỡ',
+            'ù','ú','ụ','ủ','ũ','ư','ừ','ứ','ự','ử','ữ','ỳ','ý','ỵ','ỷ','ỹ',
+            'À','Á','Ạ','Ả','Ã','Â','Ầ','Ấ','Ậ','Ẩ','Ẫ','Ă','Ằ','Ắ','Ặ','Ẳ','Ẵ',
+            'Đ','È','É','Ẹ','Ẻ','Ẽ','Ê','Ề','Ế','Ệ','Ể','Ễ','Ì','Í','Ị','Ỉ','Ĩ',
+            'Ò','Ó','Ọ','Ỏ','Õ','Ô','Ồ','Ố','Ộ','Ổ','Ỗ','Ơ','Ờ','Ớ','Ợ','Ở','Ỡ',
+            'Ù','Ú','Ụ','Ủ','Ũ','Ư','Ừ','Ứ','Ự','Ử','Ữ','Ỳ','Ý','Ỵ','Ỷ','Ỹ',
+        ];
+        $to = [
+            'a','a','a','a','a','a','a','a','a','a','a','a','a','a','a','a','a',
+            'd','e','e','e','e','e','e','e','e','e','e','e','i','i','i','i','i',
+            'o','o','o','o','o','o','o','o','o','o','o','o','o','o','o','o','o',
+            'u','u','u','u','u','u','u','u','u','u','u','y','y','y','y','y',
+            'a','a','a','a','a','a','a','a','a','a','a','a','a','a','a','a','a',
+            'd','e','e','e','e','e','e','e','e','e','e','e','i','i','i','i','i',
+            'o','o','o','o','o','o','o','o','o','o','o','o','o','o','o','o','o',
+            'u','u','u','u','u','u','u','u','u','u','u','y','y','y','y','y',
+        ];
+        $ascii = str_replace($from, $to, $value);
+        $slug = strtolower(trim($ascii));
+        $slug = preg_replace('/[^a-z0-9]+/', '-', $slug) ?? '';
+
+        return trim($slug, '-');
     }
 }
