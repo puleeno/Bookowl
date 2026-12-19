@@ -37,7 +37,7 @@ final class CrossSalesStockSyncService
     {
         $links = $this->links->findActiveBySource($businessId, $sourceSubsiteId, $sourceProductExternalId);
 
-        return $this->syncLinks($businessId, $links, 'target_product_external_id', 'target_subsite_id');
+        return $this->syncLinks($businessId, $links, $quantity, 'target_product_external_id', 'target_subsite_id');
     }
 
     /**
@@ -50,7 +50,7 @@ final class CrossSalesStockSyncService
     {
         $links = $this->links->findActiveByTarget($businessId, $targetSubsiteId, $targetProductExternalId);
 
-        return $this->syncLinks($businessId, $links, 'source_product_external_id', 'source_subsite_id');
+        return $this->syncLinks($businessId, $links, $quantity, 'source_product_external_id', 'source_subsite_id');
     }
 
     /**
@@ -58,7 +58,7 @@ final class CrossSalesStockSyncService
      *
      * @return array{success: int, failed: int, errors: list<string>}
      */
-    private function syncLinks(string $businessId, array $links, string $targetField, string $labelField): array
+    private function syncLinks(string $businessId, array $links, int $quantity, string $targetField, string $labelField): array
     {
         $success = 0;
         $failed = 0;

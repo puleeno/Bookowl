@@ -14,11 +14,11 @@ final class CrossSalesLinkRepository extends AbstractRepository implements Cross
         $row = $this->db->select('*')
             ->from($this->table('bookpress_cross_sales_links'))
             ->where('business_id', $businessId)
-            ->where('external_id', $linkId)
+            ->where('id', $linkId)
             ->run()
             ->fetch();
 
-        return $row === false ? null : $this->decoded($row);
+        return $row === false ? null : $this->withExternalId($this->decoded($row));
     }
 
     public function findByProducts(
@@ -38,7 +38,7 @@ final class CrossSalesLinkRepository extends AbstractRepository implements Cross
             ->run()
             ->fetch();
 
-        return $row === false ? null : $this->decoded($row);
+        return $row === false ? null : $this->withExternalId($this->decoded($row));
     }
 
     /**
@@ -64,13 +64,14 @@ final class CrossSalesLinkRepository extends AbstractRepository implements Cross
         }
 
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
-        $total = $this->db->select('COUNT(*)')
+        $totalRow = $this->db->select('COUNT(*)')
             ->from($this->table('bookpress_cross_sales_links'))
             ->where('business_id', $businessId)
             ->run()
-            ->fetchSingle();
+            ->fetch();
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        return ['items' => array_map(fn (array $row): array => $this->withExternalId($row), $this->rows($items)), 'total' => $total];
     }
 
     /**
@@ -80,17 +81,14 @@ final class CrossSalesLinkRepository extends AbstractRepository implements Cross
      */
     public function save(string $businessId, array $data): array
     {
-        $externalId = (string) ($data['external_id'] ?? $data['id'] ?? '');
-
-        if ($externalId === '') {
-            $externalId = 'cs_link_' . bin2hex(random_bytes(8));
-        }
-
+        // Links are keyed by the integer primary key — the table has no
+        // external_id column. API consumers still see an `external_id`
+        // derived from that id (see presentLink()).
+        $linkId = (int) ($data['id'] ?? 0);
         $now = time();
 
         $values = [
             'business_id' => $businessId,
-            'external_id' => $externalId,
             'source_subsite_id' => (string) ($data['source_subsite_id'] ?? ''),
             'source_product_external_id' => (string) ($data['source_product_external_id'] ?? ''),
             'target_subsite_id' => (string) ($data['target_subsite_id'] ?? ''),
@@ -103,22 +101,24 @@ final class CrossSalesLinkRepository extends AbstractRepository implements Cross
             'updated_at' => (int) ($data['updated_at'] ?? $now),
         ];
 
-        $existing = $this->db->select('id')
-            ->from($this->table('bookpress_cross_sales_links'))
-            ->where('business_id', $businessId)
-            ->where('external_id', $externalId)
-            ->run()
-            ->fetch();
+        $existing = $linkId > 0
+            ? $this->db->select('id')
+                ->from($this->table('bookpress_cross_sales_links'))
+                ->where('business_id', $businessId)
+                ->where('id', $linkId)
+                ->run()
+                ->fetch()
+            : false;
 
         if ($existing === false) {
             $result = $this->db->insert($this->table('bookpress_cross_sales_links'))->values($values)->run();
-            $values['id'] = (int) $result;
+            $linkId = (int) $result;
         } else {
-            $id = $this->toInt($existing, 'id');
-            $this->db->update($this->table('bookpress_cross_sales_links'), $values, ['id' => $id])->run();
-            $values['id'] = $id;
+            $this->db->update($this->table('bookpress_cross_sales_links'), $values, ['id' => $linkId])->run();
         }
 
+        $values['id'] = $linkId;
+        $values['external_id'] = (string) $linkId;
         $values['payload'] = $this->decode($values['payload']);
 
         return $values;
@@ -128,7 +128,7 @@ final class CrossSalesLinkRepository extends AbstractRepository implements Cross
     {
         $result = $this->db->delete($this->table('bookpress_cross_sales_links'))
             ->where('business_id', $businessId)
-            ->where('external_id', $linkId)
+            ->where('id', $linkId)
             ->run();
 
         return $result > 0;
@@ -138,7 +138,7 @@ final class CrossSalesLinkRepository extends AbstractRepository implements Cross
     {
         $result = $this->db->update($this->table('bookpress_cross_sales_links'), ['status' => $status, 'updated_at' => time()], [
             'business_id' => $businessId,
-            'external_id' => $linkId,
+            'id' => $linkId,
         ])->run();
 
         return $result > 0;
@@ -158,7 +158,7 @@ final class CrossSalesLinkRepository extends AbstractRepository implements Cross
             ->run()
             ->fetchAll();
 
-        return $this->rows($rows);
+        return array_map(fn (array $row): array => $this->withExternalId($row), $this->rows($rows));
     }
 
     /**
@@ -175,7 +175,23 @@ final class CrossSalesLinkRepository extends AbstractRepository implements Cross
             ->run()
             ->fetchAll();
 
-        return $this->rows($rows);
+        return array_map(fn (array $row): array => $this->withExternalId($row), $this->rows($rows));
+    }
+
+    /**
+     * The links table is keyed by integer id; expose it to models/API as
+     * external_id so existing payload shapes stay stable.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function withExternalId(array $row): array
+    {
+        if (!array_key_exists('external_id', $row) && array_key_exists('id', $row)) {
+            $row['external_id'] = (string) $row['id'];
+        }
+
+        return $row;
     }
 
     private function ordering(array $sort): array

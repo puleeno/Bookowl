@@ -51,6 +51,11 @@ final class CrossSalesAutoLinkService
             $sourceMatchField = (string) ($raw['source_match_field'] ?? 'name');
             $sourceMatchPattern = (string) ($raw['source_match_pattern'] ?? '');
             $sourceMatchOperator = (string) ($raw['source_match_operator'] ?? 'contains');
+            // Join key on the source side. Historically auto-link matched
+            // SKU → SKU while the rule's source_match_field only declares
+            // which field carries the pattern (e.g. name contains "(BOL)").
+            // A rule may set source_join_field explicitly for other fields.
+            $sourceJoinField = (string) ($raw['source_join_field'] ?? ($sourceMatchField === 'name' ? 'sku' : $sourceMatchField));
             $targetMatchField = (string) ($raw['target_match_field'] ?? 'sku');
 
             if ($sourceMatchPattern === '') {
@@ -80,17 +85,23 @@ final class CrossSalesAutoLinkService
                 }
 
                 $spExternalId = (string) ($sp['external_id'] ?? '');
+                $joinValue = trim((string) ($sp[$sourceJoinField] ?? ''));
+                if ($joinValue === '') {
+                    $skipped++;
+                    continue;
+                }
 
-                // Find target products where target_match_field matches source value
+                // Find target products where target_match_field matches the
+                // source product's join value (default: SKU → SKU).
                 $targetFilters = [
                     'subsite_id' => $targetSubsiteId,
-                    'keyword' => $sourceValue,
+                    'keyword' => $joinValue,
                 ];
                 $targetProducts = $this->products->search($businessId, $targetFilters, 0, 5);
 
                 $matched = null;
                 foreach ($targetProducts['items'] as $tp) {
-                    if ((string) ($tp[$targetMatchField] ?? '') === $sourceValue) {
+                    if ((string) ($tp[$targetMatchField] ?? '') === $joinValue) {
                         $matched = $tp;
                         break;
                     }

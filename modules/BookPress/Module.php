@@ -42,6 +42,7 @@ use PrestoWorld\Modules\BookPress\Controllers\Http\SubsiteController;
 use PrestoWorld\Modules\BookPress\Headless\BookPressProvider;
 use PrestoWorld\Modules\BookPress\Service\CatalogImportService;
 use PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExtension;
+use PrestoWorld\Modules\BookPress\Service\CrossSalesAutoLinkService;
 use PrestoWorld\Modules\BookPress\Service\CrossSalesStockSyncService;
 use PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
@@ -1339,6 +1340,18 @@ class Module extends WitalsModule
             return new CrossSalesStockSyncService(
                 $this->resolve($app, CrossSalesLinkRepositoryInterface::class),
                 $this->resolve($app, ProductVariantRepositoryInterface::class),
+            );
+        });
+
+        // Auto-link service — used by the CLI command and by the Nhanh.vn
+        // product puller so freshly imported cheephub (BOL) products are
+        // linked to bookowl in the same sync job.
+        $this->app->singleton(CrossSalesAutoLinkService::class, function (Application $app) {
+            return new CrossSalesAutoLinkService(
+                $this->resolve($app, SubsiteRepositoryInterface::class),
+                $this->resolve($app, ProductRepositoryInterface::class),
+                $this->resolve($app, CrossSalesLinkRepositoryInterface::class),
+                $this->resolve($app, CrossSalesMappingRuleRepositoryInterface::class),
             );
         });
     }

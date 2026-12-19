@@ -44,13 +44,14 @@ final class CrossSalesMappingRuleRepository extends AbstractRepository implement
         }
 
         $items = $query->orderBy($column, $direction)->offset($offset)->limit($size)->run()->fetchAll();
-        $total = $this->db->select('COUNT(*)')
+        $totalRow = $this->db->select('COUNT(*)')
             ->from($this->table('bookpress_cross_sales_mapping_rules'))
             ->where('business_id', $businessId)
             ->run()
-            ->fetchSingle();
+            ->fetch();
+        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
 
-        return ['items' => $this->rows($items), 'total' => (int) $total];
+        return ['items' => $this->rows($items), 'total' => $total];
     }
 
     /**
