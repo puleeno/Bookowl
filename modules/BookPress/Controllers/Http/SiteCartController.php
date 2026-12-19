@@ -7,6 +7,7 @@ namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
+use PrestoWorld\Modules\BookPress\Service\StorefrontUrl;
 use PrestoWorld\Modules\Ecommerce\Domain\Order\Contracts\CartRepositoryInterface;
 use Witals\Framework\Application;
 use Witals\Framework\Http\Request;
@@ -64,7 +65,7 @@ final class SiteCartController
 
             // POST /bookpress/api/{siteId}/cart/items — add item
             if ($tail === 'cart/items' && $method === 'POST') {
-                return $this->withCartCookie($this->addItem($request, $siteId, $businessId, $customerId), $guestToken);
+                return $this->withCartCookie($this->addItem($request, $subsite, $siteId, $businessId, $customerId), $guestToken);
             }
 
             // GET /bookpress/api/{siteId}/cart — view cart
@@ -101,7 +102,10 @@ final class SiteCartController
         }
     }
 
-    private function addItem(Request $request, string $siteId, string $businessId, string $customerId): Response
+    /**
+     * @param array<string, mixed> $subsite
+     */
+    private function addItem(Request $request, array $subsite, string $siteId, string $businessId, string $customerId): Response
     {
         $body      = $this->body($request);
         $productId = trim((string) ($body['product_id'] ?? ''));
@@ -143,7 +147,11 @@ final class SiteCartController
             $price       = $type === 'rent' ? $deposit : $buyPrice;
             $slug        = trim((string) ($product['slug'] ?? ''));
             $segment     = $slug !== '' && $slug !== $canonicalId ? ($slug . '-' . $canonicalId . '.html') : ($canonicalId . '.html');
-            $url         = '/bookpress/' . rawurlencode($siteId) . '/product/' . rawurlencode($segment);
+            $host        = StorefrontUrl::hostFromHeaders(
+                $request->header('Host') ?? $request->server('HTTP_HOST'),
+                $request->header('X-Forwarded-Host'),
+            );
+            $url         = StorefrontUrl::path($subsite, 'product/' . rawurlencode($segment), $host, StorefrontUrl::domainMapFromFile());
         }
 
         if ($image === '') {
@@ -493,7 +501,14 @@ final class SiteCartController
      */
     private function resolveCustomer(Request $request, bool $issueCookie): array
     {
-        $user = function_exists('auth_user') ? auth_user() : null;
+        // auth_user() resolves through the container; a missing auth binding
+        // (e.g. headless/API contexts) must degrade to guest identity, not 500.
+        $user = null;
+        try {
+            $user = function_exists('auth_user') ? auth_user() : null;
+        } catch (\Throwable) {
+            $user = null;
+        }
 
         if (!is_array($user)) {
             $tokenId = $request->cookie('token');

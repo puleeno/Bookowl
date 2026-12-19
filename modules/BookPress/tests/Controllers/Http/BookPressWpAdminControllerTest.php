@@ -24,6 +24,35 @@ class BookPressWpAdminControllerTest extends TestCase
         $this->assertStringContainsString('/login?redirect=', $response->getHeader('Location'));
     }
 
+    public function test_custom_login_url_redirects_to_custom_login(): void
+    {
+        putenv('BOOKPRESS_LOGIN_URL=/login-bookpress');
+        try {
+            $controller = $this->makeController(null);
+            $response = $controller(new Request('GET', '/bookpress/demo-bookpress/wp-admin'), 'demo-bookpress');
+
+            $this->assertSame(302, $response->getStatusCode());
+            $this->assertSame('/login-bookpress?redirect=' . urlencode('/bookpress/demo-bookpress/wp-admin'), $response->getHeader('Location'));
+        } finally {
+            putenv('BOOKPRESS_LOGIN_URL');
+        }
+    }
+
+    public function test_custom_login_url_on_custom_domain_uses_custom_login_not_sso(): void
+    {
+        putenv('BOOKPRESS_LOGIN_URL=https://login.bookowl.org');
+        try {
+            $controller = $this->makeController(null);
+            $response = $controller(new Request('GET', '/bookpress/demo-bookpress/wp-admin'), 'demo-bookpress', ['Host' => 'sachcugiare.vn']);
+
+            $this->assertSame(302, $response->getStatusCode());
+            $this->assertStringStartsWith('https://login.bookowl.org?redirect=', $response->getHeader('Location'));
+            $this->assertStringNotContainsString('/sso/init', $response->getHeader('Location'));
+        } finally {
+            putenv('BOOKPRESS_LOGIN_URL');
+        }
+    }
+
     public function test_non_owner_gets_403(): void
     {
         $auth = $this->makeAuth('999');

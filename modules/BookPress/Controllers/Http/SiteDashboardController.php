@@ -6,6 +6,7 @@ namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardScreenRegistryInterface;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use PrestoWorld\Modules\BookPress\Service\StorefrontUrl;
 use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
@@ -23,37 +24,13 @@ use Witals\Framework\Http\Response;
  */
 final class SiteDashboardController
 {
+    use BookPressLoginRedirect;
+
     public function __construct(
         private SiteContextResolver $sites,
         private ?AuthContextInterface $auth = null,
         private ?DashboardScreenRegistryInterface $screenRegistry = null,
     ) {
-    }
-
-    private function mainDomain(): string
-    {
-        $url = getenv('APP_URL') ?: getenv('BOOKOWL_MAIN_DOMAIN') ?: 'https://bookowl.org';
-        $host = parse_url($url, PHP_URL_HOST);
-        if (is_string($host) && $host !== '') {
-            return $host;
-        }
-        if (is_string($url) && $url !== '') {
-            $clean = preg_replace('#^https?://#i', '', $url);
-            if (is_string($clean) && str_contains($clean, ':')) {
-                $clean = explode(':', $clean)[0];
-            }
-            return $clean ?: 'bookowl.org';
-        }
-        return 'bookowl.org';
-    }
-
-    private function ssoRedirect(Request $request, string $returnTo): Response
-    {
-        $main = $this->mainDomain();
-        $scheme = 'https';
-        $scheme = 'https';
-        $init = $scheme . '://' . $main . '/sso/init?return_to=' . urlencode($returnTo);
-        return Response::html('', 302, ['Location' => $init]);
     }
 
     public function __invoke(Request $request, string $siteId, ?string $screenId = null): Response
@@ -67,8 +44,9 @@ final class SiteDashboardController
             if (str_contains($host, ':')) {
                 $host = explode(':', $host)[0];
             }
-            $main = $this->mainDomain();
-            if ($host !== '' && $host !== $main && $host !== 'localhost') {
+            $isCustomDomain = $host !== '' && $host !== 'localhost'
+                && $host !== parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST);
+            if ($isCustomDomain) {
                 $scheme = 'https';
                 try {
                     if (method_exists($request, 'scheme')) {
@@ -81,10 +59,9 @@ final class SiteDashboardController
                     $scheme = 'https';
                 }
                 $fullReturn = $scheme . '://' . $host . $returnTo;
-                return $this->ssoRedirect($request, $fullReturn);
+                return $this->loginOrSsoRedirect($request, $fullReturn, true);
             }
-            $redirect = urlencode($returnTo);
-            return Response::html('', 302, ['Location' => '/login?redirect=' . $redirect]);
+            return $this->loginOrSsoRedirect($request, $returnTo, false);
         }
 
         $context = $this->sites->resolve($siteId);
@@ -149,23 +126,36 @@ final class SiteDashboardController
             . '/api/' . rawurlencode((string) ($subsite['subsite_id'] ?? ''))
             . '/owlroyalty';
 
+        $customDomain = StorefrontUrl::customDomainOf($subsite);
+        $storefrontAbsolute = StorefrontUrl::absoluteUrl($subsite, '');
+
         $siteState = [
             'siteId' => (string) ($subsite['subsite_id'] ?? ''),
             'apiUrl' => '/bookpress/api/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
             'owlRoyaltyApiUrl' => $owlRoyaltyApiBase,
+            'customDomain' => $customDomain,
+            'custom_domain' => $customDomain,
             'store' => [
                 'id' => (string) ($subsite['subsite_id'] ?? ''),
                 'name' => (string) ($store['store_name'] ?? ''),
                 'theme' => (string) ($store['theme'] ?? 'amber'),
                 'logo' => (string) ($store['logo'] ?? ''),
+                'customDomain' => $customDomain,
             ],
             'subsite' => [
                 'title' => (string) ($subsite['title'] ?? ''),
                 'theme' => (string) ($subsite['theme'] ?? 'amber'),
                 'layout' => (string) ($subsite['layout'] ?? 'default'),
                 'isActive' => (bool) ($subsite['is_active'] ?? false),
+                'customDomain' => $customDomain,
+                'custom_domain' => $customDomain,
+                'sslStatus' => (string) ($subsite['ssl_status'] ?? 'none'),
             ],
-            'storefrontUrl' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
+            // Clean absolute origin when a custom domain is configured
+            // (https://sachcugiare.vn), prefixed path otherwise.
+            'storefrontUrl' => $storefrontAbsolute !== null
+                ? rtrim($storefrontAbsolute, '/')
+                : '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
         ];
 
         $initialState = [

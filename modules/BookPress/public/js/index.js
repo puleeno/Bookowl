@@ -34,7 +34,13 @@
                 target.style.display = 'block';
             }
 
-            history.pushState({}, '', '/bookpress/' + (this.config.subsiteId || '') + '/' + tabName);
+            // Clean shape on a custom-domain host (/cart), prefixed on the
+            // main host (/bookpress/{siteId}/cart) — mirrors StorefrontUrl.
+            var prefixed = /^\/bookpress\/[^/]+(\/|$)/.test(window.location.pathname);
+            var url = prefixed
+                ? '/bookpress/' + (this.config.subsiteId || '') + '/' + tabName
+                : '/' + tabName;
+            history.pushState({}, '', url);
         },
 
         initActions: function() {

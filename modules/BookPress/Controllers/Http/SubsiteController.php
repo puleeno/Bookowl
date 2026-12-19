@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
+use PrestoWorld\Modules\BookPress\Service\StorefrontUrl;
 use Witals\Framework\Application;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
@@ -41,7 +42,20 @@ final class SubsiteController
             return $this->notFoundPage($request, $siteId, 'store');
         }
 
-        $pageData = $this->buildPageData($subsite, $store, $pageType, $slug);
+        // The /bookpress/{siteId} root path is internal system routing
+        // only: on the main host, permanently redirect it to the site's
+        // canonical tenant origin — its custom domain when configured
+        // with SSL active, otherwise its default {siteId}.bookowl.org
+        // subdomain — so the prefixed format never appears on the
+        // frontend. PageCache bypasses /bookpress/ entirely, so this
+        // redirect is never masked by a cached 200. Requests already on
+        // a tenant host arrive with the prefixed URI after the
+        // nginx/Module rewrite and are excluded via isCleanHost().
+        if (($redirect = $this->tenantOriginRedirect($request, $subsite, $pageType, $slug)) !== null) {
+            return $redirect;
+        }
+
+        $pageData = $this->buildPageData($subsite, $store, $pageType, $slug, $request);
 
         // Storefront product listing: replace the theme's hardcoded demo
         // products / categories / sort with the sub-site's real catalog.
@@ -54,7 +68,7 @@ final class SubsiteController
         // Redirect non-canonical URLs (e.g. /product/40111) to `<slug>-<id>.html`.
         if ($pageType === 'product') {
             $decodedSlug = rawurldecode($slug);
-            $productData = $this->productData($subsite, $decodedSlug);
+            $productData = $this->productData($subsite, $decodedSlug, $request);
 
             if (($productData['not_found'] ?? false) === true) {
                 return Response::json(['error' => 'Product not found'], 404);
@@ -62,7 +76,14 @@ final class SubsiteController
 
             $canonicalSlug = (string) ($productData['canonical_slug'] ?? '');
             if ($canonicalSlug !== '' && $decodedSlug !== $canonicalSlug) {
-                $targetUrl = '/bookpress/' . rawurlencode($siteId) . '/product/' . rawurlencode($canonicalSlug);
+                // On a custom-domain host the canonical URL is the clean
+                // shape (/product/…) — nginx maps it back to this route.
+                $targetUrl = StorefrontUrl::path(
+                    $subsite,
+                    'product/' . rawurlencode($canonicalSlug),
+                    $this->requestHost($request),
+                    $this->domainMap(),
+                );
 
                 return Response::redirect($targetUrl, 301);
             }
@@ -71,6 +92,12 @@ final class SubsiteController
         }
 
         $html = $this->renderPage($request, $subsite, $store, $pageType, $pageData);
+
+        // Custom-domain hosts must never expose the /bookpress/{siteId}
+        // prefix (sachcugiare.vn/cart, not …/bookpress/cheephub/cart).
+        // Theme templates and DB layouts hardcode the prefixed shape, so
+        // strip it from the final HTML (reserved segments keep theirs).
+        $html = StorefrontUrl::rewriteHtml($html, $subsite, $this->requestHost($request), $this->domainMap());
 
         return Response::html($html);
     }
@@ -82,7 +109,7 @@ final class SubsiteController
      *
      * @return array<string, mixed>
      */
-    private function productData(array $subsite, string $slug): array
+    private function productData(array $subsite, string $slug, ?Request $request = null): array
     {
         $providerClass = \PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider::class;
         if (!$this->app->has($providerClass)) {
@@ -95,7 +122,7 @@ final class SubsiteController
         $subsiteId  = (string) ($subsite['subsite_id'] ?? '');
         $businessId = (string) ($subsite['business_id'] ?? $this->app->config('bookpress.headless.business_id', ''));
 
-        return $provider->productDetail($subsiteId, $businessId, $slug);
+        return $provider->productDetail($subsiteId, $businessId, $slug, $subsite, $this->requestHost($request));
     }
 
     /**
@@ -120,10 +147,10 @@ final class SubsiteController
         $businessId = (string) ($subsite['business_id'] ?? $this->app->config('bookpress.headless.business_id', ''));
 
         if ($pageType === 'catalog') {
-            return $provider->catalog($subsiteId, $businessId, $request->query());
+            return $provider->catalog($subsiteId, $businessId, $request->query(), $subsite, $this->requestHost($request));
         }
 
-        return $provider->home($subsiteId, $businessId);
+        return $provider->home($subsiteId, $businessId, $subsite, $this->requestHost($request));
     }
 
     /**
@@ -182,6 +209,18 @@ private function setSiteContext(string $siteId): void
         $safeHost = htmlspecialchars($host, ENT_QUOTES, 'UTF-8');
         $safeSite = htmlspecialchars($siteId, ENT_QUOTES, 'UTF-8');
         $year = date('Y');
+
+        // Login URL respects the host shape: clean /login on tenant hosts
+        // (custom domain / subdomain), absolute https://bookowl.org/login on
+        // the main host. No subsite is resolved here (that's why it's 404),
+        // so we classify purely by host.
+        $canonicalHost = StorefrontUrl::canonicalHost($host);
+        $mainHost = StorefrontUrl::canonicalHost(
+            parse_url((string) ($this->app->config('app.url', getenv('APP_URL') ?: 'https://bookowl.org')), PHP_URL_HOST)
+        );
+        $loginUrl = ($canonicalHost !== null && $canonicalHost !== $mainHost)
+            ? '/login'
+            : 'https://bookowl.org/login';
 
         $headline = $reason === 'store'
             ? 'Cửa hàng đang được hoàn thiện'
@@ -407,7 +446,7 @@ private function setSiteContext(string $siteId): void
             </div>
         </section>
 
-        <p class="foot">Đã có cửa hàng? <a href="https://bookowl.org/login">Đăng nhập để quản lý</a></p>
+        <p class="foot">Đã có cửa hàng? <a href="{$loginUrl}">Đăng nhập để quản lý</a></p>
     </main>
 
     <p class="meta">© {$year} BookOwl · BookPress — nền tảng website bán sách cho cộng đồng đọc sách Việt Nam.</p>
@@ -462,10 +501,78 @@ HTML;
         return $prefix . $name;
     }
 
-    private function buildPageData(array $subsite, array $store, string $pageType, string $slug): array
+    /**
+     * 301 from the main-host prefixed path to the sub-site's canonical
+     * tenant origin: the custom domain when configured with SSL active,
+     * otherwise the default {siteId}.bookowl.org subdomain (every
+     * sub-site owns one via the nginx wildcard tenant map). The
+     * /bookpress/{siteId}/… shape is internal system routing only and
+     * must never appear on the frontend.
+     *
+     * Returns null when the request should be served as-is: already on a
+     * tenant host (custom domain or any {siteId} subdomain), on
+     * localhost/unknown hosts, or when the app's main host is not
+     * bookowl.org (dev/staging keep serving the prefixed path internally).
+     *
+     * @param array<string, mixed> $subsite
+     */
+    private function tenantOriginRedirect(Request $request, array $subsite, string $pageType, string $slug): ?Response
+    {
+        if (!in_array(strtoupper($request->method()), ['GET', 'HEAD'], true)) {
+            return null;
+        }
+
+        $host = $this->requestHost($request);
+        $canonicalHost = StorefrontUrl::canonicalHost($host);
+        if ($canonicalHost === null || $canonicalHost === 'localhost' || $canonicalHost === '127.0.0.1') {
+            return null;
+        }
+
+        if (StorefrontUrl::isCleanHost($subsite, $host, $this->domainMap())) {
+            return null;
+        }
+
+        $mainHost = StorefrontUrl::canonicalHost(
+            parse_url((string) ($this->app->config('app.url', getenv('APP_URL') ?: 'https://bookowl.org')), PHP_URL_HOST)
+        );
+        if ($mainHost !== StorefrontUrl::MAIN_HOST || $canonicalHost !== $mainHost) {
+            return null;
+        }
+
+        $customDomain = StorefrontUrl::customDomainOf($subsite);
+        $origin = $customDomain !== null && (string) ($subsite['ssl_status'] ?? 'none') === 'active'
+            ? 'https://' . $customDomain
+            : StorefrontUrl::defaultOrigin($subsite);
+
+        if ($origin === null) {
+            return null;
+        }
+
+        // Rebuild the clean tail from the route params (the internal URI
+        // may have been rewritten from the browser's clean path).
+        $tail = '';
+        if ($pageType !== '' && $pageType !== 'home') {
+            $tail = '/' . $pageType;
+            if ($slug !== '') {
+                $tail .= '/' . $slug;
+            }
+        }
+
+        $query = parse_url($request->uri(), PHP_URL_QUERY);
+        $target = $origin . ($tail === '' ? '/' : $tail)
+            . (is_string($query) && $query !== '' ? '?' . $query : '');
+
+        return Response::redirect($target, 301);
+    }
+
+    private function buildPageData(array $subsite, array $store, string $pageType, string $slug, ?Request $request = null): array
     {
         $subsiteModel = \PrestoWorld\Modules\BookPress\Models\Subsite::fromArray($subsite);
         $storeModel = \PrestoWorld\Modules\BookPress\Models\Store::fromArray($store);
+
+        $host = $this->requestHost($request);
+        $domainMap = $this->domainMap();
+        $basePath = StorefrontUrl::basePath($subsite, $host, $domainMap);
 
         return [
             'subsite' => $subsiteModel->toArray(),
@@ -487,23 +594,53 @@ HTML;
             'subsite_id' => $subsite['subsite_id'] ?? '',
             'ssl_status' => $subsite['ssl_status'] ?? 'none',
             'is_custom_domain' => $subsite['custom_domain'] !== null && $subsite['custom_domain'] !== '',
-            'store_domain' => $this->buildStoreDomain($subsite),
-            'home_url' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
-            'catalog_url' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')) . '/catalog',
-            'cart_url' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')) . '/cart',
-            'checkout_url' => '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')) . '/checkout',
+            'custom_domain' => StorefrontUrl::customDomainOf($subsite),
+            'store_domain' => $this->buildStoreDomain($subsite, $host),
+            // '' on a custom-domain host (clean /cart), '/bookpress/{id}' otherwise.
+            'base_path' => $basePath,
+            'storefront_base_url' => StorefrontUrl::absoluteBase($subsite, $host)
+                ?? 'https://' . ($subsite['subsite_id'] ?? '') . '.' . (string) $this->app->config('bookpress.domain.suffix', 'bookowl.org'),
+            'home_url' => StorefrontUrl::path($subsite, '', $host, $domainMap),
+            'catalog_url' => StorefrontUrl::path($subsite, 'catalog', $host, $domainMap),
+            'cart_url' => StorefrontUrl::path($subsite, 'cart', $host, $domainMap),
+            'checkout_url' => StorefrontUrl::path($subsite, 'checkout', $host, $domainMap),
         ];
     }
 
-    private function buildStoreDomain(array $subsite): string
+    private function buildStoreDomain(array $subsite, ?string $host = null): string
     {
-        $domainSuffix = (string) $this->app->config('bookpress.domain.suffix', 'bookpress.vn');
-
-        if (!empty($subsite['custom_domain']) && $subsite['ssl_status'] === 'active') {
-            return 'https://' . $subsite['custom_domain'];
+        // A configured custom domain is the storefront origin regardless of
+        // ssl_status bookkeeping (TLS is terminated by nginx/Cloudflare for
+        // these hosts — see deploy/nginx/live/conf.d/10-bookowl-domains.conf).
+        $customDomain = StorefrontUrl::customDomainOf($subsite);
+        if ($customDomain !== null) {
+            return 'https://' . $customDomain;
         }
 
-        return 'https://' . $subsite['subsite_id'] . '.' . $domainSuffix;
+        if (StorefrontUrl::isCleanHost($subsite, $host, $this->domainMap())) {
+            return 'https://' . StorefrontUrl::normalizeDomain($host);
+        }
+
+        // Default tenant origin every sub-site owns ({siteId}.bookowl.org,
+        // mapped by the nginx wildcard tenant prefix).
+        return StorefrontUrl::defaultOrigin($subsite)
+            ?? 'https://' . $subsite['subsite_id'] . '.' . (string) $this->app->config('bookpress.domain.suffix', 'bookowl.org');
+    }
+
+    private function requestHost(?Request $request = null): ?string
+    {
+        return StorefrontUrl::hostFromHeaders(
+            $request?->header('Host') ?? $request?->server('HTTP_HOST') ?? $_SERVER['HTTP_HOST'] ?? null,
+            $request?->header('X-Forwarded-Host') ?? $_SERVER['HTTP_X_FORWARDED_HOST'] ?? null,
+        );
+    }
+
+    /**
+     * @return array<string, string> canonical host => site_id (config/domains.json)
+     */
+    private function domainMap(): array
+    {
+        return StorefrontUrl::domainMapFromFile();
     }
 
     private function renderPage(

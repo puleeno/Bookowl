@@ -35,14 +35,92 @@ const s: Record<string, React.CSSProperties> = {
   empty: { color: '#94a3b8', fontSize: 14, textAlign: 'center', padding: 24 },
 };
 
+function normalizeDomainInput(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    .split('/')[0]
+    .split('?')[0]
+    .split(':')[0]
+    .replace(/^\.+|\.+$/g, '');
+}
+
 export function BookPressSettings({ siteState }: { siteState: any }) {
+  const siteId: string =
+    siteState?.siteId || (window as any).__BOOKPRESS_SITE__?.siteId || '';
+  const apiBase: string =
+    siteState?.apiUrl || `/bookpress/api/${encodeURIComponent(siteId)}`;
+
+  const initialDomain: string =
+    siteState?.subsite?.customDomain ||
+    siteState?.subsite?.custom_domain ||
+    siteState?.customDomain ||
+    siteState?.custom_domain ||
+    '';
+
   const [name, setName] = useState(siteState?.store?.name || '');
-  const [theme, setTheme] = useState(siteState?.store?.theme || 'amber');
+  const [theme, setTheme] = useState(
+    siteState?.store?.theme || siteState?.subsite?.theme || 'amber',
+  );
+  const [customDomain, setCustomDomain] = useState(initialDomain);
+  const [sslActive, setSslActive] = useState(
+    (siteState?.subsite?.sslStatus || siteState?.subsite?.ssl_status || '') === 'active',
+  );
+  const [savedDomain, setSavedDomain] = useState(initialDomain);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const previewDomain = normalizeDomainInput(customDomain);
+  const storefrontUrl = savedDomain
+    ? `https://${savedDomain}`
+    : siteState?.storefrontUrl || `/bookpress/${siteId}`;
+
+  const saveSettings = async (domainOverride?: string | null) => {
+    setSaving(true);
+    setError('');
+    try {
+      const domain =
+        domainOverride === undefined
+          ? normalizeDomainInput(customDomain) || null
+          : domainOverride;
+      const res = await fetch(`${apiBase}/site`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          store_name: name,
+          theme,
+          custom_domain: domain,
+          ssl_active: sslActive,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.success === false) {
+        throw new Error(json.error || `Lưu cài đặt thất bại (HTTP ${res.status}).`);
+      }
+      const saved = json.data?.site || {};
+      const nextDomain: string = saved.custom_domain || domain || '';
+      setSavedDomain(nextDomain);
+      setCustomDomain(nextDomain);
+      setSslActive(Boolean(saved.domain?.ssl_active));
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2500);
+    } catch (e: any) {
+      setError(e?.message || 'Lưu cài đặt thất bại.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleSave = () => {
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    void saveSettings();
+  };
+
+  const handleClearDomain = () => {
+    setCustomDomain('');
+    void saveSettings('');
   };
 
   return (
@@ -50,7 +128,7 @@ export function BookPressSettings({ siteState }: { siteState: any }) {
       <div style={s.hero}>
         <div>
           <h1 style={s.title}>Cài đặt cửa hàng</h1>
-          <p style={s.subtitle}>Cấu hình thông tin cơ bản, theme, SEO và tích hợp.</p>
+          <p style={s.subtitle}>Cấu hình thông tin cơ bản, theme, tên miền riêng và tích hợp.</p>
         </div>
       </div>
 
@@ -73,8 +151,86 @@ export function BookPressSettings({ siteState }: { siteState: any }) {
           </div>
         </div>
         <div style={{ ...s.row, marginTop: 16 }}>
-          <button style={{ ...s.button, ...s.buttonPrimary }} onClick={handleSave}>{saved ? 'Đã lưu!' : 'Lưu thay đổi'}</button>
+          <button style={{ ...s.button, ...s.buttonPrimary }} onClick={handleSave} disabled={saving}>
+            {saving ? 'Đang lưu…' : saved ? 'Đã lưu!' : 'Lưu thay đổi'}
+          </button>
         </div>
+        {error && (
+          <p style={{ color: palette.red, fontSize: 13, margin: '12px 0 0' }}>{error}</p>
+        )}
+      </div>
+
+      <div style={s.card}>
+        <p style={s.cardTitle}>Tên miền riêng (Custom domain)</p>
+        <p style={s.cardHint}>
+          Khi gắn tên miền riêng, toàn bộ link storefront dùng dạng sạch theo tên miền này
+          {' '}(ví dụ <code>https://{previewDomain || 'sachcugiare.vn'}/cart</code>) thay vì dạng
+          {' '}<code>/bookpress/{siteId}/cart</code>. Các đường dẫn quản trị/API nội bộ
+          {' '}(<code>/bookpress/{siteId}/dashboard</code>, <code>/bookpress/api/{siteId}/…</code>) giữ nguyên.
+        </p>
+        <div style={s.field}>
+          <label style={s.label}>Tên miền cửa hàng</label>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ color: palette.muted, fontSize: 14 }}>https://</span>
+            <input
+              style={{ ...s.input, maxWidth: 360 }}
+              value={customDomain}
+              onChange={(e) => setCustomDomain(e.target.value)}
+              placeholder="sachcugiare.vn"
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+          </div>
+        </div>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 14, fontSize: 13, color: palette.text }}>
+          <input
+            type="checkbox"
+            checked={sslActive}
+            onChange={(e) => setSslActive(e.target.checked)}
+            style={{ marginTop: 2 }}
+          />
+          <span>
+            Chứng chỉ SSL cho tên miền này đã sẵn sàng (nginx/Cloudflare đứng trước).
+            <span style={{ color: palette.muted }}>
+              {' '}Bật sẽ dùng <code>https://</code> và đánh dấu domain là đang hoạt động; tắt thì domain ở trạng thái chờ cấu hình SSL.
+            </span>
+          </span>
+        </label>
+        <div style={{ ...s.row, marginTop: 16 }}>
+          <button style={{ ...s.button, ...s.buttonPrimary }} onClick={handleSave} disabled={saving || !siteId}>
+            {saving ? 'Đang lưu…' : 'Lưu tên miền'}
+          </button>
+          {savedDomain && (
+            <button style={s.button} onClick={handleClearDomain} disabled={saving}>
+              Xóa tên miền
+            </button>
+          )}
+        </div>
+        <div style={{ background: palette.primaryBg, borderRadius: 8, padding: '12px 14px', marginTop: 16, fontSize: 13, lineHeight: 1.6 }}>
+          <div>
+            <strong>Storefront hiện tại:</strong>{' '}
+            <a href={storefrontUrl} target="_blank" rel="noreferrer" style={{ color: palette.primary }}>
+              {storefrontUrl}
+            </a>
+          </div>
+          {previewDomain && (
+            <div style={{ color: palette.slate, marginTop: 6 }}>
+              Xem trước link sạch: {`https://${previewDomain}/`}, {`https://${previewDomain}/catalog`},{' '}
+              {`https://${previewDomain}/cart`}, {`https://${previewDomain}/checkout`}
+            </div>
+          )}
+          <div style={{ color: palette.slate, marginTop: 6 }}>
+            Để tên miền hoạt động, phía máy chủ cần: (1) DNS của tên miền trỏ về server BookOwl
+            {' '}(A/AAAA), (2) nginx map host → <code>/bookpress/{siteId}</code> và cấp SSL
+            {' '}(tham khảo <code>deploy/nginx/live/conf.d/10-bookowl-domains.conf</code> — ví dụ sachcugiare.vn → cheephub).
+            Lưu tên miền ở đây giúp dashboard sinh đúng link sạch và định tuyến theo Host ngay trong ứng dụng.
+          </div>
+        </div>
+        {error && (
+          <p style={{ color: palette.red, fontSize: 13, margin: '12px 0 0' }}>{error}</p>
+        )}
       </div>
 
       <div style={s.card}>

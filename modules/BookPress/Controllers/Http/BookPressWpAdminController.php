@@ -12,6 +12,7 @@ use PrestoWorld\Modules\BookPress\Contracts\ContextRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ThemeRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use PrestoWorld\Modules\BookPress\Service\StorefrontUrl;
 use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Contracts\Container;
@@ -30,6 +31,8 @@ use Witals\Framework\Http\Response;
  */
 class BookPressWpAdminController extends WpAdminController
 {
+    use BookPressLoginRedirect;
+
     public function __construct(
         Container $container,
         MenuContextRepository $menu,
@@ -64,8 +67,9 @@ class BookPressWpAdminController extends WpAdminController
             if (str_contains($host, ':')) {
                 $host = explode(':', $host)[0];
             }
-            $main = $this->mainDomain();
-            if ($host !== '' && $host !== $main && $host !== 'localhost') {
+            $isCustomDomain = $host !== '' && $host !== 'localhost'
+                && $host !== parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST);
+            if ($isCustomDomain) {
                 $scheme = 'https';
                 try {
                     if (method_exists($request, 'scheme')) {
@@ -78,10 +82,9 @@ class BookPressWpAdminController extends WpAdminController
                     $scheme = 'https';
                 }
                 $fullReturn = $scheme . '://' . $host . $returnTo;
-                return $this->ssoRedirect($request, $fullReturn);
+                return $this->loginOrSsoRedirect($request, $fullReturn, true);
             }
-            $redirect = urlencode($returnTo);
-            return Response::html('', 302, ['Location' => '/login?redirect=' . $redirect]);
+            return $this->loginOrSsoRedirect($request, $returnTo, false);
         }
 
         // 2. Resolve sub-site context
@@ -164,7 +167,10 @@ class BookPressWpAdminController extends WpAdminController
             'bookpress' => [
                 'siteId' => $context['subsite']['subsite_id'] ?? '',
                 'storeName' => $context['store']['store_name'] ?? '',
-                'storefrontUrl' => '/bookpress/' . rawurlencode((string) ($context['subsite']['subsite_id'] ?? '')),
+                // Once a custom domain is configured the storefront lives
+                // there (clean URLs); the prefixed path is retired.
+                'storefrontUrl' => StorefrontUrl::absoluteUrl($context['subsite'] ?? [], '')
+                    ?? '/bookpress/' . rawurlencode((string) ($context['subsite']['subsite_id'] ?? '')),
             ],
         ];
 
@@ -297,30 +303,5 @@ class BookPressWpAdminController extends WpAdminController
     {
         $script = basename($request->path());
         return str_ends_with($script, '.php') ? $script : null;
-    }
-
-    private function mainDomain(): string
-    {
-        $url = getenv('APP_URL') ?: getenv('BOOKOWL_MAIN_DOMAIN') ?: 'https://bookowl.org';
-        $host = parse_url($url, PHP_URL_HOST);
-        if (is_string($host) && $host !== '') {
-            return $host;
-        }
-        if (is_string($url) && $url !== '') {
-            $clean = preg_replace('#^https?://#i', '', $url);
-            if (is_string($clean) && str_contains($clean, ':')) {
-                $clean = explode(':', $clean)[0];
-            }
-            return $clean ?: 'bookowl.org';
-        }
-        return 'bookowl.org';
-    }
-
-    private function ssoRedirect(Request $request, string $returnTo): Response
-    {
-        $main = $this->mainDomain();
-        $scheme = 'https';
-        $init = $scheme . '://' . $main . '/sso/init?return_to=' . urlencode($returnTo);
-        return Response::html('', 302, ['Location' => $init]);
     }
 }

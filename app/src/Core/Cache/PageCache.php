@@ -30,6 +30,12 @@ final class PageCache
         '/wp-admin',
         '/setup',
         '/gio-hang',
+        // BookPress storefront: HTML shape depends on the Host (clean
+        // custom-domain URLs vs /bookpress/{siteId}/… on the main host)
+        // and a configured custom domain retires the prefixed path via
+        // redirect — a cached 200 under the shared internal URI would
+        // leak the wrong shape to the other host and mask the redirect.
+        '/bookpress/',
     ];
 
     public static function eligible(Request $request): bool
@@ -63,7 +69,14 @@ final class PageCache
         $acceptLanguage = (string) ($request->header('Accept-Language') ?? '');
         $acceptLanguage = substr($acceptLanguage, 0, 100);
 
-        return sha1($request->path() . '?' . $request->uri() . "\n" . $acceptLanguage);
+        // Host quyết định nhiều biến thể nội dung trên cùng một URI nội bộ
+        // (vd tenant rewrite sachcugiare.vn/cart → /bookpress/cheephub/cart
+        // dùng chung path với bản trên bookowl.org) — đưa vào key để không
+        // phát lại HTML của host này cho host kia.
+        $host = strtolower(trim((string) ($request->header('X-Forwarded-Host') ?? $request->header('Host') ?? '')));
+        $host = explode(',', $host)[0];
+
+        return sha1($host . "\n" . $request->path() . '?' . $request->uri() . "\n" . $acceptLanguage);
     }
 
     public static function serve(Request $request, string $gen): ?Response
