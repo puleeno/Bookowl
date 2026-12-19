@@ -269,4 +269,58 @@ class ProductCatalogProviderTest extends TestCase
         $this->assertArrayHasKey('product', $result);
         $this->assertSame('Dune', $result['product']['name']);
     }
+
+    public function test_clean_urls_on_custom_domain_host(): void
+    {
+        $this->repo()->save(self::BIZ, [
+            'external_id' => 'clean-book',
+            'name'        => 'Clean URL Book',
+            'slug'        => 'clean-url-book',
+            'price'       => 60000,
+            'is_active'   => true,
+            'subsite_id'  => self::SUB,
+        ]);
+
+        $subsite = [
+            'subsite_id' => 'cheephub',
+            'custom_domain' => 'sachcugiare.vn',
+            'ssl_status' => 'active',
+        ];
+
+        // On sachcugiare.vn the storefront is clean: /product/…, /catalog.
+        $result = $this->provider->productDetail(self::SUB, self::BIZ, 'clean-book', $subsite, 'sachcugiare.vn');
+        $this->assertArrayHasKey('product', $result);
+        $this->assertSame('/product/clean-url-book-clean-book.html', $result['product']['url']);
+        $this->assertStringContainsString('href="/catalog"', $result['product']['breadcrumb']);
+
+        $home = $this->provider->home(self::SUB, self::BIZ, $subsite, 'sachcugiare.vn');
+        $this->assertSame('/catalog', $home['catalog_url']);
+        $this->assertSame('', $home['base_path']);
+        $this->assertStringContainsString('href="/product/clean-url-book-clean-book.html"', $home['home_products']);
+        $this->assertStringNotContainsString('/bookpress/', $home['home_products']);
+    }
+
+    public function test_prefixed_urls_on_main_host_even_with_custom_domain(): void
+    {
+        $this->repo()->save(self::BIZ, [
+            'external_id' => 'main-book',
+            'name'        => 'Main Host Book',
+            'slug'        => 'main-host-book',
+            'price'       => 60000,
+            'is_active'   => true,
+            'subsite_id'  => self::SUB,
+        ]);
+
+        $subsite = [
+            'subsite_id' => 'cheephub',
+            'custom_domain' => 'sachcugiare.vn',
+            'ssl_status' => 'active',
+        ];
+
+        $result = $this->provider->productDetail(self::SUB, self::BIZ, 'main-book', $subsite, 'bookowl.org');
+        $this->assertArrayHasKey('product', $result);
+        // Relative links must stay prefixed on the main host, otherwise
+        // /product/… would hit the main site instead of the sub-site.
+        $this->assertSame('/bookpress/cheephub/product/main-host-book-main-book.html', $result['product']['url']);
+    }
 }

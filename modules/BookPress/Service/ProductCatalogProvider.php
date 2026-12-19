@@ -36,6 +36,9 @@ final class ProductCatalogProvider
     /** Cached soft-delete column probe (null = not checked yet). */
     private ?bool $hasSoftDeleteColumn = null;
 
+    /** @var array<string, string>|null Cached config/domains.json host map. */
+    private ?array $domainMapCache = null;
+
     public function __construct(
         private ProductRepositoryInterface $products,
         private CategoryRepositoryInterface $categories,
@@ -46,10 +49,13 @@ final class ProductCatalogProvider
     /**
      * Home landing data: featured (latest) products + category filter.
      *
+     * @param array<string, mixed>|null $subsite resolved sub-site row, when known
+     * @param string|null $host request host (clean vs prefixed URL shape)
      * @return array<string, mixed>
      */
-    public function home(string $subsiteId, string $businessId): array
+    public function home(string $subsiteId, string $businessId, ?array $subsite = null, ?string $host = null): array
     {
+        $basePath = $this->basePathFor($subsiteId, $subsite, $host);
         $categories = $this->categories($subsiteId, $businessId);
         
         // Build category hierarchy map for breadcrumb
@@ -69,10 +75,11 @@ final class ProductCatalogProvider
             ['created_at' => 'DESC'],
         );
 
-        $catalogUrl = $this->catalogUrl($subsiteId);
+        $catalogUrl = $this->catalogUrl($subsiteId, $basePath);
 
         return [
-            'home_products' => $this->cards($result['items'], $catalogUrl, $subsiteId),
+            'home_products' => $this->cards($result['items'], $catalogUrl, $subsiteId, $basePath),
+            'base_path' => $basePath,
             'result_count' => $this->formatNumber($result['total']),
             'category_count' => $this->formatNumber(count($categories)),
             'category_filter' => $this->categoryFilter($categories, $counts, '', $catalogUrl, (int) $result['total']),
@@ -94,8 +101,9 @@ final class ProductCatalogProvider
     /**
      * Build breadcrumb HTML for product category hierarchy.
      */
-    private function buildCategoryBreadcrumb(array $catById, string $categoryExternalId, string $subsiteId): string
+    private function buildCategoryBreadcrumb(array $catById, string $categoryExternalId, string $subsiteId, ?string $basePath = null): string
     {
+        $basePath ??= $this->basePathFor($subsiteId, null, null);
         $path = [];
         $currentId = $categoryExternalId;
         
@@ -116,12 +124,12 @@ final class ProductCatalogProvider
         $path = array_reverse($path);
         if ($path === []) {
             // Fallback: default "Sách" category
-            return '<a href="/bookpress/' . rawurlencode($subsiteId) . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
+            return '<a href="' . $basePath . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
         }
         
         $html = '';
         foreach ($path as $i => $cat) {
-            $url = '/bookpress/' . rawurlencode($subsiteId) . '/catalog?category=' . rawurlencode($cat['slug']);
+            $url = $basePath . '/catalog?category=' . rawurlencode($cat['slug']);
             $html .= '<a href="' . htmlspecialchars($url, ENT_QUOTES) . '" class="hover:text-[#1C1C1E] transition-colors">' . htmlspecialchars($cat['name'], ENT_QUOTES) . '</a>';
             if ($i < count($path) - 1) {
                 $html .= '<span>/</span>';
@@ -143,14 +151,18 @@ final class ProductCatalogProvider
      * When the product is not found or not active, returns ['not_found' => true]
      * so the controller can serve a 404 response.
      *
+     * @param array<string, mixed>|null $subsite resolved sub-site row, when known
+     * @param string|null $host request host (clean vs prefixed URL shape)
      * @return array<string, mixed>
      */
-    public function productDetail(string $subsiteId, string $businessId, string $productId): array
+    public function productDetail(string $subsiteId, string $businessId, string $productId, ?array $subsite = null, ?string $host = null): array
     {
         // Fail fast: a valid storefront request always has a subsite.
         if ($subsiteId === '') {
             return ['not_found' => true];
         }
+
+        $basePath = $this->basePathFor($subsiteId, $subsite, $host);
 
         // Subsite scope is enforced at the DB level by passing $subsiteId to
         // findById(): rows with a NULL/empty subsite_id are never returned,
@@ -194,7 +206,7 @@ final class ProductCatalogProvider
         $description  = htmlspecialchars(strip_tags($description), ENT_QUOTES);
 
         $canonicalSlug = $this->productSlugSegment($row, $resolvedId);
-        $detailUrl     = $this->productUrl($subsiteId, $row, $resolvedId);
+        $detailUrl     = $this->productUrl($subsiteId, $row, $resolvedId, $basePath);
 
         $author    = (string) ($payload['author'] ?? $row['author'] ?? '');
         $publisher = (string) ($payload['publisher'] ?? $payload['brand'] ?? $row['publisher'] ?? '');
@@ -219,14 +231,14 @@ final class ProductCatalogProvider
                 foreach ($catTree as $cat) {
                     $catById[(string) ($cat['external_id'] ?? '')] = $cat;
                 }
-                $breadcrumbHtml = $this->buildCategoryBreadcrumb($catById, $categoryExternalId, $subsiteId);
+                $breadcrumbHtml = $this->buildCategoryBreadcrumb($catById, $categoryExternalId, $subsiteId, $basePath);
             } else {
                 // Fallback breadcrumb when product has no categories
-                $breadcrumbHtml = '<a href="/bookpress/' . rawurlencode($subsiteId) . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
+                $breadcrumbHtml = '<a href="' . $basePath . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
             }
         } catch (\Throwable) {
             // Fallback on error
-            $breadcrumbHtml = '<a href="/bookpress/' . rawurlencode($subsiteId) . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
+            $breadcrumbHtml = '<a href="' . $basePath . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
         }
 
         // Fixed rental fee: 20 000 VND / 45 days (BookPress business rule).
@@ -250,6 +262,7 @@ final class ProductCatalogProvider
 
         return [
             'canonical_slug' => $canonicalSlug,
+            'base_path' => $basePath,
             'product' => [
                 'name'             => htmlspecialchars($name, ENT_QUOTES),
                 'price'            => $originalPrice,
@@ -286,12 +299,15 @@ final class ProductCatalogProvider
      * Catalog listing data: filtered / sorted / paginated products.
      *
      * @param array<string, mixed> $query request query params (q, category, sort, page)
+     * @param array<string, mixed>|null $subsite resolved sub-site row, when known
+     * @param string|null $host request host (clean vs prefixed URL shape)
      *
      * @return array<string, mixed>
      */
-    public function catalog(string $subsiteId, string $businessId, array $query): array
+    public function catalog(string $subsiteId, string $businessId, array $query, ?array $subsite = null, ?string $host = null): array
     {
-        $catalogUrl = $this->catalogUrl($subsiteId);
+        $basePath = $this->basePathFor($subsiteId, $subsite, $host);
+        $catalogUrl = $this->catalogUrl($subsiteId, $basePath);
         $categories = $this->categories($subsiteId, $businessId);
         $counts = $this->categoryCounts($businessId, $subsiteId);
 
@@ -328,7 +344,8 @@ final class ProductCatalogProvider
             'category_count' => $this->formatNumber(count($categories)),
             'book_grid_cards' => $result['items'] === []
                 ? $this->emptyState($catalogUrl)
-                : $this->cards($result['items'], $catalogUrl, $subsiteId),
+                : $this->cards($result['items'], $catalogUrl, $subsiteId, $basePath),
+            'base_path' => $basePath,
             'category_filter' => $this->categoryFilter($categories, $counts, $categorySlug, $catalogUrl, $grandTotal, $query),
             'sort_control' => $this->sortControl($sortKey, $query, $catalogUrl),
             'pagination' => $this->pagination($page, $lastPage, $total, $query, $catalogUrl),
@@ -605,11 +622,11 @@ final class ProductCatalogProvider
     /**
      * @param list<array<string, mixed>> $products
      */
-    private function cards(array $products, string $catalogUrl, string $subsiteId = ''): string
+    private function cards(array $products, string $catalogUrl, string $subsiteId = '', ?string $basePath = null): string
     {
         $html = '';
         foreach ($products as $product) {
-            $html .= $this->card($product, $catalogUrl, $subsiteId);
+            $html .= $this->card($product, $catalogUrl, $subsiteId, $basePath);
         }
 
         return $html;
@@ -618,7 +635,7 @@ final class ProductCatalogProvider
     /**
      * @param array<string, mixed> $product
      */
-    private function card(array $product, string $catalogUrl, string $subsiteId = ''): string
+    private function card(array $product, string $catalogUrl, string $subsiteId = '', ?string $basePath = null): string
     {
         $id = (string) ($product['external_id'] ?? $product['id'] ?? '');
         $name = (string) ($product['name'] ?? '');
@@ -635,7 +652,9 @@ final class ProductCatalogProvider
 
         $detailUrl = '#';
         if ($id !== '') {
-            if ($subsiteId !== '') {
+            if ($basePath !== null) {
+                $detailUrl = $this->productUrl($subsiteId, $product, $id, $basePath);
+            } elseif ($subsiteId !== '') {
                 $detailUrl = $this->productUrl($subsiteId, $product, $id);
             } elseif ($catalogUrl !== '') {
                 $basePrefix = preg_replace('#/catalog/?$#', '', rtrim($catalogUrl, '/')) ?? rtrim($catalogUrl, '/');
@@ -710,9 +729,78 @@ final class ProductCatalogProvider
         return $query === '' ? $base : $base . '?' . $query;
     }
 
-    private function catalogUrl(string $subsiteId): string
+    private function catalogUrl(string $subsiteId, ?string $basePath = null): string
     {
-        return '/bookpress/' . rawurlencode($subsiteId) . '/catalog';
+        $basePath ??= $this->basePathFor($subsiteId, null, null);
+
+        return $basePath . '/catalog';
+    }
+
+    /**
+     * Storefront prefix for a sub-site on the current host: '' on a clean
+     * tenant host (custom domain / {site}.bookowl.org / domains.json host),
+     * '/bookpress/{siteId}' on the main host. The sub-site row is passed by
+     * the controller when available; otherwise it is looked up fail-soft
+     * (provider unit tests run without a subsites table).
+     *
+     * @param array<string, mixed>|null $subsite
+     */
+    private function basePathFor(string $subsiteId, ?array $subsite, ?string $host): string
+    {
+        $resolved = $subsite ?? $this->lookupSubsite($subsiteId) ?? ['subsite_id' => $subsiteId];
+
+        $host ??= StorefrontUrl::hostFromHeaders(
+            $_SERVER['HTTP_HOST'] ?? null,
+            $_SERVER['HTTP_X_FORWARDED_HOST'] ?? null,
+        );
+
+        return StorefrontUrl::basePath($resolved, $host, $this->domainMap());
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function lookupSubsite(string $subsiteId): ?array
+    {
+        if ($subsiteId === '') {
+            return null;
+        }
+
+        try {
+            $table = $this->table('bookpress_subsites');
+            if (!$this->db->hasTable($table)) {
+                return null;
+            }
+
+            $row = $this->db->select('*')
+                ->from($table)
+                ->where('subsite_id', $subsiteId)
+                ->run()
+                ->fetch();
+
+            if ($row === false || !is_array($row)) {
+                return null;
+            }
+
+            $out = [];
+            foreach ($row as $key => $value) {
+                if (is_string($key)) {
+                    $out[$key] = $value;
+                }
+            }
+
+            return $out;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function domainMap(): array
+    {
+        return $this->domainMapCache ??= StorefrontUrl::domainMapFromFile();
     }
 
     private function table(string $name): string
@@ -843,18 +931,22 @@ final class ProductCatalogProvider
     }
 
     /**
-     * Build `/bookpress/{subsiteId}/product/{slug}-{id}.html`.
+     * Build the product detail URL under the sub-site's storefront prefix:
+     * `/bookpress/{subsiteId}/product/{slug}-{id}.html` on the main host,
+     * `/product/{slug}-{id}.html` on a clean tenant host.
      *
      * @param array<string, mixed> $product
      */
-    private function productUrl(string $subsiteId, array $product, string $fallbackId = ''): string
+    private function productUrl(string $subsiteId, array $product, string $fallbackId = '', ?string $basePath = null): string
     {
         $segment = $this->productSlugSegment($product, $fallbackId);
-        if ($subsiteId === '' || $segment === '') {
+        if ($segment === '' || ($subsiteId === '' && $basePath === null)) {
             return '#';
         }
 
-        return '/bookpress/' . rawurlencode($subsiteId) . '/product/' . rawurlencode($segment);
+        $basePath ??= $this->basePathFor($subsiteId, null, null);
+
+        return $basePath . '/product/' . rawurlencode($segment);
     }
 
     /**

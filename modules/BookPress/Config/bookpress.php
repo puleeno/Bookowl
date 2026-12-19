@@ -11,8 +11,10 @@ return [
 
     'route_prefix' => getenv('BOOKPRESS_ROUTE_PREFIX') ?: '/bookpress',
 
+    'login_url' => getenv('BOOKPRESS_LOGIN_URL') ?: '/login',
+
     'domain' => [
-        'suffix' => getenv('BOOKPRESS_DOMAIN_SUFFIX') ?: 'bookpress.vn',
+        'suffix' => getenv('BOOKPRESS_DOMAIN_SUFFIX') ?: 'bookowl.org',
         'custom_domain_allowed' => filter_var(getenv('BOOKPRESS_CUSTOM_DOMAIN_ALLOWED'), FILTER_VALIDATE_BOOLEAN) ?: false,
     ],
 

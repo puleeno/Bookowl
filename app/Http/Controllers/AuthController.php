@@ -368,7 +368,7 @@ HTML;
                     {$successHtml}
                     {$errorHtml}
 
-                    <form method="POST" action="/login">
+                    <form method="POST" action="{$request->path()}">
                         <input type="hidden" name="redirect" value="{$redirect}">
                         <input type="hidden" name="_token" value="{$this->csrfToken()}">
                         {$ssoField}

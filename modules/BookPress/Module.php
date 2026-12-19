@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress;
 
+use App\Http\Controllers\AuthController;
 use App\Http\Routing\Contracts\RouteRegistryInterface;
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Contracts\Admin\Dashboard\DashboardWidgetRepository;
@@ -44,6 +45,7 @@ use PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExte
 use PrestoWorld\Modules\BookPress\Service\CrossSalesStockSyncService;
 use PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use PrestoWorld\Modules\BookPress\Service\Url\UrlRewriteStrategyFactory;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\BookPressTemplateRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CategoryRepository;
 use PrestoWorld\Modules\BookPress\Storage\BookPress\CrossSalesLinkRepository;
@@ -133,6 +135,7 @@ class Module extends WitalsModule
             return new RouteResolverRepository(
                 $this->resolveDatabase($app),
                 $this->tablePrefix($app),
+                $app->basePath('config/domains.json'),
             );
         });
 
@@ -294,6 +297,7 @@ class Module extends WitalsModule
 
     public function boot(): void
     {
+        $this->registerCustomDomainRewrite();
         $this->registerRoutes();
 
         $this->registerNhanhScreen();
@@ -545,6 +549,100 @@ class Module extends WitalsModule
         return 'BookPress';
     }
 
+    private bool $customDomainRewriteRegistered = false;
+
+    /**
+     * Host-based storefront routing for custom domains.
+     *
+     * In production nginx rewrites sachcugiare.vn/cart to
+     * /bookpress/cheephub/cart before the app sees the request. When the
+     * app is reached directly on a BookPress tenant host (custom domain
+     * from the dashboard, a config/domains.json host, or a
+     * {siteId}.bookowl.org subdomain) the clean path arrives untouched —
+     * rewrite it here, before routing, to the prefixed shape the
+     * /bookpress/{siteId}/… routes expect. Pass-through prefixes (static
+     * assets, global API, wp-json, dashboard, …) are left alone, and the
+     * main host is never rewritten.
+     */
+    private function registerCustomDomainRewrite(): void
+    {
+        if ($this->customDomainRewriteRegistered) {
+            return;
+        }
+        $this->customDomainRewriteRegistered = true;
+
+        $this->app->beforeRequest(function (\Witals\Framework\Http\Request $request): void {
+            try {
+                $path = $request->path();
+                if ($path === '/bookpress' || str_starts_with($path, '/bookpress/')) {
+                    return;
+                }
+
+                foreach (['/assets/', '/content/', '/uploads/', '/api/', '/owlpress/', '/owlroyalty/', '/install/'] as $prefix) {
+                    if (str_starts_with($path, $prefix)) {
+                        return;
+                    }
+                }
+                foreach (['/wp-json', '/wp-admin', '/dashboard', '/sso', '/auth', '/oauth'] as $prefix) {
+                    if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
+                        return;
+                    }
+                }
+
+                $host = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::hostFromHeaders(
+                    $request->header('Host') ?? $request->server('HTTP_HOST'),
+                    $request->header('X-Forwarded-Host'),
+                );
+                if ($host === null) {
+                    return;
+                }
+
+                $canonical = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost($host);
+                $mainHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost(
+                    parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST) ?: 'bookowl.org'
+                );
+
+                if ($canonical === null || $canonical === 'localhost' || $canonical === '127.0.0.1'
+                    || ($mainHost !== null && $canonical === $mainHost)) {
+                    return;
+                }
+
+                if (!$this->app->has(RouteResolverInterface::class)) {
+                    return;
+                }
+
+                $resolver = $this->app->make(RouteResolverInterface::class);
+                $subsite = $resolver->resolveByDomain($host);
+                if ($subsite === null) {
+                    return;
+                }
+
+                $siteId = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::siteIdOf($subsite);
+                if ($siteId === '') {
+                    return;
+                }
+
+                $factory = new UrlRewriteStrategyFactory($subsite, $host, \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::domainMapFromFile(), $mainHost ?? 'bookowl.org');
+                $strategy = $factory->make();
+
+                if (!$strategy->shouldRewrite($path)) {
+                    return;
+                }
+
+                $newPath = $strategy->rewritePath($path, $siteId);
+                $query = parse_url($request->uri(), PHP_URL_QUERY);
+                $newUri = $newPath . (is_string($query) && $query !== '' ? '?' . $query : '');
+
+                $prop = new \ReflectionProperty($request, 'uri');
+                $prop->setAccessible(true);
+                $prop->setValue($request, $newUri);
+                $_SERVER['REQUEST_URI'] = $newUri;
+            } catch (\Throwable) {
+                // Never let domain resolution break unrelated requests.
+            }
+        });
+    }
+
     private function registerRoutes(): void
     {
         if (!$this->app->has(RouteRegistryInterface::class)) {
@@ -651,6 +749,29 @@ class Module extends WitalsModule
             'GET',
             '/bookpress/{siteId}',
             [SubsiteController::class, 'handle'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+
+        // Subsite login / logout — must be registered BEFORE the
+        // /bookpress/{siteId}/{pageType} catch-all so "login" / "logout"
+        // are not captured as pageType. Custom-domain hosts rewrite clean
+        // /login → /bookpress/{siteId}/login via the before-request handler.
+        $registry->addRoute(
+            'GET',
+            '/bookpress/{siteId}/login',
+            [AuthController::class, 'showLogin'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+        $registry->addRoute(
+            'POST',
+            '/bookpress/{siteId}/login',
+            [AuthController::class, 'handleLogin'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+        $registry->addRoute(
+            'GET',
+            '/bookpress/{siteId}/logout',
+            [AuthController::class, 'handleLogout'],
             RouteRegistryInterface::PRIORITY_MODULE,
         );
 
@@ -928,6 +1049,17 @@ class Module extends WitalsModule
         $registry->addRoute('GET', $base . '/{siteId}', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('PUT', $base . '/{siteId}', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
         $registry->addRoute('POST', $base . '/{siteId}', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+
+        // Explicit /site + /domain tails: SiteSettingsController dispatches
+        // on the tail after /bookpress/api/{siteId}, so the bare {siteId}
+        // routes above alone could never reach showSite()/updateSite().
+        $registry->addRoute('GET', $base . '/{siteId}/site', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('PUT', $base . '/{siteId}/site', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}/site', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('GET', $base . '/{siteId}/domain', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('PUT', $base . '/{siteId}/domain', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('POST', $base . '/{siteId}/domain', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
+        $registry->addRoute('DELETE', $base . '/{siteId}/domain', $siteSettings, RouteRegistryInterface::PRIORITY_MODULE);
 
         // Theme management (list / activate / install) for this sub-site.
         $registry->addRoute('GET', $base . '/{siteId}/themes', $siteThemes, RouteRegistryInterface::PRIORITY_MODULE);

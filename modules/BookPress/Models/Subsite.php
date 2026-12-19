@@ -105,10 +105,19 @@ final class Subsite implements JsonSerializable
 
     public function getSubsiteUrl(string $baseUrl, string $path = ''): string
     {
-        $base = rtrim($baseUrl, '/');
-        $full = $this->hasCustomDomain()
-            ? 'https://' . $this->customDomain
-            : $base . '/bookpress/' . $this->subsiteId;
+        // Custom domain may be stored with a scheme/port from an older
+        // import ("https://sachcugiare.vn/") — normalize to a bare host so
+        // the clean URL never doubles the scheme or keeps a trailing path.
+        // Without a custom domain the canonical origin is the sub-site's
+        // default tenant subdomain ({siteId}.bookowl.org); the prefixed
+        // /bookpress/{siteId}/… shape is internal system routing only and
+        // never a frontend URL. $baseUrl is kept for signature compat.
+        $customDomain = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::normalizeDomain($this->customDomain);
+        $full = $customDomain !== null
+            ? 'https://' . $customDomain
+            : \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::defaultOrigin(['subsite_id' => $this->subsiteId]);
+
+        $full ??= rtrim($baseUrl, '/') . '/bookpress/' . $this->subsiteId;
 
         return $full . ($path !== '' ? '/' . ltrim($path, '/') : '');
     }
