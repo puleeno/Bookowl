@@ -42,6 +42,10 @@ abstract class AbstractSiteController
             // may be null even when the token cookie is present. Fall back to
             // reading the cookie directly.
             $tokenId = $request->cookie('token');
+            $authHeader = (string) ($request->header('Authorization') ?? '');
+            if ($tokenId === null && preg_match('/Bearer\s+(.+)/i', $authHeader, $m)) {
+                $tokenId = trim($m[1]);
+            }
             if ($tokenId !== null) {
                 $tokenStorage = app(\Witals\Framework\Contracts\Auth\TokenStorageInterface::class);
                 $token = $tokenStorage->load($tokenId);

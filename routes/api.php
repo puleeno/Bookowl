@@ -79,6 +79,11 @@ $router->post("/api/admin/settings/privacy", [\App\Http\Controllers\Admin\Settin
 // Setup routes (accessible before installation)
 $router->post('/api/setup/install', [\App\Http\Controllers\Api\SetupController::class, 'install']);
 
+// POS auth (user login + bookpress scoping) for desktop POS app
+$router->post('/api/pos/login', [\App\Http\Controllers\Api\PosAuthController::class, 'login']);
+$router->get('/api/pos/me', [\App\Http\Controllers\Api\PosAuthController::class, 'me']);
+$router->get('/api/pos/bookpress', [\App\Http\Controllers\Api\PosAuthController::class, 'bookpress']);
+
 // Setup routes (accessible before installation)
 $router->get('/api/setup/check-installed', [\App\Http\Controllers\Api\SetupController::class, 'checkInstalled']);
 $router->get('/api/setup/env', [\App\Http\Controllers\Api\SetupController::class, 'env']);
