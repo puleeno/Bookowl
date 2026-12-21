@@ -70,3 +70,6 @@
 [submodule "mobile-app"]
 	path = mobile-app
 	url = git@github.com:BookowlNest/Bookowl-Mobile-App.git
+[submodule "Bookowl.app"]
+	path = Bookowl.app
+	url = https://github.com/BookowlNest/Bookowl-POS-Desktop.git
