@@ -46,12 +46,14 @@ class PosAuthController
             'name'    => $user['name'] ?? $user['email'],
         ], $expiresAt);
 
+        $tokenString = $token->getID();
+
         $bookpress = $this->listBookPress((string) $user['id']);
 
         return Response::json([
             'success' => true,
             'data' => [
-                'token' => $token,
+                'token' => $tokenString,
                 'user' => [
                     'id'    => $user['id'],
                     'email' => $user['email'],
@@ -95,7 +97,14 @@ class PosAuthController
             return $u;
         }
         $tokenId = $request->cookie('token');
-        $authHeader = (string) ($request->header('Authorization') ?? '');
+        $authHeader = '';
+        foreach (['Authorization', 'authorization', 'AUTHORIZATION', 'HTTP_AUTHORIZATION'] as $hk) {
+            $v = $request->header($hk);
+            if (is_string($v) && $v !== '') { $authHeader = $v; break; }
+        }
+        if ($authHeader === '' && isset($_SERVER['HTTP_AUTHORIZATION'])) {
+            $authHeader = (string) $_SERVER['HTTP_AUTHORIZATION'];
+        }
         if ($tokenId === null && preg_match('/Bearer\s+(.+)/i', $authHeader, $m)) {
             $tokenId = trim($m[1]);
         }
@@ -116,21 +125,20 @@ class PosAuthController
     protected function listBookPress(string $userId): array
     {
         try {
-            $dbal = $this->app->make(\Cycle\Database\DatabaseInterface::class);
-            $db = $dbal->database();
+            $db = $this->app->make(\Cycle\Database\DatabaseInterface::class);
             $prefix = (string) (getenv('PW_TABLE_PREFIX') ?: 'pw_');
             $ownersTable = $prefix . 'bookpress_owners';
             $subsitesTable = $prefix . 'bookpress_subsites';
             if (!$db->hasTable($ownersTable) || !$db->hasTable($subsitesTable)) {
                 return [];
             }
-            $rows = $db->select('s.subsite_id, s.title, s.custom_domain, s.slug, o.id as store_id, o.business_id')
-                ->from($subsitesTable . ' AS s')
-                ->join('INNER', $ownersTable, 'o')
-                ->on('o.id', 's.store_id')
-                ->where('o.owner_id', $userId)
-                ->run()
-                ->fetchAll();
+            $stmt = $db->query(
+                "SELECT s.subsite_id, s.title, s.custom_domain, s.slug, o.id AS store_id, o.business_id " .
+                "FROM {$subsitesTable} AS s INNER JOIN {$ownersTable} AS o ON o.id = s.store_id " .
+                "WHERE o.owner_id = ?",
+                [$userId]
+            );
+            $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
             $out = [];
             foreach ($rows as $r) {
                 $r = (array) $r;
@@ -152,8 +160,7 @@ class PosAuthController
     protected function authenticateUser(string $email, string $password): ?array
     {
         try {
-            $dbal = $this->app->make(\Cycle\Database\DatabaseInterface::class);
-            $db = $dbal->database();
+            $db = $this->app->make(\Cycle\Database\DatabaseInterface::class);
             $prefix = (string) (getenv('PW_TABLE_PREFIX') ?: 'pw_');
 
             $nativeCandidates = [

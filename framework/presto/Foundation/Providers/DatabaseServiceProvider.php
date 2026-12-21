@@ -157,7 +157,7 @@ class DatabaseServiceProvider extends ServiceProvider
                     // the driver defaults via array_replace().
                     charset: 'utf8mb4',
                     options: [
-                        \PDO::MYSQL_ATTR_INIT_COMMAND => 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci',
+                        (defined('Pdo\\Mysql::ATTR_INIT_COMMAND') ? \Pdo\Mysql::ATTR_INIT_COMMAND : \PDO::MYSQL_ATTR_INIT_COMMAND) => 'SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci',
                     ],
                     user: $mysqlUser !== '' ? $mysqlUser : null,
                     password: $mysqlPass !== '' ? $mysqlPass : null,

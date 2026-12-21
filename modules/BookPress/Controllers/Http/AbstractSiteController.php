@@ -42,7 +42,14 @@ abstract class AbstractSiteController
             // may be null even when the token cookie is present. Fall back to
             // reading the cookie directly.
             $tokenId = $request->cookie('token');
-            $authHeader = (string) ($request->header('Authorization') ?? '');
+            $authHeader = '';
+            foreach (['Authorization', 'authorization', 'AUTHORIZATION', 'HTTP_AUTHORIZATION'] as $hk) {
+                $v = $request->header($hk);
+                if (is_string($v) && $v !== '') { $authHeader = $v; break; }
+            }
+            if ($authHeader === '' && isset($_SERVER['HTTP_AUTHORIZATION'])) {
+                $authHeader = (string) $_SERVER['HTTP_AUTHORIZATION'];
+            }
             if ($tokenId === null && preg_match('/Bearer\s+(.+)/i', $authHeader, $m)) {
                 $tokenId = trim($m[1]);
             }
