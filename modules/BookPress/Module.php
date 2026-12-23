@@ -44,6 +44,7 @@ use PrestoWorld\Modules\BookPress\Service\CatalogImportService;
 use PrestoWorld\Modules\BookPress\Service\NhanhImport\BookPressProductImportExtension;
 use PrestoWorld\Modules\BookPress\Service\CrossSalesAutoLinkService;
 use PrestoWorld\Modules\BookPress\Service\CrossSalesStockSyncService;
+use PrestoWorld\Modules\BookPress\Service\DomainProvisioningAgent;
 use PrestoWorld\Modules\BookPress\Service\ProductCatalogProvider;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use PrestoWorld\Modules\BookPress\Service\Url\UrlRewriteStrategyFactory;
@@ -177,6 +178,28 @@ class Module extends WitalsModule
             return new SiteThemesController(
                 $this->resolve($app, SiteContextResolver::class),
                 $this->resolve($app, ThemeRepositoryInterface::class),
+            );
+        });
+
+        // Bind DomainProvisioningAgent — agent-driven nginx + SSL provisioning
+        // for BookPress custom domains. Called from SiteSettingsController when
+        // a custom domain is saved or cleared.
+        $this->app->singleton(DomainProvisioningAgent::class, function (Application $app): DomainProvisioningAgent {
+            return new DomainProvisioningAgent(
+                $app->storagePath('..'), // app root (one level above storage/)
+            );
+        });
+
+        // Bind SiteSettingsController so the router can resolve it with the
+        // DomainProvisioningAgent injected for automatic server configuration.
+        $this->app->singleton(SiteSettingsController::class, function (Application $app): SiteSettingsController {
+            return new SiteSettingsController(
+                $this->resolve($app, SiteContextResolver::class),
+                $this->resolve($app, StoreRepositoryInterface::class),
+                $this->resolve($app, SubsiteRepositoryInterface::class),
+                $this->resolve($app, VoucherRepositoryInterface::class),
+                $app->has(DomainRepositoryInterface::class) ? $app->make(DomainRepositoryInterface::class) : null,
+                $app->has(DomainProvisioningAgent::class) ? $app->make(DomainProvisioningAgent::class) : null,
             );
         });
 

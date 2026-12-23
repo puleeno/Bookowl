@@ -8,6 +8,7 @@ use PrestoWorld\Modules\BookPress\Contracts\DomainRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\StoreRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\SubsiteRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\VoucherRepositoryInterface;
+use PrestoWorld\Modules\BookPress\Service\DomainProvisioningAgent;
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
 use PrestoWorld\Modules\BookPress\Service\StorefrontUrl;
 use Witals\Framework\Http\Request;
@@ -31,6 +32,7 @@ final class SiteSettingsController extends AbstractSiteController
         private SubsiteRepositoryInterface $subsites,
         private VoucherRepositoryInterface $vouchers,
         private ?DomainRepositoryInterface $domainRepo = null,
+        private ?DomainProvisioningAgent $provisioningAgent = null,
     ) {
         parent::__construct($sites);
     }
@@ -104,6 +106,8 @@ final class SiteSettingsController extends AbstractSiteController
 
     private function clearDomain(): Response
     {
+        $oldDomain = StorefrontUrl::customDomainOf($this->context['subsite']);
+
         $subsite = array_merge($this->context['subsite'], ['custom_domain' => null]);
         $this->subsites->save($this->businessId(), $subsite);
 
@@ -114,6 +118,11 @@ final class SiteSettingsController extends AbstractSiteController
         }
 
         $this->syncDomainRow(null, false, $subsite);
+
+        // Agent-driven server deconfiguration: remove nginx vhost + domains.json entry.
+        if ($oldDomain !== null && $this->provisioningAgent !== null) {
+            $this->provisioningAgent->deprovision($this->context['subsite'], $oldDomain);
+        }
 
         return $this->showDomain();
     }
@@ -184,6 +193,10 @@ final class SiteSettingsController extends AbstractSiteController
         // custom_domain / ssl_status are applied via $domainFields below.
         $subsiteFields = array_merge($subsiteFields, $domainFields);
 
+        // Capture the old custom domain before the merge so we can
+        // deprovision it from nginx/SSL when the domain is cleared or replaced.
+        $oldDomain = StorefrontUrl::customDomainOf($this->context['subsite']);
+
         if ($subsiteFields !== []) {
             $subsite = array_merge($this->context['subsite'], $subsiteFields);
             $this->subsites->save($this->businessId(), $subsite);
@@ -197,6 +210,22 @@ final class SiteSettingsController extends AbstractSiteController
 
         if ($domainChange) {
             $this->syncDomainRow($domainFields['custom_domain'] ?? null, $sslActive, $this->context['subsite']);
+
+            // Agent-driven server configuration: nginx vhost + SSL + domains.json.
+            $newDomain = $domainFields['custom_domain'] ?? null;
+            $agent = $this->provisioningAgent;
+            if ($agent !== null) {
+                if ($newDomain !== null) {
+                    $agent->provision(
+                        $this->context['subsite'],
+                        $newDomain,
+                        $sslActive,
+                        $this->app->config('bookpress.ssl.email', '') ?: '',
+                    );
+                } elseif ($oldDomain !== null) {
+                    $agent->deprovision($this->context['subsite'], $oldDomain);
+                }
+            }
         }
 
         return $this->showSite();
