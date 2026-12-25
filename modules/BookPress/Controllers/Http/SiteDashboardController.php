@@ -480,7 +480,7 @@ return [[], []];
                 'id' => 'bookpress-tools',
                 'title' => 'Công cụ',
                 'priority' => 30,
-                'icon' => 'Tool',
+                'icon' => 'ToolSvg',
                 'items' => [],
             ],
             'interface' => [

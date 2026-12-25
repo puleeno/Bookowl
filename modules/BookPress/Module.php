@@ -463,7 +463,7 @@ class Module extends WitalsModule
             [
                 'id' => 'bookpress-facebook',
                 'title' => 'Kết nối Facebook',
-                'icon' => 'Share2',
+                'icon' => 'ToolSvg',
                 'position' => 65,
                 'url' => '#/bookpress-facebook',
             ],
@@ -553,46 +553,13 @@ class Module extends WitalsModule
     }
 
     /**
-     * Dashboard screen + menu entry for the per-account Nhanh.vn connection.
-     * The screen id must match the "screens" key in manifest.json so the SPA
-     * resolves the bundle from /assets/modules/BookPress/.
+     * Nhanh.vn dashboard screen + menu entry intentionally not registered.
+     * The per-account Nhanh.vn connection is managed from POS > Tổng quan
+     * (see also the removed admin page in registerSharedAdminBridge()).
      */
     private function registerNhanhScreen(): void
     {
-        if (
-            !$this->app->has(DashboardScreenRegistryInterface::class)
-            || !class_exists(\PrestoWorld\Admin\Screen\Screen::class)
-        ) {
-            return;
-        }
-
-        $registry = $this->app->make(DashboardScreenRegistryInterface::class);
-        if ($registry instanceof DashboardScreenRegistryInterface && $registry->getScreen('bookpress-nhanh') === null) {
-            $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(
-                id: 'bookpress-nhanh',
-                title: 'Cài đặt Nhanh.vn',
-                icon: 'Plug',
-                position: 96,
-                component: null,
-                source: 'module',
-            ));
-        }
-
-        if (!$this->app->has(MenuContextRepository::class)) {
-            return;
-        }
-        $menu = $this->app->make(MenuContextRepository::class);
-        if ($menu instanceof MenuContextRepository) {
-            $menu->registerItem(
-                'marketing',
-                'Cài đặt Nhanh.vn',
-                '#/bookpress-nhanh',
-                icon: 'Plug',
-                priority: 96,
-                id: 'bookpress-nhanh',
-                screenId: 'bookpress-nhanh',
-            );
-        }
+        // Intentionally empty: no nhanh dashboard screen/menu is registered.
     }
 
     public function getName(): string

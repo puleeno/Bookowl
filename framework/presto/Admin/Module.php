@@ -154,11 +154,11 @@ class Module extends WitalsModule
         $menu->registerItem('users-group', 'Profile', '#/profile', icon: 'UserCheck', priority: 30, id: 'profile', screenId: 'profile');
 
         $m++; // Tools
-        $menu->registerGroup('tools-group', 'Tools', icon: 'Wrench', priority: $m++, attributes: ['section' => 'tools']);
-        $menu->registerItem('tools-group', 'Available Tools', '#/tools', icon: 'Wrench', priority: 10, id: 'tools', screenId: 'tools');
-        $menu->registerItem('tools-group', 'Import', '#/import', icon: 'Download', priority: 20, id: 'import', screenId: 'import');
-        $menu->registerItem('tools-group', 'Export', '#/export', icon: 'Upload', priority: 30, id: 'export', screenId: 'export');
-        $menu->registerItem('tools-group', 'Site Health', '#/site-health', icon: 'Activity', priority: 40, id: 'site-health', screenId: 'site-health');
+        $menu->registerGroup('tools-group', 'Tools', icon: 'ToolSvg', priority: $m++, attributes: ['section' => 'tools']);
+        $menu->registerItem('tools-group', 'Available Tools', '#/tools', icon: 'ToolSvg', priority: 10, id: 'tools', screenId: 'tools');
+        $menu->registerItem('tools-group', 'Import', '#/import', icon: 'ToolSvg', priority: 20, id: 'import', screenId: 'import');
+        $menu->registerItem('tools-group', 'Export', '#/export', icon: 'ToolSvg', priority: 30, id: 'export', screenId: 'export');
+        $menu->registerItem('tools-group', 'Site Health', '#/site-health', icon: 'ToolSvg', priority: 40, id: 'site-health', screenId: 'site-health');
 
         $m++; // Settings
         $menu->registerGroup('settings-group', 'Settings', icon: 'Settings', priority: $m++, attributes: ['section' => 'settings']);

@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import { createElement, type ComponentType } from 'react';
 import {
   Activity,
   BarChart2,
@@ -53,6 +53,24 @@ import {
 
 export type IconComponent = ComponentType<{ className?: string }>;
 
+// Custom SVG (SVG Repo) used for all "tools" menu items.
+const ToolSvg = (props: { className?: string }) =>
+  createElement(
+    'svg',
+    {
+      viewBox: '-20 0 190 190',
+      fill: 'currentColor',
+      xmlns: 'http://www.w3.org/2000/svg',
+      className: props.className,
+      'aria-hidden': true,
+    },
+    createElement('path', {
+      fillRule: 'evenodd',
+      clipRule: 'evenodd',
+      d: 'M112.65 104.64L107.81 95.1004L121.34 89.4504L120.34 100.28L112.65 104.64ZM109.3 109.31L84.86 107L52.11 143.47C44 153.21 29.5 140.2 37 131.41L65.92 102.29L50.13 85.1204L45.35 84.8704L39.1 73.7704L45.68 68.1504L55.6 76.0004L55.22 80.4904L70.84 97.2904L77.56 90.5204L85.63 70.0704L111.08 68.2604L114.75 74.7604L98.14 83.2304L109.3 109.31ZM49.3 132.15C44.3 127.97 37.73 135.34 43.03 139.79C47.86 143.85 54.24 136.31 49.29 132.15H49.3ZM93.93 113C93.93 113 105.76 125.16 112.63 131.71C121.11 139.81 104.04 154.11 96.15 145.86C90.15 139.63 78.15 123.86 78.15 123.86L87 113.25L93.93 113Z',
+    }),
+  );
+
 export const subsystemIcons: Record<string, IconComponent> = {
   Activity,
   BarChart2,
@@ -106,6 +124,7 @@ export const subsystemIcons: Record<string, IconComponent> = {
   Users,
   Wallet,
   Wrench,
+  ToolSvg,
 };
 
 export const resolveSubsystemIcon = (name?: string): IconComponent =>

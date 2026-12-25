@@ -24,7 +24,7 @@ class MenuContextRepository implements MenuContextRepositoryContract
         'crm' => ['label' => 'CRM', 'icon' => 'MessageSquare', 'priority' => 40],
         'modules' => ['label' => 'Modules / Plugins', 'icon' => 'Puzzle', 'priority' => 50],
         'appearance' => ['label' => 'Appearance', 'icon' => 'Palette', 'priority' => 60],
-        'tools' => ['label' => 'Tools', 'icon' => 'Wrench', 'priority' => 70],
+        'tools' => ['label' => 'Tools', 'icon' => 'ToolSvg', 'priority' => 70],
         'settings' => ['label' => 'Cài Đặt', 'icon' => 'Settings', 'priority' => 80],
     ];
 
