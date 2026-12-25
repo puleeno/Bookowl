@@ -662,35 +662,51 @@ class Module extends WitalsModule
                     return;
                 }
 
-                if (!$this->app->has(RouteResolverInterface::class)) {
+                $siteId = '';
+                $domainMap = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::domainMapFromFile();
+                $canonical = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost($host);
+                if ($canonical !== null && isset($domainMap[$canonical])) {
+                    $siteId = (string) $domainMap[$canonical];
+                }
+
+                if ($siteId === '' && $this->app->has(RouteResolverInterface::class)) {
+                    $resolver = $this->app->make(RouteResolverInterface::class);
+                    $subsite = $resolver->resolveByDomain($host);
+                    if (is_array($subsite)) {
+                        $siteId = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::siteIdOf($subsite);
+                    }
+                }
+
+                // Fallback for {siteId}.bookowl.org / {siteId}.bookpress.vn.
+                if ($siteId === '' && $canonical !== null && preg_match('/^([a-z0-9-]+)\.(?:bookowl\.org|bookpress\.vn)$/', $canonical, $m)) {
+                    $siteId = (string) $m[1];
+                }
+
+                if ($siteId === '' || $siteId === 'main') {
                     return;
                 }
 
-                $resolver = $this->app->make(RouteResolverInterface::class);
-                $subsite = $resolver->resolveByDomain($host);
-                if ($subsite === null) {
+                // Tenant custom domains/subdomains: rewrite clean storefront
+                // and dashboard paths to the internal /bookpress/{siteId}/...
+                // shape. Nginx may do this in some deployments, but the app
+                // must also handle direct requests.
+                // Do not rewrite system/global endpoints.
+                $isSystem = str_starts_with($path, '/api/')
+                    || str_starts_with($path, '/bookowl-api/')
+                    || str_starts_with($path, '/wp-json/')
+                    || str_starts_with($path, '/sso/')
+                    || str_starts_with($path, '/assets/')
+                    || str_starts_with($path, '/storage/')
+                    || str_starts_with($path, '/livewire/')
+                    || str_starts_with($path, '/_')
+                    || $path === '/login'
+                    || $path === '/logout'
+                    || $path === '/test';
+                if ($isSystem) {
                     return;
                 }
 
-                $siteId = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::siteIdOf($subsite);
-                if ($siteId === '') {
-                    return;
-                }
-
-                $factory = new UrlRewriteStrategyFactory($subsite, $host, \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::domainMapFromFile(), $mainHost ?? 'bookowl.org');
-                $strategy = $factory->make();
-
-                // Tenant custom domains must map clean /dashboard to the
-                // BookPress site dashboard, even though CleanHostStrategy
-                // keeps storefront paths clean.
-                $shouldRewrite = $strategy->shouldRewrite($path)
-                    || $path === '/dashboard'
-                    || str_starts_with($path, '/dashboard/');
-                if (!$shouldRewrite) {
-                    return;
-                }
-
-                $newPath = $strategy->rewritePath($path, $siteId);
+                $newPath = '/bookpress/' . rawurlencode($siteId) . ($path === '/' ? '' : $path);
                 $query = parse_url($request->uri(), PHP_URL_QUERY);
                 $newUri = $newPath . (is_string($query) && $query !== '' ? '?' . $query : '');
 
