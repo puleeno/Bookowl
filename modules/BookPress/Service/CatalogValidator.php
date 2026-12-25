@@ -30,15 +30,17 @@ final class CatalogValidator
         $price = $normalized['price'] ?? null;
         if ($price === null) {
             $errors['price'][] = 'Giá bán lẻ không hợp lệ (thiếu hoặc không phải số).';
-        } elseif ($price <= 0) {
-            $errors['price'][] = 'Giá bán lẻ phải lớn hơn 0.';
+        } elseif ((int) $price < 0) {
+            $errors['price'][] = 'Giá bán lẻ không được là số âm.';
         }
 
         $salePrice = $normalized['sale_price'] ?? null;
         if ($salePrice !== null) {
-            if ($salePrice < 0) {
+            if ((int) $salePrice < 0) {
                 $errors['sale_price'][] = 'Giá khuyến mãi không được là số âm.';
-            } elseif ($price !== null && $price > 0 && $salePrice > $price) {
+            } elseif ((int) $salePrice === 0) {
+                // 0 is treated as "no promotion" by normalizers/imports.
+            } elseif ($price !== null && (int) $price > 0 && (int) $salePrice > (int) $price) {
                 $errors['sale_price'][] = 'Giá khuyến mãi không được lớn hơn giá bán lẻ.';
             }
         }

@@ -279,7 +279,7 @@ final class CatalogImportService
      *     }>,
      * }
      */
-    public function previewImport(
+    public function previewProductsImport(
         SyncScope $scope,
         string $businessId,
         string $storeId,
@@ -625,6 +625,7 @@ final class CatalogImportService
             'store_id' => $storeId,
             'subsite_id' => $subsiteId,
             'parent_id' => $parentId,
+            'slug' => (string) ($row['slug'] ?? ''),
             'name' => $row['name'],
             'image' => $row['image'],
             'description' => $row['description'],
@@ -657,6 +658,15 @@ final class CatalogImportService
             ? $this->app->make(SlugComposer::class)->slugify($normalized['name'])
             : '';
 
+        $salePrice = $normalized['sale_price'];
+        if ($salePrice !== null && (int) $salePrice <= 0) {
+            $salePrice = null; // 0 means no promotion
+        }
+        $price = $normalized['price'];
+        if ($price === null) {
+            $price = 0;
+        }
+
         return [
             'store_id' => $storeId,
             'subsite_id' => $subsiteId,
@@ -666,8 +676,8 @@ final class CatalogImportService
             'slug' => $slug !== '' ? $slug : $normalized['external_ref'],
             'sku' => $normalized['sku'],
             'description' => $normalized['description'],
-            'price' => $normalized['price'] ?? 0,
-            'sale_price' => $normalized['sale_price'],
+            'price' => $price,
+            'sale_price' => $salePrice,
             'stock' => $normalized['stock'],
             'image' => $normalized['image'],
             'images' => $normalized['images'],

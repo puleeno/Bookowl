@@ -418,6 +418,7 @@ return [[], []];
             'bookpress-pos-customers' => 'pos',
             'bookpress-audit' => 'content',
             'bookpress-facebook' => 'tools',
+            'bookpress-nhanh' => 'pos',
             'bookpress-layout', 'bookpress-themes' => 'interface',
             'bookpress-settings' => 'settings',
             default => 'sales',
