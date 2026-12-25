@@ -11,9 +11,22 @@ final class CategoryRepository extends AbstractRepository implements CategoryRep
 {
     public function findById(string $businessId, string $categoryId): ?array
     {
+        $query = $this->db->select('*')
+            ->from($this->table('bookpress_categories'))
+            ->where('external_id', $categoryId);
+        if ($businessId !== '') {
+            $query->where('business_id', $businessId);
+        }
+        $row = $query->run()->fetch();
+
+        return $row === false ? null : $this->decoded($row);
+    }
+
+    public function findByIdForSubsite(string $subsiteId, string $categoryId): ?array
+    {
         $row = $this->db->select('*')
             ->from($this->table('bookpress_categories'))
-            ->where('business_id', $businessId)
+            ->where('subsite_id', $subsiteId)
             ->where('external_id', $categoryId)
             ->run()
             ->fetch();
@@ -124,12 +137,15 @@ final class CategoryRepository extends AbstractRepository implements CategoryRep
             'updated_at' => $now,
         ];
 
-        $existing = $this->db->select('id')
+        $existingQuery = $this->db->select('id')
             ->from($this->table('bookpress_categories'))
-            ->where('business_id', $businessId)
-            ->where('external_id', $externalId)
-            ->run()
-            ->fetch();
+            ->where('external_id', $externalId);
+        if ($subsiteId !== '') {
+            $existingQuery->where('subsite_id', $subsiteId);
+        } else {
+            $existingQuery->where('business_id', $businessId);
+        }
+        $existing = $existingQuery->run()->fetch();
 
         if ($existing === false) {
             $result = $this->db->insert($this->table('bookpress_categories'))->values($values)->run();

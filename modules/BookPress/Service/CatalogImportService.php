@@ -526,10 +526,10 @@ final class CatalogImportService
 
                     $slug = $this->slugify($name);
 
-                    // Skip if this slug was already imported from another feed
-                    // (prevents duplicate categories from product + internal category feeds)
-                    if (isset($seenSlugs[$slug])) {
-                        continue;
+                    // Same slug from another feed/external id should not drop data.
+                    // Keep deterministic unique slug per external id within subsite.
+                    if (isset($seenSlugs[$slug]) && $seenSlugs[$slug] !== $externalId) {
+                        $slug = $slug . '-' . strtolower(str_replace(':', '-', $kind['prefix'])) . $nhanhId;
                     }
 
                     $parentId = (int) ($item['parentId'] ?? 0);
@@ -547,11 +547,14 @@ final class CatalogImportService
                         'payload' => $item,
                     ];
 
-                    $existing = $categories->findById($businessId, $externalId);
+                    $existing = method_exists($categories, 'findByIdForSubsite')
+                        ? $categories->findByIdForSubsite($subsiteId, $externalId)
+                        : $categories->findById($businessId, $externalId);
                     $saved = $categories->save($businessId, $this->categoryRow($row, $storeId, $subsiteId, null));
 
                     $existing === null ? $summary['created']++ : $summary['updated']++;
                     $row['local_id'] = (string) ($saved['id'] ?? '');
+                    $row['slug'] = $slug;
                     $refs[] = $externalId;
                     $seenSlugs[$slug] = $externalId;
                     $pending[] = $row;

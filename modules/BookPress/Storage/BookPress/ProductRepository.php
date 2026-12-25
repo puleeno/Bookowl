@@ -338,7 +338,6 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
     public function save(string $businessId, array $data): array
     {
         $externalId = (string) ($data['external_id'] ?? $data['id'] ?? '');
-
         if ($externalId === '') {
             $externalId = 'bp_prod_' . bin2hex(random_bytes(8));
         }
@@ -346,89 +345,105 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
         $now = time();
         $source = (string) ($data['source'] ?? 'manual');
         $externalRef = (string) ($data['external_ref'] ?? '');
+        $subsiteId = ($data['subsite_id'] ?? '') === '' ? null : (string) $data['subsite_id'];
 
         // Use bow_products if exists
         $useNewTable = $this->db->hasTable($this->table('products'));
 
         if ($useNewTable) {
+            $existing = null;
+            $byRef = null;
+            if ($subsiteId !== null && $externalRef !== '') {
+                $byRef = $this->db->select('id')
+                    ->from($this->table('products'))
+                    ->where('subsite_id', $subsiteId)
+                    ->where('external_ref', $externalRef)
+                    ->run()->fetch();
+                $existing = $byRef;
+            }
+            if ($existing === false || $existing === null) {
+                $q = $this->db->select('id')
+                    ->from($this->table('products'))
+                    ->where('external_id', $externalId);
+                $q = $subsiteId !== null ? $q->where('subsite_id', $subsiteId) : $q->where('business_id', $businessId);
+                $existing = $q->run()->fetch();
+            }
+
             $values = [
                 'business_id' => $businessId,
                 'master_id' => isset($data['master_id']) ? (int) $data['master_id'] : null,
                 'external_id' => $externalId,
                 'store_id' => ($data['store_id'] ?? '') === '' ? null : (string) $data['store_id'],
-                'subsite_id' => ($data['subsite_id'] ?? '') === '' ? null : (string) $data['subsite_id'],
+                'subsite_id' => $subsiteId,
                 'source' => $source,
-                'external_ref' => $externalRef === '' ? null : $externalRef,
+                'external_ref' => $externalRef,
                 'name' => (string) ($data['name'] ?? ''),
-                'slug' => (string) ($data['slug'] ?? $this->slugify((string) ($data['name'] ?? ''))),
-                'sku' => ($data['sku'] ?? '') === '' ? null : (string) $data['sku'],
-                'description' => ($data['description'] ?? '') === '' ? null : (string) $data['description'],
-                'description_short' => ($data['description_short'] ?? '') === '' ? null : (string) $data['description_short'],
-                'price' => (int) ($data['price'] ?? 0),
-                'sale_price' => ($data['sale_price'] ?? null) === null || $data['sale_price'] === '' ? null : (int) $data['sale_price'],
-                'cost_price' => ($data['cost_price'] ?? null) === null || $data['cost_price'] === '' ? null : (int) $data['cost_price'],
-                'currency' => (string) ($data['currency'] ?? 'VND'),
+                'sku' => (string) ($data['sku'] ?? ''),
+                'description' => (string) ($data['description'] ?? ''),
+                'price' => array_key_exists('price', $data) && $data['price'] !== null ? (int) $data['price'] : 0,
+                'sale_price' => array_key_exists('sale_price', $data) ? ($data['sale_price'] === null ? null : (int) $data['sale_price']) : null,
                 'stock' => (int) ($data['stock'] ?? 0),
-                'stock_on_hand' => (int) ($data['stock_on_hand'] ?? ($data['stock'] ?? 0)),
-                'stock_reserved' => (int) ($data['stock_reserved'] ?? 0),
-                'stock_available' => (int) ($data['stock_available'] ?? ($data['stock'] ?? 0)),
-                'image' => ($data['image'] ?? '') === '' ? null : (string) $data['image'],
+                'image' => (string) ($data['image'] ?? ''),
                 'images' => $this->encode($data['images'] ?? []),
-                'brand_id' => isset($data['brand_id']) ? (int) $data['brand_id'] : null,
                 'is_active' => (bool) ($data['is_active'] ?? true),
-                'status' => (string) ($data['status'] ?? (($data['is_active'] ?? true) ? 'active' : 'inactive')),
-                'ai_audit' => (bool) ($data['ai_audit'] ?? false),
-                'manual_audit' => (bool) ($data['manual_audit'] ?? false),
-                'validation_errors' => ($data['validation_errors'] ?? null) === null ? null : $this->encode($data['validation_errors']),
                 'payload' => $this->encode($data['payload'] ?? []),
-                'created_at' => (int) ($data['created_at'] ?? $now),
                 'updated_at' => $now,
             ];
 
-            // Soft-delete flag (migration 2026_12_12_000001): written only
-            // when the caller sets it explicitly and the column exists —
-            // absent means "preserve", so stock/order syncs never revive
-            // or hide a product as a side effect.
-            if (array_key_exists('is_deleted', $data) && $this->hasColumn($this->table('products'), 'is_deleted')) {
-                $values['is_deleted'] = (bool) $data['is_deleted'];
+            // Preserve explicit created_at when provided (imports/migrations).
+            if (array_key_exists('created_at', $data) && $data['created_at'] !== null && $data['created_at'] !== '') {
+                $values['created_at'] = (int) $data['created_at'];
             }
 
-            $existing = $this->db->select('id')
-                ->from($this->table('products'))
-                ->where('business_id', $businessId)
-                ->where('external_id', $externalId)
-                ->run()
-                ->fetch();
-
-            if ($existing === false) {
-                $result = $this->db->insert($this->table('products'))->values($values)->run();
-                $values['id'] = (int) $result;
-            } else {
-                $id = $this->toInt($existing, 'id');
+            // Preserve curated storefront fields on re-import unless explicitly set.
+            $preserve = ['slug', 'category_id', 'system_category_id', 'is_deleted', 'status', 'ai_audit', 'manual_audit', 'validation_errors', 'deleted_at', 'deleted_by'];
+            if ($existing !== false && $existing !== null) {
+                foreach ($preserve as $field) {
+                    if (array_key_exists($field, $data)) {
+                        $values[$field] = $data[$field];
+                    }
+                }
+                // Do not clobber curated name/description with empty sync payloads.
+                foreach (['name', 'description', 'image', 'sku'] as $field) {
+                    if (array_key_exists($field, $data) && trim((string) $data[$field]) === '') {
+                        unset($values[$field]);
+                    }
+                }
+                $id = $this->toInt((array) $existing, 'id');
                 $this->db->update($this->table('products'), $values, ['id' => $id])->run();
                 $values['id'] = $id;
+            } else {
+                $values['created_at'] = (int) ($values['created_at'] ?? $now);
+                $values['slug'] = (string) ($data['slug'] ?? $externalId);
+                $values['is_deleted'] = (int) ($data['is_deleted'] ?? 0);
+                $values['status'] = (string) ($data['status'] ?? ((bool) ($values['is_active'] ?? true) ? 'active' : 'inactive'));
+                $values['ai_audit'] = (int) ($data['ai_audit'] ?? 0);
+                $values['manual_audit'] = (int) ($data['manual_audit'] ?? 0);
+                $values['validation_errors'] = $this->encode($data['validation_errors'] ?? []);
+                if (array_key_exists('category_id', $data)) $values['category_id'] = $data['category_id'];
+                if (array_key_exists('system_category_id', $data)) $values['system_category_id'] = $data['system_category_id'];
+                $result = $this->db->insert($this->table('products'))->values($values)->run();
+                $values['id'] = (int) $result;
             }
 
-            $values['images'] = $this->decode($values['images']);
-            $values['payload'] = $this->decode($values['payload']);
-            $values['validation_errors'] = $values['validation_errors'] === null ? null : $this->decode($values['validation_errors']);
+            $values['images'] = $this->decode((string) ($values['images'] ?? '[]'));
+            $values['payload'] = $this->decode((string) ($values['payload'] ?? '[]'));
+            $values['validation_errors'] = $this->decode((string) ($values['validation_errors'] ?? '[]'));
             return $values;
         }
 
-        // Fallback to old table
+        // Legacy table (pre-unification).
         $values = [
             'business_id' => $businessId,
             'external_id' => $externalId,
-            'store_id' => (string) ($data['store_id'] ?? ''),
-            'subsite_id' => (string) ($data['subsite_id'] ?? ''),
-            'source' => $source,
-            'external_ref' => $externalRef === '' ? null : $externalRef,
+            'store_id' => ($data['store_id'] ?? '') === '' ? null : (string) $data['store_id'],
+            'subsite_id' => $subsiteId,
+            'external_ref' => $externalRef,
             'name' => (string) ($data['name'] ?? ''),
-            'slug' => (string) ($data['slug'] ?? $this->slugify((string) ($data['name'] ?? ''))),
-            'sku' => ($data['sku'] ?? '') === '' ? null : (string) $data['sku'],
-            'description' => ($data['description'] ?? '') === '' ? null : (string) $data['description'],
-            'price' => (int) ($data['price'] ?? 0),
-            'sale_price' => ($data['sale_price'] ?? null) === null ? null : (int) $data['sale_price'],
+            'sku' => (string) ($data['sku'] ?? ''),
+            'description' => (string) ($data['description'] ?? ''),
+            'price' => array_key_exists('price', $data) && $data['price'] !== null ? (int) $data['price'] : 0,
+            'sale_price' => array_key_exists('sale_price', $data) ? ($data['sale_price'] === null ? null : (int) $data['sale_price']) : null,
             'stock' => (int) ($data['stock'] ?? 0),
             'image' => ($data['image'] ?? '') === '' ? null : (string) $data['image'],
             'images' => $this->encode($data['images'] ?? []),
@@ -438,25 +453,23 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             'updated_at' => $now,
         ];
 
-        $existing = $this->db->select('id')
+        $q = $this->db->select('id')
             ->from($this->table('bookpress_products'))
-            ->where('business_id', $businessId)
-            ->where('external_id', $externalId)
-            ->run()
-            ->fetch();
+            ->where('external_id', $externalId);
+        $q = $subsiteId !== null ? $q->where('subsite_id', $subsiteId) : $q->where('business_id', $businessId);
+        $existing = $q->run()->fetch();
 
         if ($existing === false) {
             $result = $this->db->insert($this->table('bookpress_products'))->values($values)->run();
             $values['id'] = (int) $result;
         } else {
-            $id = $this->toInt($existing, 'id');
+            $id = $this->toInt((array) $existing, 'id');
             $this->db->update($this->table('bookpress_products'), $values, ['id' => $id])->run();
             $values['id'] = $id;
         }
 
-        $values['images'] = $this->decode($values['images']);
-        $values['payload'] = $this->decode($values['payload']);
-
+        $values['images'] = $this->decode((string) ($values['images'] ?? '[]'));
+        $values['payload'] = $this->decode((string) ($values['payload'] ?? '[]'));
         return $values;
     }
 
