@@ -52,19 +52,26 @@ final class NhanhOrdersWorkCommand extends Command
                 if ($connection === null || $connection->accessToken === '') {
                     $this->error("Account '{$userId}' has no Nhanh.vn connection.");
                 } else {
-                    $stampFile = sys_get_temp_dir() . '/nhanh_orders_last_' . $userId . '.txt';
-                    $last = is_file($stampFile) ? (int) trim((string) file_get_contents($stampFile)) : 0;
-                    $options = [
-                        'max_pages' => $pages,
-                        'subsite_id' => 'cheephub',
-                        'store_id' => '1',
-                    ];
-                    if ($last > 0) {
-                        $options['updated_at_from'] = $last;
+                    $connection = $service->connection($scope);
+                    $subsiteId = (string) ($connection?->settings['subsite_id'] ?? '');
+                    $storeId = (string) ($connection?->settings['store_id'] ?? '');
+                    if ($subsiteId === '' || $storeId === '') {
+                        $this->error("Account '{$userId}' missing subsite_id/store_id in Nhanh connection settings.");
+                    } else {
+                        $stampFile = sys_get_temp_dir() . '/nhanh_orders_last_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $userId) . '_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $subsiteId) . '.txt';
+                        $last = is_file($stampFile) ? (int) trim((string) file_get_contents($stampFile)) : 0;
+                        $options = [
+                            'max_pages' => $pages,
+                            'subsite_id' => $subsiteId,
+                            'store_id' => $storeId,
+                        ];
+                        if ($last > 0) {
+                            $options['updated_at_from'] = $last;
+                        }
+                        $jobs = $service->startSync($scope, ['orders'], $options);
+                        $this->info('Queued ' . count($jobs) . ' order sync job(s) for ' . $subsiteId . '.');
+                        file_put_contents($stampFile, (string) time());
                     }
-                    $jobs = $service->startSync($scope, ['orders'], $options);
-                    $this->info('Queued ' . count($jobs) . ' order sync job(s).');
-                    file_put_contents($stampFile, (string) time());
                 }
             } catch (\Throwable $e) {
                 $this->error('sync failed: ' . $e->getMessage());

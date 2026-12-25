@@ -180,10 +180,25 @@ final class CatalogImportService
 
                 $existing = $this->products->findByExternalRef($businessId, $subsiteId, $externalRef);
 
-                $saveData = array_merge(
-                    $this->mapNormalized($normalized, $errors, $storeId, $subsiteId, $item),
-                    $existing !== null ? ['external_id' => $existing['external_id']] : [],
-                );
+                $saveData = $this->mapNormalized($normalized, $errors, $storeId, $subsiteId, $item);
+                if ($existing !== null) {
+                    $saveData['external_id'] = (string) ($existing['external_id'] ?? $externalRef);
+                    $saveData['slug'] = (string) ($existing['slug'] ?? $saveData['slug'] ?? $externalRef);
+                    // Preserve manual curation/audit decisions.
+                    if (!empty($existing['manual_audit'])) {
+                        $saveData['status'] = (string) ($existing['status'] ?? $saveData['status']);
+                        $saveData['is_active'] = (bool) ($existing['is_active'] ?? $saveData['is_active']);
+                        $saveData['manual_audit'] = true;
+                        $saveData['ai_audit'] = (bool) ($existing['ai_audit'] ?? $saveData['ai_audit']);
+                        $saveData['validation_errors'] = is_array($existing['validation_errors'] ?? null) ? $existing['validation_errors'] : null;
+                    }
+                    if (trim((string) ($existing['description'] ?? '')) !== '' && trim((string) ($saveData['description'] ?? '')) === '') {
+                        $saveData['description'] = (string) $existing['description'];
+                    }
+                    if (trim((string) ($existing['name'] ?? '')) !== '' && trim((string) ($saveData['name'] ?? '')) === '') {
+                        $saveData['name'] = (string) $existing['name'];
+                    }
+                }
                 if (array_key_exists('is_deleted', $item)) {
                     $saveData['is_deleted'] = $isSoftDeleted;
                 }
