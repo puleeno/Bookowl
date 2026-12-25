@@ -912,8 +912,14 @@ HTML;
 
         $ticket = $this->signSso($ticketPayload);
         $parts = parse_url($returnTo);
-        $sep = isset($parts['query']) ? '&' : '?';
-        $callbackUrl = $returnTo . $sep . 'sso_ticket=' . urlencode($ticket);
+        $scheme = (string) ($parts['scheme'] ?? 'https');
+        $host = (string) ($parts['host'] ?? '');
+        $port = isset($parts['port']) ? ':' . $parts['port'] : '';
+        if ($host === '') {
+            return Response::html('', 400);
+        }
+        $callbackUrl = $scheme . '://' . $host . $port . '/sso/callback?sso_ticket=' . urlencode($ticket)
+            . '&return_to=' . urlencode($returnTo);
         return Response::html('', 302, ['Location' => $callbackUrl]);
     }
 
