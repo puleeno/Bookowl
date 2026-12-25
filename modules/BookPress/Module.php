@@ -559,12 +559,39 @@ class Module extends WitalsModule
      */
     private function registerNhanhScreen(): void
     {
-        // bookpress-nhanh menu removed — use POS > Tổng quan instead
         if (
-            $this->app->has(DashboardScreenRegistryInterface::class)
-            && class_exists(\PrestoWorld\Admin\Screen\Screen::class)
+            !$this->app->has(DashboardScreenRegistryInterface::class)
+            || !class_exists(\PrestoWorld\Admin\Screen\Screen::class)
         ) {
-            // Screen registration removed
+            return;
+        }
+
+        $registry = $this->app->make(DashboardScreenRegistryInterface::class);
+        if ($registry instanceof DashboardScreenRegistryInterface && $registry->getScreen('bookpress-nhanh') === null) {
+            $registry->registerScreen(new \PrestoWorld\Admin\Screen\Screen(
+                id: 'bookpress-nhanh',
+                title: 'Cài đặt Nhanh.vn',
+                icon: 'Plug',
+                position: 96,
+                component: null,
+                source: 'module',
+            ));
+        }
+
+        if (!$this->app->has(MenuContextRepository::class)) {
+            return;
+        }
+        $menu = $this->app->make(MenuContextRepository::class);
+        if ($menu instanceof MenuContextRepository) {
+            $menu->registerItem(
+                'marketing',
+                'Cài đặt Nhanh.vn',
+                '#/bookpress-nhanh',
+                icon: 'Plug',
+                priority: 96,
+                id: 'bookpress-nhanh',
+                screenId: 'bookpress-nhanh',
+            );
         }
     }
 
@@ -607,7 +634,7 @@ class Module extends WitalsModule
                         return;
                     }
                 }
-                foreach (['/wp-json', '/wp-admin', '/dashboard', '/sso', '/auth', '/oauth'] as $prefix) {
+                foreach (['/wp-json', '/wp-admin', '/sso', '/auth', '/oauth'] as $prefix) {
                     if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
                         return;
                     }
@@ -617,17 +644,21 @@ class Module extends WitalsModule
                     $request->header('Host') ?? $request->server('HTTP_HOST'),
                     $request->header('X-Forwarded-Host'),
                 );
-                if ($host === null) {
-                    return;
-                }
-
-                $canonical = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost($host);
+                $canonicalHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost($host);
                 $mainHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost(
                     parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST) ?: 'bookowl.org'
                 );
+                $isMainHost = $canonicalHost === null
+                    || $canonicalHost === 'localhost'
+                    || $canonicalHost === '127.0.0.1'
+                    || ($mainHost !== null && $canonicalHost === $mainHost);
 
-                if ($canonical === null || $canonical === 'localhost' || $canonical === '127.0.0.1'
-                    || ($mainHost !== null && $canonical === $mainHost)) {
+                // Keep the global admin dashboard on the main host only.
+                if ($isMainHost && ($path === '/dashboard' || str_starts_with($path, '/dashboard/'))) {
+                    return;
+                }
+
+                if ($host === null || $isMainHost) {
                     return;
                 }
 
@@ -649,7 +680,13 @@ class Module extends WitalsModule
                 $factory = new UrlRewriteStrategyFactory($subsite, $host, \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::domainMapFromFile(), $mainHost ?? 'bookowl.org');
                 $strategy = $factory->make();
 
-                if (!$strategy->shouldRewrite($path)) {
+                // Tenant custom domains must map clean /dashboard to the
+                // BookPress site dashboard, even though CleanHostStrategy
+                // keeps storefront paths clean.
+                $shouldRewrite = $strategy->shouldRewrite($path)
+                    || $path === '/dashboard'
+                    || str_starts_with($path, '/dashboard/');
+                if (!$shouldRewrite) {
                     return;
                 }
 
@@ -1166,6 +1203,7 @@ class Module extends WitalsModule
             ['PUT', $base . '/connection'],
             ['DELETE', $base . '/connection'],
             ['POST', $base . '/connection/test'],
+            ['POST', $base . '/connection/oauth-prepare'],
             ['GET', $base . '/resources'],
             ['POST', $base . '/sync'],
             ['GET', $base . '/jobs'],

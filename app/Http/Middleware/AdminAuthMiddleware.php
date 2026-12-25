@@ -52,6 +52,8 @@ class AdminAuthMiddleware
     {
         $path = $request->path();
 
+        $isDashboard = str_starts_with($path, '/dashboard');
+
         // Only apply to admin surfaces: dashboard SPA, admin API, the
         // standalone Site Editor page and the WordPress-compatible REST
         // namespace the Site Editor talks to. The editor is also reachable
@@ -74,6 +76,29 @@ class AdminAuthMiddleware
             return $next($request);
         }
 
+        // Tenant custom domains/subdomains map /dashboard to the BookPress
+        // site dashboard (/bookpress/{siteId}/dashboard). That dashboard has
+        // its own auth/ownership checks and must not be treated as the global
+        // root-admin dashboard (which would redirect to main-host /login).
+        if ($isDashboard) {
+            $host = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::hostFromHeaders(
+                $request->header('Host') ?? $request->server('HTTP_HOST'),
+                $request->header('X-Forwarded-Host'),
+            );
+            $canonicalHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost($host);
+            $mainHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost(
+                parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST) ?: 'bookowl.org'
+            );
+            $isMainHost = $canonicalHost === null
+                || $canonicalHost === 'localhost'
+                || $canonicalHost === '127.0.0.1'
+                || ($mainHost !== null && $canonicalHost === $mainHost);
+
+            if (!$isMainHost) {
+                return $next($request);
+            }
+        }
+
         if ($this->auth === null) {
             return $this->deny($request);
         }
@@ -87,7 +112,6 @@ class AdminAuthMiddleware
         // Check if user has admin role. The /dashboard SPA is stricter:
         // only root/admin roles may enter, everyone else goes home.
         $actor = $this->auth->getActor();
-        $isDashboard = str_starts_with($path, '/dashboard');
 
         $allowed = $isDashboard
             ? $this->isAdmin($actor, $token, self::DASHBOARD_ROLES, false)
@@ -236,14 +260,60 @@ class AdminAuthMiddleware
     }
 
     /**
-     * Redirect unauthenticated users to login page
+     * Redirect unauthenticated users to login page.
+     *
+     * On tenant custom domains, send users through the main-domain SSO flow so
+     * they authenticate on bookowl.org and return with a valid session cookie.
      */
     protected function redirectToLogin(Request $request): Response
     {
-        $currentUrl = $request->uri();
-        $loginUrl = '/login?redirect=' . urlencode($currentUrl);
+        $returnTo = $this->returnToUrl($request);
+        $host = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::hostFromHeaders(
+            $request->header('Host') ?? $request->server('HTTP_HOST'),
+            $request->header('X-Forwarded-Host'),
+        );
+        $canonicalHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost($host);
+        $mainHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost(
+            parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST) ?: 'bookowl.org'
+        );
+        $isMainHost = $canonicalHost === null
+            || $canonicalHost === 'localhost'
+            || $canonicalHost === '127.0.0.1'
+            || ($mainHost !== null && $canonicalHost === $mainHost);
 
+        if ($isMainHost) {
+            $loginUrl = '/login?redirect=' . urlencode($returnTo);
+            return Response::html('', 302, ['Location' => $loginUrl]);
+        }
+
+        $main = $mainHost ?? 'bookowl.org';
+        $loginUrl = 'https://' . $main . '/login?sso=1&return_to=' . urlencode($returnTo);
         return Response::html('', 302, ['Location' => $loginUrl]);
+    }
+
+    private function returnToUrl(Request $request): string
+    {
+        $uri = $request->uri();
+        $host = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::hostFromHeaders(
+            $request->header('Host') ?? $request->server('HTTP_HOST'),
+            $request->header('X-Forwarded-Host'),
+        );
+        $canonicalHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost($host);
+        $mainHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost(
+            parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST) ?: 'bookowl.org'
+        );
+        $isMainHost = $canonicalHost === null
+            || $canonicalHost === 'localhost'
+            || $canonicalHost === '127.0.0.1'
+            || ($mainHost !== null && $canonicalHost === $mainHost);
+
+        if ($isMainHost) {
+            return $uri;
+        }
+
+        $scheme = $request->header('X-Forwarded-Proto') ?: (parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_SCHEME) ?: 'https');
+        $hostHeader = $request->header('Host') ?? $request->server('HTTP_HOST') ?? $host ?? $mainHost ?? 'bookowl.org';
+        return $scheme . '://' . $hostHeader . $uri;
     }
 
     /**

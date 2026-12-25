@@ -65,6 +65,12 @@ final class NhanhAccountController
                     : $this->error('Method not allowed', 405);
             }
 
+            if ($path === $base . '/connection/oauth-prepare') {
+                return $method === 'POST'
+                    ? $this->oauthPrepare($request, $scope)
+                    : $this->error('Method not allowed', 405);
+            }
+
             if ($path === $base . '/oauth-callback') {
                 return $method === 'GET'
                     ? $this->oauthCallback($request)
@@ -150,6 +156,17 @@ final class NhanhAccountController
         return $this->ok(['result' => $this->nhanh->testConnection($scope)]);
     }
 
+    private function oauthPrepare(Request $request, SyncScope $scope): Response
+    {
+        $state = bin2hex(random_bytes(16));
+        $verifyCode = bin2hex(random_bytes(16));
+        $_SESSION['nhanh_oauth_state'] = $state;
+        $_SESSION['nhanh_oauth_verify_code'] = $verifyCode;
+        $_SESSION['nhanh_oauth_scope'] = $scope->id;
+        $_SESSION['nhanh_oauth_site'] = $this->siteId($request);
+        return $this->ok(['state' => $state, 'verify_code' => $verifyCode]);
+    }
+
     private function resources(SyncScope $scope): Response
     {
         return $this->ok([
@@ -218,42 +235,44 @@ final class NhanhAccountController
     }
 
     /**
-     * GET /bookpress/{siteId}/api/nhanh/oauth-callback?accessCode=XXX&verifyCode=YYY
-     * GET /bookpress/api/nhanh/oauth-callback?accessCode=XXX&verifyCode=YYY
+     * GET /bookpress/{siteId}/api/nhanh/oauth-callback?accessCode=XXX&verifyCode=YYY&state=...
      *
-     * OAuth 1.0a callback from Nhanh.vn. Exchanges the accessCode for an
-     * accessToken using the stored secretKey, then redirects back to the
-     * dashboard settings page.
+     * OAuth callback from Nhanh.vn. Exchanges accessCode for accessToken using
+     * the stored secret key. Never logs secrets/tokens and never echoes upstream
+     * response bodies back to the browser.
      */
     public function oauthCallback(Request $request): Response
     {
+        $siteId = $this->siteId($request);
         $accessCode = trim((string) $request->query('accessCode', ''));
         $verifyCode = trim((string) $request->query('verifyCode', ''));
+        $state = trim((string) $request->query('state', ''));
 
         if ($accessCode === '') {
-            $error = trim((string) $request->query('error', ''));
-            $errorCode = trim((string) $request->query('errorCode', ''));
-            if ($error !== '' || $errorCode !== '') {
-                return $this->redirectWithMessage('oauth_denied', $error ?: $errorCode);
-            }
-
-            return $this->redirectWithMessage('no_code');
+            $error = trim((string) $request->query('errorCode', $request->query('error', '')));
+            return $this->redirectWithMessage($siteId, $error !== '' ? 'oauth_denied' : 'no_code');
         }
 
         $scope = $this->scope($request);
         if ($scope === null) {
-            return $this->redirectWithMessage('unauthorized');
+            return $this->redirectWithMessage($siteId, 'unauthorized');
+        }
+
+        $expectedState = (string) ($_SESSION['nhanh_oauth_state'] ?? '');
+        $expectedScope = (string) ($_SESSION['nhanh_oauth_scope'] ?? '');
+        unset($_SESSION['nhanh_oauth_state'], $_SESSION['nhanh_oauth_scope'], $_SESSION['nhanh_oauth_verify_code'], $_SESSION['nhanh_oauth_site']);
+        // Enforce server-issued state when present. Legacy clients may not have it;
+        // in that case we still require an authenticated scope + existing connection.
+        if ($expectedState !== '' || $expectedScope !== '') {
+            if ($expectedState === '' || $state === '' || !hash_equals($expectedState, $state) || $expectedScope !== $scope->id) {
+                return $this->redirectWithMessage($siteId, 'invalid_state');
+            }
         }
 
         try {
             $connection = $this->nhanh->connection($scope);
-            if ($connection === null) {
-                return $this->redirectWithMessage('missing_credentials');
-            }
-
-            // If no secretKey stored yet, we can't exchange — user needs to save App ID + Secret Key first
-            if ($connection->secretKey === '') {
-                return $this->redirectWithMessage('missing_secret_key');
+            if ($connection === null || $connection->secretKey === '') {
+                return $this->redirectWithMessage($siteId, 'missing_credentials');
             }
 
             $nhanhClient = app(\PrestoWorld\Modules\Ecommerce\Services\NhanhClientInterface::class);
@@ -264,54 +283,55 @@ final class NhanhAccountController
                 $verifyCode,
             );
 
-            // Debug: log the request details
-            $this->logger?->info('Nhanh OAuth exchange', [
-                'appId' => $connection->appId,
-                'accessCode' => substr($accessCode, 0, 8) . '...',
-                'secretKey' => substr($connection->secretKey, 0, 8) . '...',
-                'verifyCode' => $verifyCode,
-                'status' => $result['status'] ?? 0,
-                'body' => $result['raw'] ?? '',
-            ]);
-
-            $body = $result['body'] ?? [];
-
+            $body = is_array($result['body'] ?? null) ? $result['body'] : [];
             if (($body['code'] ?? 0) !== 1) {
-                $msg = $body['messages'] ?? $body['message'] ?? 'Unknown error';
-                $msgStr = is_array($msg) ? implode('; ', array_map('strval', $msg)) : (string) $msg;
-                return $this->redirectWithMessage('exchange_failed', $msgStr);
+                $this->logger?->warning('Nhanh OAuth exchange failed', [
+                    'appId' => $connection->appId,
+                    'businessId' => $connection->businessId,
+                    'status' => $result['status'] ?? 0,
+                ]);
+                return $this->redirectWithMessage($siteId, 'exchange_failed');
             }
 
             $accessToken = (string) ($body['data']['accessToken'] ?? '');
+            $grantedBusinessId = (string) ($body['data']['businessId'] ?? $connection->businessId);
             if ($accessToken === '') {
-                return $this->redirectWithMessage('no_token');
+                return $this->redirectWithMessage($siteId, 'no_token');
+            }
+            if ($grantedBusinessId !== '' && $grantedBusinessId !== $connection->businessId) {
+                $this->logger?->warning('Nhanh OAuth businessId mismatch', [
+                    'expected' => $connection->businessId,
+                    'granted' => $grantedBusinessId,
+                ]);
+                return $this->redirectWithMessage($siteId, 'business_mismatch');
             }
 
-            // Save the access token
             $this->nhanh->updateAccessToken($scope, $accessToken);
-
-            return $this->redirectWithMessage('ok');
+            return $this->redirectWithMessage($siteId, 'ok');
         } catch (\Throwable $e) {
-            $this->logger?->error('Nhanh OAuth callback error', [
-                'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-            return $this->redirectWithMessage('error', $e->getMessage());
+            $this->logger?->error('Nhanh OAuth callback error', ['message' => $e->getMessage()]);
+            return $this->redirectWithMessage($siteId, 'error');
         }
     }
 
-    private function redirectWithMessage(string $code, string $detail = ''): Response
+    private function redirectWithMessage(string $siteId, string $code): Response
     {
-        $siteId = 'cheephub';
-        $base = $this->base();
+        $siteId = preg_replace('/[^a-zA-Z0-9_-]/', '', $siteId) ?: 'bookpress';
         $returnUrl = '/bookpress/' . rawurlencode($siteId) . '/dashboard#/bookpress-nhanh';
+        return Response::html('', 302, ['Location' => $returnUrl . '?nhanh_oauth=' . urlencode($code)]);
+    }
 
-        $params = 'nhanh_oauth=' . urlencode($code);
-        if ($detail !== '') {
-            $params .= '&detail=' . urlencode($detail);
+    private function siteId(Request $request): string
+    {
+        $site = $request->attributes->get('site');
+        if (is_array($site) && is_scalar($site['id'] ?? null)) {
+            return (string) $site['id'];
         }
-
-        return Response::html('', 302, ['Location' => $returnUrl . '?' . $params]);
+        $path = $request->path();
+        if (preg_match('#^/bookpress/([^/]+)/#', $path, $m) === 1) {
+            return (string) $m[1];
+        }
+        return 'bookpress';
     }
 
     /**

@@ -245,18 +245,20 @@ function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connec
     try {
       // Save connection first so OAuth callback can find it
       await request('/connection', { method: 'POST', body: JSON.stringify({ app_id: appId, business_id: businessId, secret_key: secretKey }) });
+      const prep: any = await request('/connection/oauth-prepare', { method: 'POST' });
       onSaved();
+      setBusy(false);
+      const vc = prep?.verify_code;
+      const state = prep?.state;
+      if (!vc || !state) throw new Error('Không tạo được phiên OAuth an toàn.');
+      const url = `https://nhanh.vn/oauth?appId=${encodeURIComponent(appId.trim())}&service=pos&returnLink=${encodeURIComponent(redirectUrl)}&verifyCode=${encodeURIComponent(vc)}&state=${encodeURIComponent(state)}`;
+      window.location.href = url;
+      return;
     } catch (e: any) {
       setMessage({ ok: false, text: e?.message ?? 'Lỗi lưu kết nối' });
       setBusy(false);
       return;
     }
-    setBusy(false);
-    // Generate verifyCode for CSRF protection, store in sessionStorage for callback verification
-    const vc = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, '0')).join('');
-    sessionStorage.setItem('nhanh_oauth_verify_code', vc);
-    const url = `https://nhanh.vn/oauth?appId=${encodeURIComponent(appId.trim())}&service=pos&returnLink=${encodeURIComponent(redirectUrl)}&verifyCode=${encodeURIComponent(vc)}`;
-    window.location.href = url;
   };
 
   const copyToClipboard = (text: string) => {

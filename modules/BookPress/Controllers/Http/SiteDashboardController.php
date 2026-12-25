@@ -92,7 +92,16 @@ final class SiteDashboardController
             && in_array($screenId, array_column($screens, 'id'), true)
                 ? $screenId
                 : $defaultScreenId;
-        $dashboardUrl = '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')) . '/dashboard';
+        $host = StorefrontUrl::hostFromHeaders(
+            $request->header('Host') ?? $request->server('HTTP_HOST'),
+            $request->header('X-Forwarded-Host'),
+        );
+        $domainMap = StorefrontUrl::domainMapFromFile();
+        $isCleanHost = StorefrontUrl::isCleanHost($subsite, $host, $domainMap);
+        $siteIdRaw = (string) ($subsite['subsite_id'] ?? '');
+        $dashboardUrl = $isCleanHost
+            ? '/dashboard'
+            : '/bookpress/' . rawurlencode($siteIdRaw) . '/dashboard';
         $self = $this;
         $menuItems = array_map(
             fn(array $screen): array => [

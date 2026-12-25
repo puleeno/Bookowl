@@ -633,10 +633,18 @@ HTML;
 
     private function safeRedirect(string $url): string
     {
-        if ($url === '' || str_starts_with($url, '/')) {
+        if ($url === '') {
+            return '/dashboard';
+        }
+        if (str_starts_with($url, '/')) {
             if (str_starts_with($url, '//')) {
                 return '/dashboard';
             }
+            return $url;
+        }
+
+        // Allow full URLs only for approved tenant return targets (SSO/custom domains).
+        if ($this->isAllowedReturnTo($url)) {
             return $url;
         }
 
@@ -844,6 +852,23 @@ HTML;
                 ->fetch();
             if ($row) {
                 return true;
+            }
+        } catch (\Throwable $e) {
+            // ignore
+        }
+
+        // Allow configured tenant domains (config/domains.json) and known
+        // BookPress subdomain suffixes.
+        try {
+            $map = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::domainMapFromFile();
+            $canonical = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost($host);
+            if ($canonical !== null && isset($map[$canonical])) {
+                return true;
+            }
+            foreach (['bookowl.org', 'bookpress.vn'] as $suffix) {
+                if ($canonical !== null && str_ends_with($canonical, '.' . $suffix) && $canonical !== $suffix) {
+                    return true;
+                }
             }
         } catch (\Throwable $e) {
             // ignore

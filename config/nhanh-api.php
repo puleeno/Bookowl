@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'enabled' => (bool) (getenv('NHANH_API_ENABLED') ?: true),
+    'enabled' => filter_var(getenv('NHANH_API_ENABLED') !== false ? getenv('NHANH_API_ENABLED') : 'true', FILTER_VALIDATE_BOOL),
 
     'secret_key' => getenv('NHANH_API_SECRET_KEY') ?: '',
 
