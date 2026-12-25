@@ -1462,7 +1462,6 @@ private function registerSharedAdminBridge(): void
                 ['slug' => 'bookpress-layout', 'title' => 'Giao diện & Trình chỉnh sửa', 'menuTitle' => 'Giao diện & Trình chỉnh sửa', 'icon' => 'dashicons-edit', 'position' => 64, 'component' => 'bookpress-layout'],
                 ['slug' => 'bookpress-themes', 'title' => 'Cài đặt giao diện', 'menuTitle' => 'Cài đặt giao diện', 'icon' => 'dashicons-art', 'position' => 64, 'component' => 'bookpress-themes'],
                 ['slug' => 'bookpress-settings', 'title' => 'Thông tin cửa hàng & Voucher', 'menuTitle' => 'Thông tin cửa hàng & Voucher', 'icon' => 'dashicons-admin-settings', 'position' => 65, 'component' => 'bookpress-settings'],
-                ['slug' => 'bookpress-nhanh', 'title' => 'Kết nối Nhanh.vn', 'menuTitle' => 'Kết nối Nhanh.vn', 'icon' => 'dashicons-update', 'position' => 66, 'component' => 'bookpress-nhanh'],
                 ['slug' => 'bookpress-facebook', 'title' => 'Kết nối Facebook', 'menuTitle' => 'Kết nối Facebook', 'icon' => 'dashicons-share', 'position' => 67, 'component' => 'bookpress-facebook'],
                 ['slug' => 'bookpress-facebook-crawl', 'title' => 'Facebook Crawl (CDP)', 'menuTitle' => 'Facebook Crawl (CDP)', 'icon' => 'dashicons-browser', 'position' => 68, 'component' => 'bookpress-facebook-crawl'],
                 ['slug' => 'bookpress-rental', 'title' => 'Cho thuê sách', 'menuTitle' => 'Cho thuê sách', 'icon' => 'dashicons-book-alt', 'position' => 67, 'component' => 'bookpress-rental'],
