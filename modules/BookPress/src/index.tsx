@@ -20,7 +20,7 @@ import { BookPressFacebookCrawlScreen } from './BookPressFacebookCrawlScreen';
 import { BookPressThemes } from './BookPressThemes';
 import { BookPressMessages } from './BookPressMessages';
 import { BookPressViTriSachScreen } from './BookPressViTriSachScreen';
-import { bpApiBase, bpApiUrl } from './urls';
+import { bpAbsoluteApiUrl, bpApiBase, bpApiUrl } from './urls';
 
 const API = bpApiBase() + '/nhanh';
 
@@ -226,8 +226,8 @@ function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connec
 
   const connected = connection !== null && connection?.access_token_set === true;
   const siteId = (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
-  const redirectUrl = bpApiUrl('/nhanh/oauth-callback');
-  const webhookUrl = bpApiUrl('/nhanh/webhooks');
+  const redirectUrl = bpAbsoluteApiUrl('/nhanh/oauth-callback');
+  const webhookUrl = bpAbsoluteApiUrl('/nhanh/webhooks');
 
   const save = async () => {
     setBusy(true); setMessage(null);

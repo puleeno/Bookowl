@@ -25,6 +25,17 @@ export function bpApiUrl(path: string): string {
   return bpApiBase() + (path ? '/' + path.replace(/^\/+/, '') : '');
 }
 
+/**
+ * Absolute public API URL, required by external OAuth providers and webhooks
+ * (Nhanh.vn returnLink, Facebook Valid OAuth Redirect URIs).
+ */
+export function bpAbsoluteApiUrl(path: string): string {
+  const base = typeof window !== 'undefined' && window.location.origin
+    ? window.location.origin
+    : 'http://localhost';
+  return new URL(bpApiUrl(path), base).toString();
+}
+
 /** Canonical public origin of the sub-site (never the internal prefix). */
 export function bpOrigin(): string {
   const state = bpSiteState();
