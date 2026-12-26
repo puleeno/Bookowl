@@ -368,7 +368,7 @@ final class NhanhAccountController
 
     private function siteId(Request $request): string
     {
-        $site = $request->attributes->get('site');
+        $site = $request->getAttribute('site');
         if (is_array($site) && is_scalar($site['id'] ?? null)) {
             return (string) $site['id'];
         }
