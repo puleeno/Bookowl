@@ -158,6 +158,11 @@ final class NhanhAccountController
 
     private function oauthPrepare(Request $request, SyncScope $scope): Response
     {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+
+        // Nhanh.vn requires verifyCode: 12–64 chars from [a-zA-Z0-9].
         $state = bin2hex(random_bytes(16));
         $verifyCode = bin2hex(random_bytes(16));
         $_SESSION['nhanh_oauth_state'] = $state;
@@ -235,7 +240,7 @@ final class NhanhAccountController
     }
 
     /**
-     * GET /bookpress/{siteId}/api/nhanh/oauth-callback?accessCode=XXX&verifyCode=YYY&state=...
+     * GET /bookpress/{siteId}/api/nhanh/oauth-callback?accessCode=XXX&verifyCode=YYY
      *
      * OAuth callback from Nhanh.vn. Exchanges accessCode for accessToken using
      * the stored secret key. Never logs secrets/tokens and never echoes upstream
@@ -250,7 +255,7 @@ final class NhanhAccountController
 
         if ($accessCode === '') {
             $error = trim((string) $request->query('errorCode', $request->query('error', '')));
-            return $this->redirectWithMessage($siteId, $error !== '' ? 'oauth_denied' : 'no_code');
+            return $this->redirectWithMessage($siteId, $error !== '' ? 'oauth_denied' : 'no_code', $error);
         }
 
         $scope = $this->scope($request);
@@ -258,15 +263,27 @@ final class NhanhAccountController
             return $this->redirectWithMessage($siteId, 'unauthorized');
         }
 
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            session_start();
+        }
+
         $expectedState = (string) ($_SESSION['nhanh_oauth_state'] ?? '');
+        $expectedVerifyCode = (string) ($_SESSION['nhanh_oauth_verify_code'] ?? '');
         $expectedScope = (string) ($_SESSION['nhanh_oauth_scope'] ?? '');
+        $expectedSite = (string) ($_SESSION['nhanh_oauth_site'] ?? '');
         unset($_SESSION['nhanh_oauth_state'], $_SESSION['nhanh_oauth_scope'], $_SESSION['nhanh_oauth_verify_code'], $_SESSION['nhanh_oauth_site']);
-        // Enforce server-issued state when present. Legacy clients may not have it;
-        // in that case we still require an authenticated scope + existing connection.
-        if ($expectedState !== '' || $expectedScope !== '') {
-            if ($expectedState === '' || $state === '' || !hash_equals($expectedState, $state) || $expectedScope !== $scope->id) {
-                return $this->redirectWithMessage($siteId, 'invalid_state');
-            }
+
+        // Nhanh.vn returns the verifyCode we generated in oauthPrepare (it does
+        // not forward a custom `state` param). Verify the code returned by
+        // Nhanh against the session value; fall back to `state` only for older
+        // clients that did not use verifyCode.
+        $validCode = $expectedVerifyCode !== ''
+            ? ($verifyCode !== '' && hash_equals($expectedVerifyCode, $verifyCode))
+            : ($expectedState !== '' && $state !== '' && hash_equals($expectedState, $state));
+        if (($expectedVerifyCode !== '' || $expectedState !== '' || $expectedScope !== '')
+            && (!$validCode || $expectedScope !== $scope->id || ($expectedSite !== '' && $expectedSite !== $siteId))
+        ) {
+            return $this->redirectWithMessage($siteId, 'invalid_state');
         }
 
         try {
@@ -314,11 +331,15 @@ final class NhanhAccountController
         }
     }
 
-    private function redirectWithMessage(string $siteId, string $code): Response
+    private function redirectWithMessage(string $siteId, string $code, string $errorCode = ''): Response
     {
         $siteId = preg_replace('/[^a-zA-Z0-9_-]/', '', $siteId) ?: 'bookpress';
         $returnUrl = '/bookpress/' . rawurlencode($siteId) . '/dashboard#/bookpress-nhanh';
-        return Response::html('', 302, ['Location' => $returnUrl . '?nhanh_oauth=' . urlencode($code)]);
+        $location = $returnUrl . '?nhanh_oauth=' . urlencode($code);
+        if ($errorCode !== '') {
+            $location .= '&error_code=' . urlencode($errorCode);
+        }
+        return Response::html('', 302, ['Location' => $location]);
     }
 
     private function siteId(Request $request): string

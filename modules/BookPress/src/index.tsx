@@ -195,12 +195,32 @@ function StatCard({ label, value, hint }: { label: string; value: React.ReactNod
   );
 }
 
+function oauthCallbackMessage(): { ok: boolean; text: string } | null {
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('nhanh_oauth');
+  if (!code) return null;
+  if (code === 'ok') return { ok: true, text: 'Đã kết nối Nhanh.vn thành công.' };
+  const errorCode = params.get('error_code');
+  const hint = errorCode
+    ? ` (${errorCode}: kiểm tra App ID, service, Redirect URL đã đăng ký trên open.nhanh.vn và verifyCode)`
+    : '';
+  const text: Record<string, string> = {
+    oauth_denied: 'Nhanh.vn từ chối yêu cầu OAuth.' + hint,
+    invalid_state: 'Phiên OAuth không khớp hoặc đã hết hạn. Vui lòng bấm "Đăng nhập Nhanh.vn" lại.',
+    missing_credentials: 'Chưa lưu App ID / Secret key cho tài khoản này.',
+    exchange_failed: 'Đổi accessCode lấy accessToken thất bại. Kiểm tra Secret key và verifyCode.',
+    business_mismatch: 'Business ID trả về không khớp với kết nối đã lưu.',
+    unauthorized: 'Vui lòng đăng nhập lại trước khi kết nối Nhanh.vn.',
+  };
+  return { ok: false, text: text[code] ?? 'Kết nối Nhanh.vn thất bại.' + hint };
+}
+
 function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connection: Connection | null; stats?: Stats; onSaved: () => void; onDisconnected: () => void; }) {
   const [appId, setAppId] = useState(connection?.app_id ?? '');
   const [businessId, setBusinessId] = useState(connection?.business_id ?? '');
   const [secretKey, setSecretKey] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(() => oauthCallbackMessage());
   const [activeSection, setActiveSection] = useState<'api' | 'oauth' | 'webhook'>('api');
 
   const connected = connection !== null && connection?.access_token_set === true;
@@ -249,9 +269,10 @@ function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connec
       onSaved();
       setBusy(false);
       const vc = prep?.verify_code;
-      const state = prep?.state;
-      if (!vc || !state) throw new Error('Không tạo được phiên OAuth an toàn.');
-      const url = `https://nhanh.vn/oauth?appId=${encodeURIComponent(appId.trim())}&service=pos&returnLink=${encodeURIComponent(redirectUrl)}&verifyCode=${encodeURIComponent(vc)}&state=${encodeURIComponent(state)}`;
+      if (!vc) throw new Error('Không tạo được phiên OAuth an toàn.');
+      // Nhanh.vn OAuth only accepts appId/service/returnLink/verifyCode and
+      // re-serializes them on /signin (unknown params such as state are dropped).
+      const url = `https://nhanh.vn/oauth?appId=${encodeURIComponent(appId.trim())}&service=pos&returnLink=${encodeURIComponent(redirectUrl)}&verifyCode=${encodeURIComponent(vc)}`;
       window.location.href = url;
       return;
     } catch (e: any) {
