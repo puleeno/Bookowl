@@ -724,6 +724,14 @@ class Module extends WitalsModule
             RouteRegistryInterface::PRIORITY_MODULE,
         );
 
+        // SSO callback for cross-domain auth (tenant → main → tenant).
+        $registry->addRoute(
+            'GET',
+            '/bookpress/{siteId}/sso/callback',
+            [\App\Http\Controllers\AuthController::class, 'ssoCallback'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
+
         // Screen ids may be path-style ("owlroyalty/sites"), so the segment
         // class also accepts "/" — single-level namespaced screens only.
         $registry->addRoute(

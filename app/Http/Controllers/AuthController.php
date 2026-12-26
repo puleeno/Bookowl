@@ -918,7 +918,12 @@ HTML;
         if ($host === '') {
             return Response::html('', 400);
         }
-        $callbackUrl = $scheme . '://' . $host . $port . '/sso/callback?sso_ticket=' . urlencode($ticket)
+        $basePath = rtrim(dirname((string) ($parts['path'] ?? '/')), '/');
+        if ($basePath === '' || $basePath === '.' || $basePath === '/') {
+            $basePath = '';
+        }
+        $callbackPath = $basePath . '/sso/callback';
+        $callbackUrl = $scheme . '://' . $host . $port . $callbackPath . '?sso_ticket=' . urlencode($ticket)
             . '&return_to=' . urlencode($returnTo);
         return Response::html('', 302, ['Location' => $callbackUrl]);
     }
