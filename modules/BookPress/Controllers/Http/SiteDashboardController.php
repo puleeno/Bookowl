@@ -40,6 +40,10 @@ final class SiteDashboardController
         $userId = trim((string) ($payload['user_id'] ?? ''));
         if ($userId === '') {
             $returnTo = $request->uri() ?: ('/bookpress/' . $siteId . '/dashboard');
+            $returnTo = preg_replace('#^/bookpress/[^/]+#', '', $returnTo) ?: $returnTo;
+            if ($returnTo === '' || $returnTo[0] !== '/') {
+                $returnTo = '/dashboard';
+            }
             $host = (string) ($request->header('Host') ?? $request->server('HTTP_HOST') ?? '');
             if (str_contains($host, ':')) {
                 $host = explode(':', $host)[0];
