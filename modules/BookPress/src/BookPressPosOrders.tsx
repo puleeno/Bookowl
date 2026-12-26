@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { bpApiUrl } from './urls';
 
 const palette = {
   bg: '#f8fafc',
@@ -103,7 +104,7 @@ export function BookPressPosOrders({ siteState }: { siteState: any }) {
         per_page: String(perPage),
         keyword: kw,
       });
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/orders?${params.toString()}`, {
+      const res = await fetch(bpApiUrl(`/catalog/orders?${params.toString()}`), {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
       });

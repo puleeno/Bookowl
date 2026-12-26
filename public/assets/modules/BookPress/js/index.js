@@ -34,12 +34,10 @@
                 target.style.display = 'block';
             }
 
-            // Clean shape on a custom-domain host (/cart), prefixed on the
-            // main host (/bookpress/{siteId}/cart) — mirrors StorefrontUrl.
-            var prefixed = /^\/bookpress\/[^/]+(\/|$)/.test(window.location.pathname);
-            var url = prefixed
-                ? '/bookpress/' + (this.config.subsiteId || '') + '/' + tabName
-                : '/' + tabName;
+            // Always a clean URL: /cart on the tenant host, or the site's
+            // canonical absolute origin when accessed from the main host.
+            var origin = this.config.origin || '';
+            var url = origin.replace(/\/+$/, '') + '/' + tabName;
             history.pushState({}, '', url);
         },
 

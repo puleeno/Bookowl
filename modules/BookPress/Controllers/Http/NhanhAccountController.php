@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
 use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
+use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
+use PrestoWorld\Modules\BookPress\Service\StorefrontUrl;
 use PrestoWorld\Modules\NhanhSync\Service\NhanhConnectionService;
 use Psr\Log\LoggerInterface;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
@@ -31,6 +33,8 @@ use Witals\Framework\Http\Response;
  */
 final class NhanhAccountController
 {
+    private ?Request $currentRequest = null;
+
     public function __construct(
         private NhanhConnectionService $nhanh,
         private ?AuthContextInterface $auth = null,
@@ -243,6 +247,7 @@ final class NhanhAccountController
      */
     public function oauthCallback(Request $request): Response
     {
+        $this->currentRequest = $request;
         $siteId = $this->siteId($request);
         $accessCode = trim((string) $request->query('accessCode', ''));
         $verifyCode = trim((string) $request->query('verifyCode', ''));
@@ -317,8 +322,31 @@ final class NhanhAccountController
     private function redirectWithMessage(string $siteId, string $code): Response
     {
         $siteId = preg_replace('/[^a-zA-Z0-9_-]/', '', $siteId) ?: 'bookpress';
-        $returnUrl = '/bookpress/' . rawurlencode($siteId) . '/dashboard#/bookpress-nhanh';
-        return Response::html('', 302, ['Location' => $returnUrl . '?nhanh_oauth=' . urlencode($code)]);
+
+        // The OAuth callback lives at the clean /api/nhanh/oauth-callback URL
+        // on the site's own host; never bounce back to /bookpress/{siteId}/… .
+        $host = StorefrontUrl::hostFromHeaders(
+            $this->currentRequest?->header('Host') ?? $_SERVER['HTTP_HOST'] ?? null,
+            $this->currentRequest?->header('X-Forwarded-Host') ?? $_SERVER['HTTP_X_FORWARDED_HOST'] ?? null,
+        );
+        $subsite = null;
+        if (function_exists('app') && app()->has(RouteResolverInterface::class)) {
+            $subsite = app(RouteResolverInterface::class)->resolveBySiteId($siteId);
+        }
+
+        if (is_array($subsite) && StorefrontUrl::isCleanHost($subsite, $host, StorefrontUrl::domainMapFromFile())) {
+            $dashboardBase = '/dashboard';
+        } elseif (is_array($subsite)) {
+            $dashboardBase = (StorefrontUrl::canonicalOrigin($subsite) ?? '') . '/dashboard';
+        } else {
+            $dashboardBase = '/dashboard';
+        }
+
+        return Response::html(
+            '',
+            302,
+            ['Location' => $dashboardBase . '#/bookpress-nhanh?nhanh_oauth=' . urlencode($code)],
+        );
     }
 
     private function siteId(Request $request): string
@@ -327,10 +355,44 @@ final class NhanhAccountController
         if (is_array($site) && is_scalar($site['id'] ?? null)) {
             return (string) $site['id'];
         }
+
+        // The OAuth prepare step records the site that initiated the flow;
+        // Nhanh redirects to /api/nhanh/oauth-callback (no site id in path).
+        $sessionSite = trim((string) ($_SESSION['nhanh_oauth_site'] ?? ''));
+        if ($sessionSite !== '') {
+            return $sessionSite;
+        }
+
         $path = $request->path();
-        if (preg_match('#^/bookpress/([^/]+)/#', $path, $m) === 1) {
+        if (preg_match('#^/bookpress/([^/]+)/#', $path, $m) === 1 && strtolower($m[1]) !== 'api') {
             return (string) $m[1];
         }
+
+        // Resolve the sub-site from the tenant host on clean callback URLs.
+        $host = StorefrontUrl::hostFromHeaders(
+            $request->header('Host') ?? $request->server('HTTP_HOST'),
+            $request->header('X-Forwarded-Host'),
+        );
+        $canonical = StorefrontUrl::canonicalHost($host);
+        if ($canonical !== null) {
+            $domainMap = StorefrontUrl::domainMapFromFile();
+            if (isset($domainMap[$canonical])) {
+                return (string) $domainMap[$canonical];
+            }
+            if (function_exists('app') && app()->has(RouteResolverInterface::class)) {
+                $subsite = app(RouteResolverInterface::class)->resolveByDomain($host ?? '');
+                if (is_array($subsite)) {
+                    $resolved = StorefrontUrl::siteIdOf($subsite);
+                    if ($resolved !== '') {
+                        return $resolved;
+                    }
+                }
+            }
+            if (preg_match('/^([a-z0-9-]+)\.(?:bookowl\.org|bookpress\.vn)$/', $canonical, $m) === 1) {
+                return (string) $m[1];
+            }
+        }
+
         return 'bookpress';
     }
 

@@ -20,8 +20,9 @@ import { BookPressFacebookCrawlScreen } from './BookPressFacebookCrawlScreen';
 import { BookPressThemes } from './BookPressThemes';
 import { BookPressMessages } from './BookPressMessages';
 import { BookPressViTriSachScreen } from './BookPressViTriSachScreen';
+import { bpApiBase, bpApiUrl } from './urls';
 
-const API = '/bookpress/api/nhanh';
+const API = bpApiBase() + '/nhanh';
 
 type Connection = {
   app_id: string;
@@ -205,8 +206,8 @@ function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connec
 
   const connected = connection !== null && connection?.access_token_set === true;
   const siteId = (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
-  const redirectUrl = `${window.location.origin}/bookpress/${siteId}/api/nhanh/oauth-callback`;
-  const webhookUrl = `${window.location.origin}/bookpress/${siteId}/api/nhanh/webhooks`;
+  const redirectUrl = `bpApiUrl('/nhanh/oauth-callback')`;
+  const webhookUrl = `bpApiUrl('/nhanh/webhooks')`;
 
   const save = async () => {
     setBusy(true); setMessage(null);
@@ -531,7 +532,7 @@ function PreviewCard({ connected }: { connected: boolean }) {
   const runPreview = async () => {
     setBusy(true); setMessage(null); setResult(null);
     try {
-      const res = await fetch(`/bookpress/api/${siteId}/catalog/preview`, {
+      const res = await fetch(bpApiUrl(`/catalog/preview`), {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ options: { page_size: 50, max_pages: 5 } }),

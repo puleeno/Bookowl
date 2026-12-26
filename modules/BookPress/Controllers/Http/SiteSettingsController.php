@@ -142,7 +142,8 @@ final class SiteSettingsController extends AbstractSiteController
             'ssl_active' => (string) ($subsite['ssl_status'] ?? 'none') === 'active',
             'storefront_url' => $this->storefrontUrl($subsite),
             'clean_base_path' => '',
-            'prefixed_base_path' => '/bookpress/' . $this->subsiteId(),
+            'prefixed_base_path' => StorefrontUrl::canonicalOrigin($subsite)
+                ?? (StorefrontUrl::defaultOrigin($subsite) ?? ''),
         ];
     }
 

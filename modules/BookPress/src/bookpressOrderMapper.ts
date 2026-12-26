@@ -1,4 +1,5 @@
 import { type ShopOrder, type ShopOrderStatus, type SnsChannel } from '../../Dashboard/src/types';
+import { bpApiUrl } from './urls';
 
 export interface ApiItem {
   id: string;
@@ -110,7 +111,7 @@ export async function fetchBookPressOrders(siteId: string): Promise<ShopOrder[]>
   let page = 1;
   const perPage = 200;
   while (true) {
-    const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/orders?page=${page}&per_page=${perPage}`, {
+    const res = await fetch(bpApiUrl(`/catalog/orders?page=${page}&per_page=${perPage}`), {
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
     });

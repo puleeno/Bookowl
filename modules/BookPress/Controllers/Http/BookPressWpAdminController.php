@@ -62,13 +62,20 @@ class BookPressWpAdminController extends WpAdminController
         $payload = is_array($payload) ? $payload : [];
         $userId = trim((string) ($payload['user_id'] ?? ''));
         if ($userId === '') {
-            $returnTo = $request->uri() ?: ('/bookpress/' . $siteId . '/wp-admin');
-            $host = (string) ($request->header('Host') ?? $request->server('HTTP_HOST') ?? '');
-            if (str_contains($host, ':')) {
-                $host = explode(':', $host)[0];
-            }
-            $isCustomDomain = $host !== '' && $host !== 'localhost'
-                && $host !== parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST);
+            $returnTo = StorefrontUrl::cleanInternalPath(
+                $request->uri() ?: ('/bookpress/' . $siteId . '/wp-admin'),
+                (string) $siteId,
+            );
+            $host = StorefrontUrl::hostFromHeaders(
+                $request->header('Host') ?? $request->server('HTTP_HOST'),
+                $request->header('X-Forwarded-Host'),
+            ) ?? '';
+            $canonicalHost = StorefrontUrl::canonicalHost($host);
+            $mainHost = StorefrontUrl::canonicalHost(
+                parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST)
+            );
+            $isCustomDomain = $canonicalHost !== null && $canonicalHost !== 'localhost'
+                && $canonicalHost !== '127.0.0.1' && $canonicalHost !== $mainHost;
             if ($isCustomDomain) {
                 $scheme = 'https';
                 try {
@@ -160,17 +167,17 @@ class BookPressWpAdminController extends WpAdminController
             'screenOptions' => $this->buildScreenOptions(),
             'adminBar' => $this->buildAdminBar()->toArray(),
             'page' => [
-                'path' => $request->path(),
+                'path' => StorefrontUrl::cleanInternalPath($request->path(), (string) $siteId),
                 'title' => $screenTitle,
                 'screenId' => $screenId,
             ],
             'bookpress' => [
                 'siteId' => $context['subsite']['subsite_id'] ?? '',
                 'storeName' => $context['store']['store_name'] ?? '',
-                // Once a custom domain is configured the storefront lives
-                // there (clean URLs); the prefixed path is retired.
-                'storefrontUrl' => StorefrontUrl::absoluteUrl($context['subsite'] ?? [], '')
-                    ?? '/bookpress/' . rawurlencode((string) ($context['subsite']['subsite_id'] ?? '')),
+                // Canonical tenant origin (clean URLs); the prefixed path
+                // is internal routing only and never reaches the browser.
+                'storefrontUrl' => StorefrontUrl::canonicalOrigin($context['subsite'] ?? [])
+                    ?? StorefrontUrl::defaultOrigin($context['subsite'] ?? []),
             ],
         ];
 

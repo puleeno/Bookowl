@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { bpApiBase, bpOrigin } from './urls';
 import { BookPressImportSettings } from './BookPressImportSettings';
 
 const palette = {
@@ -49,8 +50,7 @@ function normalizeDomainInput(value: string): string {
 export function BookPressSettings({ siteState }: { siteState: any }) {
   const siteId: string =
     siteState?.siteId || (window as any).__BOOKPRESS_SITE__?.siteId || '';
-  const apiBase: string =
-    siteState?.apiUrl || `/bookpress/api/${encodeURIComponent(siteId)}`;
+  const apiBase: string = bpApiBase();
 
   const initialDomain: string =
     siteState?.subsite?.customDomain ||
@@ -75,7 +75,7 @@ export function BookPressSettings({ siteState }: { siteState: any }) {
   const previewDomain = normalizeDomainInput(customDomain);
   const storefrontUrl = savedDomain
     ? `https://${savedDomain}`
-    : siteState?.storefrontUrl || `/bookpress/${siteId}`;
+    : siteState?.storefrontUrl || bpOrigin();
 
   const saveSettings = async (domainOverride?: string | null) => {
     setSaving(true);
@@ -163,10 +163,11 @@ export function BookPressSettings({ siteState }: { siteState: any }) {
       <div style={s.card}>
         <p style={s.cardTitle}>Tên miền riêng (Custom domain)</p>
         <p style={s.cardHint}>
-          Khi gắn tên miền riêng, toàn bộ link storefront dùng dạng sạch theo tên miền này
-          {' '}(ví dụ <code>https://{previewDomain || 'sachcugiare.vn'}/cart</code>) thay vì dạng
-          {' '}<code>/bookpress/{siteId}/cart</code>. Các đường dẫn quản trị/API nội bộ
-          {' '}(<code>/bookpress/{siteId}/dashboard</code>, <code>/bookpress/api/{siteId}/…</code>) giữ nguyên.
+          Khi gắn tên miền riêng, toàn bộ link storefront, dashboard và API dùng dạng sạch theo tên miền này
+          {' '}(ví dụ <code>https://{previewDomain || 'sachcugiare.vn'}/cart</code>,{' '}
+          <code>https://{previewDomain || 'sachcugiare.vn'}/dashboard</code>,{' '}
+          <code>https://{previewDomain || 'sachcugiare.vn'}/api/nhanh/oauth-callback</code>).
+          Đường dẫn <code>/bookpress/{siteId}/…</code> chỉ dùng nội bộ để định tuyến.
         </p>
         <div style={s.field}>
           <label style={s.label}>Tên miền cửa hàng</label>
@@ -223,7 +224,7 @@ export function BookPressSettings({ siteState }: { siteState: any }) {
           )}
           <div style={{ color: palette.slate, marginTop: 6 }}>
             Để tên miền hoạt động, phía máy chủ cần: (1) DNS của tên miền trỏ về server BookOwl
-            {' '}(A/AAAA), (2) nginx map host → <code>/bookpress/{siteId}</code> và cấp SSL
+            {' '}(A/AAAA), (2) nginx map host → sub-site <code>{siteId}</code> và cấp SSL
             {' '}(tham khảo <code>deploy/nginx/live/conf.d/10-bookowl-domains.conf</code> — ví dụ sachcugiare.vn → cheephub).
             Lưu tên miền ở đây giúp dashboard sinh đúng link sạch và định tuyến theo Host ngay trong ứng dụng.
           </div>

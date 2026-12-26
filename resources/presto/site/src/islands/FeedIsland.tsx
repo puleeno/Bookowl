@@ -15,9 +15,15 @@ interface FeedIslandProps {
 }
 
 export function FeedIsland(props: FeedIslandProps) {
-  const siteId = (() => {
-    const match = window.location.pathname.match(/\/bookpress\/([^/]+)/);
-    return match ? match[1] : 'cheephub';
+  // Public links are clean: root-relative on a tenant host, canonical
+  // absolute origin when the island is rendered via the main host.
+  const storefrontBase = (() => {
+    const match = window.location.pathname.match(/^\/bookpress\/([^/]+)/);
+    if (!match) return '';
+    const cfg = (window as any).__BOOKPRESS_STOREFRONT__ || (window as any).__BOOKPRESS_SITE__;
+    return typeof cfg?.origin === 'string' || typeof cfg?.storefrontUrl === 'string'
+      ? String(cfg.origin || cfg.storefrontUrl || '').replace(/\/+$/, '')
+      : window.location.origin;
   })();
   const [posts, setPosts] = createSignal<Post[]>(props.initialPosts);
   const [books, setBooks] = createSignal<BookDetail[]>(props.initialBooks);
@@ -171,8 +177,8 @@ function PostCard(props: { post: any }) {
           <img src={bookCard.image ?? ''} alt={bookCard.title ?? ''} loading="lazy"
                class="w-16 h-20 object-cover rounded-xl border border-slate-200 shadow-2xs flex-shrink-0" />
           <div class="space-y-1 flex-1 min-w-0">
-            <h5 class="font-bold text-sm text-slate-900 leading-snug truncate"><a href={`/bookpress/${siteId}/product/${encodeURIComponent(bookCard.slug ?? bookCard.id ?? '')}`} class="hover:text-rose-600 underline underline-offset-2">{bookCard.title ?? ''}</a></h5>
-            <p class="text-xs text-slate-500 font-medium"><a href={`/bookpress/${siteId}/author/${encodeURIComponent(bookCard.authorSlug ?? bookCard.author?.toLowerCase().replace(/\s+/g, '-') ?? '')}`} class="hover:text-rose-600 underline underline-offset-2">{bookCard.author ?? ''}</a></p>
+            <h5 class="font-bold text-sm text-slate-900 leading-snug truncate"><a href={`${storefrontBase}/product/${encodeURIComponent(bookCard.slug ?? bookCard.id ?? '')}`} class="hover:text-rose-600 underline underline-offset-2">{bookCard.title ?? ''}</a></h5>
+            <p class="text-xs text-slate-500 font-medium"><a href={`${storefrontBase}/author/${encodeURIComponent(bookCard.authorSlug ?? bookCard.author?.toLowerCase().replace(/\s+/g, '-') ?? '')}`} class="hover:text-rose-600 underline underline-offset-2">{bookCard.author ?? ''}</a></p>
             <p class="text-xs font-bold text-rose-600">{bookCard.price ? bookCard.price ? bookCard.price.toLocaleString('vi-VN') + 'đ' : '' : ''}</p>
             <button type="button" class="mt-1 px-3 py-1 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold rounded-lg transition-all cursor-pointer"
                     data-island="toast" data-toast={`Mua ngay: ${bookCard.title}`}>

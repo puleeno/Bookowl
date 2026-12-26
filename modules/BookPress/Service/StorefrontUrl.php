@@ -7,43 +7,86 @@ namespace PrestoWorld\Modules\BookPress\Service;
 /**
  * StorefrontUrl — single source of truth for BookPress storefront URLs.
  *
- * A sub-site has two URL shapes:
+ * The internal routing shape (/bookpress/{siteId}/… and /bookpress/api/…)
+ * is used only inside the app and nginx; the browser never sees it:
  *
- *   - Prefixed (main host):  /bookpress/{siteId}/cart
- *     Served on bookowl.org (and any host that is not a tenant host), where
- *     the /bookpress/{siteId} prefix is required to reach the sub-site.
+ *   - Tenant host (custom domain, `{siteId}.bookowl.org` subdomain, or a
+ *     host in config/domains.json): clean root-relative paths (/cart,
+ *     /api/nhanh/oauth-callback, /dashboard, …). The app rewrites those
+ *     clean paths to the internal prefixed shape before routing.
  *
- *   - Clean (tenant host):   /cart
- *     Served when the request Host is the sub-site's own host — its custom
- *     domain (e.g. sachcugiare.vn, configured in the dashboard and mapped in
- *     nginx), a `{siteId}.bookowl.org` subdomain, or a host listed in
- *     config/domains.json. Nginx rewrites the clean path to the prefixed one
- *     internally, so visitors must never see the prefix on these hosts.
+ *   - Main host (bookowl.org): absolute URLs on the sub-site's canonical
+ *     tenant origin (https://sachcugiare.vn/cart, or
+ *     https://{siteId}.bookowl.org/cart when no active custom domain), and
+ *     incoming /bookpress/{siteId}/… GETs 301 to that origin with a clean path.
  *
- * Absolute URLs always live on the sub-site's canonical tenant origin:
- * its custom domain when configured (https://sachcugiare.vn/cart),
- * otherwise its default subdomain (https://cheephub.bookowl.org/cart).
- * The /bookpress/{siteId} prefix is internal system routing only and
- * must never surface on the frontend.
+ * EVERY BookPress URL is public-facing clean — no /bookpress/{siteId} prefix
+ * ever reaches the browser, on a tenant host or on the main host:
  *
- * Reserved segments after the site id (api, wp-json, wp-admin, site-editor,
- * dashboard, layout, assets) are NOT storefront pages: they are internal
- * BookPress endpoints that must keep the /bookpress/{siteId} prefix even on
- * a custom domain (nginx passes /bookpress/ through unchanged), so the HTML
- * rewriter leaves them alone.
+ *   Storefront:          /cart, /catalog, /product/dune-1.html
+ *   Subsite dashboard:   /dashboard, /dashboard/bookpress-catalog
+ *   Site editor:         /site-editor/home
+ *   WordPress API/admin: /wp-json/wp/v2/..., /wp-admin/...
+ *   Account-scoped API:  /api/nhanh/oauth-callback, /api/audit/products,
+ *                        /api/facebook/oauth-callback
+ *   Site-scoped API:     /api/catalog/products, /api/cart, /api/rental, ...
+ *
+ * The site id is implied by the host, so it is dropped from public API paths
+ * too. Internally nginx/app still route to /bookpress/{siteId}/… and
+ * /bookpress/api/{siteId}/…; this class is the single source of truth that
+ * maps between the internal prefixed shape and the public clean shape.
  */
 final class StorefrontUrl
 {
-    /** First path segments after /bookpress/{siteId} that are not storefront pages. */
-    public const RESERVED_SEGMENTS = [
-        'api',
-        'wp-json',
-        'wp-admin',
-        'site-editor',
-        'dashboard',
-        'layout',
-        'assets',
+    /**
+     * Account-scoped BookPress API namespaces: internal /bookpress/api/{segment}
+     * (no siteId in the route), public /api/{segment}.
+     */
+    public const ACCOUNT_API_SEGMENTS = [
+        'nhanh',
+        'audit',
+        'facebook',
     ];
+
+    /**
+     * Site-scoped BookPress API namespaces: internal /bookpress/api/{siteId}/{segment},
+     * public /api/{segment} on the site's own host.
+     */
+    public const SITE_API_SEGMENTS = [
+        'site',
+        'domain',
+        'themes',
+        'catalog',
+        'cart',
+        'checkout',
+        'cross-sales',
+        'channel',
+        'rental',
+        'owlroyalty',
+        'messages',
+        'layout',
+        'book-position',
+    ];
+
+    /**
+     * Global API namespaces served directly from /api/… which must never be
+     * rewritten to a BookPress-subsite route on a tenant host.
+     */
+    public const GLOBAL_API_SEGMENTS = [
+        'admin',
+        'agents',
+        'pos',
+        'setup',
+        'inventory',
+        'feed',
+        'pomodoro',
+        'follow',
+        'bookpress',
+        'bookowl-api',
+    ];
+
+    /** Kept for backward compatibility: no segment is prefixed any more. */
+    public const RESERVED_SEGMENTS = [];
 
     /** Subdomain suffixes that map `{siteId}.<suffix>` onto a BookPress sub-site. */
     private const TENANT_SUFFIXES = ['bookowl.org', 'bookpress.vn'];
@@ -259,8 +302,11 @@ final class StorefrontUrl
     }
 
     /**
-     * Prefix under which this sub-site's storefront lives for the given
-     * request host: '' on a clean tenant host, '/bookpress/{siteId}' otherwise.
+     * Public base for this sub-site on the given request host:
+     * '' (root-relative clean paths) on a tenant host, or the canonical
+     * tenant origin (https://sachcugiare.vn / https://{siteId}.bookowl.org)
+     * when reached via the main host. The /bookpress/{siteId} prefix is
+     * internal routing only and never surfaces in a public URL.
      *
      * @param array<string, mixed> $subsite
      * @param array<string, string> $domainMap
@@ -273,7 +319,7 @@ final class StorefrontUrl
             return '';
         }
 
-        return '/bookpress/' . rawurlencode($siteId);
+        return self::absoluteBase($subsite, $host) ?? '';
     }
 
     /**
@@ -319,28 +365,25 @@ final class StorefrontUrl
      */
     public static function absoluteUrl(array $subsite, string $path = '', ?string $host = null, string $scheme = 'https'): ?string
     {
-        $domain = self::customDomainOf($subsite);
-        if ($domain === null) {
-            $normalizedHost = self::normalizeDomain($host);
-            if ($normalizedHost !== null && self::isCleanHost($subsite, $normalizedHost)) {
-                $domain = $normalizedHost;
-            }
-        }
-
-        if ($domain === null) {
-            $origin = self::defaultOrigin($subsite, $scheme);
-            if ($origin === null) {
-                return null;
-            }
-
-            $tail = '/' . ltrim($path, '/');
-
-            return $origin . ($path === '' || $path === '/' ? '/' : $tail);
-        }
-
         $tail = '/' . ltrim($path, '/');
+        $domain = self::customDomainOf($subsite);
+        if ($domain !== null && (string) ($subsite['ssl_status'] ?? 'none') === 'active') {
+            return $scheme . '://' . $domain . ($path === '' || $path === '/' ? '/' : $tail);
+        }
 
-        return $scheme . '://' . $domain . ($path === '' || $path === '/' ? ($tail === '/' ? '/' : '') : $tail);
+        // Current clean tenant host (e.g. cheephub.bookowl.org) is valid even
+        // while a custom domain is still awaiting SSL/DNS.
+        $normalizedHost = self::normalizeDomain($host);
+        if ($normalizedHost !== null && self::isCleanHost($subsite, $normalizedHost)) {
+            return $scheme . '://' . $normalizedHost . ($path === '' || $path === '/' ? '/' : $tail);
+        }
+
+        $origin = self::defaultOrigin($subsite, $scheme);
+        if ($origin === null) {
+            return null;
+        }
+
+        return $origin . ($path === '' || $path === '/' ? '/' : $tail);
     }
 
     /**
@@ -357,23 +400,191 @@ final class StorefrontUrl
     }
 
     /**
-     * Remove the /bookpress/{siteId} root prefix from rendered storefront
-     * HTML. The prefixed shape is internal system routing only; frontend
-     * URLs always live on a tenant host.
+     * Canonical tenant origin used for redirects and absolute links emitted
+     * from the main host: the custom domain when its SSL is active, otherwise
+     * the default {siteId}.bookowl.org subdomain.
+     *
+     * @param array<string, mixed> $subsite
+     */
+    public static function canonicalOrigin(array $subsite, string $scheme = 'https'): ?string
+    {
+        $domain = self::customDomainOf($subsite);
+        if ($domain !== null && (string) ($subsite['ssl_status'] ?? 'none') === 'active') {
+            return $scheme . '://' . $domain;
+        }
+
+        return self::defaultOrigin($subsite, $scheme);
+    }
+
+    /**
+     * Clean any internal /bookpress/{siteId} or /bookpress/api prefix out of an
+     * absolute URL (used by SSO return_to sanitization). Preserves the origin,
+     * path tail and query string, and leaves URLs without a BookPress prefix
+     * untouched.
+     */
+    public static function cleanAbsoluteUrl(string $url, string $siteId = ''): string
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])) {
+            return $url;
+        }
+
+        $path = '/' . ltrim((string) ($parts['path'] ?? '/'), '/');
+        if (!str_starts_with($path, '/bookpress/') && $path !== '/bookpress') {
+            return $url;
+        }
+
+        $cleanPath = self::cleanInternalPath($path, $siteId);
+        $origin = $parts['scheme'] . '://' . $parts['host']
+            . (isset($parts['port']) ? ':' . $parts['port'] : '');
+
+        return $origin . ($cleanPath === '/' ? '/' : $cleanPath)
+            . (isset($parts['query']) && $parts['query'] !== '' ? '?' . $parts['query'] : '')
+            . (isset($parts['fragment']) && $parts['fragment'] !== '' ? '#' . $parts['fragment'] : '');
+    }
+
+    /**
+     * Map an internal BookPress path (/bookpress/{siteId}/… or /bookpress/api/…)
+     * to its public clean path (/cart, /api/nhanh/oauth-callback, /dashboard, …).
+     * The site id is implied by the host and is removed from public API paths.
+     *
+     * Paths for other sites are returned unchanged.
+     */
+    public static function cleanInternalPath(string $internalPath, string $siteId): string
+    {
+        $query = '';
+        $questionMark = strpos($internalPath, '?');
+        if ($questionMark !== false) {
+            $query = substr($internalPath, $questionMark);
+            $internalPath = substr($internalPath, 0, $questionMark);
+        }
+
+        $path = '/' . ltrim($internalPath, '/');
+        if (!str_starts_with($path, '/bookpress/') && $path !== '/bookpress') {
+            return $internalPath;
+        }
+
+        $rest = substr($path, strlen('/bookpress'));
+        $segments = array_values(array_filter(explode('/', $rest), static fn (string $s): bool => $s !== ''));
+
+        if ($segments === []) {
+            return '/' . $query;
+        }
+
+        $first = strtolower($segments[0]);
+
+        // API: /bookpress/api/nhanh/… → /api/nhanh/… (account-scoped),
+        // /bookpress/api/{siteId}/cart → /api/cart (site-scoped).
+        if ($first === 'api') {
+            array_shift($segments);
+            $namespace = strtolower($segments[0] ?? '');
+            $isAccountApi = in_array($namespace, self::ACCOUNT_API_SEGMENTS, true);
+            $isSiteId = $siteId !== '' && $namespace === strtolower($siteId);
+            if (!$isAccountApi && ($isSiteId || ($siteId === '' && $namespace !== ''))) {
+                array_shift($segments);
+            }
+
+            return '/api' . ($segments !== [] ? '/' . implode('/', $segments) : '') . $query;
+        }
+
+        // Another subsite's internal path: leave untouched.
+        if ($siteId !== '' && $first !== strtolower($siteId)) {
+            return $internalPath;
+        }
+
+        array_shift($segments);
+
+        return '/' . implode('/', $segments) . $query;
+    }
+
+    /**
+     * Public URL of an internal BookPress path: root-relative clean path on a
+     * tenant host, absolute canonical tenant URL on the main host.
+     *
+     * @param array<string, mixed> $subsite
+     * @param array<string, string> $domainMap
+     */
+    public static function publicUrl(
+        string $internalPath,
+        array $subsite,
+        ?string $host = null,
+        array $domainMap = [],
+        string $scheme = 'https'
+    ): string {
+        $cleanPath = self::cleanInternalPath($internalPath, self::siteIdOf($subsite));
+        if (self::isCleanHost($subsite, $host, $domainMap)) {
+            return $cleanPath;
+        }
+
+        $origin = self::absoluteBase($subsite, $host, $scheme);
+
+        return ($origin ?? '') . $cleanPath;
+    }
+
+    /**
+     * Map a public clean path arriving on a tenant host back to the internal
+     * prefixed path the app's routes expect. Returns null when the path belongs
+     * to a global (non-BookPress) endpoint and must be left alone.
+     */
+    public static function internalPath(string $cleanPath, string $siteId): ?string
+    {
+        if ($siteId === '') {
+            return null;
+        }
+
+        $query = '';
+        $questionMark = strpos($cleanPath, '?');
+        if ($questionMark !== false) {
+            $query = substr($cleanPath, $questionMark);
+            $cleanPath = substr($cleanPath, 0, $questionMark);
+        }
+
+        $path = '/' . ltrim($cleanPath, '/');
+        $segments = array_values(array_filter(explode('/', $path), static fn (string $s): bool => $s !== ''));
+
+        if ($segments !== [] && strtolower($segments[0]) === 'api') {
+            $namespace = strtolower($segments[1] ?? '');
+            if ($namespace === '' || in_array($namespace, self::GLOBAL_API_SEGMENTS, true)) {
+                return null;
+            }
+
+            if (in_array($namespace, self::ACCOUNT_API_SEGMENTS, true)) {
+                return '/bookpress/api/' . implode('/', array_slice($segments, 1)) . $query;
+            }
+
+            if ($namespace === strtolower($siteId)) {
+                // Legacy clean URL that still carries the site id.
+                return '/bookpress/api/' . implode('/', $segments) . $query;
+            }
+
+            // Site-scoped API: host identifies the site, so insert its id.
+            return '/bookpress/api/' . rawurlencode($siteId) . '/' . implode('/', array_slice($segments, 1)) . $query;
+        }
+
+        $staticPrefixes = ['assets', 'content', 'uploads', 'storage', 'livewire', 'owlpress', 'owlroyalty', 'install'];
+        if ($segments !== [] && (strtolower($segments[0]) === 'bookpress' || in_array(strtolower($segments[0]), $staticPrefixes, true))) {
+            return null;
+        }
+
+        return '/bookpress/' . rawurlencode($siteId) . ($path === '/' ? '' : $path) . $query;
+    }
+
+    /**
+     * Remove the internal /bookpress/{siteId} and /bookpress/api prefixes from
+     * rendered HTML. The prefixed shape is internal system routing only;
+     * frontend URLs always live on the sub-site's canonical tenant origin.
      *
      * Modes:
      *   - Clean host (request Host is a tenant host): root-relative clean
-     *     paths (/cart). Nginx rewrites them back internally.
-     *   - Custom domain configured (any other host): absolute clean URLs
-     *     on that domain (https://sachcugiare.vn/cart).
+     *     paths (/cart, /api/nhanh/oauth-callback, /dashboard, ...).
+     *   - Main host with custom domain: absolute clean URLs on that domain
+     *     (https://sachcugiare.vn/cart).
      *   - Main host without a custom domain: absolute clean URLs on the
      *     default tenant subdomain (https://cheephub.bookowl.org/cart).
-     *   - Otherwise (unknown/localhost host, no custom domain): unchanged
-     *     — internal/dev serving keeps the prefixed shape.
+     *   - Unknown/localhost host: unchanged (internal/dev serving).
      *
      * Absolute URLs baked into stored content are normalized in every
-     * mode (wrong host dropped/replaced). Reserved segments (api,
-     * wp-json, site-editor, ...) keep their prefix — see RESERVED_SEGMENTS.
+     * mode (wrong host dropped/replaced).
      *
      * @param array<string, mixed> $subsite
      * @param array<string, string> $domainMap
@@ -390,13 +601,11 @@ final class StorefrontUrl
         }
 
         $clean = self::isCleanHost($subsite, $host, $domainMap);
-        $customDomain = self::customDomainOf($subsite);
 
         if ($clean) {
-            // '' → root-relative clean paths.
             $targetBase = '';
-        } elseif ($customDomain !== null) {
-            $targetBase = 'https://' . $customDomain;
+        } elseif (self::customDomainOf($subsite) !== null && (string) ($subsite['ssl_status'] ?? 'none') === 'active') {
+            $targetBase = 'https://' . self::customDomainOf($subsite);
         } elseif ($host !== null) {
             $canonicalHost = self::canonicalHost($host);
             $canonicalMain = self::canonicalHost($mainHost) ?? self::MAIN_HOST;
@@ -412,25 +621,34 @@ final class StorefrontUrl
             return $html;
         }
 
-        $reserved = self::RESERVED_SEGMENTS;
-
-        foreach (array_unique([$siteId, rawurlencode($siteId)]) as $variant) {
+        // Match /bookpress/{siteId}[/…] and /bookpress/api[/…], optionally
+        // prefixed by an absolute http(s)/protocol-relative origin.
+        $variants = array_values(array_unique([$siteId, rawurlencode($siteId), 'api']));
+        foreach ($variants as $variant) {
             if ($variant === '') {
                 continue;
             }
 
             $html = preg_replace_callback(
-                '#(?:(?:https?:)?//[^/\s\"\'<>]+)?/bookpress/' . preg_quote($variant, '#') . '(?![A-Za-z0-9_\-])(?:/([A-Za-z0-9_\-]+))?#',
-                static function (array $matches) use ($reserved, $variant, $targetBase): string {
-                    $segment = $matches[1] ?? '';
-                    if ($segment === '') {
-                        return $targetBase === '' ? '/' : $targetBase;
-                    }
-                    if (in_array(strtolower($segment), $reserved, true)) {
-                        return '/bookpress/' . $variant . '/' . $segment;
+                '#(?:(?:https?:)?//[^/\s"\'<>]+)?/bookpress/' . preg_quote($variant, '#') . '(?![A-Za-z0-9_\-])([^\s"\'<>]*)#',
+                static function (array $matches) use ($siteId, $variant, $targetBase): string {
+                    $tail = $matches[1] ?? '';
+                    $trailing = '';
+                    if ($tail !== '' && preg_match('/[),;]+$/', $tail, $p) === 1) {
+                        $trailing = $p[0];
+                        $tail = substr($tail, 0, -strlen($trailing));
                     }
 
-                    return $targetBase . '/' . $segment;
+                    $internal = '/bookpress/' . $variant . $tail;
+                    $cleanPath = self::cleanInternalPath($internal, $siteId);
+                    if ($cleanPath === $internal) {
+                        return $matches[0];
+                    }
+                    if ($cleanPath === '/' && $targetBase !== '') {
+                        return $targetBase . $trailing;
+                    }
+
+                    return $targetBase . $cleanPath . $trailing;
                 },
                 $html
             ) ?? $html;

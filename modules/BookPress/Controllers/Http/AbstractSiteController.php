@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
 use PrestoWorld\Modules\BookPress\Service\SiteContextResolver;
+use PrestoWorld\Modules\BookPress\Service\StorefrontUrl;
 use PrestoWorld\Modules\BookPress\Support\BookPressAccess;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
@@ -65,20 +66,25 @@ abstract class AbstractSiteController
         $userId = is_array($user) ? trim((string) ($user['user_id'] ?? '')) : '';
 
         if ($userId === '') {
-            $returnTo = $request->uri() ?: ('/bookpress/' . $siteId);
+            $internalUri = $request->uri() ?: ('/bookpress/' . $siteId);
 
             // API endpoints must answer 401 JSON — a login redirect would
             // break fetch() clients (they would receive the login HTML).
-            if (str_starts_with($returnTo, '/bookpress/api/')) {
+            if (str_starts_with($internalUri, '/bookpress/api/')) {
                 return $this->error('Vui lòng đăng nhập để quản lý sub-site BookPress.', 401);
             }
 
-            $host = (string) ($request->header('Host') ?? $request->server('HTTP_HOST') ?? '');
-            if (str_contains($host, ':')) {
-                $host = explode(':', $host)[0];
-            }
-            $isCustomDomain = $host !== '' && $host !== 'localhost'
-                && $host !== parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST);
+            $returnTo = StorefrontUrl::cleanInternalPath($internalUri, (string) $siteId);
+            $host = StorefrontUrl::hostFromHeaders(
+                $request->header('Host') ?? $request->server('HTTP_HOST'),
+                $request->header('X-Forwarded-Host'),
+            ) ?? '';
+            $canonicalHost = StorefrontUrl::canonicalHost($host);
+            $mainHost = StorefrontUrl::canonicalHost(
+                parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST)
+            );
+            $isCustomDomain = $canonicalHost !== null && $canonicalHost !== 'localhost'
+                && $canonicalHost !== '127.0.0.1' && $canonicalHost !== $mainHost;
             if ($isCustomDomain) {
                 $scheme = 'https';
                 try {

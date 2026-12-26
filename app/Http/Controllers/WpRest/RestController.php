@@ -567,13 +567,34 @@ abstract class RestController
     protected function restUrl(string $path = ''): string
     {
         $siteId = $this->resolveRequestSiteId($this->activeRequest);
-        $prefix = $siteId !== ''
-            ? '/bookpress/' . rawurlencode($siteId) . '/wp-json/wp/v2/'
-            : '/wp-json/wp/v2/';
-
-        $base = $this->siteUrl() . $prefix;
+        // On a tenant host the REST namespace lives cleanly at /wp-json/wp/v2
+        // (rewritten internally by Module::registerCustomDomainRewrite).
+        $base = $this->storefrontOrigin($siteId) . '/wp-json/wp/v2/';
 
         return $path === '' ? rtrim($base, '/') : $base . ltrim($path, '/');
+    }
+
+    /**
+     * Canonical tenant origin for a BookPress sub-site (never a
+     * /bookpress/{siteId} URL), falling back to the current request origin.
+     */
+    protected function storefrontOrigin(?string $siteId = null): string
+    {
+        $siteId ??= $this->resolveRequestSiteId($this->activeRequest);
+        if ($siteId !== '') {
+            $resolverClass = \PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface::class;
+            if ($this->app->has($resolverClass)) {
+                $subsite = $this->app->make($resolverClass)->resolveBySiteId($siteId);
+                if (is_array($subsite)) {
+                    $origin = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalOrigin($subsite);
+                    if ($origin !== null) {
+                        return $origin;
+                    }
+                }
+            }
+        }
+
+        return $this->siteUrl();
     }
 
     protected function siteUrl(): string

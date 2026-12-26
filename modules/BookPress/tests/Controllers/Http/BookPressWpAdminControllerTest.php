@@ -32,7 +32,7 @@ class BookPressWpAdminControllerTest extends TestCase
             $response = $controller(new Request('GET', '/bookpress/demo-bookpress/wp-admin'), 'demo-bookpress');
 
             $this->assertSame(302, $response->getStatusCode());
-            $this->assertSame('/login-bookpress?redirect=' . urlencode('/bookpress/demo-bookpress/wp-admin'), $response->getHeader('Location'));
+            $this->assertSame('/login-bookpress?redirect=' . urlencode('/wp-admin'), $response->getHeader('Location'));
         } finally {
             putenv('BOOKPRESS_LOGIN_URL');
         }

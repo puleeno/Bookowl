@@ -93,10 +93,10 @@ final class SubsiteController
 
         $html = $this->renderPage($request, $subsite, $store, $pageType, $pageData);
 
-        // Custom-domain hosts must never expose the /bookpress/{siteId}
-        // prefix (sachcugiare.vn/cart, not …/bookpress/cheephub/cart).
-        // Theme templates and DB layouts hardcode the prefixed shape, so
-        // strip it from the final HTML (reserved segments keep theirs).
+        // No frontend URL may expose the internal /bookpress/{siteId} prefix
+        // (sachcugiare.vn/cart, not …/bookpress/cheephub/cart), including API,
+        // dashboard, editor and REST URLs. Theme templates and DB layouts
+        // hardcode the prefixed shape, so strip it from the final HTML.
         $html = StorefrontUrl::rewriteHtml($html, $subsite, $this->requestHost($request), $this->domainMap());
 
         return Response::html($html);
@@ -435,7 +435,7 @@ private function setSiteContext(string $siteId): void
 
         <h1>{$headline}</h1>
         <p class="lead">{$description}</p>
-        <span class="chip">/bookpress/<b>{$safeSite}</b></span>
+        <span class="chip">https://<b>{$safeSite}</b>.bookowl.org</span>
 
         <section class="cta-box">
             <h2>Bạn muốn sở hữu địa chỉ này?</h2>
@@ -539,10 +539,7 @@ HTML;
             return null;
         }
 
-        $customDomain = StorefrontUrl::customDomainOf($subsite);
-        $origin = $customDomain !== null && (string) ($subsite['ssl_status'] ?? 'none') === 'active'
-            ? 'https://' . $customDomain
-            : StorefrontUrl::defaultOrigin($subsite);
+        $origin = StorefrontUrl::canonicalOrigin($subsite);
 
         if ($origin === null) {
             return null;

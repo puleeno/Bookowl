@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { bpApiBase, bpApiUrl } from './urls';
 
-const API = '/bookpress/api/facebook';
+const API = bpApiBase() + '/facebook';
 
 type Connection = {
   id?: number;
@@ -192,7 +193,7 @@ function ConnectionCard({ connection, onSaved, onDisconnected, appId, setAppId }
   const [localBusy, setLocalBusy] = useState(false);
   const connected = connection !== null;
   const siteId = (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
-  const redirectUri = `${window.location.origin}/bookpress/${siteId}/api/facebook/oauth-callback`;
+  const redirectUri = `bpApiUrl('/facebook/oauth-callback')`;
 
   const save = async () => {
     if (!appId.trim()) { setMessage({ ok: false, text: 'Vui lòng nhập App ID.' }); return; }

@@ -162,7 +162,21 @@ class AdminBarRenderer
         // the explicitly-passed target context (the loader knows the page type
         // even when the URL omits it); fall back to the URL segment.
         $pageType = $targetContext !== '' ? $targetContext : (isset($segments[1]) ? (string) $segments[1] : 'home');
-        $href = $prefix . $siteId . '/site-editor/' . $pageType;
+        $cleanPath = '/site-editor/' . $pageType;
+        $href = $cleanPath;
+
+        $resolverClass = \PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface::class;
+        if (function_exists('app') && app()->has($resolverClass)) {
+            $subsite = app()->make($resolverClass)->resolveBySiteId($siteId);
+            if (is_array($subsite)) {
+                $storefrontUrl = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::class;
+                $host = $storefrontUrl::hostFromHeaders(
+                    $_SERVER['HTTP_HOST'] ?? null,
+                    $_SERVER['HTTP_X_FORWARDED_HOST'] ?? null,
+                );
+                $href = $storefrontUrl::publicUrl($cleanPath, $subsite, $host, $storefrontUrl::domainMapFromFile());
+            }
+        }
 
         foreach ($items as $item) {
             if ($item->getId() === 'context-builder') {

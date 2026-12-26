@@ -32,17 +32,11 @@ interface PriceTier {
 }
 
 const getRentalApiBase = (): string => {
-  if (typeof window !== 'undefined') {
-    const bp = (window as any).__BOOKPRESS_SITE__;
-    if (bp && bp.siteId) {
-      return `/bookpress/api/${encodeURIComponent(bp.siteId)}/rental`;
-    }
-    const attrs = document.body?.dataset;
-    if (attrs?.bookpressSite) {
-      return `/bookpress/api/${encodeURIComponent(attrs.bookpressSite)}/rental`;
-    }
-  }
-  return '/api/rental';
+  const bp = typeof window !== 'undefined' ? (window as any).__BOOKPRESS_SITE__ : null;
+  // On tenant hosts /api/rental is site-scoped by host; on bookowl.org the
+  // injected apiUrl is the site's canonical absolute API origin.
+  const apiBase = typeof bp?.apiUrl === 'string' && bp.apiUrl ? bp.apiUrl : '/api';
+  return apiBase.replace(/\/+$/, '') + '/rental';
 };
 
 const fetchRentals = async (): Promise<Rental[]> => {

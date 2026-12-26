@@ -69,8 +69,14 @@ async function boot() {
           <SellerCenterPage
             initialState={initialState}
             onBackToMain={() => {
-              const m = window.location.pathname.match(/^\/bookpress\/([^/]+)/);
-              window.location.href = m ? `/bookpress/${m[1]}/` : '/';
+              const site = (window as any).__BOOKPRESS_SITE__;
+              // Canonical tenant origin when available (main host), else the
+              // clean storefront root of the current tenant host.
+              const origin = typeof site?.storefrontUrl === 'string'
+                && /^https?:\/\//i.test(site.storefrontUrl)
+                ? site.storefrontUrl.replace(/\/+$/, '')
+                : window.location.origin;
+              window.location.href = origin + '/';
             }}
           />
         </MediaPickerProvider>

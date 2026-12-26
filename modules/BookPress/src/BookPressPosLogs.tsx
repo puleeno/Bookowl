@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { bpApiUrl } from './urls';
 
 const palette = {
   bg: '#f8fafc',
@@ -104,7 +105,7 @@ export function BookPressPosLogs({ siteState }: { siteState: any }) {
         category,
         resource,
       });
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/logs?${params.toString()}`, {
+      const res = await fetch(bpApiUrl(`/catalog/logs?${params.toString()}`), {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
       });
@@ -148,7 +149,7 @@ export function BookPressPosLogs({ siteState }: { siteState: any }) {
     setClearing(true);
     setError(null);
     try {
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/logs`, {
+      const res = await fetch(bpApiUrl(`/catalog/logs`), {
         method: 'DELETE',
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },

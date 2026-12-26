@@ -243,6 +243,29 @@ final class BookPressContextLoader
             return $html;
         }
 
+        $storefrontUrl = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::class;
+        $host = $storefrontUrl::hostFromHeaders(
+            $_SERVER['HTTP_HOST'] ?? null,
+            $_SERVER['HTTP_X_FORWARDED_HOST'] ?? null,
+        );
+        $domainMap = $storefrontUrl::domainMapFromFile();
+        $subsite = ['subsite_id' => $subsiteId];
+        if ($this->container !== null) {
+            $resolverClass = \PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface::class;
+            if ($this->container->has($resolverClass)) {
+                $resolved = $this->container->make($resolverClass)->resolveBySiteId($subsiteId);
+                if (is_array($resolved)) {
+                    $subsite = $resolved;
+                }
+            }
+        }
+
+        $BP_STOREFRONT_CONFIG = [
+            'subsiteId' => $subsiteId,
+            'origin' => $storefrontUrl::basePath($subsite, $host, $domainMap),
+            'apiUrl' => $storefrontUrl::publicUrl('/api', $subsite, $host, $domainMap),
+        ];
+
         ob_start();
         $BP_CONTENT = $html;
         $BP_HEAD_CSS = $this->collectHeadCss();
@@ -314,12 +337,33 @@ final class BookPressContextLoader
     {
         $siteId = trim($subsiteId);
         $pageType = trim($pageType);
+        $path = '/site-editor/' . ($pageType !== '' ? $pageType : 'home');
 
-        if ($siteId === '') {
-            return '/site-editor';
+        if ($siteId === '' || $this->container === null) {
+            return $path;
         }
 
-        return '/bookpress/' . $siteId . '/site-editor/' . ($pageType !== '' ? $pageType : 'home');
+        $resolverClass = \PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface::class;
+        if (!$this->container->has($resolverClass)) {
+            return $path;
+        }
+
+        $subsite = $this->container->make($resolverClass)->resolveBySiteId($siteId);
+        if (!is_array($subsite)) {
+            return $path;
+        }
+
+        $host = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::hostFromHeaders(
+            $_SERVER['HTTP_HOST'] ?? null,
+            $_SERVER['HTTP_X_FORWARDED_HOST'] ?? null,
+        );
+
+        return \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::publicUrl(
+            $path,
+            $subsite,
+            $host,
+            \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::domainMapFromFile(),
+        );
     }
 
     private function renderAdminBar(string $subsiteId, string $pageType): string
