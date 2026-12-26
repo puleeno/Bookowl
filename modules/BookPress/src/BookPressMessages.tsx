@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { bpApiUrl } from './urls';
 
 type SnsChannel = 'facebook' | 'instagram' | 'tiktok' | 'zalo' | 'shopee' | 'bookpress' | 'web' | 'bookhub' | 'all';
 
@@ -179,7 +180,7 @@ export function BookPressMessages() {
   const loadConversations = async () => {
     try {
       const siteId = (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
-      const res = await fetch(`/bookpress/api/${siteId}/messages/conversations`, {
+      const res = await fetch(bpApiUrl(`/messages/conversations`), {
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       });

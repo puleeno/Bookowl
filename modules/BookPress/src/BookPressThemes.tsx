@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { bpApiBase } from './urls';
 
-const API = '/bookpress/api';
+const API = bpApiBase();
 
 const palette = {
   bg: '#f8fafc',

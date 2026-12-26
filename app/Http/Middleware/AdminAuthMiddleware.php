@@ -52,13 +52,17 @@ class AdminAuthMiddleware
     {
         $path = $request->path();
 
-        $isDashboard = str_starts_with($path, '/dashboard');
+        // On tenant hosts clean paths (/dashboard, /site-editor/…,
+        // /wp-json/…, /wp-admin/…) are rewritten before routing to their
+        // internal /bookpress/{siteId}/… equivalents, so recognise both shapes.
+        $isDashboard = str_starts_with($path, '/dashboard')
+            || preg_match('#^/bookpress/[^/]+/dashboard(?:/|$)#', $path) === 1;
 
         // Only apply to admin surfaces: dashboard SPA, admin API, the
         // standalone Site Editor page and the WordPress-compatible REST
-        // namespace the Site Editor talks to. The editor is also reachable
-        // under BookPress subsite URLs (/bookpress/<siteId>/site-editor[/<ct>]),
-        // so match those too — but only the editor, not every subsite page.
+        // namespace the Site Editor talks to. The editor, REST and wp-admin
+        // are also reachable under BookPress subsite URLs, so match those
+        // too — but only these admin surfaces, not every subsite page.
         $protectedPrefixes = ['/dashboard', '/api/admin', '/site-editor', '/wp-json', '/wp-admin'];
         $isProtected = false;
         foreach ($protectedPrefixes as $prefix) {
@@ -68,7 +72,7 @@ class AdminAuthMiddleware
             }
         }
 
-        if (!$isProtected && preg_match('#^/bookpress/[^/]+/site-editor(/|$)#', $path)) {
+        if (!$isProtected && preg_match('#^/bookpress/[^/]+/(?:site-editor|wp-json|wp-admin)(?:/|$)#', $path)) {
             $isProtected = true;
         }
 
@@ -173,7 +177,8 @@ class AdminAuthMiddleware
 
     protected function isRestPath(string $path): bool
     {
-        return str_starts_with($path, '/wp-json');
+        return str_starts_with($path, '/wp-json')
+            || preg_match('#^/bookpress/[^/]+/wp-json(?:/|$)#', $path) === 1;
     }
 
     protected function isWrite(Request $request): bool
@@ -313,7 +318,12 @@ class AdminAuthMiddleware
 
         $scheme = $request->header('X-Forwarded-Proto') ?: (parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_SCHEME) ?: 'https');
         $hostHeader = $request->header('Host') ?? $request->server('HTTP_HOST') ?? $host ?? $mainHost ?? 'bookowl.org';
-        $cleanUri = preg_replace('#^/bookpress/[^/]+#', '', $uri) ?: $uri;
+
+        $siteId = '';
+        if (preg_match('#^/bookpress/([^/]+)/#', $uri, $m) === 1) {
+            $siteId = (string) $m[1];
+        }
+        $cleanUri = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::cleanInternalPath($uri, $siteId);
         if ($cleanUri === '' || $cleanUri[0] !== '/') {
             $cleanUri = '/';
         }

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { bpApiUrl } from './urls';
 
 const palette = {
   bg: '#f8fafc',
@@ -107,7 +108,7 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/categories/tree`, {
+      const res = await fetch(bpApiUrl(`/catalog/categories/tree`), {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
       });
@@ -205,7 +206,7 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/categories/${editing.id}`, {
+      const res = await fetch(bpApiUrl(`/catalog/categories/${editing.id}`), {
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -235,7 +236,7 @@ export function BookPressCategories({ siteState }: { siteState: any }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/categories/${cat.id}`, {
+      const res = await fetch(bpApiUrl(`/catalog/categories/${cat.id}`), {
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { bpApiUrl } from './urls';
 
 /**
  * BookPress screen: product audit queue (Seller Center).
@@ -18,7 +19,7 @@ import React, { useCallback, useEffect, useState } from 'react';
  * forces it ("human says it's fine").
  */
 
-const API = '/bookpress/api/audit/products';
+const API = bpApiUrl('/audit/products');
 
 type ValidationErrors = Record<string, string[]> | null;
 

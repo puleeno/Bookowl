@@ -882,8 +882,7 @@ HTML;
     public function ssoInit(Request $request): Response
     {
         $returnTo = (string) $request->query('return_to', '');
-        $returnTo = preg_replace('#(https?://[^/]+)/bookpress/[^/]+/#', '$1/', $returnTo, 1) ?? $returnTo;
-        $returnTo = preg_replace('#(https?://[^/]+)/bookpress/[^/]+$#', '$1/', $returnTo, 1) ?? $returnTo;
+        $returnTo = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::cleanAbsoluteUrl($returnTo);
         if ($returnTo === '' || !$this->isAllowedReturnTo($returnTo)) {
             return Response::html('', 400);
         }
@@ -920,12 +919,9 @@ HTML;
         if ($host === '') {
             return Response::html('', 400);
         }
-        $basePath = rtrim(dirname((string) ($parts['path'] ?? '/')), '/');
-        if ($basePath === '' || $basePath === '.' || $basePath === '/') {
-            $basePath = '';
-        }
-        $callbackPath = $basePath . '/sso/callback';
-        $callbackUrl = $scheme . '://' . $host . $port . $callbackPath . '?sso_ticket=' . urlencode($ticket)
+        // Every sub-site's canonical tenant origin serves /sso/callback at
+        // the root (rewritten internally to /bookpress/{siteId}/sso/callback).
+        $callbackUrl = $scheme . '://' . $host . $port . '/sso/callback?sso_ticket=' . urlencode($ticket)
             . '&return_to=' . urlencode($returnTo);
         return Response::html('', 302, ['Location' => $callbackUrl]);
     }
@@ -938,9 +934,9 @@ HTML;
         $ticket = (string) $request->query('sso_ticket', '');
         $returnTo = (string) $request->query('return_to', '');
         // On custom (tenant) domains the internal /bookpress/{siteId} prefix
-        // must not leak into the final redirect URL.
-        $returnTo = preg_replace('#(https?://[^/]+)/bookpress/[^/]+/#', '$1/', $returnTo, 1) ?? $returnTo;
-        $returnTo = preg_replace('#(https?://[^/]+)/bookpress/[^/]+$#', '$1/', $returnTo, 1) ?? $returnTo;
+        // (including /bookpress/api/{siteId}/…) must not leak into the final
+        // redirect URL.
+        $returnTo = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::cleanAbsoluteUrl($returnTo);
         if ($returnTo === '' || !$this->isAllowedReturnTo($returnTo)) {
             // try to get from referer? but just fail
             return Response::html('', 400);

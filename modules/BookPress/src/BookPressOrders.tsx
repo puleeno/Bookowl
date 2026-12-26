@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ShopOrdersPage } from '../../Dashboard/src/components/pages/ShopOrdersPage';
 import { type ShopOrder, type ShopOrderStatus, type SnsChannel } from '../../Dashboard/src/types';
+import { bpApiUrl } from './urls';
 
 interface ApiItem {
   id: string;
@@ -144,7 +145,7 @@ export function BookPressOrders({ siteState }: { siteState: any }) {
          let page = 1;
          let total = 0;
          while (true) {
-           const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/orders?page=${page}&per_page=200`, {
+           const res = await fetch(bpApiUrl(`/catalog/orders?page=${page}&per_page=200`), {
              credentials: 'same-origin',
              headers: { Accept: 'application/json' },
            });

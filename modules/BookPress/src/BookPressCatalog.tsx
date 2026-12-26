@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { bpApiUrl, bpStorefrontUrl } from './urls';
 
 const palette = {
   bg: '#f8fafc',
@@ -113,7 +114,7 @@ export function BookPressCatalog({ siteState }: { siteState: any }) {
     setError(null);
     try {
       const params = new URLSearchParams({ page: String(targetPage), per_page: String(perPage), keyword: kw });
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/products?${params.toString()}`, {
+      const res = await fetch(bpApiUrl(`/catalog/products?${params.toString()}`), {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
       });
@@ -156,7 +157,7 @@ export function BookPressCatalog({ siteState }: { siteState: any }) {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/products/${editing.id}`, {
+      const res = await fetch(bpApiUrl(`/catalog/products/${editing.id}`), {
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -233,7 +234,7 @@ export function BookPressCatalog({ siteState }: { siteState: any }) {
                     <button style={{ ...s.button, ...s.buttonSmall, marginRight: 6 }} onClick={() => {
                       const extId = p.external_id || p.id;
                       const seg = p.slug ? `${p.slug}-${extId}.html` : `${extId}.html`;
-                      window.open(`/bookpress/${siteId}/product/${seg}`, '_blank');
+                      window.open(bpStorefrontUrl(`/product/${seg}`), '_blank');
                     }}>
                       Xem
                     </button>

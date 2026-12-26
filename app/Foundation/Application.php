@@ -554,10 +554,14 @@ class Application extends BaseApplication
             // shared AuthContext so admin/auth middlewares can trust getToken().
             $registry->addMiddleware(\Witals\Framework\Auth\Middleware\AuthMiddleware::class);
 
+            // Main-host /bookpress/{siteId}/… GET requests belong on the
+            // sub-site's canonical tenant origin with a clean path.
+            $registry->addMiddleware(\App\Http\Middleware\CanonicalTenantRedirect::class);
+
             // Admin auth only applies to admin routes — lazy-load
             $registry->addMiddlewareFor(
                 \App\Http\Middleware\AdminAuthMiddleware::class,
-                only: ['/dashboard', '/api/admin', '/site-editor', '/wp-json'],
+                only: ['/dashboard', '/api/admin', '/site-editor', '/wp-json', '/bookpress/'],
             );
             // Global middleware runs on all matched routes
             $registry->addMiddleware(\App\Http\Middleware\EnsureInstalledMiddleware::class);

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 
 use PrestoWorld\Core\SyncCore\Domain\Dto\SyncScope;
+use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
 use PrestoWorld\Modules\BookPress\Service\FacebookConnectionService;
+use PrestoWorld\Modules\BookPress\Service\StorefrontUrl;
 use Witals\Framework\Contracts\Auth\AuthContextInterface;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
@@ -162,11 +164,11 @@ final class FacebookAccountController
 
         if ($error !== null) {
             $msg = $errorDescription ?: $errorReason ?: $error;
-            return $this->redirectWithMessage('/bookpress/dashboard', 'error', 'Facebook từ chối cấp quyền: ' . $msg);
+            return $this->redirectWithMessage('/dashboard', 'error', 'Facebook từ chối cấp quyền: ' . $msg);
         }
 
         if (!is_string($code) || $code === '') {
-            return $this->redirectWithMessage('/bookpress/dashboard', 'error', 'Facebook không trả về mã authorization code.');
+            return $this->redirectWithMessage('/dashboard', 'error', 'Facebook không trả về mã authorization code.');
         }
 
         $appId = (string) getenv('FACEBOOK_APP_ID');
@@ -174,7 +176,7 @@ final class FacebookAccountController
         $redirectUri = (string) getenv('FACEBOOK_REDIRECT_URI');
 
         if ($appId === '' || $appSecret === '') {
-            return $this->redirectWithMessage('/bookpress/dashboard', 'error', 'Chưa cấu hình FACEBOOK_APP_ID / FACEBOOK_APP_SECRET trên server.');
+            return $this->redirectWithMessage('/dashboard', 'error', 'Chưa cấu hình FACEBOOK_APP_ID / FACEBOOK_APP_SECRET trên server.');
         }
         if ($redirectUri === '') {
             $redirectUri = $this->base() . '/oauth-callback';
@@ -201,9 +203,9 @@ final class FacebookAccountController
                 ['pages_read_engagement', 'pages_manage_posts', 'pages_show_content'],
             );
 
-            return $this->redirectWithMessage('/bookpress/dashboard', 'success', 'Kết nối Facebook thành công. Vui lòng chọn trang (Page) để quản lý.');
+            return $this->redirectWithMessage('/dashboard', 'success', 'Kết nối Facebook thành công. Vui lòng chọn trang (Page) để quản lý.');
         } catch (\Throwable $e) {
-            return $this->redirectWithMessage('/bookpress/dashboard', 'error', 'Đổi token thất bại: ' . $e->getMessage());
+            return $this->redirectWithMessage('/dashboard', 'error', 'Đổi token thất bại: ' . $e->getMessage());
         }
     }
 
@@ -355,6 +357,19 @@ final class FacebookAccountController
 
     private function redirectWithMessage(string $url, string $type, string $message): Response
     {
+        // OAuth callback arrives at /api/facebook/oauth-callback on the
+        // tenant host; send the browser back to that host's clean dashboard.
+        $host = StorefrontUrl::hostFromHeaders(
+            $_SERVER['HTTP_HOST'] ?? null,
+            $_SERVER['HTTP_X_FORWARDED_HOST'] ?? null,
+        );
+        if ($host !== null && function_exists('app') && app()->has(RouteResolverInterface::class)) {
+            $subsite = app(RouteResolverInterface::class)->resolveByDomain($host);
+            if (is_array($subsite)) {
+                $url = StorefrontUrl::publicUrl($url, $subsite, $host, StorefrontUrl::domainMapFromFile());
+            }
+        }
+
         $qs = http_build_query([
             'fb_' . $type => 1,
             'fb_message' => urlencode($message),

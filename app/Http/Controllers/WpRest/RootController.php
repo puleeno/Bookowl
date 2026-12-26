@@ -28,7 +28,7 @@ class RootController extends RestController
         $site = $this->siteSettings();
         $siteId = $this->resolveRequestSiteId($request);
         $baseUrl = $siteId !== ''
-            ? $this->siteUrl() . '/bookpress/' . rawurlencode($siteId)
+            ? $this->storefrontOrigin($siteId)
             : $this->siteUrl();
 
         $record = [
@@ -294,7 +294,7 @@ class RootController extends RestController
                         if ($desc !== '') {
                             $defaults['description'] = $desc;
                         }
-                        $defaults['url'] = $this->siteUrl() . '/bookpress/' . rawurlencode($siteId);
+                        $defaults['url'] = $this->storefrontOrigin($siteId);
                     }
                 }
             } catch (\Throwable) {

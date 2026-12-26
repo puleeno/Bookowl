@@ -71,7 +71,21 @@ class SiteEditorController
         }
 
         $isBookPress = $siteId !== null && $siteId !== '';
-        $restRoot = $isBookPress ? '/bookpress/' . rawurlencode($siteId) . '/wp-json/' : '/wp-json/';
+        $subsite = null;
+        $host = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::hostFromHeaders(
+            $request->header('Host') ?? $request->server('HTTP_HOST'),
+            $request->header('X-Forwarded-Host'),
+        );
+        $domainMap = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::domainMapFromFile();
+        if ($isBookPress && $this->app->has(\PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface::class)) {
+            $subsite = $this->app->make(\PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface::class)
+                ->resolveBySiteId((string) $siteId);
+        }
+        $publicUrl = static fn (string $path): string => is_array($subsite)
+            ? \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::publicUrl($path, $subsite, $host, $domainMap)
+            : $path;
+
+        $restRoot = rtrim($publicUrl('/wp-json'), '/') . '/';
 
         $resolvedTarget = $this->resolveEditorTarget(
             $request,
@@ -83,12 +97,12 @@ class SiteEditorController
             'restRoot' => $restRoot,
             'restNonce' => WpNonce::create($this->app),
             'siteUrl' => $this->siteUrl(),
-            'dashboardUrl' => $isBookPress ? '/bookpress/' . rawurlencode($siteId) . '/dashboard' : '/dashboard',
+            'dashboardUrl' => $isBookPress ? $publicUrl('/dashboard') : '/dashboard',
             'isBlockTheme' => true,
             'user' => $this->currentUser(),
             'contextType' => $contextType,
             'contextTypes' => $contextTypes,
-            'previewUrl' => $isBookPress ? '/bookpress/' . rawurlencode($siteId) : '/',
+            'previewUrl' => $isBookPress ? $publicUrl('/') : '/',
             'templateSlug' => $resolvedTarget['slug'],
             'stylesheet' => $resolvedTarget['stylesheet'],
             'themeDir' => $resolvedTarget['themeDir'] ?? null,

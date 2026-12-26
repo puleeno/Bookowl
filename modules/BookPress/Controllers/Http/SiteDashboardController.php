@@ -39,17 +39,20 @@ final class SiteDashboardController
         $payload = is_array($payload) ? $payload : [];
         $userId = trim((string) ($payload['user_id'] ?? ''));
         if ($userId === '') {
-            $returnTo = $request->uri() ?: ('/bookpress/' . $siteId . '/dashboard');
-            $returnTo = preg_replace('#^/bookpress/[^/]+#', '', $returnTo) ?: $returnTo;
+            $returnTo = StorefrontUrl::cleanInternalPath($request->uri() ?: '/dashboard', $siteId);
             if ($returnTo === '' || $returnTo[0] !== '/') {
                 $returnTo = '/dashboard';
             }
-            $host = (string) ($request->header('Host') ?? $request->server('HTTP_HOST') ?? '');
-            if (str_contains($host, ':')) {
-                $host = explode(':', $host)[0];
-            }
-            $isCustomDomain = $host !== '' && $host !== 'localhost'
-                && $host !== parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST);
+            $host = StorefrontUrl::hostFromHeaders(
+                $request->header('Host') ?? $request->server('HTTP_HOST'),
+                $request->header('X-Forwarded-Host'),
+            ) ?? '';
+            $mainHost = StorefrontUrl::canonicalHost(
+                parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST)
+            );
+            $canonicalHost = StorefrontUrl::canonicalHost($host);
+            $isCustomDomain = $canonicalHost !== null && $canonicalHost !== 'localhost'
+                && $canonicalHost !== '127.0.0.1' && $canonicalHost !== $mainHost;
             if ($isCustomDomain) {
                 $scheme = 'https';
                 try {
@@ -101,11 +104,8 @@ final class SiteDashboardController
             $request->header('X-Forwarded-Host'),
         );
         $domainMap = StorefrontUrl::domainMapFromFile();
-        $isCleanHost = StorefrontUrl::isCleanHost($subsite, $host, $domainMap);
         $siteIdRaw = (string) ($subsite['subsite_id'] ?? '');
-        $dashboardUrl = $isCleanHost
-            ? '/dashboard'
-            : '/bookpress/' . rawurlencode($siteIdRaw) . '/dashboard';
+        $dashboardUrl = StorefrontUrl::publicUrl('/dashboard', $subsite, $host, $domainMap);
         $self = $this;
         $menuItems = array_map(
             fn(array $screen): array => [
@@ -130,21 +130,18 @@ final class SiteDashboardController
         // Get module bundles that register menus (for preloading)
         $menuBundles = $this->getMenuBundles();
 
-        // Site-scoped OwlRoyalty API namespace, derived from the dashboard route
-        // prefix (bookpress.route_prefix) so a custom prefix keeps working: the
-        // screens of this site then call /bookpress/api/{siteId}/owlroyalty/…
-        // instead of the global /owlroyalty/api/… namespace.
-        $routeParts = explode('/', trim($request->path(), '/'));
-        $owlRoyaltyApiBase = '/' . ($routeParts[0] ?: 'bookpress')
-            . '/api/' . rawurlencode((string) ($subsite['subsite_id'] ?? ''))
-            . '/owlroyalty';
+        // Site-scoped APIs are addressed by host, not by a path prefix:
+        // clean /api/owlroyalty on a tenant host, absolute canonical origin
+        // when the dashboard is reached from the main host.
+        $owlRoyaltyApiBase = StorefrontUrl::publicUrl('/api/owlroyalty', $subsite, $host, $domainMap);
+        $apiBase = StorefrontUrl::publicUrl('/api', $subsite, $host, $domainMap);
 
         $customDomain = StorefrontUrl::customDomainOf($subsite);
-        $storefrontAbsolute = StorefrontUrl::absoluteUrl($subsite, '');
+        $storefrontAbsolute = StorefrontUrl::canonicalOrigin($subsite);
 
         $siteState = [
             'siteId' => (string) ($subsite['subsite_id'] ?? ''),
-            'apiUrl' => '/bookpress/api/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
+            'apiUrl' => $apiBase,
             'owlRoyaltyApiUrl' => $owlRoyaltyApiBase,
             'customDomain' => $customDomain,
             'custom_domain' => $customDomain,
@@ -164,11 +161,11 @@ final class SiteDashboardController
                 'custom_domain' => $customDomain,
                 'sslStatus' => (string) ($subsite['ssl_status'] ?? 'none'),
             ],
-            // Clean absolute origin when a custom domain is configured
-            // (https://sachcugiare.vn), prefixed path otherwise.
+            // Canonical tenant origin (https://sachcugiare.vn or
+            // https://{siteId}.bookowl.org) — never a /bookpress/{siteId} path.
             'storefrontUrl' => $storefrontAbsolute !== null
                 ? rtrim($storefrontAbsolute, '/')
-                : '/bookpress/' . rawurlencode((string) ($subsite['subsite_id'] ?? '')),
+                : StorefrontUrl::defaultOrigin($subsite),
         ];
 
         $initialState = [
@@ -186,7 +183,7 @@ final class SiteDashboardController
             'adminBar' => ['items' => []],
             'menuBundles' => $menuBundles,
             'page' => [
-                'path' => $request->path(),
+                'path' => StorefrontUrl::cleanInternalPath($request->path(), $siteIdRaw),
                 'title' => 'BookPress — ' . (string) ($subsite['title'] ?? $store['store_name'] ?? ''),
                 'screenId' => $activeScreenId,
             ],

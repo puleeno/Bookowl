@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { bpApiUrl } from './urls';
 
 type ImportCategory = {
   external_id: string;
@@ -93,7 +94,7 @@ export function BookPressImportSettings({ siteState }: { siteState: any }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/import-settings`, {
+      const res = await fetch(bpApiUrl(`/catalog/import-settings`), {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
       });
@@ -132,7 +133,7 @@ export function BookPressImportSettings({ siteState }: { siteState: any }) {
     setError(null);
     setSaved(false);
     try {
-      const res = await fetch(`/bookpress/api/${encodeURIComponent(siteId)}/catalog/import-settings`, {
+      const res = await fetch(bpApiUrl(`/catalog/import-settings`), {
         method: 'PUT',
         credentials: 'same-origin',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },

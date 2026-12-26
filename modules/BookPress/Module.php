@@ -596,14 +596,18 @@ class Module extends WitalsModule
                     return;
                 }
 
-                foreach (['/assets/', '/content/', '/uploads/', '/api/', '/owlpress/', '/owlroyalty/', '/install/'] as $prefix) {
+                foreach (['/assets/', '/content/', '/uploads/', '/owlpress/', '/owlroyalty/', '/install/'] as $prefix) {
                     if (str_starts_with($path, $prefix)) {
                         return;
                     }
                 }
-                foreach (['/wp-json', '/wp-admin', '/sso', '/auth', '/oauth'] as $prefix) {
+                foreach (['/sso', '/auth', '/oauth'] as $prefix) {
                     if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
-                        return;
+                        // /sso/callback is the tenant-facing BookPress SSO
+                        // callback; /sso/init stays on the main host only.
+                        if ($path !== '/sso/callback') {
+                            return;
+                        }
                     }
                 }
 
@@ -658,24 +662,34 @@ class Module extends WitalsModule
                 // shape. Nginx may do this in some deployments, but the app
                 // must also handle direct requests.
                 // Do not rewrite system/global endpoints.
-                $isSystem = str_starts_with($path, '/api/')
-                    || str_starts_with($path, '/bookowl-api/')
-                    || str_starts_with($path, '/wp-json/')
-                    || str_starts_with($path, '/sso/')
+                $isSystem = str_starts_with($path, '/bookowl-api/')
                     || str_starts_with($path, '/assets/')
                     || str_starts_with($path, '/storage/')
                     || str_starts_with($path, '/livewire/')
                     || str_starts_with($path, '/_')
-                    || $path === '/login'
-                    || $path === '/logout'
                     || $path === '/test';
                 if ($isSystem) {
                     return;
                 }
 
-                $newPath = '/bookpress/' . rawurlencode($siteId) . ($path === '/' ? '' : $path);
                 $query = parse_url($request->uri(), PHP_URL_QUERY);
-                $newUri = $newPath . (is_string($query) && $query !== '' ? '?' . $query : '');
+                $querySuffix = is_string($query) && $query !== '' ? '?' . $query : '';
+
+                if ($path === '/api' || str_starts_with($path, '/api/')) {
+                    // Clean tenant API: /api/nhanh/… → /bookpress/api/nhanh/…,
+                    // /api/catalog/… → /bookpress/api/{siteId}/catalog/…,
+                    // global /api/admin/… etc. are left alone.
+                    $newUri = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::internalPath(
+                        $path . $querySuffix,
+                        $siteId,
+                    );
+                    if ($newUri === null) {
+                        return;
+                    }
+                } else {
+                    $newPath = '/bookpress/' . rawurlencode($siteId) . ($path === '/' ? '' : $path);
+                    $newUri = $newPath . $querySuffix;
+                }
 
                 $prop = new \ReflectionProperty($request, 'uri');
                 $prop->setAccessible(true);
