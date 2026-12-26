@@ -226,8 +226,8 @@ function ConnectionCard({ connection, stats, onSaved, onDisconnected }: { connec
 
   const connected = connection !== null && connection?.access_token_set === true;
   const siteId = (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
-  const redirectUrl = `bpApiUrl('/nhanh/oauth-callback')`;
-  const webhookUrl = `bpApiUrl('/nhanh/webhooks')`;
+  const redirectUrl = bpApiUrl('/nhanh/oauth-callback');
+  const webhookUrl = bpApiUrl('/nhanh/webhooks');
 
   const save = async () => {
     setBusy(true); setMessage(null);
