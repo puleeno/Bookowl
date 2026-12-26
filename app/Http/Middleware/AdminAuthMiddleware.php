@@ -313,7 +313,11 @@ class AdminAuthMiddleware
 
         $scheme = $request->header('X-Forwarded-Proto') ?: (parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_SCHEME) ?: 'https');
         $hostHeader = $request->header('Host') ?? $request->server('HTTP_HOST') ?? $host ?? $mainHost ?? 'bookowl.org';
-        return $scheme . '://' . $hostHeader . $uri;
+        $cleanUri = preg_replace('#^/bookpress/[^/]+#', '', $uri) ?: $uri;
+        if ($cleanUri === '' || $cleanUri[0] !== '/') {
+            $cleanUri = '/';
+        }
+        return $scheme . '://' . $hostHeader . $cleanUri;
     }
 
     /**
