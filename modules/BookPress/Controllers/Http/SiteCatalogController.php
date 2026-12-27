@@ -365,20 +365,36 @@ final class SiteCatalogController extends AbstractSiteController
         return $this->ok(['deleted' => $this->tags->delete($this->businessId(), $id)]);
     }
 
+    /**
+     * Enqueue a Nhanh catalog sync job via the queue (single import path).
+     * The actual import runs in bookowl-queue (SyncEngine -> RunSyncJob).
+     */
     private function import(Request $request): Response
     {
         $body = $this->body($request);
         $options = is_array($body['options'] ?? null) ? $body['options'] : [];
+        $resource = trim((string) ($body['resource'] ?? $options['resource'] ?? 'products'));
+        if ($resource === '') {
+            $resource = 'products';
+        }
 
-        $summary = $this->importer->importProducts(
-            SyncScope::account($this->userId),
-            $this->businessId(),
-            $this->storeId(),
-            $this->subsiteId(),
-            $options,
-        );
+        $options['subsite_id'] = $this->subsiteId();
+        $options['store_id'] = $this->storeId();
 
-        return $this->ok($summary, 201);
+        $service = $this->nhanhConnectionService();
+        if ($service === null) {
+            return $this->error('Dịch vụ đồng bộ Nhanh.vn chưa sẵn sàng.', 503);
+        }
+
+        $jobs = $service->startSync(SyncScope::account($this->userId), [$resource], $options);
+        $ids = array_map(static fn ($job): int => (int) $job->id, $jobs);
+
+        return $this->ok([
+            'queued' => true,
+            'resource' => $resource,
+            'job_ids' => $ids,
+            'message' => 'Đã đưa vào queue đồng bộ. Worker bookowl-queue sẽ xử lý.',
+        ], 202);
     }
 
     private function preview(Request $request): Response

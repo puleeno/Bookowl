@@ -237,7 +237,7 @@ export function BookPressPosLogs({ siteState }: { siteState: any }) {
                 </tr>
               ))}
               {!loading && items.length === 0 && (
-                <tr><td colSpan={5} style={s.empty}>Chưa có nhật ký nào. Chạy đồng bộ: <code>php witals nhanh:import --user=1</code></td></tr>
+                <tr><td colSpan={5} style={s.empty}>Chưa có nhật ký nào. Chạy đồng bộ từ màn Nhanh.vn (queue bookowl-queue).</td></tr>
               )}
             </tbody>
           </table>

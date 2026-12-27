@@ -177,7 +177,6 @@ class Module extends WitalsModule
             return;
         }
 
-        $kernel->register(\PrestoWorld\Core\SyncCore\Console\SyncRunJobCommand::class);
         $kernel->register(\PrestoWorld\Core\SyncCore\Console\SyncArchiveExpiredCommand::class);
     }
 }

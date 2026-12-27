@@ -87,57 +87,19 @@ final class SyncEngine
     }
 
     /**
-     * Hand the job to the queue worker. Falls back to a detached CLI process
-     * when the queue driver is unavailable (e.g. no worker/DB table yet).
+     * Hand the job to the queue worker. Nhanh/sync import runs are managed by
+     * bookowl-queue (no direct CLI/process import path).
      */
     public function dispatch(int $jobId): void
     {
-        if ($this->shouldQueue()) {
-            try {
-                $manager = $this->app->make(QueueManager::class);
-                if ($manager instanceof QueueManager) {
-                    $manager->push((new RunSyncJob($jobId))->onQueue('sync'), 'sync');
-
-                    return;
-                }
-            } catch (\Throwable $e) {
-                $this->logDispatchError($jobId, $e->getMessage());
-            }
+        $manager = $this->app->make(QueueManager::class);
+        if (!$manager instanceof QueueManager) {
+            throw new \RuntimeException('QueueManager is not available; cannot dispatch sync job.');
         }
 
-        $this->dispatchProcess($jobId);
+        $manager->push((new RunSyncJob($jobId))->onQueue('sync'), 'sync');
     }
 
-    private function shouldQueue(): bool
-    {
-        if (!$this->app->config('queue.sync_dispatch', true)) {
-            return false;
-        }
-
-        $connection = (string) $this->app->config('queue.default', 'database');
-
-        return !in_array($connection, ['sync', 'null', ''], true)
-            && $this->app->has(QueueManager::class);
-    }
-
-    private function dispatchProcess(int $jobId): void
-    {
-        $base = $this->app->basePath();
-        $binary = PHP_BINARY;
-        $entry = $base . '/witals';
-        $logDir = $this->app->storagePath('logs');
-        if (!is_dir($logDir)) {
-            @mkdir($logDir, 0775, true);
-        }
-        $log = $logDir . '/sync-jobs.log';
-
-        $command = escapeshellarg($binary)
-            . ' ' . escapeshellarg($entry)
-            . ' sync:run-job ' . escapeshellarg((string) $jobId)
-            . ' >> ' . escapeshellarg($log) . ' 2>&1 &';
-
-        @exec($command);
-    }
 
     private function logDispatchError(int $jobId, string $message): void
     {

@@ -29,4 +29,10 @@ Wrappers:
 ## Home Context
 
 Most complex context: aggregates posts, products, categories, brands, publishers, authors.
-EOF
+
+## Nhanh.vn sync/import (MANDATORY)
+
+- Single path only: **queue-managed** sync via `bookowl-queue` (`php witals queue:work database --queue=sync`, queue=`sync`).
+- Flow: API/UI -> `NhanhConnectionService::startSync()` / `SyncEngine::enqueue()+dispatch()` -> `RunSyncJob` -> `SyncEngine::run()` -> connector puller.
+- Supported/target resources go through SyncEngine resources (products, orders, customers, depots/warehouses, inventory, bills, categories, ...). `categories` is a virtual inbound resource handled by connector->CatalogImportService.
+- Do NOT use or reintroduce direct import paths/commands: `nhanh:sync`, `nhanh:import`, `nhanh-orders:work`, `sync:run-job`, direct process dispatch, or ad-hoc daemons. No direct inline import from web endpoints (enqueue only).

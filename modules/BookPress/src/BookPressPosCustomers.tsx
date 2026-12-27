@@ -130,7 +130,7 @@ export function BookPressPosCustomers({ siteState }: { siteState: any }) {
 
       <div style={s.card}>
         <p style={s.cardTitle}>Danh sách khách hàng</p>
-        <p style={s.cardHint}>Khách hàng đồng bộ từ Nhanh.vn. Đồng bộ mới: <code>php witals nhanh:import --user=1 --resources=customers</code>.</p>
+        <p style={s.cardHint}>Khách hàng đồng bộ từ Nhanh.vn. Đồng bộ mới: bấm “Đồng bộ” (chạy qua queue bookowl-queue).</p>
         {error && (
           <div style={{ ...s.badge, background: palette.redBg, color: palette.red, marginBottom: 12, whiteSpace: 'normal' }}>
             {error}
@@ -165,7 +165,7 @@ export function BookPressPosCustomers({ siteState }: { siteState: any }) {
               ))}
               {!loading && items.length === 0 && (
                 <tr><td colSpan={6} style={s.empty}>
-                  {search.trim() ? 'Không tìm thấy khách hàng phù hợp.' : 'Chưa có khách hàng nào được đồng bộ. Chạy: php witals nhanh:import --user=1 --resources=customers'}
+                  {search.trim() ? 'Không tìm thấy khách hàng phù hợp.' : 'Chưa có khách hàng nào được đồng bộ. Bấm “Đồng bộ khách hàng” (queue bookowl-queue).'}
                 </td></tr>
               )}
             </tbody>

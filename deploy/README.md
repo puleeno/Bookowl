@@ -103,7 +103,7 @@ Thêm một dòng vào `map $host $tenant_prefix` trong
 | `bookowl-agents-panel.service` | `root` | `127.0.0.1:8888` | Control panel (SPA + API) | enabled, active |
 | `bookowl-agents-service.service` | `root` | `127.0.0.1:8081` | Rust write API (DB writes) | enabled, active |
 | `bookowl-agents-daemon.service` | `root` | — | CLI agent daemon (stub) | **disabled** |
-| `bookowl-nhanh-orders.service` | `bookowl` | — | Poll đơn Nhanh.vn | **disabled** (chưa có kết nối) |
+| `bookowl-nhanh-orders.service` | `bookowl` | — | (đã loại bỏ) poll đơn Nhanh.vn trực tiếp | **disabled/không dùng** (đồng bộ Nhanh đi qua `bookowl-queue`) |
 
 ### Lệnh vận hành
 
@@ -131,10 +131,13 @@ systemctl disable --now <unit>
 Lệnh `bookowl-agents daemon` hiện chỉ in ra thông báo rồi thoát (stub). Nếu bật
 systemd sẽ restart-loop vô ích. Bật lại khi daemon có vòng lặp thực sự.
 
-### Vì sao `bookowl-nhanh-orders` bị tắt?
+### Đồng bộ Nhanh.vn (bắt buộc)
 
-Daemon poll đơn Nhanh.vn chỉ có ý nghĩa khi bảng `bow_nhanh_connections` đã có ít
-nhất một kết nối. Hiện bảng rỗng nên để disabled.
+Mọi import/sync Nhanh.vn (products, categories, orders, customers, depots/kho, inventory, ...) **chỉ chạy qua queue**:
+- API/UI tạo job bằng `NhanhConnectionService::startSync()` / `POST /bookpress/api/{siteId}/catalog/import` (enqueue).
+- `SyncEngine` dispatch `RunSyncJob` lên queue `sync` (database).
+- Worker `bookowl-queue.service` (`php witals queue:work database --queue=sync`) thực thi.
+- Không dùng lệnh/daemon import trực tiếp (`nhanh:sync`, `nhanh:import`, `nhanh-orders:work`, `sync:run-job`).
 
 ---
 

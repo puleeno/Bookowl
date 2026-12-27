@@ -10,7 +10,7 @@
 
 | Yêu cầu | Cách giải quyết |
 |---|---|
-| Sync hoạt động site-wide như trước (admin, CLI `nhanh:sync`, webhook) | Scope mặc định = `global`; mọi repo nhận `?SyncScope $scope = null` → `null` = global → **hành vi cũ giữ nguyên 100%** |
+| Sync hoạt động site-wide như trước (admin, webhook) | Scope mặc định = `global`; mọi repo nhận `?SyncScope $scope = null` → `null` = global → **hành vi cũ giữ nguyên 100%** |
 | Mỗi tài khoản Bookowl cấu hình Nhanh API của riêng mình | Bảng `nhanh_connections` gắn theo scope; BookPress dashboard nhập App ID / Business ID / Access Token |
 | Dữ liệu Nhanh của account này không dính account khác | Scope đi cùng **job**, **settings**, **mapping**; dữ liệu đã lưu được phân vùng theo `business_id` |
 | Không bao giờ rò rỉ credential site-wide sang account | `NhanhSettings::forScope(account)` ném exception khi thiếu kết nối — **không fallback** |
@@ -120,7 +120,7 @@ Lưu ý trọng điểm:
   tránh stale scope khi đổi quyền giữa lúc enqueue và lúc chạy.
 - `PlatformConnectorInterface::resolveLocalId()` nhận `?SyncScope $scope = null`
   (tham số optional → các connector khác không cần sửa).
-- CLI `nhanh:sync`, `SyncAdminController`, webhook **không đổi**: truyền `null` = global.
+- `SyncAdminController`, webhook **không đổi**: truyền `null` = global. Import Nhanh chạy qua queue (`bookowl-queue` / `SyncEngine::dispatch` -> `RunSyncJob`) — không có đường import trực tiếp bằng CLI/process riêng.
 
 ## 5. Luồng BookPress (per-account)
 

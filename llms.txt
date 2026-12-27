@@ -144,3 +144,11 @@ cd modules/OwlRoyalty && npm run build  # Frontend build
 - ✅ OwlPress tables dropped, reuses BookPress tables
 - ⚠️ `bookpress-owlroyalty` screen rendering issue (cache/routing)
 - ⚠️ 7 main dashboard screens not registered in OwlRoyalty/src/index.tsx
+
+- Local PHP CLI: `./vendor/bin/witals list`
+
+## Nhanh.vn sync/import (MANDATORY, single path)
+- Only queue-managed sync via `bookowl-queue` (`php witals queue:work database --queue=sync`, queue=`sync`).
+- Flow: UI/API -> `NhanhConnectionService::startSync()` / `SyncEngine::enqueue()+dispatch()` -> `RunSyncJob` -> `SyncEngine::run()` -> Nhanh connector puller.
+- Sync resources via SyncEngine jobs: products, orders, customers, depots (kho), inventory, bills, categories (virtual -> CatalogImportService), etc.
+- Do NOT use/reintroduce direct import paths: `nhanh:sync`, `nhanh:import`, `nhanh-orders:work`, `sync:run-job`, direct process dispatch, or inline import endpoints. Web/API must enqueue only.
