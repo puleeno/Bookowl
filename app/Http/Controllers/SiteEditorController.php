@@ -85,7 +85,21 @@ class SiteEditorController
             ? \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::publicUrl($path, $subsite, $host, $domainMap)
             : $path;
 
-        $restRoot = rtrim($publicUrl('/wp-json'), '/') . '/';
+        // REST calls from the editor must stay on the current origin so the
+        // auth cookie + nonce are sent (an absolute tenant URL breaks local
+        // dev and triggers CORS on save).
+        if ($isBookPress && is_array($subsite)) {
+            $isCleanHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::isCleanHost(
+                $subsite,
+                $host,
+                $domainMap,
+            );
+            $restRoot = $isCleanHost
+                ? '/wp-json/'
+                : '/bookpress/' . rawurlencode((string) $siteId) . '/wp-json/';
+        } else {
+            $restRoot = rtrim($publicUrl('/wp-json'), '/') . '/';
+        }
 
         $resolvedTarget = $this->resolveEditorTarget(
             $request,
@@ -93,7 +107,18 @@ class SiteEditorController
             $templateSlug,
         );
 
+        // Template content edited by the responsive Site Editor.
+        $templateContent = '';
+        try {
+            $targetRepo = $this->resolveThemeRepositoryForEditor($isBookPress ? $siteId : null);
+            $templateContent = (string) ($targetRepo->templateContent($resolvedTarget['slug']) ?? '');
+        } catch (\Throwable) {
+            $templateContent = '';
+        }
+
         $state = [
+            'templateContent' => $templateContent,
+            'siteId' => $isBookPress ? (string) $siteId : null,
             'restRoot' => $restRoot,
             'restNonce' => WpNonce::create($this->app),
             'siteUrl' => $this->siteUrl(),
@@ -435,6 +460,11 @@ class SiteEditorController
      */
     protected function renderPage(array $state): string
     {
+        $remake = $this->renderRemakePage($state);
+        if ($remake !== null) {
+            return $remake;
+        }
+
         $title = 'Site Editor';
         $rootUrl = htmlspecialchars((string) ($state['restRoot'] ?? '/wp-json/'), ENT_QUOTES);
         $nonce = htmlspecialchars((string) ($state['restNonce'] ?? ''), ENT_QUOTES);
@@ -563,6 +593,57 @@ window.__SITE_EDITOR_SETTINGS__ = {$settingsJson};
 </body>
 </html>
 HTML;
+    }
+
+    /**
+     * Render the responsive editor (vendor/prestoworld/gutenberg-core/editor →
+     * built to public/assets/gutenberg). The built index.html is reused and
+     * given a bootstrap object (current template content + REST save URL).
+     * Returns null when the build is missing so the legacy editor page is
+     * used as fallback.
+     *
+     * @param array<string, mixed> $state
+     */
+    protected function renderRemakePage(array $state): ?string
+    {
+        $index = $this->app->basePath('public/assets/gutenberg/index.html');
+        if (!is_file($index)) {
+            return null;
+        }
+
+        $html = (string) file_get_contents($index);
+        if ($html === '') {
+            return null;
+        }
+
+        $restRoot = (string) ($state['restRoot'] ?? '/wp-json/');
+        $postId = (string) ($state['canonicalPostId'] ?? ($state['templateId'] ?? 'home'));
+        $slug = (string) ($state['templateSlug'] ?? '');
+
+        $bootstrap = [
+            'content' => (string) ($state['templateContent'] ?? ''),
+            'title' => $slug !== '' ? $slug : 'Template',
+            'slug' => $slug,
+            'status' => 'Draft',
+            'restRoot' => $restRoot,
+            'nonce' => (string) ($state['restNonce'] ?? ''),
+            'postId' => $postId,
+            'postType' => (string) ($state['canonicalPostType'] ?? 'wp_template'),
+            'saveUrl' => rtrim($restRoot, '/') . '/wp/v2/templates/' . rawurlencode($postId),
+            'contextType' => (string) ($state['contextType'] ?? ''),
+            'siteId' => $state['siteId'] ?? null,
+            'dashboardUrl' => (string) ($state['dashboardUrl'] ?? '/dashboard'),
+            'previewUrl' => (string) ($state['previewUrl'] ?? '/'),
+        ];
+
+        $json = json_encode(
+            $bootstrap,
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS,
+        ) ?: '{}';
+
+        $inject = "<script>window.__BOOKOWL_EDITOR__ = {$json};</script>\n";
+
+        return preg_replace('/<\/head>/i', $inject . '</head>', $html, 1) ?? $html;
     }
 
     /**
