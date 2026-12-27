@@ -571,7 +571,9 @@ final class BookPressContextLoader
             );
             if ($row !== null && isset($row['content'])) {
                 $blocks = $this->kernel->parser()->parse((string) $row['content']);
-                return $this->kernel->renderer()->render($blocks, $data);
+                return \App\Gutenberg\Responsive\ResponsiveCss::render(
+                    fn (): string => $this->kernel->renderer()->render($blocks, $data)
+                );
             }
 
             // Theme ships this specific template without a DB override — let

@@ -82,6 +82,10 @@ class PrestoWorldServiceProvider extends ServiceProvider
             $shims->registerAutoload();
         }
 
+        // Responsive editor extension: collect responsive CSS through
+        // gutenberg-core's render_block filter (no vendor edits).
+        \App\Gutenberg\Responsive\ResponsiveCss::register();
+
         $this->bootContextBuilder();
 
         LegacyState::initGlobals();

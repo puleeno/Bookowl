@@ -117,7 +117,9 @@ class Loader
             $t1 = hrtime(true);
             $blocks = $parser->parse($content);
             $t2 = hrtime(true);
-            $html = $this->blockRenderer->render($blocks, $this->singularContext($data));
+            $html = \App\Gutenberg\Responsive\ResponsiveCss::render(
+                fn (): string => $this->blockRenderer->render($blocks, $this->singularContext($data))
+            );
             $t3 = hrtime(true);
 
             if (self::renderTimingEnabled()) {
