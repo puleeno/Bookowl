@@ -129,7 +129,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
                 $businessId,
                 $filters
             )->run()->fetch();
-            $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+            $total = is_array($totalRow) ? (int) (array_values($totalRow)[0] ?? 0) : (int) $totalRow;
 
             return ['items' => $this->rows($items), 'total' => $total];
         }
@@ -149,7 +149,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             $businessId,
             $filters
         )->run()->fetch();
-        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+        $total = is_array($totalRow) ? (int) (array_values($totalRow)[0] ?? 0) : (int) $totalRow;
 
         return ['items' => $this->rows($items), 'total' => $total];
     }
@@ -221,7 +221,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
                 $filters,
             )->run()->fetch();
 
-            $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+            $total = is_array($totalRow) ? (int) (array_values($totalRow)[0] ?? 0) : (int) $totalRow;
 
             return ['items' => $this->rows($items), 'total' => $total];
         }
@@ -248,7 +248,7 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
             $filters,
         )->run()->fetch();
 
-        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+        $total = is_array($totalRow) ? (int) (array_values($totalRow)[0] ?? 0) : (int) $totalRow;
 
         return ['items' => $this->rows($items), 'total' => $total];
     }
@@ -402,6 +402,15 @@ final class ProductRepository extends AbstractRepository implements ProductRepos
                     if (array_key_exists($field, $data)) {
                         $values[$field] = $data[$field];
                     }
+                }
+                // Normalize smallint/bool flags for Postgres (smallint columns reject 't'/'f').
+                foreach (['is_deleted', 'ai_audit', 'manual_audit'] as $flag) {
+                    if (array_key_exists($flag, $values)) {
+                        $values[$flag] = (int) ((bool) $values[$flag]);
+                    }
+                }
+                if (array_key_exists('is_active', $values)) {
+                    $values['is_active'] = (bool) $values['is_active'];
                 }
                 // Do not clobber curated name/description with empty sync payloads.
                 foreach (['name', 'description', 'image', 'sku'] as $field) {

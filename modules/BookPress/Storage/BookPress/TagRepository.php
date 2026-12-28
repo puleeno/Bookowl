@@ -49,7 +49,7 @@ final class TagRepository extends AbstractRepository implements TagRepositoryInt
             $businessId,
             $filters
         )->run()->fetch();
-        $total = is_array($totalRow) ? (int) ($totalRow['COUNT(*)'] ?? $totalRow[0] ?? 0) : (int) $totalRow;
+        $total = is_array($totalRow) ? (int) (array_values($totalRow)[0] ?? 0) : (int) $totalRow;
 
         return ['items' => $this->rows($items), 'total' => $total];
     }

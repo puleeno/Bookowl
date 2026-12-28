@@ -188,6 +188,8 @@ return new class implements MigrationInterface {
         $table->column('name')->string(255)->defaultValue('');
         $table->column('mobile')->string(32)->defaultValue('');
         $table->column('email')->string(128)->defaultValue('');
+        $table->column('store_id')->string(64)->nullable();
+        $table->column('subsite_id')->string(64)->nullable();
         $table->column('payload')->text();
         $table->column('created_at')->bigInteger()->defaultValue(0);
         $table->column('updated_at')->bigInteger()->defaultValue(0);

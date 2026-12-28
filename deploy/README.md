@@ -63,7 +63,7 @@ qua `map $host $tenant_prefix`.
 | Host | Đích | Ghi chú |
 |---|---|---|
 | `bookowl.org`, `www.bookowl.org` | `""` (app chính) | Cộng đồng/social BookOwl |
-| `store.bookowl.org` | `/bookpress/bookowl` | BookPress subsite `bookowl` |
+| `ocu.bookowl.vn`, `www.ocu.bookowl.vn` | `/bookpress/bookowl` | BookPress subsite `bookowl` |
 | `market.bookowl.org` | `/owlpress` | OwlPress |
 | `chosachcu.com`, `www.chosachcu.com` | `/bookpress/cheephub` | BookPress subsite `cheephub` |
 | `sachcugiare.vn`, `www.sachcugiare.vn` | `/bookpress/cheephub` | BookPress subsite `cheephub` |
@@ -411,7 +411,7 @@ curl -s  http://127.0.0.1:8081/v1/health
 
 # Qua nginx (Host header)
 curl -sI -H 'Host: bookowl.org' http://127.0.0.1/
-curl -sI -H 'Host: store.bookowl.org' http://127.0.0.1/
+curl -sI -H 'Host: ocu.bookowl.vn' http://127.0.0.1/
 curl -sI -H 'Host: test.bookowl.org' http://127.0.0.1/   # 404 trang BookPress
 
 # Panel: trang login 200, API 401 khi chưa đăng nhập
