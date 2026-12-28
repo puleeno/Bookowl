@@ -102,7 +102,8 @@ Thêm một dòng vào `map $host $tenant_prefix` trong
 | `bookowl-book-tokens.service` | `bookowl` | — | Mint/transfer book tokens cho đơn đã trả tiền | enabled, active |
 | `bookowl-agents-panel.service` | `root` | `127.0.0.1:8888` | Control panel (SPA + API) | enabled, active |
 | `bookowl-agents-service.service` | `root` | `127.0.0.1:8081` | Rust write API (DB writes) | enabled, active |
-| `bookowl-agents-daemon.service` | `root` | — | CLI agent daemon (stub) | **disabled** |
+| `bookowl-agents-daemon.service` | `root` | — | CLI agent daemon (đã gom về generator) | **disabled** |
+| `bookowl-nginx-sync.timer` + `bookowl-nginx-sync.service` | `root` | — | Sinh lại nginx config từ DB mỗi phút (`bookowl-agents nginx-sync`) | enabled, active |
 | `bookowl-nhanh-orders.service` | `bookowl` | — | (đã loại bỏ) poll đơn Nhanh.vn trực tiếp | **disabled/không dùng** (đồng bộ Nhanh đi qua `bookowl-queue`) |
 
 ### Lệnh vận hành
@@ -128,8 +129,9 @@ systemctl disable --now <unit>
 
 ### Vì sao `bookowl-agents-daemon` bị tắt?
 
-Lệnh `bookowl-agents daemon` hiện chỉ in ra thông báo rồi thoát (stub). Nếu bật
-systemd sẽ restart-loop vô ích. Bật lại khi daemon có vòng lặp thực sự.
+`bookowl-agents daemon` không còn tự ghi vhost riêng lẻ; nó uỷ quyền cho
+`bookowl-nginx-conf` (xem mục 7). Dùng `bookowl-nginx-sync.timer` + panel API
+thay vì bật daemon cũ.
 
 ### Đồng bộ Nhanh.vn (bắt buộc)
 
@@ -329,9 +331,9 @@ panel → **TLS & Chứng chỉ** → **Cấp / gia hạn SSL**.
 
 | File | Vai trò |
 |---|---|
-| `/etc/nginx/conf.d/00-bookowl-upstreams.conf` | Upstream + `map $host $tenant_prefix` + `map $bookpress_site` |
-| `/etc/nginx/conf.d/10-bookowl-domains.conf` | Các `server` block: catch-all, apex, `sachcugiare.vn`, admin |
-| `/etc/nginx/conf.d/20-bookowl-tls-<domain>.conf` | Vhost HTTPS do agents tự sinh khi cấp cert mới |
+| `/etc/nginx/conf.d/00-bookowl-upstreams.conf` | Upstream + `map $http_upgrade` + `map $bookpress_site` (không chứa domain) |
+| `/etc/nginx/conf.d/05-bookowl-generated.conf` | **Generated**: `map $host $tenant_prefix` duy nhất + vhost TLS cho domain có cert LE |
+| `/etc/nginx/conf.d/10-bookowl-domains.conf` | Các `server` block tĩnh: catch-all, apex, `sachcugiare.vn`, admin |
 | `snippets/bookowl-tenant-locations.conf` | `location = /` và `location /` → `$tenant_prefix` |
 | `snippets/bookowl-app-passthrough.conf` | Pass-through `/assets/`, `/content/`, `/bookpress/`, `/owlpress/`, `/owlroyalty/`, `/api/`, `/admin`, `/dashboard`, … |
 | `snippets/bookowl-proxy-headers.conf` | Header proxy + WebSocket upgrade + timeout |
@@ -340,6 +342,24 @@ panel → **TLS & Chứng chỉ** → **Cấp / gia hạn SSL**.
 
 Catch-all server (default_server) nhận mọi host chưa có server block và vẫn áp
 dụng `$tenant_prefix`, nên subdomain lạ tự rơi vào BookPress.
+
+### Sinh cấu hình từ DB (nguồn duy nhất)
+
+`05-bookowl-generated.conf` do `bookowl-nginx-conf` sinh ra, gom tất cả host
+từ `config/domains.json`, `bow_bookpress_subsites.custom_domain`,
+`bow_bookpress_store_domains`, `bow_royalty_sites`, `bow_owlpress_*` (và các
+host tĩnh). Trước khi ghi file, generator kiểm tra xung đột prefix / trùng
+`server_name`, ghi file tạm + rename nguyên tử, chạy `nginx -t` rồi reload;
+nếu lỗi sẽ tự khôi phục bản sao lưu.
+
+- Tự động: `bookowl-nginx-sync.timer` chạy mỗi phút.
+- Thủ công (CLI): `bookowl-agents nginx-sync [--dry-run]`
+- Thủ công (panel, cần đăng nhập root): `GET /api/nginx/generated` (xem trước),
+  `POST /api/nginx/sync` (áp dụng).
+
+Khi thêm domain trong dashboard BookPress, `DomainProvisioningAgent` chỉ cập
+nhật `config/domains.json` + cấp cert; nginx được generator đồng bộ ở chu kỳ
+tiếp theo (không còn ghi file `20-bookowl-tls-*.conf` riêng lẻ).
 
 Bản copy cấu hình đang chạy được lưu trong repo tại `deploy/nginx/live/`
 (`nginx.conf`, `conf.d/`, `snippets/bookowl-*.conf`). Sau mỗi lần sửa nginx trên

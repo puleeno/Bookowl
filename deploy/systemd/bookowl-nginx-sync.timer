@@ -1,0 +1,12 @@
+[Unit]
+Description=Regenerate Bookowl nginx host map every minute
+Requires=bookowl-nginx-sync.service
+
+[Timer]
+OnBootSec=30sec
+OnUnitActiveSec=60sec
+Unit=bookowl-nginx-sync.service
+Persistent=true
+
+[Install]
+WantedBy=timers.target
