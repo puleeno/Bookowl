@@ -1,0 +1,4 @@
+67158edc7c6df165fbdf04d6f0812efd54b574ef4c0dc5d558d6b9726c7e638f  RESTORE_LOCAL.md
+27b8fd57773e70ebbbae61e5415358089b0ee68da07ebd83fed326d985278d9e  bookowl-db.dump
+7a8c95723eb93e88d084aaa8532cfef0ac9c4f86c0c505cc8e5b36be1c6ad724  bookowl-db.sql.gz
+40a4ee3a2f46c5f8bb564d0d1ba2cf0335e199d849f7c71e5effe9d1d08559c8  bookowl-files.tar.gz
