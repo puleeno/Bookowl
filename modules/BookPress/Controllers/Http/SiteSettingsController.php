@@ -217,11 +217,14 @@ final class SiteSettingsController extends AbstractSiteController
             $agent = $this->provisioningAgent;
             if ($agent !== null) {
                 if ($newDomain !== null) {
+                    $sslEmail = function_exists('config')
+                        ? (string) config('bookpress.ssl.email', '')
+                        : (string) (getenv('BOOKPRESS_SSL_EMAIL') ?: '');
                     $agent->provision(
                         $this->context['subsite'],
                         $newDomain,
                         $sslActive,
-                        $this->app->config('bookpress.ssl.email', '') ?: '',
+                        $sslEmail,
                     );
                 } elseif ($oldDomain !== null) {
                     $agent->deprovision($this->context['subsite'], $oldDomain);

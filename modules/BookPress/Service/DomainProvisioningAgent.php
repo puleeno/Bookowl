@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace PrestoWorld\Modules\BookPress\Service;
 
-use Symfony\Component\Process\Process;
 
 /**
  * DomainProvisioningAgent — agent-driven domain + SSL provisioning for
@@ -166,12 +165,45 @@ final class DomainProvisioningAgent
             '--email', $email ?: "admin@{$domain}",
         ];
 
-        $process = new Process($args);
-        $process->setTimeout(300);
-        $process->run();
+        $this->runProcess($args, 300);
 
         // Non-fatal: certbot may fail if DNS isn't propagated yet. The
         // site still works on the default subdomain; SSL can be retried
         // via the panel TLS API or the next daemon run.
+    }
+
+    /**
+     * @param list<string> $args
+     */
+    private function runProcess(array $args, int $timeoutSeconds): void
+    {
+        $cmd = implode(' ', array_map(static fn(string $a): string => escapeshellarg($a), $args));
+        $descriptors = [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ];
+        $proc = @proc_open($cmd, $descriptors, $pipes, $this->appRoot);
+        if (!is_resource($proc)) {
+            return;
+        }
+        fclose($pipes[0]);
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+        $start = time();
+        $status = proc_get_status($proc);
+        while (($status['running'] ?? false) === true) {
+            stream_get_contents($pipes[1]);
+            stream_get_contents($pipes[2]);
+            if ((time() - $start) >= $timeoutSeconds) {
+                @proc_terminate($proc, 9);
+                break;
+            }
+            usleep(200000);
+            $status = proc_get_status($proc);
+        }
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        @proc_close($proc);
     }
 }
