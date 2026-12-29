@@ -817,6 +817,12 @@ class Module extends WitalsModule
             [SubsiteController::class, 'handle'],
             RouteRegistryInterface::PRIORITY_MODULE,
         );
+        $registry->addRoute(
+            'POST',
+            '/bookpress/{siteId}',
+            [SubsiteController::class, 'handle'],
+            RouteRegistryInterface::PRIORITY_MODULE,
+        );
 
         // Subsite login / logout — must be registered BEFORE the
         // /bookpress/{siteId}/{pageType} catch-all so "login" / "logout"

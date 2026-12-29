@@ -24,34 +24,13 @@ final class BookPressRouteRegistrar{
 
     private function registerSubsiteRoutes(): void
     {
-        $this->registry->addRoute(
-            'GET',
-            '/bookpress/{siteId}',
-            [SubsiteController::class, 'handle'],
-            RouteRegistryInterface::PRIORITY_MODULE,
-        );
-
-        $this->registry->addRoute(
-            'GET',
-            '/bookpress/{siteId}/{pageType}',
-            [SubsiteController::class, 'handle'],
-            RouteRegistryInterface::PRIORITY_MODULE,
-        );
-
-        $this->registry->addRoute(
-            'GET',
-            '/bookpress/{siteId}/{pageType}/{slug}',
-            [SubsiteController::class, 'handle'],
-            RouteRegistryInterface::PRIORITY_MODULE,
-        );
-
-        // Fallback route: any unmatched sub‑site URL is handled by SubsiteController for ContextLoader rendering
-        $this->registry->addRoute(
-            'GET',
-            '/bookpress/{siteId}/{path:.*}',
-            [SubsiteController::class, 'handle'],
-            RouteRegistryInterface::PRIORITY_MODULE,
-        );
+        $handler = [SubsiteController::class, 'handle'];
+        foreach (['GET', 'POST'] as $method) {
+            $this->registry->addRoute($method, '/bookpress/{siteId}', $handler, RouteRegistryInterface::PRIORITY_MODULE);
+            $this->registry->addRoute($method, '/bookpress/{siteId}/{pageType}', $handler, RouteRegistryInterface::PRIORITY_MODULE);
+            $this->registry->addRoute($method, '/bookpress/{siteId}/{pageType}/{slug}', $handler, RouteRegistryInterface::PRIORITY_MODULE);
+            $this->registry->addRoute($method, '/bookpress/{siteId}/{path:.*}', $handler, RouteRegistryInterface::PRIORITY_MODULE);
+        }
 
 
     }
