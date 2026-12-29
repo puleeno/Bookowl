@@ -70,7 +70,7 @@ final class SiteCartController
 
             // GET /bookpress/api/{siteId}/cart — view cart
             if ($tail === 'cart' && $method === 'GET') {
-                return $this->withCartCookie($this->getCart($businessId, $customerId), $guestToken);
+                return $this->withCartCookie($this->getCart($siteId, $businessId, $customerId), $guestToken);
             }
 
             // PATCH/PUT/DELETE /bookpress/api/{siteId}/cart/items/{itemKey}
@@ -81,11 +81,11 @@ final class SiteCartController
                 }
 
                 if ($method === 'PATCH' || $method === 'PUT') {
-                    return $this->withCartCookie($this->updateItem($request, $businessId, $customerId, $itemKey), $guestToken);
+                    return $this->withCartCookie($this->updateItem($request, $siteId, $businessId, $customerId, $itemKey), $guestToken);
                 }
 
                 if ($method === 'DELETE') {
-                    return $this->withCartCookie($this->removeItem($businessId, $customerId, $itemKey), $guestToken);
+                    return $this->withCartCookie($this->removeItem($siteId, $businessId, $customerId, $itemKey), $guestToken);
                 }
             }
 
@@ -173,36 +173,36 @@ final class SiteCartController
             'url'        => $url,
         ];
 
-        $cart = $this->cart->addItem($businessId, $customerId, $itemData);
+        $cart = $this->cart->addItem($businessId, $siteId, $customerId, $itemData);
 
         return $this->cartResponse($cart);
     }
 
-    private function getCart(string $businessId, string $customerId): Response
+    private function getCart(string $siteId, string $businessId, string $customerId): Response
     {
-        $cart = $this->cart->find($businessId, $customerId);
+        $cart = $this->cart->find($businessId, $siteId, $customerId);
 
         return $this->cartResponse($cart ?? ['items' => [], 'metadata' => []]);
     }
 
-    private function updateItem(Request $request, string $businessId, string $customerId, string $itemKey): Response
+    private function updateItem(Request $request, string $siteId, string $businessId, string $customerId, string $itemKey): Response
     {
         $body     = $this->body($request);
         $quantity = (int) ($body['quantity'] ?? 0);
 
         if ($quantity <= 0) {
-            return $this->removeItem($businessId, $customerId, $itemKey);
+            return $this->removeItem($siteId, $businessId, $customerId, $itemKey);
         }
 
         $quantity = min(99, $quantity);
-        $cart     = $this->cart->updateItem($businessId, $customerId, $itemKey, ['quantity' => $quantity]);
+        $cart     = $this->cart->updateItem($businessId, $siteId, $customerId, $itemKey, ['quantity' => $quantity]);
 
         return $this->cartResponse($cart);
     }
 
-    private function removeItem(string $businessId, string $customerId, string $itemKey): Response
+    private function removeItem(string $siteId, string $businessId, string $customerId, string $itemKey): Response
     {
-        $cart = $this->cart->removeItem($businessId, $customerId, $itemKey);
+        $cart = $this->cart->removeItem($businessId, $siteId, $customerId, $itemKey);
 
         return $this->cartResponse($cart);
     }
@@ -237,7 +237,7 @@ final class SiteCartController
             return $this->error('Vui lòng nhập địa chỉ nhận sách.', 400);
         }
 
-        $cart  = $this->cart->find($businessId, $customerId);
+        $cart  = $this->cart->find($businessId, $siteId, $customerId);
         $lines = is_array($cart['items'] ?? null) ? $cart['items'] : [];
         if ($lines === []) {
             return $this->error('Giỏ hàng đang trống.', 400);
@@ -350,7 +350,7 @@ final class SiteCartController
 
         $db->insert($table)->values($values)->run();
 
-        $this->cart->clear($businessId, $customerId);
+        $this->cart->clear($businessId, $siteId, $customerId);
 
         return Response::json([
             'success' => true,
