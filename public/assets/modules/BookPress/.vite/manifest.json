@@ -1,8 +1,12 @@
 {
   "src/index.tsx": {
-    "file": "bookpress-nhanh-screens-v2.CX0h_qP7.js",
+    "file": "bookpress-nhanh-screens-v2.B5hwLpyN.js",
     "name": "index",
     "src": "src/index.tsx",
     "isEntry": true
+  },
+  "style.css": {
+    "file": "bookpress-screens.css",
+    "src": "style.css"
   }
 }

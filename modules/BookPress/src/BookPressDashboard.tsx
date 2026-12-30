@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
+import Chart from '@toast-ui/chart';
+import '@toast-ui/chart/dist/toastui-chart.css';
 
 const palette = {
   bg: '#f8fafc',
@@ -191,6 +193,26 @@ function CrawlStatusWidget() {
 export function BookPressDashboard({ siteState }: { siteState: any }) {
   const store = siteState?.store;
   const subsite = siteState?.subsite;
+  const chartRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = chartRef.current;
+    if (!el) return;
+    try {
+      const instance = new (Chart as any).Chart(el, {
+        theme: { fontFamily: 'Inter, system-ui, sans-serif' },
+        chart: { width: 'container', height: 280, title: 'Hoạt động theo tháng' },
+        series: [{ data: [12, 19, 15, 25, 22, 30, 28] }],
+        categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
+        xAxis: { title: 'Tháng' },
+        yAxis: { title: 'Số lượng' },
+        plot: { pointLabel: true },
+      } as any);
+      return () => { try { instance.clear(); } catch {} };
+    } catch (e) {
+      console.warn('[Toast UI] chart init failed:', e);
+    }
+  }, []);
 
   return (
     <div style={s.page}>
@@ -228,6 +250,12 @@ export function BookPressDashboard({ siteState }: { siteState: any }) {
           <div>API: {siteState?.apiUrl}</div>
           <div>Storefront: {siteState?.storefrontUrl}</div>
         </div>
+      </div>
+
+      <div style={s.card}>
+        <p style={s.cardTitle}>Hoạt động theo tháng</p>
+        <p style={s.cardHint}>Biểu đồ doanh sách / hoạt động (mẫu dữ liệu).</p>
+        <div ref={chartRef} style={{ width: '100%', height: 300 }} />
       </div>
     </div>
   );

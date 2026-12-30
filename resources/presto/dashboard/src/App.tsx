@@ -33,6 +33,7 @@ const CustomizePage = lazy(() => import('./pages/CustomizePage'));
 const WidgetsPage = lazy(() => import('./pages/WidgetsPage'));
 const NavMenusPage = lazy(() => import('./pages/NavMenusPage'));
 const ThemeEditorPage = lazy(() => import('./pages/ThemeEditorPage'));
+const ToastUIDemoPage = lazy(() => import('./pages/ToastUIDemoPage'));
 
 declare global {
   interface Window {
@@ -50,6 +51,7 @@ const initialScreens = initialState?.screens ?? [
   { id: 'themes',    title: 'Themes',    position: 15 },
   { id: 'plugins',   title: 'Plugins',   position: 20 },
   { id: 'settings',  title: 'Settings',  position: 30 },
+  { id: 'toast-ui',  title: 'Toast UI',  position: 35 },
 ];
 const initialMenuSections = initialState?.menuSections ?? [];
 const initialAdminBar = initialState?.adminBar ?? {
@@ -619,6 +621,9 @@ export default function App() {
           </Match>
           <Match when={screenId() === 'plugin-editor'}>
             <PluginEditorPage />
+          </Match>
+          <Match when={screenId() === 'toast-ui'}>
+            <ToastUIDemoPage />
           </Match>
           <Match when={true}>
             <GenericPage screenId={screenId} />
