@@ -39,6 +39,16 @@
       "include_www": true,
       "ssl_email": "admin@bookowl.org",
       "created_at": "2026-12-29T00:00:00Z"
+    },
+    {
+      "domain": "ocu.bookpress.org",
+      "site_id": "bookowl",
+      "root_path": "/var/www/bookowl.org/public",
+      "php_version": "8.3",
+      "ssl_enabled": true,
+      "include_www": true,
+      "ssl_email": "admin@bookowl.org",
+      "created_at": "2026-12-30T00:00:00Z"
     }
   ]
 }

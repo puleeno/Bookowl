@@ -39,12 +39,21 @@ final class ProductCatalogProvider
     /** @var array<string, string>|null Cached config/domains.json host map. */
     private ?array $domainMapCache = null;
 
+    private UsedBookConditionParser $conditionParser;
+
+    private WarehouseLocator $warehouseLocator;
+
     public function __construct(
         private ProductRepositoryInterface $products,
         private CategoryRepositoryInterface $categories,
         private DatabaseInterface $db,
         private string $prefix,
-    ) {}
+        ?UsedBookConditionParser $conditionParser = null,
+        ?WarehouseLocator $warehouseLocator = null,
+    ) {
+        $this->conditionParser = $conditionParser ?? new UsedBookConditionParser();
+        $this->warehouseLocator = $warehouseLocator ?? new WarehouseLocator($db, $prefix);
+    }
 
     /**
      * Home landing data: featured (latest) products + category filter.
@@ -257,8 +266,40 @@ final class ProductCatalogProvider
         $displayPrice = $salePrice !== null && $salePrice > 0 ? $this->formatVnd($salePrice) : $this->formatVnd($price);
         $originalPrice = $this->formatVnd($price);
 
-        $condition = (string) ($payload['condition'] ?? $row['condition'] ?? '');
-        $conditionNote = (string) ($payload['condition_note'] ?? '');
+        $conditionData = $this->conditionParser->parse($payload, $name);
+        // Sub-site rows can carry a legacy `demo-business` id while Nhanh
+        // products/depots are keyed by the real business id (218756).
+        $productBusinessId = trim((string) ($row['business_id'] ?? ''));
+        $warehouse = $this->warehouseLocator->locate(
+            $productBusinessId !== '' ? $productBusinessId : $businessId,
+            $payload,
+            $stock,
+        );
+
+        $conditionTagsHtml = '';
+        foreach ($conditionData['tags'] as $tag) {
+            $conditionTagsHtml .= '<span class="bp-condition-tag">'
+                . htmlspecialchars($tag, ENT_QUOTES) . '</span>';
+        }
+        if ($conditionTagsHtml === '') {
+            $conditionTagsHtml = '<span class="bp-condition-tag bp-condition-tag--muted">Chưa ghi nhận khuyết điểm cụ thể</span>';
+        }
+
+        $conditionPanel = $this->conditionPanel($conditionData, $conditionTagsHtml);
+        $warehousePanel = $this->warehousePanel($warehouse);
+        $galleryHtml = $this->gallery($image, $payload, $name);
+        $specsHtml = $this->specifications([
+            'Mã sản phẩm (SKU)' => $sku,
+            'Tác giả'           => $author !== '' ? $author : '',
+            'Nhà xuất bản'      => $publisher !== '' ? $publisher : '',
+            'Năm xuất bản'      => $year,
+            'Số trang'          => $pages !== '' ? $pages . ' trang' : '',
+            'Định dạng'         => in_array('Bìa cứng', $conditionData['tags'], true) ? 'Bìa cứng' : '',
+            'Tình trạng'        => $conditionData['summary'],
+            'Số lượng tại kho'  => $stock > 0 ? $this->formatNumber($stock) . ' cuốn' : 'Tạm hết',
+            'Vị trí lưu kho'    => $warehouse['name'] . ($warehouse['location'] !== '' ? ' — ' . $warehouse['location'] : ''),
+            'Mã kho'            => $warehouse['code'],
+        ]);
 
         return [
             'canonical_slug' => $canonicalSlug,
@@ -285,8 +326,21 @@ final class ProductCatalogProvider
                 'category'         => htmlspecialchars($categoryName !== '' ? $categoryName : 'Sách', ENT_QUOTES),
                 'breadcrumb'       => $breadcrumbHtml,
                 'description'      => $description,
-                'condition'        => htmlspecialchars($condition !== '' ? $condition : 'Đang cập nhật', ENT_QUOTES),
-                'condition_note'   => htmlspecialchars($conditionNote !== '' ? $conditionNote : '', ENT_QUOTES),
+                'condition'        => htmlspecialchars($conditionData['summary'], ENT_QUOTES),
+                'condition_note'   => htmlspecialchars($conditionData['note'], ENT_QUOTES),
+                'condition_label'  => htmlspecialchars($conditionData['label'], ENT_QUOTES),
+                'condition_grade'  => htmlspecialchars($conditionData['grade'], ENT_QUOTES),
+                'condition_percent' => $conditionData['percent'] !== null ? (string) $conditionData['percent'] : '',
+                'condition_tags'   => $conditionTagsHtml,
+                'condition_panel'  => $conditionPanel,
+                'warehouse_name'   => htmlspecialchars($warehouse['name'], ENT_QUOTES),
+                'warehouse_code'   => htmlspecialchars($warehouse['code'], ENT_QUOTES),
+                'warehouse_address' => htmlspecialchars($warehouse['address'], ENT_QUOTES),
+                'warehouse_location' => htmlspecialchars($warehouse['location'], ENT_QUOTES),
+                'warehouse_stock'  => (string) $warehouse['stock'],
+                'warehouse_panel'  => $warehousePanel,
+                'gallery_html'     => $galleryHtml,
+                'specs_html'       => $specsHtml,
                 'id'               => htmlspecialchars($resolvedId, ENT_QUOTES),
                 'internal_id'      => htmlspecialchars($internalId !== '' ? $internalId : $resolvedId, ENT_QUOTES),
                 'slug'             => htmlspecialchars($canonicalSlug, ENT_QUOTES),
@@ -835,6 +889,157 @@ final class ProductCatalogProvider
         } catch (\Throwable) {
             return $this->hasSoftDeleteColumn = false;
         }
+    }
+
+    /**
+     * Fahasa-style condition panel tailored for used books: grade, percentage
+     * bar, concrete defect tags and an explicit note about real photos.
+     *
+     * @param array<string, mixed> $condition
+     */
+    private function conditionPanel(array $condition, string $tagsHtml): string
+    {
+        $percent = $condition['percent'];
+        $grade = htmlspecialchars((string) $condition['grade'], ENT_QUOTES);
+        $label = htmlspecialchars((string) $condition['label'], ENT_QUOTES);
+        $note = htmlspecialchars((string) $condition['note'], ENT_QUOTES);
+        $tone = !$condition['has_data'] ? 'unknown'
+            : ($percent !== null && $percent >= 90 ? 'excellent'
+                : ($percent !== null && $percent >= 75 ? 'good' : 'fair'));
+
+        $bar = '';
+        if ($percent !== null) {
+            $width = max(0, min(100, $percent));
+            $bar = '<div class="bp-condition-meter" role="img" aria-label="Độ mới ' . $width . '%">'
+                . '<div class="bp-condition-meter__fill bp-condition-meter__fill--' . $tone . '" style="width:' . $width . '%"></div>'
+                . '</div>'
+                . '<div class="bp-condition-meter__scale"><span>0%</span><span>Độ mới ' . $width . '%</span><span>100%</span></div>';
+        }
+
+        return '<div class="bp-condition bp-condition--' . $tone . '">'
+            . '<div class="bp-condition__head">'
+            . '<div class="bp-condition__icon" aria-hidden="true">'
+            . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>'
+            . '</div>'
+            . '<div class="bp-condition__titles">'
+            . '<div class="bp-condition__eyebrow">Tình trạng sách cũ · Kiểm định thực tế</div>'
+            . '<div class="bp-condition__title"><span>' . $label . '</span><span class="bp-condition__grade">' . $grade . '</span></div>'
+            . '</div>'
+            . '</div>'
+            . $bar
+            . '<div class="bp-condition__tags">' . $tagsHtml . '</div>'
+            . '<p class="bp-condition__note">' . $note . '</p>'
+            . '</div>';
+    }
+
+    /**
+     * Warehouse / storage location card backed by real Nhanh depot inventory.
+     *
+     * @param array<string, mixed> $warehouse
+     */
+    private function warehousePanel(array $warehouse): string
+    {
+        $name = htmlspecialchars((string) $warehouse['name'], ENT_QUOTES);
+        $code = htmlspecialchars((string) $warehouse['code'], ENT_QUOTES);
+        $address = htmlspecialchars((string) $warehouse['address'], ENT_QUOTES);
+        $location = htmlspecialchars((string) $warehouse['location'], ENT_QUOTES);
+        $stock = max(0, (int) $warehouse['stock']);
+
+        $details = [];
+        if ($location !== '') {
+            $details[] = '<div class="bp-warehouse__row"><span>Vị trí:</span><strong>' . $location . '</strong></div>';
+        }
+        if ($address !== '') {
+            $details[] = '<div class="bp-warehouse__row"><span>Địa chỉ kho:</span><span>' . $address . '</span></div>';
+        }
+        if ($code !== '') {
+            $details[] = '<div class="bp-warehouse__row"><span>Mã kho:</span><span class="bp-mono">' . $code . '</span></div>';
+        }
+        $details[] = '<div class="bp-warehouse__row"><span>Số cuốn sẵn tại kho:</span><strong>'
+            . ($stock > 0 ? $this->formatNumber($stock) . ' cuốn' : 'Tạm hết')
+            . '</strong></div>';
+
+        $hint = $warehouse['is_known']
+            ? 'Có thể đến đọc thử trực tiếp tại kho hoặc đặt giao hàng nhanh trong ngày.'
+            : 'Thông tin kho đang được đồng bộ; liên hệ cửa hàng để xác nhận vị trí lưu kho.';
+
+        return '<div class="bp-warehouse">'
+            . '<div class="bp-warehouse__head">'
+            . '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            . '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>'
+            . '<div><div class="bp-warehouse__eyebrow">Vị trí lưu kho hiện tại</div>'
+            . '<div class="bp-warehouse__name">' . $name . '</div></div>'
+            . '</div>'
+            . '<div class="bp-warehouse__details">' . implode('', $details) . '</div>'
+            . '<p class="bp-warehouse__hint">' . htmlspecialchars($hint, ENT_QUOTES) . '</p>'
+            . '</div>';
+    }
+
+    /**
+     * Main image + clickable thumbnails (Nhanh `images.avatar` + `images.others`).
+     *
+     * @param array<string, mixed> $payload
+     */
+    private function gallery(string $cover, array $payload, string $name): string
+    {
+        $images = [];
+        $payloadImages = $payload['images'] ?? [];
+        if (is_array($payloadImages)) {
+            foreach ([$payloadImages['avatar'] ?? null, ...(is_array($payloadImages['others'] ?? null) ? $payloadImages['others'] : [])] as $url) {
+                if (!is_string($url)) {
+                    continue;
+                }
+                $url = trim($url);
+                if ($url !== '' && (str_starts_with($url, 'https://') || str_starts_with($url, 'http://') || str_starts_with($url, '/'))) {
+                    $images[$url] = true;
+                }
+            }
+        }
+        $images[$cover] = true;
+        $list = array_keys($images);
+        if ($list === []) {
+            $list = [self::PLACEHOLDER_IMAGE];
+        }
+
+        $alt = htmlspecialchars($name, ENT_QUOTES);
+        $main = '<div class="bp-gallery__stage">'
+            . '<img data-bp-gallery-main src="' . htmlspecialchars($list[0], ENT_QUOTES) . '" alt="' . $alt . '" />'
+            . '<span class="bp-gallery__counter" data-bp-gallery-counter>1 / ' . count($list) . '</span>'
+            . '</div>';
+
+        $thumbs = '';
+        if (count($list) > 1) {
+            $thumbs = '<div class="bp-gallery__thumbs">';
+            foreach ($list as $index => $url) {
+                $thumbs .= '<button type="button" class="bp-gallery__thumb' . ($index === 0 ? ' is-active' : '') . '"'
+                    . ' data-bp-gallery-src="' . htmlspecialchars($url, ENT_QUOTES) . '"'
+                    . ' data-bp-gallery-index="' . ($index + 1) . '"'
+                    . ' aria-label="Xem ảnh ' . ($index + 1) . '">'
+                    . '<img src="' . htmlspecialchars($url, ENT_QUOTES) . '" alt="" loading="lazy" />'
+                    . '</button>';
+            }
+            $thumbs .= '</div>';
+        }
+
+        return '<div class="bp-gallery">' . $main . $thumbs . '</div>';
+    }
+
+    /**
+     * @param array<string, string> $rows
+     */
+    private function specifications(array $rows): string
+    {
+        $html = '<dl class="bp-specs">';
+        foreach ($rows as $label => $value) {
+            $value = trim($value);
+            if ($value === '') {
+                continue;
+            }
+            $html .= '<div class="bp-specs__row"><dt>' . htmlspecialchars($label, ENT_QUOTES) . '</dt>'
+                . '<dd>' . htmlspecialchars($value, ENT_QUOTES) . '</dd></div>';
+        }
+
+        return $html . '</dl>';
     }
 
     private function formatVnd(int $amount): string
