@@ -8,10 +8,7 @@ export const OrderDetailScreen: React.FC = () => {
   const order = INITIAL_SHOP_ORDERS.find((o) => o.id === orderId);
 
   const goBack = () => {
-    const base = window.location.pathname.startsWith('/bookpress/')
-      ? window.location.pathname.split('/').slice(0, 4).join('/')
-      : '/dashboard';
-    window.history.pushState(null, '', `${base}/orders`);
+    window.history.pushState(null, '', '/dashboard/orders');
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
 

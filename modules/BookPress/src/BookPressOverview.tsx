@@ -40,8 +40,7 @@ export function BookPressOverview({ siteState }: { siteState: any }) {
   }, [siteId]);
 
   const openOrder = (order: ShopOrder) => {
-    const base = window.location.pathname.split('/').slice(0, 4).join('/');
-    window.history.pushState(null, '', `${base}/bookpress-order-detail?order=${encodeURIComponent(order.id)}`);
+    window.history.pushState(null, '', `/dashboard/bookpress-order-detail?order=${encodeURIComponent(order.id)}`);
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
 

@@ -5,14 +5,12 @@ const MARKETING_SUB_TABS = ['marketing', 'bookpress', 'promotions', 'events'];
 const SCREEN_SEGMENT = /^[a-z0-9-]+$/i;
 
 function dashboardBaseForPath(pathname: string): string {
+  // BookPress sub-site dashboards use the clean /dashboard on tenant hosts
+  // (internal /bookpress/{siteId}/dashboard paths are never in the browser).
+  // OwlRoyalty owner console: /owlroyalty/{slug}/dashboard (+ legacy alias
+  // /owlroyalty/{slug}/manage/dashboard). Without this the console fell back
+  // to '/dashboard', so every menu click pushed the MAIN dashboard URL.
   const siteDashboard =
-    // Sub-site dashboards use the clean /dashboard on tenant hosts; on the
-    // main host they use the canonical absolute origin (absolute URLs are
-    // handled by window.location.origin comparisons elsewhere).
-    pathname.match(/^(\/owlroyalty\/[^/]+\/(?:manage\/)?dashboard)(?:\/|$)/) ??
-    // OwlRoyalty owner console: /owlroyalty/{slug}/dashboard (+ legacy alias
-    // /owlroyalty/{slug}/manage/dashboard). Without this the console fell back
-    // to '/dashboard', so every menu click pushed the MAIN dashboard URL.
     pathname.match(/^(\/owlroyalty\/[^/]+\/(?:manage\/)?dashboard)(?:\/|$)/);
   return siteDashboard?.[1] ?? DASHBOARD_BASE;
 }

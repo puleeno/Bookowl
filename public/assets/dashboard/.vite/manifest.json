@@ -104,7 +104,7 @@
     ]
   },
   "src/components/pages/OrderDetailScreen.tsx": {
-    "file": "js/OrderDetailScreen-CzKT82Wl.js",
+    "file": "js/OrderDetailScreen-CtHGRdSV.js",
     "name": "OrderDetailScreen",
     "src": "src/components/pages/OrderDetailScreen.tsx",
     "isDynamicEntry": true,
@@ -125,7 +125,7 @@
     ]
   },
   "src/components/pages/ShopOrdersPage.tsx": {
-    "file": "js/ShopOrdersPage-CUsKKIMK.js",
+    "file": "js/ShopOrdersPage-DptaCCbw.js",
     "name": "ShopOrdersPage",
     "src": "src/components/pages/ShopOrdersPage.tsx",
     "isDynamicEntry": true,
