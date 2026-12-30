@@ -103,7 +103,7 @@ function thStyle(extra: React.CSSProperties): React.CSSProperties {
 
 export function BookPressOrderCreate({ siteState }: { siteState?: any }) {
   const siteId = siteState?.siteId ?? (window as any).__BOOKPRESS_SITE__?.siteId ?? '';
-  const base = window.location.pathname.split('/').slice(0, 4).join('/');
+  const base = '/dashboard';
 
   const params = new URLSearchParams(window.location.search);
   const urlMode = params.get('mode');

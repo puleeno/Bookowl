@@ -1,6 +1,8 @@
-import { For, Show, Match, Switch } from 'solid-js';
+import { For, Show, Match, Switch, onMount, createSignal } from 'solid-js';
 import { FileText, MessageSquare, Blocks, Wrench, Sparkles, Activity as ActivityIcon, RefreshCw, ShieldAlert, BookOpen, Check, X, Upload, Image as ImageIcon } from 'lucide-solid';
 import { WPActivity } from '../types';
+import Chart from '@toast-ui/chart';
+import '@toast-ui/chart/dist/toastui-chart.css';
 
 interface DashboardPageProps {
   publishedPostsCount: () => number;
@@ -19,6 +21,25 @@ interface DashboardPageProps {
 }
 
 export default function DashboardPage(props: DashboardPageProps) {
+  const chartRef = createSignal<HTMLElement | null>(null);
+
+  onMount(() => {
+    const el = chartRef.el;
+    if (!el) return;
+    try {
+      const instance = new (Chart as any).Chart(el, {
+        theme: { fontFamily: '"Plus Jakarta Sans", sans-serif' },
+        chart: { width: 'container', height: 280, title: 'Doanh thu bán sách theo tháng' },
+        series: [{ data: [12500, 16800, 14200, 19500, 22000, 18400, 24500, 21000] }],
+        categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug'],
+        xAxis: { title: 'Tháng' },
+        yAxis: { title: 'Doanh thu (đ)', format: (value: number) => value.toLocaleString() },
+        plot: { pointLabel: true },
+      } as any);
+    } catch (e) {
+      console.warn('[Toast UI] chart init failed:', e);
+    }
+  });
   return (
     <div class="space-y-6">
       <div class="p-8 md:p-10 bg-slate-950 border border-slate-900 rounded-2xl text-white shadow-xl relative overflow-hidden flex flex-col justify-between min-h-[220px]">
@@ -242,6 +263,19 @@ export default function DashboardPage(props: DashboardPageProps) {
                 )}
               </For>
             </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-6 wp-card flex flex-col">
+          <div class="card-header px-6 py-4.5 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <ImageIcon size={15} class="text-indigo-600" />
+              <h3 class="font-bold text-sm tracking-tight text-slate-800">Doanh thu theo tháng</h3>
+            </div>
+            <span class="text-[9px] font-black font-mono text-indigo-600 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">TOAST UI CHART</span>
+          </div>
+          <div class="card-body p-0 flex-grow">
+            <div ref={chartRef.el} class="w-full h-[280px] bg-white rounded-lg border border-slate-150" />
           </div>
         </div>
 

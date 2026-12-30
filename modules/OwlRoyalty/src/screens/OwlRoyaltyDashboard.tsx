@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Gift, Link as LinkIcon, Plus, Search, Loader2, AlertCircle, CheckCircle, XCircle, Clock, Eye, Trash2, TrendingUp, TrendingDown } from 'lucide-react';
+import Chart from '@toast-ui/chart';
+import '@toast-ui/chart/dist/toastui-chart.css';
 import { formatNumber } from '../utils/formatters';
 import { apiRequest, defaultApiBase } from '../utils/api';
 import { StatsGrid } from '../components/StatsGrid';
@@ -51,6 +53,26 @@ export function OwlRoyaltyDashboard({ apiBase = defaultApiBase() }: Props) {
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'inactive'>('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creating, setCreating] = useState(false);
+  const chartRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = chartRef.current;
+    if (!el) return;
+    try {
+      const instance = new (Chart as any).Chart(el, {
+        theme: { fontFamily: 'Inter, system-ui, sans-serif' },
+        chart: { width: 'container', height: 260, title: 'Hoạt động Royalty theo tháng' },
+        series: [{ data: [12, 19, 15, 25, 22, 30, 28] }],
+        categories: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
+        xAxis: { title: 'Tháng' },
+        yAxis: { title: 'Số lượng' },
+        plot: { pointLabel: true },
+      } as any);
+      return () => { try { instance.clear(); } catch {} };
+    } catch (e) {
+      console.warn('[Toast UI] chart init failed:', e);
+    }
+  }, []);
 
   const { data: dashboard, isLoading, error, refetch } = useQuery<DashboardResponse>({
     queryKey: ['owlroyalty-dashboard'],
@@ -146,6 +168,16 @@ export function OwlRoyaltyDashboard({ apiBase = defaultApiBase() }: Props) {
       </div>
 
       <StatsGrid stats={statCards} columns={4} />
+
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+        <div className="p-4 border-b border-gray-200">
+          <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">Hoạt động theo tháng</h3>
+          <p className="text-xs text-gray-500 mt-1">Dữ liệu mẫu (samples)</p>
+        </div>
+        <div className="p-4">
+          <div ref={chartRef} className="w-full h-[260px]" />
+        </div>
+      </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
         <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row gap-4">

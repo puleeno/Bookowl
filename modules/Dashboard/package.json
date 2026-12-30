@@ -12,10 +12,15 @@
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
     "@tanstack/react-query": "^5.104.4",
+    "@toast-ui/calendar": "^2.1.3",
+    "@toast-ui/chart": "^4.6.2",
+    "@toast-ui/editor": "^3.2.3",
     "antd": "^6.6.6",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
-    "react-dom": "^19.0.1"
+    "react-dom": "^19.0.1",
+    "tui-grid": "^4.21.23",
+    "tui-image-editor": "^3.15.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.14",

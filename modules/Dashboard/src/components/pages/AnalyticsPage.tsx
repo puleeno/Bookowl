@@ -1,5 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { TrendingUp, DollarSign, ShoppingBag, Zap, AlertTriangle, ArrowRight, BarChart2, Calendar, RefreshCw, Sliders, Globe, Sparkles, Percent, FileSpreadsheet, Award, BookOpen, Cpu, Activity } from 'lucide-react';
+import Chart from '@toast-ui/chart';
+import '@toast-ui/chart/dist/toastui-chart.css';
 import { type ShopOrder, type InventoryBookItem } from '../../types';
 import { INITIAL_SHOP_ORDERS } from '../../data/ordersData';
 import { INITIAL_INVENTORY_ITEMS } from '../../data/inventoryData';
@@ -19,6 +21,7 @@ export const BusinessPerformanceAnalytics: React.FC<BusinessPerformanceAnalytics
   onNavigateToTab,
   onToast,
 }) => {
+  const chartRef = useRef<HTMLDivElement>(null);
   // Main Sub-Tab: 'business' (Kinh doanh) | 'funnel' (Phễu chuyển đổi) | 'web_vitals' (Tối ưu website & tốc độ)
   const [activeSubTab, setActiveSubTab] = useState<'business' | 'funnel' | 'web_vitals'>('business');
   const [timeRange, setTimeRange] = useState<TimeRange>('30days');
@@ -72,6 +75,25 @@ export const BusinessPerformanceAnalytics: React.FC<BusinessPerformanceAnalytics
       conversionRate: Number(conversionRate.toFixed(2)),
     };
   }, [rangeMultiplier]);
+
+  useEffect(() => {
+    const el = chartRef.current;
+    if (!el) return;
+    try {
+      const instance = new (Chart as any).Chart(el, {
+        theme: { fontFamily: 'Inter, system-ui, sans-serif' },
+        chart: { width: 'container', height: 260, title: 'Doanh thu 7 ngày qua' },
+        series: [{ data: trendData.map(d => d.gmv) }],
+        categories: trendData.map(d => d.day),
+        xAxis: { title: 'Ngày' },
+        yAxis: { title: 'Doanh thu (đ)', format: (value: number) => (value / 1000000).toFixed(1) + 'M' },
+        plot: { pointLabel: true },
+      } as any);
+      return () => { try { instance.clear(); } catch {} };
+    } catch (e) {
+      console.warn('[Toast UI] chart init failed:', e);
+    }
+  }, [trendData]);
 
   // Daily Chart Trend Mock Data
   const trendData = useMemo(() => {
@@ -398,34 +420,9 @@ export const BusinessPerformanceAnalytics: React.FC<BusinessPerformanceAnalytics
                 </button>
               </div>
 
-              {/* Bar Chart Visualization */}
+              {/* Toast UI Chart */}
               <div className="pt-4 pb-2">
-                <div className="h-48 flex items-end gap-2 sm:gap-4 px-2 border-b border-slate-200">
-                  {trendData.map((d, idx) => {
-                    const maxVal = 6000000;
-                    const heightPercent = Math.min(100, Math.round((d.gmv / maxVal) * 100));
-                    return (
-                      <div key={idx} className="flex-1 flex flex-col items-center gap-1 group relative">
-                        {/* Tooltip */}
-                        <div className="absolute -top-12 bg-slate-900 text-white text-[10px] py-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-10 shadow-lg">
-                          <p className="font-black text-amber-300">{(d.gmv / 1000000).toFixed(2)}M đ</p>
-                          <p className="text-slate-300">{d.orders} đơn · {d.visitors} khách</p>
-                        </div>
-
-                        {/* Bar */}
-                        <div
-                          style={{ height: `${heightPercent}%` }}
-                          className={`w-full rounded-t-lg transition-all duration-300 group-hover:brightness-110 ${
-                            idx === 5 ? 'bg-gradient-to-t from-blue-600 to-indigo-500 shadow-md' : 'bg-blue-500/80 hover:bg-blue-600'
-                          }`}
-                        />
-                        <span className="text-[10px] text-slate-500 font-medium truncate max-w-full">
-                          {d.day.split(' ')[0]}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                <div ref={chartRef} className="w-full h-[260px] bg-white rounded-lg border border-slate-150" />
               </div>
 
               <div className="flex items-center justify-between text-xs text-slate-500 pt-1">

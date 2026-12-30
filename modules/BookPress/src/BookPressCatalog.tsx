@@ -139,17 +139,8 @@ export function BookPressCatalog({ siteState }: { siteState: any }) {
   const totalPages = Math.max(1, Math.ceil(total / perPage));
 
   const openEdit = (p: CatalogProduct) => {
-    setEditing(p);
-    setEditForm({
-      name: p.name || '',
-      sku: p.sku || '',
-      price: String(p.price ?? ''),
-      sale_price: String(p.sale_price ?? ''),
-      stock: String(p.stock ?? ''),
-      status: p.status || 'active',
-      description: p.description || '',
-      image: p.image || '',
-    });
+    const extId = p.external_id || p.id;
+    window.location.hash = `#/bookpress-product-edit/${extId}`;
   };
 
   const saveProduct = async () => {

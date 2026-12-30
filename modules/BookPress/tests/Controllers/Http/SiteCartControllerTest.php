@@ -48,6 +48,8 @@ final class SiteCartControllerTest extends TestCase
         (require $root . '/database/migrations/2026_11_07_000002_bow_products_audit_flags.php')->up($this->db, self::PREFIX);
         (require $root . '/modules/Ecommerce/migrations/001_ecommerce_tables.php')->up($this->db, self::PREFIX);
         (require $root . '/modules/Ecommerce/Domain/Order/Migrations/001_order_tables.php')->up($this->db, self::PREFIX);
+        (require $root . '/modules/Ecommerce/Domain/Order/Migrations/002_add_subsite_id_to_carts.php')->up($this->db, self::PREFIX);
+        (require $root . '/database/migrations/2026_12_12_000001_bow_products_soft_delete.php')->up($this->db, self::PREFIX);
 
         $now = time();
         $this->db->insert(self::PREFIX . 'bookpress_owners')->values([
@@ -187,5 +189,67 @@ final class SiteCartControllerTest extends TestCase
         $getRes = $this->controller->handle($getReq, 'cheephub');
         $getBody = json_decode($getRes->getContent(), true);
         $this->assertSame(0, $getBody['data']['item_count']);
+    }
+
+    public function test_carts_are_isolated_between_subsites_same_business(): void
+    {
+        // A second BookPress subsite sharing the same business_id.
+        $now = time();
+        $this->db->insert(self::PREFIX . 'bookpress_subsites')->values([
+            'business_id' => 'demo-business',
+            'external_id' => 'sub_2',
+            'store_id'    => '2',
+            'subsite_id'  => 'khac-hang',
+            'slug'        => 'khac-hang',
+            'title'       => 'Khac Hang',
+            'theme'       => 'timeless',
+            'is_active'   => true,
+            'created_at'  => $now,
+            'updated_at'  => $now,
+        ])->run();
+
+        // Add a buy item to cheephub cart as guest.
+        $addReq = new Request(
+            method: 'POST',
+            uri: '/bookpress/api/cheephub/cart/items',
+            headers: ['Content-Type' => 'application/json'],
+            body: json_encode(['product_id' => '40111', 'quantity' => 1, 'type' => 'buy']),
+        );
+        $addRes = $this->controller->handle($addReq, 'cheephub');
+        $this->assertSame(200, $addRes->getStatusCode(), $addRes->getContent());
+        preg_match('/bp_cart_id=([a-f0-9]{32})/', $addRes->getHeader('Set-Cookie'), $m);
+        $cartCookie = $m[1] ?? '';
+        $this->assertNotSame('', $cartCookie);
+
+        $cheephubCart = json_decode($this->controller->handle(
+            new Request(method: 'GET', uri: '/bookpress/api/cheephub/cart', cookies: ['bp_cart_id' => $cartCookie]),
+            'cheephub'
+        )->getContent(), true);
+        $this->assertSame(1, $cheephubCart['data']['item_count']);
+
+        // The other subsite (same business) must see an empty cart.
+        $khacCart = json_decode($this->controller->handle(
+            new Request(method: 'GET', uri: '/bookpress/api/khac-hang/cart', cookies: ['bp_cart_id' => $cartCookie]),
+            'khac-hang'
+        )->getContent(), true);
+        $this->assertSame(0, $khacCart['data']['item_count']);
+
+        // Adding to khac-hang does not affect cheephub.
+        $this->controller->handle(
+            new Request(
+                method: 'POST',
+                uri: '/bookpress/api/khac-hang/cart/items',
+                headers: ['Content-Type' => 'application/json'],
+                cookies: ['bp_cart_id' => $cartCookie],
+                body: json_encode(['product_id' => '40111', 'quantity' => 3, 'type' => 'buy']),
+            ),
+            'khac-hang'
+        );
+
+        $cheephubCartAgain = json_decode($this->controller->handle(
+            new Request(method: 'GET', uri: '/bookpress/api/cheephub/cart', cookies: ['bp_cart_id' => $cartCookie]),
+            'cheephub'
+        )->getContent(), true);
+        $this->assertSame(1, $cheephubCartAgain['data']['item_count']);
     }
 }

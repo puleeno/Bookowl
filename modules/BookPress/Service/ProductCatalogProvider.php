@@ -301,9 +301,50 @@ final class ProductCatalogProvider
             'Mã kho'            => $warehouse['code'],
         ]);
 
+        // Related products (other products on the same subsite) for the
+        // "Sản phẩm khác" section on the product detail page.
+        $catalogUrl = $this->catalogUrl($subsiteId, $basePath);
+        $relatedResult = [];
+        $relatedFilters = ['subsite_id' => $subsiteId, 'is_active' => 1];
+        if ($categoryExternalId !== '') {
+            $relatedFilters['category_id'] = $categoryExternalId;
+        }
+        try {
+            $relatedResult = $this->products->search(
+                $businessId,
+                $relatedFilters,
+                0,
+                12,
+                ['created_at' => 'DESC'],
+            );
+            if (empty($relatedResult['items'])) {
+                unset($relatedFilters['category_id']);
+                $relatedResult = $this->products->search(
+                    $businessId,
+                    $relatedFilters,
+                    0,
+                    12,
+                    ['created_at' => 'DESC'],
+                );
+            }
+        } catch (\Throwable) {
+            $relatedResult = ['items' => []];
+        }
+        $relatedItems = array_values(array_filter(
+            is_array($relatedResult['items'] ?? null) ? $relatedResult['items'] : [],
+            static function (array $p) use ($resolvedId, $externalId): bool {
+                $pid = (string) ($p['external_id'] ?? $p['id'] ?? '');
+                return $pid !== '' && $pid !== $resolvedId && $pid !== $externalId;
+            }
+        ));
+        $relatedItems = array_slice($relatedItems, 0, 8);
+        $relatedProductsHtml = $this->cards($relatedItems, $catalogUrl, $subsiteId, $basePath);
+
         return [
             'canonical_slug' => $canonicalSlug,
             'base_path' => $basePath,
+            'related_products' => $relatedProductsHtml,
+            'catalog_url' => $catalogUrl,
             'product' => [
                 'name'             => htmlspecialchars($name, ENT_QUOTES),
                 'price'            => $originalPrice,

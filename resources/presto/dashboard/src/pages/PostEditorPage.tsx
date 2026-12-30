@@ -1,6 +1,8 @@
-import { createSignal, createResource, Switch, Match, Show, For, onMount } from 'solid-js';
+import { createSignal, createResource, Switch, Match, Show, For, onMount, onCleanup, createSignal as _createSignal } from 'solid-js';
 import { fetchCategories, fetchTags, savePost, fetchPost, updatePost } from '../api';
 import FeaturedImageModal from '../components/FeaturedImageModal';
+import Editor from '@toast-ui/editor';
+import '@toast-ui/editor/dist/toastui-editor.css';
 
 interface PostEditorProps {
   screenId: () => string;
@@ -25,6 +27,9 @@ export default function PostEditorPage(props: PostEditorProps) {
   const [message, setMessage] = createSignal('');
   const [featuredModalOpen, setFeaturedModalOpen] = createSignal(false);
 
+  const editorRef = createSignal<HTMLElement | null>(null);
+  const editorInstance = createSignal<any>(null);
+
   const [categories] = createResource(fetchCategories);
   const [allTags] = createResource(fetchTags);
 
@@ -46,6 +51,50 @@ export default function PostEditorPage(props: PostEditorProps) {
         }).catch(() => setMessage('Failed to load post'));
       }
     }
+
+    // Initialize Toast UI Editor for the content field
+    const el = editorRef.el;
+    if (!el) return;
+    try {
+      const instance = new (Editor as any)(el, {
+        initialValue: content(),
+        previewStyle: 'vertical',
+        height: '400px',
+        initialEditType: 'wysiwyg',
+        toolbarItems: [
+          ['heading', 'bold', 'italic', 'strike'],
+          ['hr', 'quote'],
+          ['ul', 'ol'],
+          ['table', 'image', 'link'],
+          ['code', 'codeblock'],
+        ],
+        events: {
+          change: () => {
+            const html = instance.getHTML() || instance.getMarkdown();
+            setContent(html);
+          },
+        },
+      } as any);
+      editorInstance.set(instance);
+    } catch (e) {
+      console.warn('[Toast UI] editor init failed:', e);
+    }
+  });
+
+  // Sync external content changes into the Toast UI editor
+  createEffect(() => {
+    const inst = editorInstance();
+    if (inst && typeof inst.setHTML === 'function') {
+      inst.setHTML(content());
+    }
+  });
+
+  onCleanup(() => {
+    const inst = editorInstance();
+    if (inst && typeof inst.destroy === 'function') {
+      inst.destroy();
+    }
+    editorInstance.set(null);
   });
 
   const toggleCat = (id: number) => {
@@ -192,11 +241,9 @@ export default function PostEditorPage(props: PostEditorProps) {
 
             <div class="pw-editor-box">
               <label class="pw-editor-box-label">Content</label>
-              <textarea
-                value={content()}
-                onInput={(e) => setContent(e.currentTarget.value)}
-                rows="20"
-                class="pw-editor-textarea"
+              <div
+                ref={el => editorRef.set(el ?? null)}
+                class="w-full h-[400px] rounded-lg border border-slate-150 overflow-hidden"
               />
             </div>
 

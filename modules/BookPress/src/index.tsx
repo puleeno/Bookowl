@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookPressAuditScreen } from './BookPressAuditScreen';
 import { BookPressDashboard } from './BookPressDashboard';
 import { BookPressOverview } from './BookPressOverview';
-import { BookPressCatalog } from './BookPressCatalog';
+import { BookPressProductEdit } from './BookPressProductEdit';
 import { BookPressCategories } from './BookPressCategories';
 import { BookPressPosProducts } from './BookPressPosProducts';
 import { BookPressPosOrders } from './BookPressPosOrders';
@@ -846,7 +846,7 @@ w.__moduleScreens = w.__moduleScreens || {};
 w.__moduleScreens['bookpress-nhanh'] = BookPressNhanhScreen;
 w.__moduleScreens['bookpress-audit'] = BookPressAuditScreen;
 w.__moduleScreens['bookpress-site-dashboard'] = BookPressOverview;
-w.__moduleScreens['bookpress-catalog'] = BookPressCatalog;
+w.__moduleScreens['bookpress-product-edit'] = BookPressProductEdit;
 w.__moduleScreens['bookpress-categories'] = BookPressCategories;
 w.__moduleScreens['bookpress-orders'] = BookPressOrders;
 w.__moduleScreens['bookpress-order-create'] = BookPressOrderCreate;
@@ -871,7 +871,7 @@ w.__moduleScreens['bookpress-pos-config'] = () => <BookPressNhanhScreen onlySett
 
 export default BookPressNhanhScreen;
 
-export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressOverview, BookPressCatalog, BookPressCategories, BookPressPosProducts, BookPressPosOrders, BookPressPosLogs, BookPressPosCustomers, BookPressOrders, BookPressOrderCreate, BookPressOrderDetail, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes, BookPressMessages };
+export { BookPressNhanhScreen, BookPressAuditScreen, BookPressDashboard, BookPressOverview, BookPressCatalog, BookPressProductEdit, BookPressCategories, BookPressPosProducts, BookPressPosOrders, BookPressPosLogs, BookPressPosCustomers, BookPressOrders, BookPressOrderCreate, BookPressOrderDetail, BookPressLayout, BookPressSettings, BookPressPosts, BookPressPages, BookPressFacebookScreen, BookPressFacebookCrawlScreen, BookPressThemes, BookPressMessages };
 
 const w2 = window as any;
 w2.__moduleScreens = w2.__moduleScreens || {};

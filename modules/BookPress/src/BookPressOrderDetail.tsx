@@ -119,9 +119,7 @@ export function BookPressOrderDetail({ siteState }: { siteState: any }) {
   const orderId = params.get('order') ?? '';
 
   const goBack = () => {
-    const path = window.location.pathname;
-    const base = path.split('/').slice(0, 4).join('/');
-    window.history.pushState(null, '', `${base}/bookpress-orders`);
+    window.history.pushState(null, '', '/dashboard/bookpress-orders');
     window.dispatchEvent(new PopStateEvent('popstate'));
   };
 

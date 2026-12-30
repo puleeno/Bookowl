@@ -1,7 +1,9 @@
-import { createSignal, For, Show, onMount } from 'solid-js';
-import { Image, Upload, Trash2, File, Film, Music, Archive, Download, Globe, HardDrive, CloudOff } from 'lucide-solid';
+import { createSignal, For, Show, onMount, onCleanup } from 'solid-js';
+import { Image, Upload, Trash2, File, Film, Music, Archive, Download, Globe, HardDrive, CloudOff, X, Maximize } from 'lucide-solid';
 import { WPMediaItem } from '../api';
 import { fetchMedia, uploadMedia, offloadMedia } from '../api';
+import ImageEditor from 'tui-image-editor';
+import 'tui-image-editor/dist/tui-image-editor.css';
 
 function formatSize(bytes: number): string {
   if (bytes === 0) return '0 B';
@@ -29,12 +31,46 @@ export default function MediaPage(props: MediaPageProps) {
   const [uploading, setUploading] = createSignal(false);
   const [dragOver, setDragOver] = createSignal(false);
 
+  const [imageEditorOpen, setImageEditorOpen] = createSignal(false);
+  const [editingImageUrl, setEditingImageUrl] = createSignal<string>('');
+  const imageEditorRef = createSignal<HTMLElement | null>(null);
+  const imageEditorInstance = createSignal<any>(null);
+
   const loadMedia = () => {
     setLoading(true);
     fetchMedia().then(setItems).catch(() => {}).finally(() => setLoading(false));
   };
 
   onMount(loadMedia);
+
+  // Initialize Toast UI Image Editor (lazy, opened on demand)
+  const initImageEditor = () => {
+    const el = imageEditorRef.el;
+    if (!el || imageEditorInstance.el) return;
+    try {
+      const instance = new (ImageEditor as any)(el, {
+        cssPath: '../../../public/assets/admin/spa/css/admin-spa.css',
+        initMenu: 'filter',
+        menuBarPosition: 'bottom',
+        loadImage: {
+          path: editingImageUrl(),
+          name: 'Editing Image',
+        },
+        usageStatistics: false,
+      } as any);
+      imageEditorInstance.set(instance);
+    } catch (e) {
+      console.warn('[Toast UI] image editor init failed:', e);
+    }
+  };
+
+  onCleanup(() => {
+    const inst = imageEditorInstance();
+    if (inst && typeof inst.destroy === 'function') {
+      inst.destroy();
+    }
+    imageEditorInstance.set(null);
+  });
 
   const handleUpload = async (file: File) => {
     if (!file.type.startsWith('image/') && !file.type.startsWith('video/') && !file.type.startsWith('audio/') && !file.type.startsWith('application/')) {
@@ -73,6 +109,13 @@ export default function MediaPage(props: MediaPageProps) {
   };
 
   const handleDragLeave = () => setDragOver(false);
+
+  const handleEditImage = (url: string) => {
+    setEditingImageUrl(url);
+    setImageEditorOpen(true);
+    // Re-init editor with new image when modal opens
+    setTimeout(initImageEditor, 50);
+  };
 
   const wordpressItems = () => items().filter(i => i.source === 'wordpress');
   const prestoItems = () => items().filter(i => i.source === 'presto');
@@ -136,15 +179,31 @@ export default function MediaPage(props: MediaPageProps) {
                 return (
                   <div class="wp-card overflow-hidden group relative bg-white border border-slate-150 rounded-xl hover:shadow-md transition-all">
                     <div class="aspect-square bg-slate-50 flex items-center justify-center overflow-hidden relative">
-                      <Show when={isImage && item.thumbnailUrl} fallback={
+                    <Show when={isImage && item.thumbnailUrl} fallback={
+                      <div
+                        onClick={() => handleEditImage(item.url)}
+                        class="w-full h-full flex items-center justify-center cursor-pointer"
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleEditImage(item.url); }}
+                      >
                         <Icon size={32} class="text-slate-300" />
-                      }>
+                      </div>
+                    }>
+                      <div
+                        onClick={() => handleEditImage(item.url)}
+                        class="w-full h-full cursor-pointer"
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => { if (e.key === 'Enter') handleEditImage(item.url); }}
+                      >
                         <img
                           src={item.thumbnailUrl}
                           alt={item.alt || item.title}
                           class="w-full h-full object-cover"
                           loading="lazy"
                         />
+                      </div>
                       </Show>
 
                       <div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -210,6 +269,31 @@ export default function MediaPage(props: MediaPageProps) {
           </Show>
         </Show>
       </Show>
+
+      {/* Image Editor Modal */}
+      <Show when={imageEditorOpen()}>
+        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div class="bg-white rounded-2xl shadow-2xl w-full max-w-full h-full flex flex-col overflow-hidden border border-slate-200">
+            <div class="px-6 py-4 border-b border-slate-150 flex items-center justify-between bg-slate-50">
+              <h3 class="font-bold text-sm text-slate-800">Chỉnh sửa ảnh</h3>
+              <button
+                onClick={() => setImageEditorOpen(false)}
+                class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                aria-label="Close image editor"
+              >
+                <X size={18} strokeWidth={2.5} />
+              </button>
+            </div>
+            <div class="flex-grow p-6 bg-slate-50">
+              <div
+                ref={imageEditorRef.set}
+                class="w-full h-[600px] bg-white rounded-lg border border-slate-200"
+              />
+            </div>
+          </div>
+        </div>
+      </Show>
+
     </div>
   );
 }

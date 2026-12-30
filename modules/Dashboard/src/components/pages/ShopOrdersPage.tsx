@@ -79,23 +79,14 @@ export const ShopOrdersManager: React.FC<ShopOrdersManagerProps> = ({
   const [showPrintModal, setShowPrintModal] = useState<ShopOrder | null>(null);
   const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
 
-  const orderDetailUrl = (orderId: string) => {
-    const path = typeof window !== 'undefined' ? window.location.pathname : '';
-    if (path.startsWith('/bookpress/')) {
-      const base = path.split('/').slice(0, 4).join('/');
-      return `${base}/bookpress-order-detail?order=${encodeURIComponent(orderId)}`;
-    }
-    return `/dashboard/order-detail?order=${encodeURIComponent(orderId)}`;
-  };
+  // Sub-site dashboards live on the clean /dashboard path of the tenant
+  // origin; the internal /bookpress/{siteId}/dashboard prefix never appears
+  // in browser URLs.
+  const orderDetailUrl = (orderId: string) =>
+    `/dashboard/bookpress-order-detail?order=${encodeURIComponent(orderId)}`;
 
-  const createOrderUrl = (mode: string) => {
-    const path = typeof window !== 'undefined' ? window.location.pathname : '';
-    if (path.startsWith('/bookpress/')) {
-      const base = path.split('/').slice(0, 4).join('/');
-      return `${base}/bookpress-order-create?mode=${encodeURIComponent(mode)}`;
-    }
-    return `/dashboard/bookpress-order-create?mode=${encodeURIComponent(mode)}`;
-  };
+  const createOrderUrl = (mode: string) =>
+    `/dashboard/bookpress-order-create?mode=${encodeURIComponent(mode)}`;
 
   // --- SOẠN ĐƠN (ORDER COMPOSER) STATE ---
   const [showComposeModal, setShowComposeModal] = useState(false);
