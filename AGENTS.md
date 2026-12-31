@@ -14,10 +14,18 @@ Wrappers:
 - `BookPressContextLoader` (`modules/BookPress/ContextLoader/BookPressContextLoader.php`): multi-tenant subsite rendering, per-subsite theme dir, `{{ VAR }}` placeholder substitution, admin bar, canvas wrapping.
 - `OwlPressContextLoader`: same for OwlPress.
 
-## URL Structure (do not change)
+## URL Structure / Domain Rules (BẮT BUỘC - DO NOT VIOLATE)
 
-- `/bookpress/{siteId}/...`
-- `/bookpress/{siteId}/site-editor/{contextType}`
+- Internal routing shape (chỉ nội bộ, nginx/app rewrite): `/bookpress/{siteId}/...` và `/bookpress/{siteId}/site-editor/{contextType}`.
+- **Public URL cho tenant BookPress KHÔNG dùng prefix `/bookpress/{siteId}`**. Tenant domain đã map tới site nên dùng path sạch:
+  - `https://{tenant-domain}/` (storefront)
+  - `https://{tenant-domain}/dashboard/...`
+  - `https://{tenant-domain}/site-editor/{contextType}`
+  - `https://{tenant-domain}/api/<path>` (site API sạch; host xác định site)
+  - `https://{tenant-domain}/api/headless/...` (Headless CMS)
+- **BookPress OCU (id=2, subsite `bookowl`)**: domain public chuẩn là `https://ocu.bookowl.org` (đã map `/bookpress/bookowl`). Ví dụ: `https://ocu.bookowl.org/api/headless/ecommerce/products`.
+- **Không dùng `ocu.bookpress.org` làm endpoint public** khi DNS/SSL chưa trỏ về origin này.
+- Khi viết docs/code/example/integration, luôn dùng domain tenant + clean path; không phát minh URL nội bộ `/bookpress/{siteId}/...` cho bên thứ 3.
 
 ## Theme
 

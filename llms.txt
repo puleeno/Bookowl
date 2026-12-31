@@ -6,6 +6,12 @@
 - **Stack**: PHP 8.1+, Witals Framework, Cycle ORM, React/TypeScript, Vite, RoadRunner
 - **Architecture**: Modular monolith with module system
 
+## URL/Domain Rule (BookPress, BẮT BUỘC)
+- Internal routing shape only: `/bookpress/{siteId}/...` (nginx/app rewrite). NEVER publish this prefix to third parties.
+- Public tenant URL must be clean-path on mapped tenant domain: `https://{tenant-domain}/api/headless/...`, `https://{tenant-domain}/api/...`, `/dashboard/...`, `/site-editor/...`.
+- BookPress OCU (id=2, subsite `bookowl`): public domain `https://ocu.bookowl.org` (mapped to `/bookpress/bookowl`). Example: `https://ocu.bookowl.org/api/headless/ecommerce/products`.
+- Do NOT use `ocu.bookpress.org` as public endpoint until DNS+SSL points to this origin.
+
 ## Core Modules (modules/)
 
 | Module | Purpose | Key Tables |
@@ -146,6 +152,12 @@ cd modules/OwlRoyalty && npm run build  # Frontend build
 - ⚠️ 7 main dashboard screens not registered in OwlRoyalty/src/index.tsx
 
 - Local PHP CLI: `./vendor/bin/witals list`
+
+## Nhanh.vn sync/import (MANDATORY, single path)
+- Only queue-managed sync via `bookowl-queue` (`php witals queue:work database --queue=sync`, queue=`sync`).
+- Flow: UI/API -> `NhanhConnectionService::startSync()` / `SyncEngine::enqueue()+dispatch()` -> `RunSyncJob` -> `SyncEngine::run()` -> Nhanh connector puller.
+- Sync resources via SyncEngine jobs: products, orders, customers, depots (kho), inventory, bills, categories (virtual -> CatalogImportService), etc.
+- Do NOT use/reintroduce direct import paths: `nhanh:sync`, `nhanh:import`, `nhanh-orders:work`, `sync:run-job`, direct process dispatch, or inline import endpoints. Web/API must enqueue only.
 
 ## Nhanh.vn sync/import (MANDATORY, single path)
 - Only queue-managed sync via `bookowl-queue` (`php witals queue:work database --queue=sync`, queue=`sync`).

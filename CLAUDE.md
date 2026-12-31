@@ -68,7 +68,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 
 - Context loader: `Presto\Context\Loader` (framework/presto/Context/Loader.php) renders layouts STORAGE→THEME→fallback, canvas+regions, hybrid SSR/CSR via gutenberg-core BlockRenderer.
 - Subsite loaders: `BookPressContextLoader` / `OwlPressContextLoader` wrap base loader with per-subsite theme dir, placeholder substitution `{{ VAR }}`, admin bar.
-- BookPress URL structure (do not change): `/bookpress/{siteId}/...` and `/bookpress/{siteId}/site-editor/{contextType}`.
+- BookPress URL/domain rule (BẮT BUỘC): internal routing only is `/bookpress/{siteId}/...` and `/bookpress/{siteId}/site-editor/{contextType}`. Public tenant URLs must be clean-path on the mapped tenant domain (NO `/bookpress/{siteId}` prefix): `https://{tenant-domain}/...`, `/dashboard/...`, `/site-editor/...`, `/api/...`, `/api/headless/...`. BookPress OCU (id=2, subsite `bookowl`) public domain = `https://ocu.bookowl.org`. Do NOT publish `ocu.bookpress.org` endpoints until DNS+SSL point to this origin.
 - Theme: `content/themes/timeless` (gutenberg theme). Context files live in `storage/contexts/{context-name}/layout.html` (+ template-canvas.php, render.php).
 - Context types: home, single, archive, product, product-list, category, brand, publisher, author, cart, checkout, account, orders, addresses, settings, ...
 - Home context is the most complex: aggregates posts, products, categories, brands, publishers, authors.
