@@ -32,23 +32,12 @@ final class SiteDashboardController
 
     private function mainDomain(): string
     {
-        $url = getenv('APP_URL') ?: getenv('BOOKOWL_MAIN_DOMAIN') ?: 'https://bookowl.org';
-        $host = parse_url($url, PHP_URL_HOST);
-        if (is_string($host) && $host !== '') {
-            return $host;
-        }
-        if (is_string($url) && $url !== '') {
-            $clean = preg_replace('#^https?://#i', '', $url);
-            if (is_string($clean) && str_contains($clean, ':')) {
-                $clean = explode(':', $clean)[0];
-            }
-            return $clean ?: 'bookowl.org';
-        }
-        return 'bookowl.org';
+        return \App\Services\Url\UrlManager::make()->getMainHost();
     }
 
     private function ssoRedirect(Request $request, string $returnTo): Response
     {
+        $returnTo = \App\Services\Url\UrlManager::make()->transform($returnTo);
         $main = $this->mainDomain();
         $scheme = 'https';
         $scheme = 'https';

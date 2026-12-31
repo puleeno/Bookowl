@@ -173,14 +173,14 @@ final class SiteCartController
             'url'        => $url,
         ];
 
-        $cart = $this->cart->addItem($businessId, $siteId, $customerId, $itemData);
+        $cart = $this->addCartItem($businessId, $siteId, $customerId, $itemData);
 
         return $this->cartResponse($cart);
     }
 
     private function getCart(string $siteId, string $businessId, string $customerId): Response
     {
-        $cart = $this->cart->find($businessId, $siteId, $customerId);
+        $cart = $this->findCart($businessId, $siteId, $customerId);
 
         return $this->cartResponse($cart ?? ['items' => [], 'metadata' => []]);
     }
@@ -195,14 +195,14 @@ final class SiteCartController
         }
 
         $quantity = min(99, $quantity);
-        $cart     = $this->cart->updateItem($businessId, $siteId, $customerId, $itemKey, ['quantity' => $quantity]);
+        $cart     = $this->updateCartItem($businessId, $siteId, $customerId, $itemKey, ['quantity' => $quantity]);
 
         return $this->cartResponse($cart);
     }
 
     private function removeItem(string $siteId, string $businessId, string $customerId, string $itemKey): Response
     {
-        $cart = $this->cart->removeItem($businessId, $siteId, $customerId, $itemKey);
+        $cart = $this->removeCartItem($businessId, $siteId, $customerId, $itemKey);
 
         return $this->cartResponse($cart);
     }
@@ -350,7 +350,7 @@ final class SiteCartController
 
         $db->insert($table)->values($values)->run();
 
-        $this->cart->clear($businessId, $siteId, $customerId);
+        $this->clearCart($businessId, $siteId, $customerId);
 
         return Response::json([
             'success' => true,
@@ -371,6 +371,68 @@ final class SiteCartController
                 ],
             ],
         ], 201, ['Content-Type' => 'application/json']);
+    }
+
+    private function cartMethodArity(string $method): int
+    {
+        return (new \ReflectionMethod($this->cart, $method))->getNumberOfParameters();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function addCartItem(string $businessId, string $siteId, string $customerId, array $itemData): array
+    {
+        if ($this->cartMethodArity('addItem') >= 4) {
+            return $this->cart->addItem($businessId, $siteId, $customerId, $itemData);
+        }
+
+        return $this->cart->addItem($businessId, $customerId, $itemData);
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function findCart(string $businessId, string $siteId, string $customerId): ?array
+    {
+        if ($this->cartMethodArity('find') >= 3) {
+            return $this->cart->find($businessId, $siteId, $customerId);
+        }
+
+        return $this->cart->find($businessId, $customerId);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function updateCartItem(string $businessId, string $siteId, string $customerId, string $itemKey, array $itemData): array
+    {
+        if ($this->cartMethodArity('updateItem') >= 5) {
+            return $this->cart->updateItem($businessId, $siteId, $customerId, $itemKey, $itemData);
+        }
+
+        return $this->cart->updateItem($businessId, $customerId, $itemKey, $itemData);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function removeCartItem(string $businessId, string $siteId, string $customerId, string $itemKey): array
+    {
+        if ($this->cartMethodArity('removeItem') >= 4) {
+            return $this->cart->removeItem($businessId, $siteId, $customerId, $itemKey);
+        }
+
+        return $this->cart->removeItem($businessId, $customerId, $itemKey);
+    }
+
+    private function clearCart(string $businessId, string $siteId, string $customerId): bool
+    {
+        if ($this->cartMethodArity('clear') >= 3) {
+            return $this->cart->clear($businessId, $siteId, $customerId);
+        }
+
+        return $this->cart->clear($businessId, $customerId);
     }
 
     /**

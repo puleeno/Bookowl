@@ -48,7 +48,7 @@ final class SiteDashboardController
                 $request->header('X-Forwarded-Host'),
             ) ?? '';
             $mainHost = StorefrontUrl::canonicalHost(
-                parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST)
+                \App\Services\Url\UrlManager::make()->getMainHost()
             );
             $canonicalHost = StorefrontUrl::canonicalHost($host);
             $isCustomDomain = $canonicalHost !== null && $canonicalHost !== 'localhost'

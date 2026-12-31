@@ -395,6 +395,14 @@ class Application extends BaseApplication
             return new \App\Services\Ssl\SslManager((array) $app->config('ssl', []));
         });
 
+        // URL strategy manager (local: *.localhost, production: real domains)
+        $this->singleton(\App\Services\Url\UrlManager::class, function ($app) {
+            return new \App\Services\Url\UrlManager(
+                getenv('APP_ENV') ?: 'production',
+                (array) $app->config('url', []),
+            );
+        });
+
         // Smart URL routing — fast content type detection
         $this->singleton(\App\Http\UrlParser::class, function ($app) {
             return new \App\Http\UrlParser(

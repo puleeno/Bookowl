@@ -221,11 +221,11 @@ private function setSiteContext(string $siteId): void
         // so we classify purely by host.
         $canonicalHost = StorefrontUrl::canonicalHost($host);
         $mainHost = StorefrontUrl::canonicalHost(
-            parse_url((string) ($this->app->config('app.url', getenv('APP_URL') ?: 'https://bookowl.org')), PHP_URL_HOST)
+            \App\Services\Url\UrlManager::make()->getMainHost()
         );
         $loginUrl = ($canonicalHost !== null && $canonicalHost !== $mainHost)
             ? '/login'
-            : 'https://bookowl.org/login';
+            : \App\Services\Url\UrlManager::make()->getMainUrl() . '/login';
 
         $isOpenLanding = in_array($canonicalHost, ['open.bookowl.org', 'open.bookowl.vn'], true)
             || $siteId === 'open';
@@ -252,9 +252,10 @@ private function setSiteContext(string $siteId): void
             ? 'Đăng nhập hoặc tạo tài khoản BookOwl, sau đó mở BookPress Site Dashboard để tạo subsite, chọn domain và cấu hình cửa hàng của bạn.'
             : 'Tạo website bán sách của riêng bạn với BookPress — catalog, giỏ hàng, đơn hàng, vận chuyển và đồng bộ Blogger. Bắt đầu miễn phí.';
         $primaryLabel = $isOpenLanding ? 'Đăng nhập & tạo bookstore' : 'Tạo website bán sách';
-        $primaryHref = 'https://bookowl.org/login?redirect=https%3A%2F%2Fbookowl.org%2Fdashboard%2Fbookpress-site-dashboard';
+        $mainUrl = \App\Services\Url\UrlManager::make()->getMainUrl();
+        $primaryHref = $mainUrl . '/login?redirect=' . rawurlencode($mainUrl . '/dashboard/bookpress-site-dashboard');
         $secondaryLabel = $isOpenLanding ? 'Tìm hiểu BookOwl' : 'Khám phá BookOwl';
-        $secondaryHref = 'https://bookowl.org/';
+        $secondaryHref = $mainUrl . '/';
 
         $html = <<<HTML
 <!DOCTYPE html>
@@ -443,7 +444,7 @@ private function setSiteContext(string $siteId): void
     </style>
 </head>
 <body>
-    <a class="brand" href="https://bookowl.org/">
+    <a class="brand" href="{$mainUrl}/">
         BookOwl<span class="dot">.</span><span class="badge">BookPress</span>
     </a>
 
@@ -533,8 +534,9 @@ HTML;
         $isLoggedIn = $user !== null;
         $email = htmlspecialchars((string) ($user['email'] ?? ''), ENT_QUOTES, 'UTF-8');
         $displayName = htmlspecialchars((string) ($user['display_name'] ?? $user['username'] ?? $email), ENT_QUOTES, 'UTF-8');
+        $mainUrl = \App\Services\Url\UrlManager::make()->getMainUrl();
         $redirect = 'https://open.bookowl.org/';
-        $loginUrl = 'https://bookowl.org/login?redirect=' . rawurlencode($redirect);
+        $loginUrl = $mainUrl . '/login?redirect=' . rawurlencode($redirect);
         $message = '';
         $error = '';
         $siteNameValue = htmlspecialchars(trim((string) $request->post('site_name', '')), ENT_QUOTES, 'UTF-8');
@@ -644,7 +646,7 @@ HTML;
         .actions{display:flex;flex-wrap:wrap;gap:10px}.btn{display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;border-radius:12px;font-size:14px;font-weight:700;text-decoration:none}.btn-primary{background:#E05A38;color:#fff}.btn-ghost{background:#fff;color:#1C1C1E;border:1px solid #E7E3DA}.foot{margin:18px 0 0;text-align:center;font-size:12px;color:#6B6B70}
         @media(max-width:800px){.grid{grid-template-columns:1fr}.card{padding:30px 22px}}
         </style></head><body>
-        <a class="brand" href="https://bookowl.org/">BookOwl<span class="dot">.</span><span class="badge">BookPress</span></a>
+        <a class="brand" href="{$mainUrl}/">BookOwl<span class="dot">.</span><span class="badge">BookPress</span></a>
         <main class="card"><h1>Tạo BookPress của bạn</h1><p class="lead">' . $lead . '</p>
         <div class="grid"><div class="feat"><strong>Storefront riêng</strong>Subdomain <code>*.bookowl.org</code> hoặc domain riêng.</div><div class="feat"><strong>Quản lý bán hàng</strong>Sản phẩm, danh mục, đơn hàng, vận chuyển, cài đặt.</div><div class="feat"><strong>Sẵn sàng đồng bộ</strong>Kết nối Nhanh/OwlRank và vận hành qua dashboard.</div></div>
         ' . $accountBlock . '
@@ -872,7 +874,7 @@ HTML;
         }
 
         $mainHost = StorefrontUrl::canonicalHost(
-            parse_url((string) ($this->app->config('app.url', getenv('APP_URL') ?: 'https://bookowl.org')), PHP_URL_HOST)
+            \App\Services\Url\UrlManager::make()->getMainHost()
         );
         if ($mainHost !== StorefrontUrl::MAIN_HOST || $canonicalHost !== $mainHost) {
             return null;

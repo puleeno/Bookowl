@@ -617,7 +617,7 @@ class Module extends WitalsModule
                 );
                 $canonicalHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost($host);
                 $mainHost = \PrestoWorld\Modules\BookPress\Service\StorefrontUrl::canonicalHost(
-                    parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST) ?: 'bookowl.org'
+                    \App\Services\Url\UrlManager::make()->getMainHost()
                 );
                 $isMainHost = $canonicalHost === null
                     || $canonicalHost === 'localhost'

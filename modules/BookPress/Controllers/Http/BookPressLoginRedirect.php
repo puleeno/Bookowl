@@ -74,7 +74,8 @@ trait BookPressLoginRedirect
 
     protected function ssoRedirect(Request $request, string $returnTo): Response
     {
-        $main = parse_url((string) (getenv('APP_URL') ?: 'https://bookowl.org'), PHP_URL_HOST) ?? 'bookowl.org';
+        $returnTo = \App\Services\Url\UrlManager::make()->transform($returnTo);
+        $main = \App\Services\Url\UrlManager::make()->getMainHost();
         $init = 'https://' . $main . '/sso/init?return_to=' . urlencode($returnTo);
 
         return Response::html('', 302, ['Location' => $init]);
