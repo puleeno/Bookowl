@@ -589,6 +589,30 @@ window.__SITE_EDITOR_SETTINGS__ = {$settingsJson};
     if (mount) { mount.textContent = 'Không khởi tạo được Site Editor — xem console.'; }
   }
 })();
+(function () {
+  function guardLinks(doc) {
+    if (!doc || doc.__bookowlLinkGuard) return;
+    doc.__bookowlLinkGuard = true;
+    function stopLinkNavigation(event) {
+      var anchor = event.target && typeof event.target.closest === 'function'
+        ? event.target.closest('a[href]')
+        : null;
+      if (!anchor) return;
+      event.preventDefault();
+      if (event.ctrlKey || event.metaKey) {
+        window.open(anchor.href, '_blank', 'noopener');
+      }
+    }
+    doc.addEventListener('click', stopLinkNavigation, true);
+    doc.addEventListener('auxclick', stopLinkNavigation, true);
+  }
+  setInterval(function () {
+    var frame = document.querySelector('iframe[name="editor-canvas"]');
+    if (frame && frame.contentDocument) {
+      guardLinks(frame.contentDocument);
+    }
+  }, 300);
+})();
 </script>
 </body>
 </html>
