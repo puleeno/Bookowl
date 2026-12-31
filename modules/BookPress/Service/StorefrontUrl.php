@@ -83,6 +83,7 @@ final class StorefrontUrl
         'follow',
         'bookpress',
         'bookowl-api',
+        'headless',
     ];
 
     /** Kept for backward compatibility: no segment is prefixed any more. */
