@@ -1,0 +1,68 @@
+# Generated local nginx config (proxy -> RoadRunner). Do not edit by hand;
+# run `php witals web:setup --env=local` or deploy/scripts/setup-local.sh.
+worker_processes auto;
+{{USER_DIRECTIVE}}
+pid {{PID}};
+error_log {{ERROR_LOG}} info;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include {{MIME_TYPES}};
+    default_type application/octet-stream;
+
+    access_log {{ACCESS_LOG}};
+    sendfile on;
+    tcp_nopush on;
+    keepalive_timeout 65;
+    client_max_body_size 64m;
+    server_tokens off;
+
+    client_body_temp_path {{TMP_DIR}}/client_body;
+    proxy_temp_path {{TMP_DIR}}/proxy;
+    fastcgi_temp_path {{TMP_DIR}}/fastcgi;
+    uwsgi_temp_path {{TMP_DIR}}/uwsgi;
+    scgi_temp_path {{TMP_DIR}}/scgi;
+
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        ''      close;
+    }
+
+    map $host $tenant_prefix {
+        default "";
+{{TENANT_MAP}}
+    }
+
+    upstream bookowl_app {
+        server {{UPSTREAM}};
+        keepalive 32;
+    }
+
+    # HTTP -> HTTPS redirect
+    server {
+        listen {{HTTP_PORT}};
+        listen [::]:{{HTTP_PORT}};
+        server_name {{SERVER_NAMES}};
+
+        return 301 https://$host{{HTTPS_PORT_SUFFIX}}$request_uri;
+    }
+
+    # HTTPS (self-signed via openssl)
+    server {
+        listen {{HTTPS_PORT}} ssl;
+        listen [::]:{{HTTPS_PORT}} ssl;
+        http2 on;
+        server_name {{SERVER_NAMES}};
+
+        ssl_certificate {{SSL_CERT}};
+        ssl_certificate_key {{SSL_KEY}};
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_session_cache shared:SSL:10m;
+        ssl_session_timeout 10m;
+
+        include {{SNIPPET}};
+    }
+}

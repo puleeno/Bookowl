@@ -16,6 +16,7 @@ use App\Console\Commands\RewriteCacheClearCommand;
 use App\Console\Commands\CachePurgeCommand;
 use App\Console\Commands\ConfigShowCommand;
 use App\Console\Commands\BookTokensWorkCommand;
+use App\Console\Commands\WebSetupCommand;
 use PrestoWorld\Modules\BookPress\Console\CrossSalesAutoLinkCommand;
 
 class ConsoleServiceProvider extends ServiceProvider
@@ -34,6 +35,7 @@ class ConsoleServiceProvider extends ServiceProvider
             $kernel->register(ConfigShowCommand::class);
             $kernel->register(BookTokensWorkCommand::class);
 $kernel->register(CrossSalesAutoLinkCommand::class);
+            $kernel->register(WebSetupCommand::class);
             return $kernel;
         });
     }

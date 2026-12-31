@@ -1,0 +1,35 @@
+# Proxy headers and locations shared by local nginx server blocks.
+proxy_http_version 1.1;
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-Host $host;
+proxy_set_header X-Forwarded-Port $server_port;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection $connection_upgrade;
+proxy_buffering off;
+proxy_connect_timeout 30s;
+proxy_read_timeout 300s;
+proxy_send_timeout 300s;
+
+location ^~ /bookpress/ { proxy_pass http://bookowl_app; }
+location ^~ /owlpress/  { proxy_pass http://bookowl_app; }
+location ^~ /owlroyalty/ { proxy_pass http://bookowl_app; }
+location ^~ /assets/    { proxy_pass http://bookowl_app; }
+location ^~ /content/   { proxy_pass http://bookowl_app; }
+location ^~ /uploads/   { proxy_pass http://bookowl_app; }
+location ^~ /install/   { proxy_pass http://bookowl_app; }
+location ^~ /wp-admin  { proxy_pass http://bookowl_app; }
+location ^~ /wp-json   { proxy_pass http://bookowl_app; }
+location ^~ /api/       { proxy_pass http://bookowl_app; }
+location ^~ /admin      { proxy_pass http://bookowl_app; }
+location ^~ /dashboard  { proxy_pass http://bookowl_app; }
+
+location = / {
+    proxy_pass http://bookowl_app$tenant_prefix;
+}
+
+location / {
+    proxy_pass http://bookowl_app$tenant_prefix$request_uri;
+}

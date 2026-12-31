@@ -226,6 +226,29 @@ final class StorefrontUrl
     }
 
     /**
+     * Local development alias for a public domain: the last label is replaced
+     * with "localhost" (sachcugiare.vn -> sachcugiare.localhost,
+     * ocu.bookowl.vn -> ocu.bookowl.localhost). Browsers resolve *.localhost
+     * to loopback without /etc/hosts.
+     */
+    public static function localAlias(mixed $domain): ?string
+    {
+        $host = self::canonicalHost($domain);
+        if ($host === null) {
+            return null;
+        }
+
+        $labels = explode('.', $host);
+        if (count($labels) < 2) {
+            return null;
+        }
+
+        $labels[count($labels) - 1] = 'localhost';
+
+        return implode('.', $labels);
+    }
+
+    /**
      * Read config/domains.json into a canonical-host => site_id map.
      *
      * This file mirrors the nginx host map (deploy/nginx/live/conf.d/
@@ -258,6 +281,14 @@ final class StorefrontUrl
             $siteId = trim((string) ($entry['site_id'] ?? ''));
             if ($host !== null && $siteId !== '' && $siteId !== 'main') {
                 $map[$host] = $siteId;
+
+                $appEnv = strtolower((string) (getenv('APP_ENV') ?: 'local'));
+                if (in_array($appEnv, ['local', 'development', 'dev', 'testing', 'test'], true)) {
+                    $alias = self::localAlias($host);
+                    if ($alias !== null) {
+                        $map[$alias] = $siteId;
+                    }
+                }
             }
         }
 

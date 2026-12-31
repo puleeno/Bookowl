@@ -390,6 +390,11 @@ class Application extends BaseApplication
             return new \App\Config\ConfigManager($app->basePath());
         });
 
+        // SSL strategy manager (local: openssl self-signed, production: Let's Encrypt)
+        $this->singleton(\App\Services\Ssl\SslManager::class, function ($app) {
+            return new \App\Services\Ssl\SslManager((array) $app->config('ssl', []));
+        });
+
         // Smart URL routing — fast content type detection
         $this->singleton(\App\Http\UrlParser::class, function ($app) {
             return new \App\Http\UrlParser(
