@@ -8,6 +8,7 @@ use App\Services\Frontend\BookowlView;
 use App\Services\Frontend\CartRepository;
 use App\Services\Frontend\FeedDataProvider;
 use Cycle\Database\DatabaseInterface;
+use PrestoWorld\Modules\BookPress\Service\RentalPricing;
 use Witals\Framework\Http\Request;
 use Witals\Framework\Http\Response;
 
@@ -15,16 +16,17 @@ use Witals\Framework\Http\Response;
  * Checkout — /gio-hang/checkout (GET show, POST place).
  *
  * Turns the current cart into a real bow_orders row. Rent lines carry the
- * deposit (cọc) and buy lines the sale price; the 45-day rental fee
- * (20 000 VND per rented book) is appended as a "fee" line so the item
- * list always sums to the order total. Guests check out with their cart
+ * deposit (cọc = 100% of the book's sale price) and buy lines the sale
+ * price. The 45-day rental fee (20 000 VND per rented book) is deducted
+ * from the deposit on return (see /calculator), so it is not added on top
+ * of the order total. Guests check out with their cart
  * cookie (customer_external_id), signed-in readers with their user id
  * (customer_id) — the same split /orders reads back.
  */
 class CheckoutController
 {
     /** Business rule: 20 000 VND rental fee per book per 45-day period. */
-    private const RENT_FEE = 20000;
+    private const RENT_FEE = RentalPricing::FEE_PER_BOOK;
 
     private ?DatabaseInterface $db = null;
 
@@ -53,9 +55,12 @@ class CheckoutController
         }
 
         $rentCount = 0;
+        $refundTotal = 0;
         foreach ($cart['items'] as $line) {
             if ($line['type'] === 'rent') {
-                $rentCount += (int) $line['quantity'];
+                $qty = (int) $line['quantity'];
+                $rentCount += $qty;
+                $refundTotal += RentalPricing::refund((int) $line['price'] * $qty, $qty);
             }
         }
 
@@ -66,7 +71,8 @@ class CheckoutController
             'subtotal' => $cart['subtotal'],
             'rentCount' => $rentCount,
             'rentFee' => self::RENT_FEE,
-            'total' => (int) $cart['subtotal'] + $rentCount * self::RENT_FEE,
+            'refundTotal' => $refundTotal,
+            'total' => (int) $cart['subtotal'],
             'flash' => $flash,
             'flashTone' => $tone,
         ]);
@@ -104,18 +110,15 @@ class CheckoutController
             return Response::redirect('/gio-hang?flash=' . urlencode('Giỏ hàng đang trống.') . '&tone=error');
         }
 
-        // Line items: rent → deposit, buy → sale price; the rental fee rides
-        // along as its own line so items sum to the order total.
+        // Line items: rent → deposit (full sale price), buy → sale price.
+        // The rental fee is deducted from the deposit on return, so it does
+        // not add to the amount collected at checkout.
         $items = [];
         $subtotal = 0;
-        $rentCount = 0;
         foreach ($cart['items'] as $line) {
             $qty = (int) $line['quantity'];
             $price = (int) $line['price'];
             $subtotal += $price * $qty;
-            if ($line['type'] === 'rent') {
-                $rentCount += $qty;
-            }
             $items[] = [
                 'name' => $line['title'] !== '' ? $line['title'] : 'Sách',
                 'price' => $price,
@@ -123,16 +126,6 @@ class CheckoutController
                 'qty' => $qty,
                 'type' => $line['type'],
             ];
-        }
-        if ($rentCount > 0) {
-            $items[] = [
-                'name' => 'Phí thuê 45 ngày',
-                'price' => self::RENT_FEE,
-                'cover' => '',
-                'qty' => $rentCount,
-                'type' => 'fee',
-            ];
-            $subtotal += self::RENT_FEE * $rentCount;
         }
 
         $code = sprintf('ORD-%s-%s', date('ymd'), strtoupper(bin2hex(random_bytes(3))));

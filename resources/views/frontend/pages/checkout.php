@@ -8,7 +8,8 @@
  * @var int $subtotal   Sum(price * quantity) across cart lines
  * @var int $rentCount  Rented books (drives the 45-day fee)
  * @var int $rentFee    Rental fee per book (VND / 45 days)
- * @var int $total      subtotal + rentCount * rentFee
+ * @var int $refundTotal Refund on return: rent deposits minus rental fees
+ * @var int $total      Amount collected now: sum(price * quantity)
  * @var string $flash
  * @var string $flashTone
  * @var array<string, mixed> $home
@@ -87,9 +88,16 @@ $prefillName = (string) ($home['currentUser']['name'] ?? '');
                         <div class="flex items-center justify-between gap-3 pt-3 border-t border-dashed border-slate-200">
                             <div class="min-w-0">
                                 <p class="text-sm font-bold text-slate-900">Phí thuê 45 ngày</p>
-                                <p class="text-[11px] text-slate-500"><?= (int) $rentCount ?> cuốn × <?= $money((int) $rentFee) ?></p>
+                                <p class="text-[11px] text-slate-500"><?= (int) $rentCount ?> cuốn × <?= $money((int) $rentFee) ?> · trừ vào tiền cọc khi trả sách</p>
                             </div>
                             <p class="text-sm font-black text-slate-900 tabular-nums whitespace-nowrap"><?= $money($rentTotal) ?></p>
+                        </div>
+                        <div class="flex items-center justify-between gap-3 text-emerald-700">
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold">Hoàn lại khi trả sách (dự kiến)</p>
+                                <p class="text-[11px]">Tiền cọc trừ phí thuê 45 ngày</p>
+                            </div>
+                            <p class="text-sm font-black tabular-nums whitespace-nowrap"><?= $money((int) ($refundTotal ?? 0)) ?></p>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -135,8 +143,12 @@ $prefillName = (string) ($home['currentUser']['name'] ?? '');
                     </div>
                     <?php if ($rentCount > 0): ?>
                         <div class="flex items-center justify-between text-slate-600">
-                            <span>Phí thuê 45 ngày (<?= (int) $rentCount ?> × <?= $money((int) $rentFee) ?>)</span>
+                            <span>Phí thuê 45 ngày (<?= (int) $rentCount ?> × <?= $money((int) $rentFee) ?>, trừ vào cọc)</span>
                             <span class="font-bold tabular-nums"><?= $money($rentTotal) ?></span>
+                        </div>
+                        <div class="flex items-center justify-between text-emerald-700">
+                            <span>Hoàn lại khi trả sách (dự kiến)</span>
+                            <span class="font-bold tabular-nums"><?= $money((int) ($refundTotal ?? 0)) ?></span>
                         </div>
                     <?php endif; ?>
                     <div class="flex items-center justify-between text-slate-600">

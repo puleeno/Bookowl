@@ -250,12 +250,15 @@ final class ProductCatalogProvider
             $breadcrumbHtml = '<a href="' . $basePath . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
         }
 
-        // Fixed rental fee: 20 000 VND / 45 days (BookPress business rule).
-        $rentalPrice = '20.000₫';
-        // Deposit is 20 % of sale_price (or price) rounded to nearest 1 000.
-        $basePrice = $salePrice ?? $price;
-        $depositAmount = $basePrice > 0 ? (int) round($basePrice * 0.2 / 1000) * 1000 : 0;
-        $deposit = $depositAmount > 0 ? $this->formatVnd($depositAmount) : '0₫';
+        // Canonical rental pricing (same logic as /calculator):
+        // deposit = full sale price (100%), fee = 20 000 VND / 45 days,
+        // refund = deposit - fee when the book is returned.
+        $rentalPrice   = $this->formatVnd(RentalPricing::FEE_PER_BOOK);
+        $basePrice     = $salePrice ?? $price;
+        $depositAmount = RentalPricing::deposit($basePrice);
+        $deposit       = $depositAmount > 0 ? $this->formatVnd($depositAmount) : '0₫';
+        $refundAmount  = RentalPricing::refund($depositAmount);
+        $refund        = $this->formatVnd($refundAmount);
 
         // Discount percentage vs. original price.
         $discountPercent = 0;
@@ -351,9 +354,12 @@ final class ProductCatalogProvider
                 'sale_price'       => $displayPrice,
                 'sale_price_raw'   => (string) ($salePrice ?? $price),
                 'rental_price'     => $rentalPrice,
-                'rental_price_raw' => '20000',
+                'rental_price_raw' => (string) RentalPricing::FEE_PER_BOOK,
+                'rental_days'      => (string) RentalPricing::RENTAL_DAYS,
                 'deposit'          => $deposit,
                 'deposit_raw'      => (string) $depositAmount,
+                'refund'           => $refund,
+                'refund_raw'       => (string) $refundAmount,
                 'discount_percent' => (string) $discountPercent,
                 'image'            => htmlspecialchars($image, ENT_QUOTES),
                 'stock'            => (string) $stock,

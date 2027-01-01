@@ -7,6 +7,7 @@ namespace PrestoWorld\Modules\BookPress\Controllers\Http;
 use Cycle\Database\DatabaseInterface;
 use PrestoWorld\Modules\BookPress\Contracts\ProductRepositoryInterface;
 use PrestoWorld\Modules\BookPress\Contracts\RouteResolverInterface;
+use PrestoWorld\Modules\BookPress\Service\RentalPricing;
 use PrestoWorld\Modules\BookPress\Service\StorefrontUrl;
 use PrestoWorld\Modules\Ecommerce\Domain\Order\Contracts\CartRepositoryInterface;
 use Witals\Framework\Application;
@@ -33,7 +34,7 @@ final class SiteCartController
 
     private const CART_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
-    private const RENT_FEE = 20000;
+    private const RENT_FEE = RentalPricing::FEE_PER_BOOK;
 
     private const PLACEHOLDER_IMAGE =
         '/content/themes/timeless/assets/images/vintage_book_collection_1790916263231.jpg';
@@ -143,7 +144,8 @@ final class SiteCartController
             $buyPrice    = ($saleRaw !== null && $saleRaw !== '' && (int) $saleRaw > 0)
                 ? (int) $saleRaw
                 : (int) ($product['price'] ?? 0);
-            $deposit     = $buyPrice > 0 ? (int) round($buyPrice * 0.2 / 1000) * 1000 : 0;
+            // Rent lines charge the full sale price as deposit (see /calculator).
+            $deposit     = RentalPricing::deposit($buyPrice);
             $price       = $type === 'rent' ? $deposit : $buyPrice;
             $slug        = trim((string) ($product['slug'] ?? ''));
             $segment     = $slug !== '' && $slug !== $canonicalId ? ($slug . '-' . $canonicalId . '.html') : ($canonicalId . '.html');
@@ -267,19 +269,6 @@ final class SiteCartController
             ];
         }
 
-        if ($summary['rent_count'] > 0) {
-            $orderLines[] = [
-                'id'         => 'rental-fee',
-                'product_id' => '',
-                'sku'        => 'RENT-45D',
-                'name'       => 'Phí thuê 45 ngày',
-                'image'      => '',
-                'price'      => self::RENT_FEE,
-                'quantity'   => $summary['rent_count'],
-                'qty'        => $summary['rent_count'],
-                'type'       => 'fee',
-            ];
-        }
 
         if (!$this->app->has(DatabaseInterface::class)) {
             return $this->error('Không thể kết nối cơ sở dữ liệu.', 500);
@@ -307,6 +296,12 @@ final class SiteCartController
             ],
             'info' => [
                 'description' => $note,
+            ],
+            'rental' => [
+                'days'         => RentalPricing::RENTAL_DAYS,
+                'fee_per_book' => self::RENT_FEE,
+                'fee_total'    => $summary['rental_fee_total'],
+                'refund_total' => $summary['refund_total'],
             ],
         ];
 
@@ -365,6 +360,7 @@ final class SiteCartController
                     'payment_method'   => $paymentMethod,
                     'subtotal'         => $summary['subtotal'],
                     'rental_fee_total' => $summary['rental_fee_total'],
+                    'refund_total'     => $summary['refund_total'],
                     'total'            => $summary['total'],
                     'items'            => $orderLines,
                     'created_at'       => $now,
@@ -453,6 +449,7 @@ final class SiteCartController
                 'rent_count'       => $summary['rent_count'],
                 'rent_fee'         => self::RENT_FEE,
                 'rental_fee_total' => $summary['rental_fee_total'],
+                'refund_total'     => $summary['refund_total'],
                 'total'            => $summary['total'],
             ],
         ], 200, ['Content-Type' => 'application/json']);
@@ -461,12 +458,13 @@ final class SiteCartController
     /**
      * @param list<mixed> $items
      *
-     * @return array{subtotal: int, rent_count: int, rental_fee_total: int, total: int, total_quantity: int}
+     * @return array{subtotal: int, rent_count: int, rental_fee_total: int, refund_total: int, total: int, total_quantity: int}
      */
     private function summarize(array $items): array
     {
         $subtotal      = 0;
         $rentCount     = 0;
+        $refundTotal   = 0;
         $totalQuantity = 0;
 
         foreach ($items as $item) {
@@ -480,17 +478,21 @@ final class SiteCartController
             $totalQuantity += $qty;
             $subtotal      += $price * $qty;
             if ($type === 'rent') {
-                $rentCount += $qty;
+                $rentCount   += $qty;
+                $refundTotal += RentalPricing::refund($price * $qty, $qty);
             }
         }
 
-        $rentalFeeTotal = $rentCount * self::RENT_FEE;
+        $rentalFeeTotal = RentalPricing::fee($rentCount);
 
+        // The rental fee is deducted from the deposit on return; the
+        // customer pays the deposit (full sale price) upfront.
         return [
             'subtotal'         => $subtotal,
             'rent_count'       => $rentCount,
             'rental_fee_total' => $rentalFeeTotal,
-            'total'            => $subtotal + $rentalFeeTotal,
+            'refund_total'     => $refundTotal,
+            'total'            => $subtotal,
             'total_quantity'   => $totalQuantity,
         ];
     }
