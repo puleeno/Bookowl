@@ -657,6 +657,13 @@ class Module extends WitalsModule
                     return;
                 }
 
+                // OwlPress is a single dedicated site served by OwlPress routes
+                // (/owlpress/*). Nginx already maps its tenant domains to
+                // $tenant_prefix=/owlpress; do not rewrite to BookPress.
+                if ($siteId === 'owlpress') {
+                    return;
+                }
+
                 // Tenant custom domains/subdomains: rewrite clean storefront
                 // and dashboard paths to the internal /bookpress/{siteId}/...
                 // shape. Nginx may do this in some deployments, but the app
