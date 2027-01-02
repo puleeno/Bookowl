@@ -12,7 +12,7 @@ Base loader: `Presto\Context\Loader` (`framework/presto/Context/Loader.php`).
 Wrappers:
 - `PrestoWorld\Modules\ContextBuilder\ContextLoader` adds `setThemeDir()/getThemeDir()`.
 - `BookPressContextLoader` (`modules/BookPress/ContextLoader/BookPressContextLoader.php`): multi-tenant subsite rendering, per-subsite theme dir, `{{ VAR }}` placeholder substitution, admin bar, canvas wrapping.
-- `OwlPressContextLoader`: same for OwlPress.
+- `OwlPressContextLoader`: same for OwlPress (single-site, không phải BookPress subsite).
 
 ## URL Structure / Domain Rules (BẮT BUỘC - DO NOT VIOLATE)
 
@@ -26,6 +26,13 @@ Wrappers:
 - **BookPress OCU (id=2, subsite `bookowl`)**: domain public chuẩn là `https://ocu.bookowl.org` (đã map `/bookpress/bookowl`). Ví dụ: `https://ocu.bookowl.org/api/headless/ecommerce/products`.
 - **Không dùng `ocu.bookpress.org` làm endpoint public** khi DNS/SSL chưa trỏ về origin này.
 - Khi viết docs/code/example/integration, luôn dùng domain tenant + clean path; không phát minh URL nội bộ `/bookpress/{siteId}/...` cho bên thứ 3.
+
+## OwlPress (single site) - Domain/Logic (BẮT BUỘC)
+
+- OwlPress là **một site duy nhất** (dropshipping), **không phải BookPress subsite** và **không đi qua BookPress tenant rewrite**.
+- Internal route: `/owlpress/*` (`site_id=owlpress`). Public domains (mapped to `/owlpress`): `sach.bookowl.org`, `owlpress.bookowl.org` (và `market.bookowl.org` nếu dùng).
+- `modules/BookPress/Module.php` tenant-rewrite middleware phải **bỏ qua `site_id === 'owlpress'`**.
+- Model dữ liệu OwlPress: site dropshipping tổng hợp sản phẩm từ tất cả shop/cá nhân bán trên hệ thống; dữ liệu dựa trên **master product**. Sản phẩm có liên kết vào master product chính là **tồn kho/nguồn bán** của sản phẩm đó (không coi OwlPress như một BookPress subsite riêng lẻ).
 
 ## Theme
 

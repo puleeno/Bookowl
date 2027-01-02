@@ -67,8 +67,9 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 ## Project: BookPress & Gutenberg Theme Architecture
 
 - Context loader: `Presto\Context\Loader` (framework/presto/Context/Loader.php) renders layouts STORAGE→THEME→fallback, canvas+regions, hybrid SSR/CSR via gutenberg-core BlockRenderer.
-- Subsite loaders: `BookPressContextLoader` / `OwlPressContextLoader` wrap base loader with per-subsite theme dir, placeholder substitution `{{ VAR }}`, admin bar.
+- Subsite loaders: `BookPressContextLoader` / `OwlPressContextLoader` wrap base loader with per-subsite theme dir, placeholder substitution `{{ VAR }}`, admin bar. OwlPress is a single site (not a BookPress subsite).
 - BookPress URL/domain rule (BẮT BUỘC): internal routing only is `/bookpress/{siteId}/...` and `/bookpress/{siteId}/site-editor/{contextType}`. Public tenant URLs must be clean-path on the mapped tenant domain (NO `/bookpress/{siteId}` prefix): `https://{tenant-domain}/...`, `/dashboard/...`, `/site-editor/...`, `/api/...`, `/api/headless/...`. BookPress OCU (id=2, subsite `bookowl`) public domain = `https://ocu.bookowl.org`. Do NOT publish `ocu.bookpress.org` endpoints until DNS+SSL point to this origin.
+- OwlPress rule (BẮT BUỘC): single dropshipping site only (`site_id=owlpress`, internal `/owlpress/*`), public domains `sach.bookowl.org` / `owlpress.bookowl.org` (mapped to `/owlpress`). BookPress tenant-rewrite must skip `owlpress`. OwlPress aggregates products from all shops/individual sellers via master product; products linked to a master product are the stock/supply source.
 - Theme: `content/themes/timeless` (gutenberg theme). Context files live in `storage/contexts/{context-name}/layout.html` (+ template-canvas.php, render.php).
 - Context types: home, single, archive, product, product-list, category, brand, publisher, author, cart, checkout, account, orders, addresses, settings, ...
 - Home context is the most complex: aggregates posts, products, categories, brands, publishers, authors.

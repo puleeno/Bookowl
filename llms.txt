@@ -12,6 +12,11 @@
 - BookPress OCU (id=2, subsite `bookowl`): public domain `https://ocu.bookowl.org` (mapped to `/bookpress/bookowl`). Example: `https://ocu.bookowl.org/api/headless/ecommerce/products`.
 - Do NOT use `ocu.bookpress.org` as public endpoint until DNS+SSL points to this origin.
 
+## OwlPress (single dropshipping site, BẮT BUỘC)
+- OwlPress is ONE site only (not a BookPress subsite). Internal route: `/owlpress/*` (`site_id=owlpress`). Public domains mapped to `/owlpress`: `sach.bookowl.org`, `owlpress.bookowl.org` (and `market.bookowl.org` if used).
+- BookPress tenant-rewrite middleware MUST skip `site_id === 'owlpress'` (never rewrite OwlPress to `/bookpress/owlpress/...`).
+- Data model: OwlPress aggregates products from all shops/individual sellers on the platform, based on **master products**. A product linked to a master product is the **stock/supply source** for that master product (dropshipping inventory).
+
 ## Core Modules (modules/)
 
 | Module | Purpose | Key Tables |
