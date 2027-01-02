@@ -3,7 +3,7 @@
  * Category browse page — /the-loai/{slug}.
  *
  * @var \App\Services\Frontend\BookowlView $view
- * @var string $code   BISAC code
+ * @var string $code   Thema code
  * @var string $label  Vietnamese label
  * @var list<array{id: int, slug: string, title: string, author: string, image: string, price: int}> $books
  * @var int $total
@@ -11,7 +11,7 @@
  * @var int $pages
  * @var array<string, mixed> $home
  */
-$slug = \App\Support\Bisac::slug($code);
+$slug = \App\Support\Thema::slug($code);
 $pageLink = static function (int $target) use ($slug): string {
     return $target <= 1 ? '/the-loai/' . $slug : '/the-loai/' . $slug . '?page=' . $target;
 };

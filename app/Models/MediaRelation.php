@@ -72,7 +72,7 @@ final class MediaRelation implements JsonSerializable
         public readonly int $sortOrder,
         public readonly bool $isPrimary,
         public readonly ?int $masterId,
-        public readonly ?string $bloggerBisacCode,
+        public readonly ?string $bloggerThemaCode,
         public readonly ?string $bloggerBlogId,
         public readonly string $bloggerStatus,
         public readonly string $bloggerUrl,
@@ -108,7 +108,7 @@ final class MediaRelation implements JsonSerializable
             masterId: ($get('master_id', 'masterId') !== null && $get('master_id', 'masterId') !== '')
                 ? (int) $get('master_id', 'masterId')
                 : null,
-            bloggerBisacCode: $get('blogger_bisac_code', 'bloggerBisacCode'),
+            bloggerThemaCode: $get('blogger_thema_code', 'bloggerThemaCode'),
             bloggerBlogId: $get('blogger_blog_id', 'bloggerBlogId'),
             bloggerStatus: (string) ($get('blogger_status', 'bloggerStatus') ?? self::STATUS_PENDING),
             bloggerUrl: (string) ($get('blogger_url', 'bloggerUrl') ?? ''),
@@ -137,7 +137,7 @@ final class MediaRelation implements JsonSerializable
             'sortOrder' => $this->sortOrder,
             'isPrimary' => $this->isPrimary,
             'masterId' => $this->masterId,
-            'bloggerBisacCode' => $this->bloggerBisacCode,
+            'bloggerThemaCode' => $this->bloggerThemaCode,
             'bloggerBlogId' => $this->bloggerBlogId,
             'bloggerStatus' => $this->bloggerStatus,
             'bloggerUrl' => $this->bloggerUrl,

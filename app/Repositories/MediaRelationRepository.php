@@ -41,7 +41,7 @@ final class MediaRelationRepository
      * business+media+target+role — gọi lại không tạo trùng).
      *
      * @param array<string, mixed> $opts sort_order, is_primary, master_id,
-     *                                   target_subsite_id, blogger_bisac_code,
+     *                                   target_subsite_id, blogger_thema_code,
      *                                   blogger_blog_id, blogger_status, meta
      */
     public function attach(
@@ -68,7 +68,7 @@ final class MediaRelationRepository
             'sort_order' => (int) ($opts['sort_order'] ?? 0),
             'is_primary' => (bool) ($opts['is_primary'] ?? false),
             'master_id' => isset($opts['master_id']) && (int) $opts['master_id'] > 0 ? (int) $opts['master_id'] : null,
-            'blogger_bisac_code' => $opts['blogger_bisac_code'] ?? null,
+            'blogger_thema_code' => $opts['blogger_thema_code'] ?? null,
             'blogger_blog_id' => $opts['blogger_blog_id'] ?? null,
             'meta' => isset($opts['meta']) ? json_encode($opts['meta']) : null,
             'updated_at' => $now,
@@ -530,12 +530,12 @@ final class MediaRelationRepository
     }
 
     /** Đánh dấu quan hệ đã upload Blogger thành công (kèm site + URL thật). */
-    public function markBloggerUploaded(int $relationId, ?string $blogId, ?string $bisacCode, string $bloggerUrl): void
+    public function markBloggerUploaded(int $relationId, ?string $blogId, ?string $themaCode, string $bloggerUrl): void
     {
         $this->db->update($this->table(), [
             'blogger_status' => MediaRelation::STATUS_UPLOADED,
             'blogger_blog_id' => $blogId,
-            'blogger_bisac_code' => $bisacCode,
+            'blogger_thema_code' => $themaCode,
             'blogger_url' => $bloggerUrl,
             'blogger_synced_at' => date('Y-m-d H:i:s'),
             'updated_at' => date('Y-m-d H:i:s'),

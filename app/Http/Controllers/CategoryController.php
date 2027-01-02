@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Support\Bisac;
+use App\Support\Thema;
 use App\Services\Frontend\BookDataProvider;
 use App\Services\Frontend\BookowlView;
 use App\Services\Frontend\FeedDataProvider;
@@ -14,9 +14,9 @@ use Witals\Framework\Http\Response;
 /**
  * Public category browse page — /the-loai/{slug}.
  *
- * Lists active books whose BISAC subject_codes contain the category's code,
+ * Lists active books whose Thema subject_codes contain the category's code,
  * ranked by product views. The slug is a Vietnamese label slug (e.g.
- * "toan-hoc") resolved back to a BISAC code via Bisac::findCode().
+ * "toan-hoc") resolved back to a Thema code via Thema::findCode().
  */
 class CategoryController
 {
@@ -31,14 +31,14 @@ class CategoryController
     public function show(Request $request, string $slug): Response
     {
         $slug = rawurldecode($slug);
-        $code = Bisac::findCode($slug);
+        $code = Thema::findCode($slug);
         $home = $this->data->home();
 
         if ($code === null) {
             return $this->notFound($home);
         }
 
-        $label = Bisac::label($code);
+        $label = Thema::label($code);
         $page = max(1, (int) $request->query('page', 1));
         $total = $this->books->countBySubjectCode($code);
         $pages = $total > 0 ? (int) ceil($total / self::PER_PAGE) : 1;

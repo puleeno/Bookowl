@@ -258,7 +258,7 @@ final class BookDataProvider
 
     /**
      * Increment a master product's view counter (used to rank "hot" books and
-     * popular BISAC categories). No-op when the DB or column is unavailable.
+     * popular Thema categories). No-op when the DB or column is unavailable.
      */
     public function recordView(int $masterId): void
     {
@@ -282,7 +282,7 @@ final class BookDataProvider
     }
 
     /**
-     * List active masters whose subject_codes contain a BISAC code, as
+     * List active masters whose subject_codes contain a Thema code, as
      * card-shaped arrays for the category browse page. Ordered by views then
      * recency. Price is the cheapest variant price.
      *
@@ -360,7 +360,7 @@ final class BookDataProvider
         }
     }
 
-    /** Count active masters whose subject_codes contain a BISAC code. */
+    /** Count active masters whose subject_codes contain a Thema code. */
     public function countBySubjectCode(string $code): int
     {
         if ($this->db === null || $code === '') {

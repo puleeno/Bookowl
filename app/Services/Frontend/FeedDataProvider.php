@@ -1093,14 +1093,14 @@ final class FeedDataProvider
                 ['icon' => 'BookOpen', 'label' => 'Đang đọc', 'value' => '2 cuốn', 'href' => '#'],
             ],
             'categories' => [
-                ['code' => 'LIT000000', 'label' => 'Văn học', 'url' => '/the-loai/van-hoc', 'count' => 0],
-                ['code' => 'BUS000000', 'label' => 'Kinh doanh', 'url' => '/the-loai/kinh-doanh', 'count' => 0],
-                ['code' => 'PSY000000', 'label' => 'Tâm lý', 'url' => '/the-loai/tam-ly', 'count' => 0],
-                ['code' => 'SCI000000', 'label' => 'Khoa học', 'url' => '/the-loai/khoa-hoc', 'count' => 0],
-                ['code' => 'SEL000000', 'label' => 'Kỹ năng', 'url' => '/the-loai/ky-nang', 'count' => 0],
-                ['code' => 'JUV000000', 'label' => 'Thiếu nhi', 'url' => '/the-loai/thieu-nhi', 'count' => 0],
-                ['code' => 'HIS000000', 'label' => 'Lịch sử', 'url' => '/the-loai/lich-su', 'count' => 0],
-                ['code' => 'EDU000000', 'label' => 'Giáo dục', 'url' => '/the-loai/giao-duc', 'count' => 0],
+                ['code' => 'F', 'label' => 'Văn học', 'url' => '/the-loai/van-hoc', 'count' => 0],
+                ['code' => 'K', 'label' => 'Kinh doanh', 'url' => '/the-loai/kinh-doanh', 'count' => 0],
+                ['code' => 'JM', 'label' => 'Tâm lý', 'url' => '/the-loai/tam-ly', 'count' => 0],
+                ['code' => 'P', 'label' => 'Khoa học', 'url' => '/the-loai/khoa-hoc', 'count' => 0],
+                ['code' => 'VS', 'label' => 'Kỹ năng', 'url' => '/the-loai/ky-nang', 'count' => 0],
+                ['code' => 'Y', 'label' => 'Thiếu nhi', 'url' => '/the-loai/thieu-nhi', 'count' => 0],
+                ['code' => 'N', 'label' => 'Lịch sử', 'url' => '/the-loai/lich-su', 'count' => 0],
+                ['code' => 'JN', 'label' => 'Giáo dục', 'url' => '/the-loai/giao-duc', 'count' => 0],
             ],
             'hashtags' => [
                 '#SachMoiRaMat',
@@ -1143,11 +1143,11 @@ final class FeedDataProvider
      * Query categories from bow_terms (taxonomy = 'category').
      */
     /**
-     * Popular categories = BISAC subjects ranked by total product views.
+     * Popular categories = Thema subjects ranked by total product views.
      *
-     * Each master carries subject_codes (BISAC JSON array, backfilled from
-     * the title). We sum product view_count per BISAC code and return the
-     * top subjects as Vietnamese labels (falling back to the BISAC name).
+     * Each master carries subject_codes (Thema JSON array, backfilled from
+     * the title). We sum product view_count per Thema code and return the
+     * top subjects as Vietnamese labels (falling back to the Thema name).
      */
     private function queryCategories(string $prefix): array
     {
@@ -1157,7 +1157,7 @@ final class FeedDataProvider
 
         try {
             $mastersTable = $prefix . 'product_masters';
-            $bisacTable = $prefix . 'bisac_categories';
+            $themaTable = $prefix . 'thema_categories';
             if (!$this->db->hasTable($mastersTable)) {
                 return [];
             }
@@ -1190,8 +1190,8 @@ final class FeedDataProvider
             }
 
             $names = [];
-            if ($this->db->hasTable($bisacTable)) {
-                foreach ($this->db->select('code', 'name')->from($bisacTable)->fetchAll() as $r) {
+            if ($this->db->hasTable($themaTable)) {
+                foreach ($this->db->select('code', 'name')->from($themaTable)->fetchAll() as $r) {
                     $names[(string) ($r['code'] ?? '')] = (string) ($r['name'] ?? '');
                 }
             }
@@ -1202,14 +1202,14 @@ final class FeedDataProvider
                 return ($views[$b] <=> $views[$a]) ?: ($counts[$b] <=> $counts[$a]);
             });
 
-            $labels = \App\Support\Bisac::labels();
+            $labels = \App\Support\Thema::labels();
             $categories = [];
             foreach (array_slice($codes, 0, 20) as $code) {
                 $label = $labels[$code] ?? ($names[$code] ?? $code);
                 $categories[] = [
                     'code' => $code,
                     'label' => $label,
-                    'url' => '/the-loai/' . \App\Support\Bisac::slug($code),
+                    'url' => '/the-loai/' . \App\Support\Thema::slug($code),
                     'count' => (int) ($counts[$code] ?? 0),
                 ];
             }

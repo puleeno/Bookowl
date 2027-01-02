@@ -67,7 +67,7 @@ return new class implements MigrationInterface {
         $table->column('description_short')->text()->nullable();
         $table->column('tags')->text()->nullable(); // JSON array
         $table->column('categories')->text()->nullable(); // JSON array
-        $table->column('subject_codes')->text()->nullable(); // JSON array (BISAC)
+        $table->column('subject_codes')->text()->nullable(); // JSON array (Thema)
         
         // SEO
         $table->column('slug')->string(600)->nullable();

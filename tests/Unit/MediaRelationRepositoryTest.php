@@ -40,6 +40,8 @@ class MediaRelationRepositoryTest extends TestCase
         $root = dirname(__DIR__, 2);
         $migration = require $root . '/database/migrations/2026_12_13_000001_media_relations.php';
         $migration->up($this->db, self::PREFIX);
+        $rename = require $root . '/database/migrations/2027_01_01_000001_rename_blogger_bisac_code_to_thema.php';
+        $rename->up($this->db, self::PREFIX);
 
         $this->db->query(
             'CREATE TABLE ' . self::PREFIX . 'media (
@@ -210,14 +212,14 @@ class MediaRelationRepositoryTest extends TestCase
         $this->repo->markBloggerUploaded(
             (int) $relation->id,
             'bookowl-fic014000',
-            'FIC014000',
+            'FB',
             'https://bookowl-fic014000.blogspot.com/img/cover.jpg',
         );
 
         $fresh = $this->repo->forMedia($mediaId)[0];
         $this->assertSame(MediaRelation::STATUS_UPLOADED, $fresh->bloggerStatus);
         $this->assertSame('bookowl-fic014000', $fresh->bloggerBlogId);
-        $this->assertSame('FIC014000', $fresh->bloggerBisacCode);
+        $this->assertSame('FB', $fresh->bloggerThemaCode);
         $this->assertStringContainsString('blogspot', $fresh->bloggerUrl);
         $this->assertNotNull($fresh->bloggerSyncedAt);
 

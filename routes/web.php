@@ -51,7 +51,7 @@ $router->get('/author/{id::[A-Za-z0-9_\-]+}', [\App\Http\Controllers\AuthorContr
 // canonical ASCII slug.
 $router->get('/books/{slug}', [\App\Http\Controllers\BookController::class, 'show']);
 
-// Frontend — Category browse (BISAC), e.g. /the-loai/toan-hoc.
+// Frontend — Category browse (Thema), e.g. /the-loai/toan-hoc.
 $router->get('/the-loai/{slug}', [\App\Http\Controllers\CategoryController::class, 'show']);
 
 // Frontend — Orders listing. Reads bow_orders directly; falls back to demo

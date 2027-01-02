@@ -10,7 +10,7 @@
 Trước bảng này, muốn biết ảnh đã map master chưa, agents panel phải dò mờ
 theo `bow_product_masters.cover_image` khớp `url`/`relative_path` — dễ thiếu
 thông tin (ảnh gallery, ảnh trong bài post, ảnh của feed đều không thấy),
-không biết ảnh thuộc site BISAC cấp 2 nào, và cùng một ảnh dùng cho nhiều
+không biết ảnh thuộc site Thema cấp 2 nào, và cùng một ảnh dùng cho nhiều
 sản phẩm thì trạng thái upload bị trộn lẫn.
 
 `bow_media_relations` lưu từng quan hệ riêng lẻ để upload Blogger có tổ chức:
@@ -30,7 +30,7 @@ chính nó.
 | `relation_role` | `cover` \| `gallery` \| `thumbnail` \| `content_image` \| `avatar` \| `attachment` |
 | `sort_order`, `is_primary` | Thứ tự hiển thị; ảnh chính của target |
 | `master_id` | Master đã resolve tại thời điểm gắn (denormalize từ `bow_products.master_id` hoặc chính target master) — cột để gate upload kiểm tra nhanh |
-| `blogger_bisac_code`, `blogger_blog_id` | Mã site cấp 1/2 và blog đích đã xác định |
+| `blogger_thema_code`, `blogger_blog_id` | Mã site cấp 1/2 và blog đích đã xác định |
 | `blogger_status`, `blogger_url`, `blogger_synced_at` | Trạng thái upload Blogger **theo từng quan hệ** (song song với `blogger_*` trên `bow_media`) |
 | `meta` | JSON mở rộng (nguồn gắn, crawl id, …) |
 | `created_at`, `updated_at` | Mốc thời gian |
@@ -77,14 +77,14 @@ $repo->syncMasterImages($masterRow);     // cover_image → cover, cover_images 
 $repo->syncPostImages($postRow);         // meta.thumbnail_id → thumbnail chính, meta gallery/URL ảnh → gallery
 
 // Sau khi upload thật lên Blogger (theo từng quan hệ)
-$repo->markBloggerUploaded($relationId, $blogId, $bisacCode, $bloggerUrl);
+$repo->markBloggerUploaded($relationId, $blogId, $themaCode, $bloggerUrl);
 $repo->markBloggerFailed($relationId);
 ```
 
 ## Luồng upload Blogger dùng bảng này thế nào
 
 1. Resolve quan hệ của ảnh → `resolveMasterId()`. Chưa có master → **không upload** (gate của agents core: `Syncer.sync_image(..., mapping_json)` với `master_id` lấy từ đây).
-2. Từ master suy ra mã BISAC, quy về site cấp 2 (thuật toán ở agents `bisac` module) → `blogger_bisac_code`/`blogger_blog_id` của quan hệ.
+2. Từ master suy ra mã Thema, quy về site cấp 2 (thuật toán ở agents `thema` module) → `blogger_thema_code`/`blogger_blog_id` của quan hệ.
 3. Upload + verify xong → `markBloggerUploaded(...)` ghi `blogger_url` vào quan hệ (và cập nhật `blogger_*` trên `bow_media` như trước); thất bại → `markBloggerFailed(...)`, giữ nguyên file để retry.
 
 ## Các điểm đã nối
