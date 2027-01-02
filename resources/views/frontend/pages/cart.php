@@ -150,19 +150,22 @@ $money = static fn (int $v): string => number_format($v, 0, ',', '.') . 'đ';
                         </div>
                         <?php
                         $rentCount = 0;
+                        $rentalFeeTotal = 0;
                         $rentRefund = 0;
                         foreach ($items as $lineItem) {
                             if (($lineItem['type'] ?? 'buy') === 'rent') {
                                 $lineQty = (int) $lineItem['quantity'];
+                                $quote = \PrestoWorld\Modules\BookPress\Service\RentalPricing::quote((int) $lineItem['price'], $lineQty);
                                 $rentCount += $lineQty;
-                                $rentRefund += \PrestoWorld\Modules\BookPress\Service\RentalPricing::refund((int) $lineItem['price'] * $lineQty, $lineQty);
+                                $rentalFeeTotal += $quote['fee'];
+                                $rentRefund += $quote['refund'];
                             }
                         }
                         ?>
                         <?php if ($rentCount > 0): ?>
                             <div class="flex items-center justify-between text-slate-600 text-xs">
-                                <span>Phí thuê 45 ngày (<?= $rentCount ?> cuốn × 20.000đ, trừ vào cọc khi trả sách)</span>
-                                <span class="font-semibold tabular-nums"><?= $money($rentCount * 20000) ?></span>
+                                <span>Phí thuê 45 ngày (trừ vào cọc khi trả sách)</span>
+                                <span class="font-semibold tabular-nums"><?= $money($rentalFeeTotal) ?></span>
                             </div>
                             <div class="flex items-center justify-between text-emerald-700 text-xs">
                                 <span>Hoàn lại khi trả sách (dự kiến)</span>

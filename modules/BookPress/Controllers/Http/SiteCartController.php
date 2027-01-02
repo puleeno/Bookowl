@@ -34,8 +34,6 @@ final class SiteCartController
 
     private const CART_COOKIE_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
 
-    private const RENT_FEE = RentalPricing::FEE_PER_BOOK;
-
     private const PLACEHOLDER_IMAGE =
         '/content/themes/timeless/assets/images/vintage_book_collection_1790916263231.jpg';
 
@@ -117,6 +115,7 @@ final class SiteCartController
         $image     = trim((string) ($body['image'] ?? ''));
         $sku       = trim((string) ($body['sku'] ?? ''));
         $url       = trim((string) ($body['url'] ?? ''));
+        $buyPrice  = $price;
 
         if ($productId === '') {
             return $this->error('Thiếu product_id.', 400);
@@ -144,9 +143,6 @@ final class SiteCartController
             $buyPrice    = ($saleRaw !== null && $saleRaw !== '' && (int) $saleRaw > 0)
                 ? (int) $saleRaw
                 : (int) ($product['price'] ?? 0);
-            // Rent lines charge the full sale price as deposit (see /calculator).
-            $deposit     = RentalPricing::deposit($buyPrice);
-            $price       = $type === 'rent' ? $deposit : $buyPrice;
             $slug        = trim((string) ($product['slug'] ?? ''));
             $segment     = $slug !== '' && $slug !== $canonicalId ? ($slug . '-' . $canonicalId . '.html') : ($canonicalId . '.html');
             $host        = StorefrontUrl::hostFromHeaders(
@@ -154,6 +150,11 @@ final class SiteCartController
                 $request->header('X-Forwarded-Host'),
             );
             $url         = StorefrontUrl::path($subsite, 'product/' . rawurlencode($segment), $host, StorefrontUrl::domainMapFromFile());
+        }
+
+        $rentalQuote = RentalPricing::quote($buyPrice);
+        if ($product !== null) {
+            $price = $type === 'rent' ? $rentalQuote['deposit'] : $buyPrice;
         }
 
         if ($image === '') {
@@ -169,7 +170,8 @@ final class SiteCartController
             'quantity'   => $quantity,
             'type'       => $type,
             'price'      => $price,
-            'rental_fee' => $type === 'rent' ? self::RENT_FEE : 0,
+            'sale_price' => $buyPrice,
+            'rental_fee' => $type === 'rent' ? $rentalQuote['fee'] : 0,
             'name'       => $name,
             'image'      => $image,
             'url'        => $url,
@@ -298,10 +300,10 @@ final class SiteCartController
                 'description' => $note,
             ],
             'rental' => [
-                'days'         => RentalPricing::RENTAL_DAYS,
-                'fee_per_book' => self::RENT_FEE,
-                'fee_total'    => $summary['rental_fee_total'],
-                'refund_total' => $summary['refund_total'],
+                'days'          => RentalPricing::RENTAL_DAYS,
+                'fee_total'     => $summary['rental_fee_total'],
+                'deposit_total' => $summary['rental_deposit_total'],
+                'refund_total'  => $summary['refund_total'],
             ],
         ];
 
@@ -446,10 +448,10 @@ final class SiteCartController
                 'item_count'       => $summary['total_quantity'],
                 'line_count'       => count($items),
                 'subtotal'         => $summary['subtotal'],
-                'rent_count'       => $summary['rent_count'],
-                'rent_fee'         => self::RENT_FEE,
-                'rental_fee_total' => $summary['rental_fee_total'],
-                'refund_total'     => $summary['refund_total'],
+                'rent_count'           => $summary['rent_count'],
+                'rental_fee_total'     => $summary['rental_fee_total'],
+                'rental_deposit_total' => $summary['rental_deposit_total'],
+                'refund_total'         => $summary['refund_total'],
                 'total'            => $summary['total'],
             ],
         ], 200, ['Content-Type' => 'application/json']);
@@ -458,14 +460,16 @@ final class SiteCartController
     /**
      * @param list<mixed> $items
      *
-     * @return array{subtotal: int, rent_count: int, rental_fee_total: int, refund_total: int, total: int, total_quantity: int}
+     * @return array{subtotal: int, rent_count: int, rental_fee_total: int, rental_deposit_total: int, refund_total: int, total: int, total_quantity: int}
      */
     private function summarize(array $items): array
     {
-        $subtotal      = 0;
-        $rentCount     = 0;
-        $refundTotal   = 0;
-        $totalQuantity = 0;
+        $subtotal           = 0;
+        $rentCount          = 0;
+        $rentalFeeTotal     = 0;
+        $rentalDepositTotal = 0;
+        $refundTotal        = 0;
+        $totalQuantity      = 0;
 
         foreach ($items as $item) {
             if (!is_array($item)) {
@@ -478,22 +482,26 @@ final class SiteCartController
             $totalQuantity += $qty;
             $subtotal      += $price * $qty;
             if ($type === 'rent') {
-                $rentCount   += $qty;
-                $refundTotal += RentalPricing::refund($price * $qty, $qty);
+                $salePrice = max(0, (int) ($item['sale_price'] ?? $price));
+                $quote     = RentalPricing::quote($salePrice, $qty);
+
+                $rentCount          += $qty;
+                $rentalFeeTotal     += $quote['fee'];
+                $rentalDepositTotal += $quote['deposit'];
+                $refundTotal        += $quote['refund'];
             }
         }
 
-        $rentalFeeTotal = RentalPricing::fee($rentCount);
-
         // The rental fee is deducted from the deposit on return; the
-        // customer pays the deposit (full sale price) upfront.
+        // customer pays the quoted deposit upfront.
         return [
-            'subtotal'         => $subtotal,
-            'rent_count'       => $rentCount,
-            'rental_fee_total' => $rentalFeeTotal,
-            'refund_total'     => $refundTotal,
-            'total'            => $subtotal,
-            'total_quantity'   => $totalQuantity,
+            'subtotal'             => $subtotal,
+            'rent_count'           => $rentCount,
+            'rental_fee_total'     => $rentalFeeTotal,
+            'rental_deposit_total' => $rentalDepositTotal,
+            'refund_total'         => $refundTotal,
+            'total'                => $subtotal,
+            'total_quantity'       => $totalQuantity,
         ];
     }
 

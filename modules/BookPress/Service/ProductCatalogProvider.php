@@ -250,14 +250,13 @@ final class ProductCatalogProvider
             $breadcrumbHtml = '<a href="' . $basePath . '/catalog" class="hover:text-[#1C1C1E] transition-colors">Sách</a>';
         }
 
-        // Canonical rental pricing (same logic as /calculator):
-        // deposit = full sale price (100%), fee = 20 000 VND / 45 days,
-        // refund = deposit - fee when the book is returned.
-        $rentalPrice   = $this->formatVnd(RentalPricing::FEE_PER_BOOK);
+        // Canonical rental pricing from the value-based quote.
         $basePrice     = $salePrice ?? $price;
-        $depositAmount = RentalPricing::deposit($basePrice);
+        $rentalQuote   = RentalPricing::quote($basePrice);
+        $rentalPrice   = $this->formatVnd($rentalQuote['fee']);
+        $depositAmount = $rentalQuote['deposit'];
         $deposit       = $depositAmount > 0 ? $this->formatVnd($depositAmount) : '0₫';
-        $refundAmount  = RentalPricing::refund($depositAmount);
+        $refundAmount  = $rentalQuote['refund'];
         $refund        = $this->formatVnd($refundAmount);
 
         // Discount percentage vs. original price.
@@ -354,7 +353,7 @@ final class ProductCatalogProvider
                 'sale_price'       => $displayPrice,
                 'sale_price_raw'   => (string) ($salePrice ?? $price),
                 'rental_price'     => $rentalPrice,
-                'rental_price_raw' => (string) RentalPricing::FEE_PER_BOOK,
+                'rental_price_raw' => (string) $rentalQuote['fee'],
                 'rental_days'      => (string) RentalPricing::RENTAL_DAYS,
                 'deposit'          => $deposit,
                 'deposit_raw'      => (string) $depositAmount,
@@ -763,6 +762,8 @@ final class ProductCatalogProvider
             }
         }
         $e = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES);
+        $saleBasis = $salePrice !== null && $salePrice > 0 ? $salePrice : $price;
+        $rentalLabel = 'Thuê ' . $this->formatVnd(RentalPricing::quote($saleBasis)['fee']);
 
         $discountBadge = '';
         if ($salePrice !== null && $salePrice > 0 && $price > $salePrice) {
@@ -786,7 +787,7 @@ final class ProductCatalogProvider
             . '<div class="relative aspect-[3/4] bg-[#F5F3EC] overflow-hidden cursor-pointer">'
             . '<a href="' . $e($detailUrl) . '"><img class="w-full h-full object-cover group-hover:scale-104 transition-transform duration-300" src="' . $e($image) . '" alt="' . $e($name) . '" loading="lazy" /></a>'
             . $discountBadge
-            . '<div class="absolute top-2.5 right-2.5 bg-[#E05A38] text-white text-[10px] font-semibold px-2 py-0.5 rounded shadow-xs flex items-center gap-1"><svg class="w-2.5 h-2.5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span>Thuê 20k</span></div>'
+            . '<div class="absolute top-2.5 right-2.5 bg-[#E05A38] text-white text-[10px] font-semibold px-2 py-0.5 rounded shadow-xs flex items-center gap-1"><svg class="w-2.5 h-2.5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span>' . $e($rentalLabel) . '</span></div>'
             . '<div class="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none"><span class="text-[10px] bg-black/75 text-white/95 px-2 py-0.5 rounded backdrop-blur-xs flex items-center gap-1 truncate max-w-[85%]"><svg class="w-2.5 h-2.5 text-[#E05A38] shrink-0" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg><span>' . $e($stockLabel) . '</span></span></div>'
             . '</div>'
             . '<div class="p-3.5 sm:p-4 flex-1 flex flex-col justify-between space-y-3">'
@@ -796,7 +797,7 @@ final class ProductCatalogProvider
             . '</div>'
             . '<div class="pt-2.5 border-t border-[#F0EFEA] space-y-2"><div class="flex items-baseline justify-between"><div>' . $priceBlock . '</div>' . $originalPrice . '</div>'
             . '<div class="grid grid-cols-2 gap-1.5 pt-1">'
-            . '<a href="' . $e($detailUrl) . '" class="py-1.5 px-2 bg-[#FAF9F5] border border-[#DDD9CE] hover:border-[#E05A38] hover:text-[#E05A38] text-[#1C1C1E] rounded-xl text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 active:scale-95 shadow-xs"><span>Thuê 20k</span></a>'
+            . '<a href="' . $e($detailUrl) . '" class="py-1.5 px-2 bg-[#FAF9F5] border border-[#DDD9CE] hover:border-[#E05A38] hover:text-[#E05A38] text-[#1C1C1E] rounded-xl text-[11px] font-semibold transition-colors flex items-center justify-center gap-1 active:scale-95 shadow-xs"><span>' . $e($rentalLabel) . '</span></a>'
             . '<a href="' . $e($detailUrl) . '" class="py-1.5 px-2 bg-[#1C1C1E] hover:bg-[#333336] text-white rounded-xl text-[11px] font-medium transition-colors flex items-center justify-center gap-1 active:scale-95 shadow-xs"><svg class="w-3 h-3" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg><span>Mua ngay</span></a>'
             . '</div></div>'
             . '</div></div>';

@@ -7,7 +7,7 @@
  * @var int $count      Total units
  * @var int $subtotal   Sum(price * quantity) across cart lines
  * @var int $rentCount  Rented books (drives the 45-day fee)
- * @var int $rentFee    Rental fee per book (VND / 45 days)
+ * @var int $rentalFeeTotal Rental fee total from RentalPricing::quote()
  * @var int $refundTotal Refund on return: rent deposits minus rental fees
  * @var int $total      Amount collected now: sum(price * quantity)
  * @var string $flash
@@ -15,7 +15,7 @@
  * @var array<string, mixed> $home
  */
 $money = static fn (int $v): string => number_format($v, 0, ',', '.') . 'đ';
-$rentTotal = (int) $rentCount * (int) $rentFee;
+$rentTotal = (int) ($rentalFeeTotal ?? 0);
 $prefillName = (string) ($home['currentUser']['name'] ?? '');
 ?>
 <div class="w-full bg-slate-50/50 min-h-screen text-slate-800 relative">
@@ -143,7 +143,7 @@ $prefillName = (string) ($home['currentUser']['name'] ?? '');
                     </div>
                     <?php if ($rentCount > 0): ?>
                         <div class="flex items-center justify-between text-slate-600">
-                            <span>Phí thuê 45 ngày (<?= (int) $rentCount ?> × <?= $money((int) $rentFee) ?>, trừ vào cọc)</span>
+                            <span>Phí thuê 45 ngày (trừ vào cọc)</span>
                             <span class="font-bold tabular-nums"><?= $money($rentTotal) ?></span>
                         </div>
                         <div class="flex items-center justify-between text-emerald-700">
