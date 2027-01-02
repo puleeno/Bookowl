@@ -59,6 +59,16 @@
       "include_www": true,
       "ssl_email": "admin@bookowl.org",
       "created_at": "2026-12-31T00:00:00Z"
+    },
+    {
+      "domain": "sach.bookowl.org",
+      "site_id": "owlpress",
+      "root_path": "/var/www/bookowl.org/public",
+      "php_version": "8.3",
+      "ssl_enabled": true,
+      "include_www": false,
+      "ssl_email": "admin@bookowl.org",
+      "created_at": "2027-01-02T00:00:00Z"
     }
   ]
 }
